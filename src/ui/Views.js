@@ -1738,7 +1738,6 @@ export class AchievementsView extends View {
   }
 
   destroy() {
-    this._closeArchiveSearch();
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
     super.destroy();
@@ -2445,7 +2444,6 @@ export class TitlesView extends View {
   }
 
   destroy() {
-    this._closeArchiveSearch();
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
     for (const t of this.bankTexts || []) t.destroy();
