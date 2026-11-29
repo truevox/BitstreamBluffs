@@ -102,7 +102,9 @@ try{
  const quota=await p.evaluate(async next=>{
   const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
   const s=new LocalBrainCheckpoints({storage:{persist:async()=>false}});
-  const r=await s.save(next),backup=await s.export({pending:true}),unchanged=await s.read();
+  const prior=await s.read();
+  const r=await s.save(next,{expectedSha256:prior.ok?prior.sha256:null});
+  const backup=await s.export({pending:true}),unchanged=await s.read();
   return {result:r,backup:backup.ok?JSON.parse(new TextDecoder().decode(backup.bytes)):null,
    unchanged:unchanged.ok?unchanged.generation:null};
  },JSON.stringify({...JSON.parse(payload(3)),brain:{weights:Array.from({length:60000},(_,i)=>i/100)}}));
@@ -127,11 +129,97 @@ try{
   return (await new LocalBrainCheckpoints().read());
  });
  assert.equal(vanished.code,'checkpoint-missing-after-save','loss was presented as never-saved');
+ // Two ACTUAL independent Chromium tabs share one IndexedDB origin. Test
+ // atomic creates and, crucially, stale versioned writes in separate contexts.
+ const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));
+ await q.goto(origin+'/src/systems/brain/localBrainCheckpoints.js');
+ const casJson=(generation,marker)=>JSON.stringify({
+  ...JSON.parse(payload(generation)),brain:{weights:[marker,-marker]},
+  optimizer:{step:generation,momentum:[marker]},rng:{seed:'lab-1',state:[marker]}});
+ const initial=await Promise.all([p,q].map((page,i)=>page.evaluate(async json=>{
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  window.__casStore=new LocalBrainCheckpoints({storage:{persist:async()=>false}});
+  const write=await window.__casStore.save(json);
+  const pending=await window.__casStore.export({pending:true});
+  return {write,pending:pending.ok?new TextDecoder().decode(pending.bytes):null};
+ },casJson(2,i+11))));
+ assert.equal(initial.filter(x=>x.write.ok).length,1,'both tabs claimed initial row');
+ assert.equal(initial.filter(x=>x.write.code==='checkpoint-conflict').length,1,
+  'initial write did not refuse second writer');
+ const winnerIndex=initial.findIndex(x=>x.write.ok);
+ const loserIndex=1-winnerIndex;
+ assert.equal(initial[loserIndex].pending,casJson(2,loserIndex+11),
+  'losing tab did not retain exact checkpoint export bytes');
+ const versions=await Promise.all([p,q].map(page=>page.evaluate(async()=>{
+  const saved=await window.__casStore.read();
+  return {ok:saved.ok,sha256:saved.sha256,bytes:saved.ok?new TextDecoder().decode(saved.bytes):null};
+ })));
+ assert(versions.every(v=>v.ok&&v.sha256===versions[0].sha256));
+ assert.equal(versions[0].bytes,casJson(2,winnerIndex+11));
+ // Both writers captured the exact SAME verified checkpoint version BEFORE
+ // racing. Only one can change gen2 -> gen3. Transaction serialization is
+ // essential: a non-atomic read-then-write would allow two successes.
+ const contenders=await Promise.all([p,q].map((page,i)=>page.evaluate(async({json,sha})=>{
+  const s=window.__casStore;
+  const write=await s.save(json,{expectedSha256:sha});
+  const pending=await s.export({pending:true});
+  return {write,pending:pending.ok?new TextDecoder().decode(pending.bytes):null};
+ },{json:casJson(3,i+21),sha:versions[i].sha256})));
+ assert.equal(contenders.filter(x=>x.write.ok).length,1,
+  'both tabs illegally advanced the same saved generation');
+ assert.equal(contenders.filter(x=>x.write.code==='checkpoint-conflict').length,1,
+  'second advancing tab did not observe new checkpoint checksum');
+ const advanceWinner=contenders.findIndex(x=>x.write.ok),advanceLoser=1-advanceWinner;
+ assert.equal(contenders[advanceLoser].pending,casJson(3,advanceLoser+21),
+  'losing advanced brain not preserved for export');
+ const held=await p.evaluate(async()=>{
+  const s=await window.__casStore.read();
+  return {ok:s.ok,generation:s.generation,sha256:s.sha256,
+   bytes:s.ok?new TextDecoder().decode(s.bytes):null};
+ });
+ assert(held.ok&&held.generation===3&&held.sha256===contenders[advanceWinner].write.sha256);
+ assert.equal(held.bytes,casJson(3,advanceWinner+21),
+  'two-tab race corrupted, interleaved or replaced winning model/optimizer/RNG');
+ // Even a fresh CAS token never allows a *different* same-generation brain.
+ const duplicate=await q.evaluate(async({json,sha})=>{
+  const save=await window.__casStore.save(json,{expectedSha256:sha});
+  const pending=await window.__casStore.export({pending:true});
+  return {save,pending:pending.ok?new TextDecoder().decode(pending.bytes):null};
+ },{json:casJson(3,99),sha:held.sha256});
+ assert.equal(duplicate.save.code,'generation-conflict');
+ assert.equal(duplicate.pending,casJson(3,99));
+ // Omitting the compare-and-swap token must NEVER silently clobber even a
+ // legitimately higher generation: a stale tab is not an owner.
+ const omitted=await q.evaluate(async json=>{
+  const saved=await window.__casStore.save(json);
+  const pending=await window.__casStore.export({pending:true});
+  return {saved,pending:pending.ok?new TextDecoder().decode(pending.bytes):null};
+ },casJson(4,66));
+ assert.equal(omitted.saved.code,'checkpoint-conflict');
+ assert.equal(omitted.pending,casJson(4,66));
+ // A fresh legitimate writer can still advance from the winning checksum.
+ const recovered=await p.evaluate(async({json,sha})=>{
+  const result=await window.__casStore.save(json,{expectedSha256:sha});
+  const saved=await window.__casStore.read();
+  return {result,sha256:saved.sha256,generation:saved.generation,
+   bytes:saved.ok?new TextDecoder().decode(saved.bytes):null};
+ },{json:casJson(4,44),sha:held.sha256});
+ assert(recovered.result.ok&&recovered.generation===4&&
+  recovered.result.sha256===recovered.sha256);
+ assert.equal(recovered.bytes,casJson(4,44));
+ const left=await q.evaluate(async()=>{
+  const read=await window.__casStore.read();
+  return {ok:read.ok,generation:read.generation,sha256:read.sha256};
+ });
+ assert(left.ok&&left.generation===4&&left.sha256===recovered.sha256);
+ await q.close();
  assert.deepEqual(errors,[]);
  console.log('PASS_LAB_CHECKPOINT_CHROMIUM',JSON.stringify({saved:{durability:original.saved.durability,
   bytes:original.saved.bytes},reloaded,protections,quarantinedCorruption:corrupted.corrupt.code,quota:{overrideActive:under.overrideActive,configuredBytes:under.quota,
   enforced:quotaEnforced,code:quota.result.code,pendingExport:quotaEnforced,
   previousGeneration:quota.unchanged},evicted:{code:vanished.code},
+  cas:{initialOneWinner:true,sameBaseOneWinner:true,sameGenMutationRejected:true,omittedTokenRejected:true,
+  preservedLosingExport:true,winnerSha256:recovered.sha256,advancedGeneration:recovered.generation},
   caveat:'CDP quota override may not enforce writes on this Chromium; IDB clearing simulates partition loss, not real OS pressure.',errors}));
  await ctx.close();
 }finally{
