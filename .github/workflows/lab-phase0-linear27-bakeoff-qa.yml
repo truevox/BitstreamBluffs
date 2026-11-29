@@ -68,7 +68,7 @@ jobs:
             assert.equal(p.sourceCommit,process.env.EXPECTED_HEAD);
             assert.equal(p.episodes,2+6*2+2*2);
             assert.equal(p.sourceDirty,false);
-            assert.equal(p.qaRuleDateUTC,'2026-11-29');
+            assert.equal(p.qaRuleDateUTC,"2026-11-29");
             assert.match(p.sourceSha256,/^[0-9a-f]{64}$/);
             assert.equal(p.safety.trainingOnlySelection,true);
             assert.equal(p.safety.heldoutUntouchedUntilFreeze,true);
