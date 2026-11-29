@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/lab-real-worker-qa.yml'
       - 'tools/lab/**'
+      - 'docs/lab/issue453-origin-web-lock-gate.md'
       - 'src/systems/Rng.js'
       - 'vite.config.js'
       - 'package*.json'
@@ -12,6 +13,7 @@ on:
     paths:
       - '.github/workflows/lab-real-worker-qa.yml'
       - 'tools/lab/**'
+      - 'docs/lab/issue453-origin-web-lock-gate.md'
       - 'src/systems/Rng.js'
       - 'vite.config.js'
       - 'package*.json'
@@ -45,7 +47,7 @@ jobs:
           npm test -- --runInBand tests/lab/episode-batch.test.js
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Compiled real Workers at 1/2/4 lanes, verified result identity and fault isolation
+      - name: Compiled real Workers, two-tab origin lock, tab-close recovery and fault isolation
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/test-real-worker-browser.mjs
