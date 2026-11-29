@@ -5,6 +5,7 @@
  */
 import {REG,PIXELS_PER_METER} from '../../../src/constants.js';
 import {EVT} from '../../../src/events.js';
+import {withQaDailyRule} from '../qa-real-physics-clock.mjs';
 import {makeLinearPadProvider,checkedWeights} from './linear27-controller.mjs';
 import evidence from '../../../docs/lab/evidence/phase0-linear27-sim9-20261129.json';
 
@@ -21,10 +22,12 @@ if(!Array.isArray(heldout)||heldout.length!==30||evidence.simRevision!==9||
  evidence.evaluation.verdict!=='heldout-gain-observed')
  throw Error('Phase 0 evidence is missing, wrong revision or not this viewer contract');
 const immutableChampion=checkedWeights(evidence.frozenChampion);
+const firstGen=evidence.history[0];
+const immutableGen1=checkedWeights(firstGen.candidates[firstGen.winnerIndex].weights);
 const observed={baseline:null,champion:null};
 const lanes=['baseline','champion'].map((id,index)=>({id,index,frame:el(id),scene:null,game:null,provider:null,
  pad:null,done:false,inputs:{push:0,hop:0,tilt:0},expected:null,tick:0,failed:null}));
-let active=false,ready=false,token=0,seed=heldout[2];
+let active=false,ready=false,token=0,seed=heldout[2],compareMode='baseline';
 
 function inputLabel(p){return [p?.push?'PUSH':'COAST',p?.pressed?.hop?'HOP':'—',
  p?.tilt>0?'TILT RIGHT':p?.tilt<0?'TILT LEFT':'LEVEL'];}
@@ -35,28 +38,33 @@ function renderStatus(lane){
  const finished=lane.done||s.crashed||s.simClock.tick>=MAX_TICKS;
  let integrity='LIVE — no final verification';
  if(finished){
-  const err=Math.abs(observedDistance-e.distance),sameCrash=!!s.crashed===!!e.crashed;
-  // More than 1 physics metre or differing crash means this is not the
-  // experimentally measured trajectory; NEVER call it a winner.
-  integrity=err<=1&&sameCrash?'MATCH (distance/crash)':'MISMATCH — NOT experiment-equivalent';
+  if(e){
+   const err=Math.abs(observedDistance-e.distance),sameCrash=!!s.crashed===!!e.crashed;
+   // Unchanged archived experiment witness: a mismatch is never hidden.
+   integrity=err<=1&&sameCrash?'MATCH (distance/crash)':'MISMATCH — NOT experiment-equivalent';
+  }else integrity='UNBENCHMARKED GEN 1 — no original independent held-out witness';
  }
  const inputs=inputLabel(lane.pad);
  el('input-'+lane.id).textContent='Inputs: '+inputs.join('   ·   ');
- el('status-'+lane.id).textContent=`Tick ${s.simClock.tick}/${MAX_TICKS} · Distance ${observedDistance.toFixed(2)} ${UNIT} · Expected ${e.distance.toFixed(2)} m · ${s.crashed?'CRASHED':'riding'}\n${integrity}`;
+ const expectedLabel=e?`Expected ${e.distance.toFixed(2)} m`:'No archived Gen 1 held-out distance';
+ el('status-'+lane.id).textContent=`Tick ${s.simClock.tick}/${MAX_TICKS} · Distance ${observedDistance.toFixed(2)} ${UNIT} · ${expectedLabel} · ${s.crashed?'CRASHED':'riding'}\n${integrity}`;
  el('status-'+lane.id).className='status '+(integrity.startsWith('MISMATCH')?'danger':finished?'active':'');
  lane.tick=s.simClock.tick;
- return {tick:lane.tick,distance:observedDistance,crashed:!!s.crashed,integrity};
+ return {tick:lane.tick,distance:observedDistance,crashed:!!s.crashed,integrity,
+  practice:s.unrankedPractice===true,hasRecorder:!!s.ghostRecorder,
+  hasRecord:!!lane.game.registry.get(REG.LAST_RECORD),actualWebGL:!!lane.game.renderer?.gl};
 }
 function summary(){
  const reports=lanes.map(renderStatus);
  const allFinished=lanes.every(l=>l.done||l.scene?.crashed||l.scene?.simClock.tick>=MAX_TICKS);
  const difference=reports.every(r=>r)?(reports[1].distance-reports[0].distance):null;
  const integrity=reports.every(r=>r&&r.integrity.startsWith('MATCH'))?'both verified':
-  reports.some(r=>r&&r.integrity.startsWith('MISMATCH'))?'replay mismatch':'unverified';
+  reports.some(r=>r&&r.integrity.startsWith('MISMATCH'))?'replay mismatch':
+  reports.some(r=>r&&r.integrity.startsWith('UNBENCHMARKED'))?'first-generation comparison; not independently witnessed':'unverified';
  el('summary').textContent=difference===null?'Preparing real RunScene…':
   `Observed delta ${difference>=0?'+':''}${difference.toFixed(2)} m · ${integrity}`;
  if(allFinished){active=false;el('play').textContent='Play';}
- return {ready,allFinished,active,seed,lanes:reports,integrity};
+ return {ready,allFinished,active,seed,compareMode,lanes:reports,integrity};
 }
 async function until(promiseCondition,timeoutMs=30000){
  const begin=performance.now();
@@ -86,27 +94,50 @@ function setup(lane){
  game.registry.set(REG.AUDIO,null);
  game.registry.set(REG.SEED,seed);
  game.registry.set(REG.BIOME_MASK,0);
+ game.registry.set(REG.PROFILE,{level:1,boosts:{},unlocked:{boosts:{}},upgrades:{}});
+ game.registry.set(REG.SETTINGS,{controlLayout:'tricksRight'});
+ game.registry.set(REG.DAILY_OFFICIAL,false);
+ // Existing production untrusted-guest fail-closed path. It consumes the
+ // marker at create() and makes this run UNRANKED before ANY physics tick,
+ // with no guest tape to accept as playback or ranked evidence.
+ game.registry.set(REG.GUEST_PRACTICE,{kind:'lab-dev-only-no-tape-no-authority'});
+ game.registry.remove(REG.GHOST_REPLAY);
+ game.registry.remove(REG.TAKEOVER);
+ game.registry.set(REG.LAST_RECORD,null);
  game.events.once(EVT.RUN_START,()=>{
   lane.scene=game.scene.getScene('RunScene');
+  if(!lane.scene.unrankedPractice||!lane.scene.guestPractice||
+   lane.scene.ghostRecorder||lane.scene.tapePlayer)
+   throw Error('Dev viewer must be unranked, nonrecording, nonreplay before tick zero');
+  if(lane.scene.dailyRuleId!=='featherweight')
+   throw Error('Viewer pinned Daily rule did not apply during real scene creation');
   lane.scene.inputRouter={poll:()=>lane.pad,setEnabled(){}};
-  lane.scene.dailyMods={gravityMul:.8,airControlMul:.9};
-  lane.scene.dailyRuleId='featherweight';
   game.scene.stop('UIScene');
  });
  lane.scene=null;lane.done=false;lane.failed=null;lane.tick=0;lane.pad=neutralPad(1);
  lane.game=game;
- lane.provider=lane.index===0?(_s,tick)=>neutralPad(tick):makeLinearPadProvider(immutableChampion);
- lane.expected=expectedSeed(seed)[lane.index];
- game.scene.start('RunScene');
- // Initializes queued RunScene without advancing physics or rendering, just
- // as tools/sim/browser.js does. Subsequent game.step() DOES render.
- for(let i=0;i<6&&!lane.scene;i++)game.headlessStep(i*DT,0);
- if(!lane.scene)throw Error('No RunScene after launch');
+ lane.provider=lane.index===0?(compareMode==='gen1'?makeLinearPadProvider(immutableGen1):
+  (_s,tick)=>neutralPad(tick)):makeLinearPadProvider(immutableChampion);
+ lane.expected=lane.index===0&&compareMode==='gen1'?null:expectedSeed(seed)[lane.index];
+ withQaDailyRule(evidence.qaRuleDateUTC,()=>{
+  game.scene.start('RunScene');
+  // Some Phaser boot paths queue the scene. Pin only the creation boundary,
+  // process it at ZERO elapsed physics ms, restore original Daily afterwards.
+  for(let i=0;i<6&&!lane.scene;i++)game.headlessStep(i*DT,0);
+ });
+ if(!lane.scene||!lane.scene.unrankedPractice)throw Error('No safe unranked RunScene after launch');
 }
 async function reset(nextSeed=seed){
  active=false;ready=false;token++;
  if(!heldout.includes(nextSeed))throw Error('Unknown seed');
- seed=nextSeed;
+ const desired=el('compare').value;
+ if(!['baseline','gen1'].includes(desired))throw Error('Unknown comparison policy');
+ seed=nextSeed;compareMode=desired;
+ el('reference-title').textContent=compareMode==='gen1'?'Generation 1 — selected first policy':
+  'Baseline — fixed scripted controls';
+ el('reference-description').textContent=compareMode==='gen1'?
+  'First population winner, then frozen — never trained on this course':
+  'Not learned; fixed Push/Hop QA script, NOT hands-off';
  for(const lane of lanes)setup(lane);
  ready=true;summary();
  for(const id of ['restart','play','step'])el(id).disabled=false;
