@@ -44,6 +44,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/spike/phase0-robustness.mjs --starts 2 --generations 1 --population 3 --train 2 --holdout 2 --out /tmp/phase0-smoke.json
+          node tools/lab/spike/verify-robustness-evidence.mjs /tmp/phase0-smoke.json
           node --input-type=module -e '
             import {readFile} from "node:fs/promises";
             const r=JSON.parse(await readFile("/tmp/phase0-smoke.json","utf8"));
