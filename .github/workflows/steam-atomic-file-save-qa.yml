@@ -1,0 +1,28 @@
+name: Steam atomic file save QA
+on:
+  pull_request:
+    paths:
+      - 'desktop/storage/**'
+      - 'desktop/tests/**'
+      - 'docs/platform/steam-atomic-file-saves.md'
+      - '.github/workflows/steam-atomic-file-save-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  file-save-integrity:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify main-process save code parses
+        run: node --check desktop/storage/atomicFileSaves.cjs
+      - name: Run native atomic-write and cloud-conflict fault-injection tests
+        run: node --test desktop/tests/atomicFileSaves.test.cjs
