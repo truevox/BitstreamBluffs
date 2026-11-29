@@ -120,7 +120,7 @@ Gemini imports a point-in-time snapshot; re-import this branch to see later main
             raise SystemExit(f"Snapshot exceeds budget: {count} files, {total} bytes")
         if any(PurePosixPath(os.fsdecode(p)).suffix.lower() in AUDIO for p in actual):
             raise SystemExit("Audio leaked into snapshot")
-        print(f"Source {source}; tree {tree}; {len(entries)} files, {count} files, {total} bytes; {len(omitted)} audio and {len(other)} other files omitted", flush=True)
+        print(f"Source {source}; tree {tree}; {count} files, {total} bytes; {len(omitted)} audio and {len(other)} other files omitted", flush=True)
         if not args.publish:
             return
         if previous and git("rev-parse", previous+"^{tree}").decode().strip() == tree:
