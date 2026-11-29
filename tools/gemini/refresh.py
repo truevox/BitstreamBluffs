@@ -8,8 +8,8 @@ import tempfile
 
 AUDIO = {".ogg", ".mp3", ".wav", ".flac", ".m4a", ".opus", ".aac",
          ".aiff", ".aif", ".wma", ".mid", ".midi"}
-MAX_BYTES = 8_000_000
-MAX_ENTRIES = 850
+MAX_BYTES = 80_000_000  # Owner-approved Gemini import budget: 80 MB
+MAX_ENTRIES = 4000  # File-count budget, not directory count
 TARGET = "refs/heads/gemini"
 URL = "https://github.com/truevox/BitstreamBluffs"
 MARKER = "Code-only Gemini snapshot of "
@@ -115,12 +115,12 @@ Gemini imports a point-in-time snapshot; re-import this branch to see later main
         if actual != expected:
             raise SystemExit("Snapshot path mismatch")
         total = sum(int(e.split(b"\t", 1)[0].split()[-1]) for e in entries)
-        count = len(idx("ls-tree", "-r", "-t", "-z", tree).split(b"\0")) - 1
+        count = len(entries)
         if count > MAX_ENTRIES or total > MAX_BYTES:
-            raise SystemExit(f"Snapshot exceeds budget: {count} tree entries, {total} bytes")
+            raise SystemExit(f"Snapshot exceeds budget: {count} files, {total} bytes")
         if any(PurePosixPath(os.fsdecode(p)).suffix.lower() in AUDIO for p in actual):
             raise SystemExit("Audio leaked into snapshot")
-        print(f"Source {source}; tree {tree}; {len(entries)} files, {count} tree entries, {total} bytes; {len(omitted)} audio and {len(other)} other files omitted", flush=True)
+        print(f"Source {source}; tree {tree}; {len(entries)} files, {count} files, {total} bytes; {len(omitted)} audio and {len(other)} other files omitted", flush=True)
         if not args.publish:
             return
         if previous and git("rev-parse", previous+"^{tree}").decode().strip() == tree:
