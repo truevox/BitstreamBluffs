@@ -59,3 +59,50 @@ CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/lab/spike/phase0-robustness.mjs
 
 No player rewards, verified leaderboard events, durable brain checkpoint,
 model ABI lock, fake learning animation or source gameplay version change.
+
+## Actual preregistered result — 2026-11-29
+
+The full experiment ran on **clean source commit**
+`0ffa5f228e90de66f97543a47a7fbc1208ac9cd9` with the exact source-files
+SHA-256 and UTC Daily rule pinned in
+`docs/lab/evidence/phase0-30starts-sim9-20261129.json`.
+
+- **724 actual RunScene/Matter episodes** verified independently: 600 candidate
+  training episodes (30 × 2 generations × 5 candidates × 2 courses), four
+  neutral holdout baselines and 120 frozen-champion blind episodes (30 × 4).
+- **Only 9/30 (30%) independent starts passed**, far below the preregistered
+  **27/30 (90%)** reliability threshold. This is a **FAILED Phase 0 robustness
+  gate**. The result must remain negative even though one start performed well.
+- Median distance gain on four new courses: **+5.102 m**. Mean gain +21.403 m
+  is inflated by winners. Range **−46.489 m to +99.311 m** across starts;
+  20/30 positive mean distance, 10/30 regressions, six starts with additional
+  crashes compared with the fixed neutral policy.
+- Browser training elapsed (CT223, not weak hardware): **median ≈12 s,
+  p90 ≈13 s per start**; measured across the two training generations.
+  This is not a measured under-60-second first player learning milestone.
+- The chosen population, thresholds and fresh holdouts were committed **before
+  evaluating the new courses**. The new evidence is now disclosed and must not
+  be reused as *blind* on the next algorithm or fitness revision.
+
+The independent verifier recomputes every candidate's generated weights,
+training run fitness, training-selected champion, hidden-course outcomes,
+complete count and summary from the raw receipt, plus original source SHA.
+It deliberately accepts a correctly computed **FAIL** as valid research.
+
+```sh
+node tools/lab/spike/verify-robustness-evidence.mjs docs/lab/evidence/phase0-30starts-sim9-20261129.json
+npm test -- --runInBand tests/lab/phase0-robustness.test.js tests/lab/phase0-robustness-evidence.test.js
+```
+
+### Decision
+
+**Do not lock the 27-weight policy, sell an AI learning promise or build out
+Phase 3 Lab architecture on these results.** Next experiment should address
+initialization/fitness reliability and failure modes under the same strict
+course-separation rule. Compare a preregistered, independently initialized
+MLP/ES/search approach against linear evolution at equal real-physics budgets,
+with 30 new population seeds and new, unseen courses. Then recheck visual
+riding quality and first-milestone time on actual Chromebook-class hardware.
+The #516 single-run 29/30-course gain and #521/#522 visual champion witnesses
+remain factual, but they do **not** establish reliable learning across
+training starts.
