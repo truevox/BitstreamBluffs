@@ -1,0 +1,64 @@
+name: Phase 0 honest real-physics algorithm comparison
+on:
+  pull_request:
+    paths:
+      - 'tools/lab/spike/bakeoff-*'
+      - '.github/workflows/lab-phase0-algorithm-bakeoff-qa.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/lab/spike/bakeoff-*'
+      - '.github/workflows/lab-phase0-algorithm-bakeoff-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  genuine-matter-bakeoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Require exact source head
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - run: node tools/ruleset/build-ruleset.mjs --check
+      - run: node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: No heldout leakage, deterministic weights, bounded budgets
+        run: node --test tools/lab/spike/bakeoff-core.test.mjs
+      - name: Install actual Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Compare four methods on actual RunScene/Matter physics
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/bakeoff-real-browser.mjs \
+            --out "$RUNNER_TEMP/phase0-algorithm-comparison.json"
+      - name: Clearly report failed learning and resource fairness limitations
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/phase0-algorithm-comparison.json"; then
+            node --input-type=module -e '
+              import {readFileSync} from "node:fs";
+              const r=JSON.parse(readFileSync(process.argv[1]));
+              if(!r.phase0GateMet)console.log("::warning::Phase 0 learning gate still NOT MET; test only proves experiment integrity");
+              if(!r.fairness.equalActualTicks)console.log("::warning::Early crashes cause unequal ACTUAL executed physics ticks despite identical scheduled limits");
+              console.log("Per-method observed heldout vs reference:",JSON.stringify(r.heldout.map(x=>({name:x.name,changeM:x.changeM,verdict:x.verdict}))));
+            ' "$RUNNER_TEMP/phase0-algorithm-comparison.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-algorithm-bakeoff-actual-matter
+          path: ${{ runner.temp }}/phase0-algorithm-comparison.json
+          if-no-files-found: ignore
+          retention-days: 14
