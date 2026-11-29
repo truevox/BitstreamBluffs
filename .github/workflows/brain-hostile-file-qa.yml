@@ -5,6 +5,8 @@ on:
       - '.github/workflows/brain-hostile-file-qa.yml'
       - 'src/systems/brain/**'
       - 'tests/brain/**'
+      - 'tools/lab/preview/**'
+      - 'tools/lab/spike/linear27-controller.mjs'
       - 'docs/brain/**'
   push:
     branches: [main]
@@ -12,6 +14,7 @@ on:
       - '.github/workflows/brain-hostile-file-qa.yml'
       - 'src/systems/brain/**'
       - 'tests/brain/**'
+      - 'tools/lab/preview/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,5 +39,5 @@ jobs:
         run: npm ci --no-audit --no-fund
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
-      - name: Reject hostile JSON and prove bounded safe roundtrip
-        run: npm test -- --runInBand tests/brain/brain-file-preflight.test.js
+      - name: Reject hostile JSON and prove experimental preview quarantine
+        run: npm test -- --runInBand tests/brain/brain-file-preflight.test.js tests/brain/phase0-linear27-model-preview.test.js

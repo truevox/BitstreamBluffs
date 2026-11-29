@@ -183,3 +183,32 @@ test('read-only compatibility rejects missing/corrupt checkpoint without inventi
  store._read=async()=>({ok:false,code:'empty'});
  expect((await store.inspectCompatibility({currentSimRevision:9,currentModelAbi:'draft-test-1'})).ok).toBe(false);
 });
+
+/** #451: CAS uses the checksum of a successful verified read/save as a
+ * compare-and-swap version. No token is inferred from untrusted brain bytes.
+ */
+test('checkpoint save forwards explicit expected SHA-256, rejects invalid token before touching bytes',async()=>{
+ const s=new LocalBrainCheckpoints({storage:{persist:async()=>false},cryptoRef:webcrypto});
+ const calls=[];
+ s._write=async(_row,expected)=>{calls.push(expected);return {ok:true};};
+ const fresh=await s.save(wire());
+ expect(fresh.ok).toBe(true);expect(fresh.sha256).toMatch(/^[a-f0-9]{64}$/);
+ expect(calls).toEqual([null]);
+ const bad=await s.save(wire({generation:3}),{expectedSha256:'fake-checksum'});
+ expect(bad).toEqual({ok:false,code:'invalid-checkpoint-token'});
+ expect(calls).toHaveLength(1);
+ const advanced=await s.save(wire({generation:3}),{expectedSha256:fresh.sha256});
+ expect(advanced.ok).toBe(true);expect(calls).toEqual([null,fresh.sha256]);
+});
+
+test('a detected storage write conflict never reports durable success and leaves exact bytes exportable',async()=>{
+ const s=new LocalBrainCheckpoints({storage:{persist:async()=>true},cryptoRef:webcrypto});
+ s._write=async()=>({ok:false,code:'checkpoint-conflict'});
+ const result=await s.save(wire({generation:4}));
+ expect(result).toMatchObject({ok:false,code:'checkpoint-conflict',
+  durability:'memory-only',canExport:true});
+ expect(result.warning).toMatch(/NOT SAVED/);
+ const exported=await s.export({pending:true});
+ expect(exported.ok).toBe(true);
+ expect(parsed(exported.bytes)).toEqual(snapshot({generation:4}));
+});

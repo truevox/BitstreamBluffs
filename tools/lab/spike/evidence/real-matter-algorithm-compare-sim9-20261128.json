@@ -1,0 +1,2115 @@
+{
+  "sourceHead": "6a567fa96b776bfbae7ec6574158ddf3f1ad75cd",
+  "sourceDirty": false,
+  "ruleUtcDate": "2026-11-29",
+  "physics": "Real RunScene, Phaser/Matter, QA-only visual shell",
+  "wallMs": 29305,
+  "caveat": "Equal scheduled caps and episode count, NOT equal executed ticks on early crashes; heldout four seeds is exploratory only.",
+  "kind": "DISPOSABLE_PHASE0_ALGORITHM_BAKEOFF",
+  "plan": {
+    "runSeed": "alpha-bakeoff-20261128-v1",
+    "trainingSeeds": [
+      "bake-train-a01",
+      "bake-train-b02",
+      "bake-train-c03",
+      "bake-train-d04"
+    ],
+    "heldoutSeeds": [
+      "bake-blind-e05",
+      "bake-blind-f06",
+      "bake-blind-g07",
+      "bake-blind-h08"
+    ],
+    "generations": 2,
+    "population": 5,
+    "coursesPerGeneration": 2,
+    "ticks": 2400,
+    "hz": 30
+  },
+  "training": [
+    {
+      "name": "random-linear",
+      "generation": 0,
+      "seeds": [
+        "bake-train-a01",
+        "bake-train-b02"
+      ],
+      "candidateMeans": [
+        431.579,
+        431.579,
+        431.579,
+        431.579,
+        431.579
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.821,
+              0.508,
+              1.058,
+              -0.382,
+              0.268,
+              0.406
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.109,
+              -0.383,
+              -0.548,
+              0.401,
+              -1.167,
+              1.425
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              0.759,
+              0.283,
+              1.031,
+              0.069,
+              0.057,
+              0.878
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.501,
+              1.361,
+              -1.575,
+              2.123,
+              -0.072,
+              -1.041
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.07,
+              -0.376,
+              -1.022,
+              -1.209,
+              1.702,
+              1.058
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        }
+      ],
+      "winnerIndex": 0
+    },
+    {
+      "name": "elitist-linear",
+      "generation": 0,
+      "seeds": [
+        "bake-train-a01",
+        "bake-train-b02"
+      ],
+      "candidateMeans": [
+        431.579,
+        431.579,
+        431.579,
+        431.579,
+        431.579
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.1,
+              1,
+              1,
+              0,
+              0,
+              0
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.507,
+              -0.054,
+              1.575,
+              0.534,
+              -0.765,
+              0.193
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.16,
+              -0.041,
+              2.022,
+              0.098,
+              0.014,
+              -0.696
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.569,
+              2.331,
+              1.352,
+              -0.495,
+              0.144,
+              0.267
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.317,
+              0.198,
+              0.259,
+              0.037,
+              -1.012,
+              -1.031
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        }
+      ],
+      "winnerIndex": 0
+    },
+    {
+      "name": "diagonal-es-linear",
+      "generation": 0,
+      "seeds": [
+        "bake-train-a01",
+        "bake-train-b02"
+      ],
+      "candidateMeans": [
+        431.579,
+        431.579,
+        431.579,
+        431.579,
+        431.579
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.063,
+              1.485,
+              1.027,
+              1.171,
+              0.83,
+              0.199
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.879,
+              0.743,
+              1.941,
+              0.247,
+              1.54,
+              -0.269
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.333,
+              1.164,
+              -0.268,
+              -0.799,
+              1.002,
+              -0.415
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.59,
+              1.062,
+              -0.189,
+              0.005,
+              -1.367,
+              -0.465
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.298,
+              1.467,
+              1.058,
+              1.838,
+              0.425,
+              -1.806
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        }
+      ],
+      "winnerIndex": 0
+    },
+    {
+      "name": "elitist-mlp",
+      "generation": 0,
+      "seeds": [
+        "bake-train-a01",
+        "bake-train-b02"
+      ],
+      "candidateMeans": [
+        431.579,
+        431.579,
+        431.579,
+        431.579,
+        431.579
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.601,
+              -1.241,
+              -0.101,
+              0.951,
+              2.497,
+              -0.203,
+              -0.206,
+              -2.003,
+              0.022,
+              -1.592,
+              0.768,
+              0.981,
+              0.894,
+              0.332,
+              -0.089,
+              -1.119,
+              -0.386,
+              -0.058,
+              1.061,
+              -0.379,
+              -1.44,
+              -0.259,
+              -0.018,
+              -0.36,
+              -0.688,
+              -0.577,
+              1.085,
+              -0.081,
+              0.713,
+              -0.093,
+              -0.713,
+              0.625,
+              -0.585
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              0.087,
+              0.287,
+              -0.445,
+              0.896,
+              1.308,
+              1.008,
+              -0.575,
+              -0.926,
+              -0.925,
+              -1.006,
+              1.623,
+              -0.969,
+              -0.235,
+              1.288,
+              -0.07,
+              -0.373,
+              1.208,
+              -0.636,
+              0.375,
+              0.218,
+              0.052,
+              -0.688,
+              -2.018,
+              -1.426,
+              0.098,
+              -0.305,
+              -0.994,
+              1.307,
+              0.002,
+              -0.343,
+              0.349,
+              0.543,
+              0.046
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              0.258,
+              -0.871,
+              1.21,
+              0.342,
+              1.837,
+              -0.06,
+              -0.554,
+              1.267,
+              -0.316,
+              0.035,
+              -1.023,
+              0.722,
+              0.332,
+              0.72,
+              2.544,
+              -0.858,
+              -0.829,
+              1.527,
+              1.525,
+              2.025,
+              1.34,
+              1.13,
+              -1.622,
+              0.872,
+              0.612,
+              -0.462,
+              0.32,
+              0.662,
+              -2.11,
+              -0.174,
+              2.047,
+              -0.103,
+              1.148
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.429,
+              -0.63,
+              -0.035,
+              -0.218,
+              -0.38,
+              -2.718,
+              1.453,
+              -0.643,
+              -0.89,
+              0.8,
+              0.871,
+              -0.398,
+              -0.24,
+              1.829,
+              0.098,
+              -1.209,
+              1.065,
+              -0.512,
+              0.993,
+              -0.238,
+              -1.283,
+              -0.103,
+              1.495,
+              -0.102,
+              0.072,
+              -2.419,
+              1.151,
+              -0.62,
+              0.127,
+              -1.161,
+              -0.366,
+              -0.99,
+              0.787
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              0.312,
+              1.441,
+              0.983,
+              -0.363,
+              1.379,
+              -0.303,
+              1.537,
+              1.147,
+              -0.104,
+              0.202,
+              -0.325,
+              1.438,
+              1.489,
+              0.393,
+              -0.19,
+              0.13,
+              -1.271,
+              -0.586,
+              0.224,
+              1.137,
+              0.101,
+              0.019,
+              -0.185,
+              0.191,
+              -0.76,
+              -0.092,
+              0.362,
+              -1.046,
+              1.556,
+              -0.479,
+              -0.62,
+              -1.297,
+              1.624
+            ]
+          },
+          "meanDistanceM": 431.579,
+          "rows": [
+            {
+              "seed": "bake-train-a01",
+              "distanceM": 421.131,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-b02",
+              "distanceM": 442.027,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 0,
+          "hops": 0
+        }
+      ],
+      "winnerIndex": 0
+    },
+    {
+      "name": "random-linear",
+      "generation": 1,
+      "seeds": [
+        "bake-train-c03",
+        "bake-train-d04"
+      ],
+      "candidateMeans": [
+        306.518,
+        307.366,
+        306.506,
+        306.07,
+        302.226
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              0.547,
+              0.644,
+              -1.143,
+              2.278,
+              -1.166,
+              -1.457
+            ]
+          },
+          "meanDistanceM": 306.518,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.494,
+              "crashed": true,
+              "ticks": 1090,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              0.544,
+              -0.321,
+              1.272,
+              -1.709,
+              0.344,
+              -0.62
+            ]
+          },
+          "meanDistanceM": 307.366,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.531,
+              "crashed": true,
+              "ticks": 1090,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 435.201,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              0.206,
+              -0.135,
+              0.874,
+              -0.802,
+              1.906,
+              0.462
+            ]
+          },
+          "meanDistanceM": 306.506,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.469,
+              "crashed": true,
+              "ticks": 1090,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.332,
+              2.114,
+              -0.424,
+              1.104,
+              -0.811,
+              0.838
+            ]
+          },
+          "meanDistanceM": 306.07,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.421,
+              "crashed": true,
+              "ticks": 1102,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.718,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 1
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              0.928,
+              0.872,
+              1.208,
+              -0.596,
+              1.862,
+              -0.313
+            ]
+          },
+          "meanDistanceM": 302.226,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.469,
+              "crashed": true,
+              "ticks": 1093,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 424.983,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        }
+      ],
+      "winnerIndex": 1
+    },
+    {
+      "name": "elitist-linear",
+      "generation": 1,
+      "seeds": [
+        "bake-train-c03",
+        "bake-train-d04"
+      ],
+      "candidateMeans": [
+        427.361,
+        303.859,
+        427.633,
+        427.365,
+        426.421
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.1,
+              1,
+              1,
+              0,
+              0,
+              0
+            ]
+          },
+          "meanDistanceM": 427.361,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 422.312,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 2
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.41,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 0,
+          "hops": 3
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.971,
+              0.518,
+              -0.133,
+              0.776,
+              1.313,
+              0.048
+            ]
+          },
+          "meanDistanceM": 303.859,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.421,
+              "crashed": true,
+              "ticks": 1102,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 428.297,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 1,
+          "hops": 0
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -1.199,
+              1.377,
+              0.707,
+              -0.121,
+              -0.112,
+              0.188
+            ]
+          },
+          "meanDistanceM": 427.633,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 422.725,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 2
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.54,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 0,
+          "hops": 3
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.96,
+              1.055,
+              0.392,
+              0.189,
+              0.029,
+              -0.56
+            ]
+          },
+          "meanDistanceM": 427.365,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 422.246,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 2
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.484,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 0,
+          "hops": 3
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.775,
+              1.581,
+              0.628,
+              0.407,
+              0.068,
+              0.057
+            ]
+          },
+          "meanDistanceM": 426.421,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 420.828,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 2
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.014,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 0,
+          "hops": 3
+        }
+      ],
+      "winnerIndex": 2
+    },
+    {
+      "name": "diagonal-es-linear",
+      "generation": 1,
+      "seeds": [
+        "bake-train-c03",
+        "bake-train-d04"
+      ],
+      "candidateMeans": [
+        307.647,
+        308.225,
+        307.16,
+        426.04,
+        307.553
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.489,
+              1.17,
+              1.243,
+              0.312,
+              1.338,
+              0.28
+            ]
+          },
+          "meanDistanceM": 307.647,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 180.093,
+              "crashed": true,
+              "ticks": 1103,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 435.201,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.775,
+              1.13,
+              1.256,
+              1.14,
+              1.401,
+              0.092
+            ]
+          },
+          "meanDistanceM": 308.225,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 181.556,
+              "crashed": true,
+              "ticks": 1119,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 434.894,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.721,
+              1.428,
+              1.212,
+              0.374,
+              1.152,
+              -0.15
+            ]
+          },
+          "meanDistanceM": 307.16,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 181.556,
+              "crashed": true,
+              "ticks": 1119,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.764,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.898,
+              1.633,
+              1.806,
+              0.234,
+              1.212,
+              0.313
+            ]
+          },
+          "meanDistanceM": 426.04,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 419.619,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 2
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 432.46,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 0,
+          "hops": 3
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "linear",
+            "weights": [
+              -0.581,
+              0.806,
+              1.228,
+              0.733,
+              0.9,
+              0.211
+            ]
+          },
+          "meanDistanceM": 307.553,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 180.093,
+              "crashed": true,
+              "ticks": 1103,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 435.012,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        }
+      ],
+      "winnerIndex": 3
+    },
+    {
+      "name": "elitist-mlp",
+      "generation": 1,
+      "seeds": [
+        "bake-train-c03",
+        "bake-train-d04"
+      ],
+      "candidateMeans": [
+        306.482,
+        306.518,
+        303.859,
+        306.518,
+        306.482
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.601,
+              -1.241,
+              -0.101,
+              0.951,
+              2.497,
+              -0.203,
+              -0.206,
+              -2.003,
+              0.022,
+              -1.592,
+              0.768,
+              0.981,
+              0.894,
+              0.332,
+              -0.089,
+              -1.119,
+              -0.386,
+              -0.058,
+              1.061,
+              -0.379,
+              -1.44,
+              -0.259,
+              -0.018,
+              -0.36,
+              -0.688,
+              -0.577,
+              1.085,
+              -0.081,
+              0.713,
+              -0.093,
+              -0.713,
+              0.625,
+              -0.585
+            ]
+          },
+          "meanDistanceM": 306.482,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.421,
+              "crashed": true,
+              "ticks": 1102,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 1
+        },
+        {
+          "index": 1,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -1.12,
+              -1.886,
+              -0.196,
+              0.727,
+              2.605,
+              0.682,
+              -0.979,
+              -1.792,
+              -0.78,
+              -1.636,
+              0.665,
+              1.131,
+              0.611,
+              0.643,
+              -0.676,
+              -1.089,
+              -0.264,
+              -0.271,
+              1.233,
+              -0.456,
+              -0.904,
+              0.627,
+              -0.134,
+              -0.268,
+              -1.081,
+              -0.079,
+              0.604,
+              -0.759,
+              0.916,
+              -0.137,
+              -0.999,
+              0.9,
+              -0.085
+            ]
+          },
+          "meanDistanceM": 306.518,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.494,
+              "crashed": true,
+              "ticks": 1090,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 2,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.034,
+              -1.913,
+              0.253,
+              1.429,
+              2.29,
+              -0.793,
+              -0.144,
+              -2.179,
+              0.074,
+              -0.738,
+              1.303,
+              0.482,
+              0.778,
+              0.186,
+              0.447,
+              -0.673,
+              -1.414,
+              0.383,
+              0.302,
+              0.094,
+              -0.716,
+              -0.769,
+              -0.315,
+              -0.534,
+              -1.059,
+              -1.212,
+              1.964,
+              -0.658,
+              0.136,
+              -0.261,
+              -0.455,
+              0.727,
+              -0.046
+            ]
+          },
+          "meanDistanceM": 303.859,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.421,
+              "crashed": true,
+              "ticks": 1102,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 428.297,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 0
+            }
+          ],
+          "crashes": 1,
+          "hops": 0
+        },
+        {
+          "index": 3,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.093,
+              -1.965,
+              0.029,
+              1.069,
+              2.499,
+              -0.201,
+              -0.322,
+              -1.817,
+              1.089,
+              -1.463,
+              1.444,
+              0.784,
+              0.822,
+              0.643,
+              -0.061,
+              -1.087,
+              0.102,
+              0.159,
+              1.439,
+              -1.441,
+              -1.52,
+              -0.66,
+              -0.47,
+              0.02,
+              -0.79,
+              -0.108,
+              0.545,
+              -0.141,
+              0.976,
+              -0.88,
+              -0.208,
+              0.807,
+              -0.468
+            ]
+          },
+          "meanDistanceM": 306.518,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.494,
+              "crashed": true,
+              "ticks": 1090,
+              "hops": 1
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 2
+        },
+        {
+          "index": 4,
+          "policy": {
+            "family": "mlp",
+            "weights": [
+              -0.856,
+              -1.738,
+              -0.678,
+              1.302,
+              2.576,
+              -0.287,
+              -1.122,
+              -1.75,
+              0.109,
+              -1.395,
+              1.062,
+              1.862,
+              0.868,
+              -0.289,
+              0.348,
+              -0.882,
+              0.077,
+              -0.036,
+              0.948,
+              -0.491,
+              -1.722,
+              0.127,
+              0.211,
+              -1.329,
+              -0.424,
+              0.188,
+              1.306,
+              -0.752,
+              1.04,
+              -0.639,
+              -0.473,
+              0.443,
+              -0.686
+            ]
+          },
+          "meanDistanceM": 306.482,
+          "rows": [
+            {
+              "seed": "bake-train-c03",
+              "distanceM": 179.421,
+              "crashed": true,
+              "ticks": 1102,
+              "hops": 0
+            },
+            {
+              "seed": "bake-train-d04",
+              "distanceM": 433.542,
+              "crashed": false,
+              "ticks": 2400,
+              "hops": 1
+            }
+          ],
+          "crashes": 1,
+          "hops": 1
+        }
+      ],
+      "winnerIndex": 1
+    }
+  ],
+  "reference": {
+    "rows": [
+      {
+        "seed": "bake-blind-e05",
+        "distanceM": 457.573,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 3
+      },
+      {
+        "seed": "bake-blind-f06",
+        "distanceM": 418.937,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 0
+      },
+      {
+        "seed": "bake-blind-g07",
+        "distanceM": 419.21,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 1
+      },
+      {
+        "seed": "bake-blind-h08",
+        "distanceM": 404.268,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 0
+      }
+    ],
+    "meanDistanceM": 424.997,
+    "crashes": 0,
+    "hops": 4
+  },
+  "noHop": {
+    "rows": [
+      {
+        "seed": "bake-blind-e05",
+        "distanceM": 379.114,
+        "crashed": true,
+        "ticks": 1986,
+        "hops": 0
+      },
+      {
+        "seed": "bake-blind-f06",
+        "distanceM": 418.937,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 0
+      },
+      {
+        "seed": "bake-blind-g07",
+        "distanceM": 353.641,
+        "crashed": true,
+        "ticks": 2005,
+        "hops": 0
+      },
+      {
+        "seed": "bake-blind-h08",
+        "distanceM": 404.268,
+        "crashed": false,
+        "ticks": 2400,
+        "hops": 0
+      }
+    ],
+    "meanDistanceM": 388.99,
+    "crashes": 2,
+    "hops": 0
+  },
+  "heldout": [
+    {
+      "name": "random-linear",
+      "policy": {
+        "family": "linear",
+        "weights": [
+          0.544,
+          -0.321,
+          1.272,
+          -1.709,
+          0.344,
+          -0.62
+        ]
+      },
+      "measured": {
+        "rows": [
+          {
+            "seed": "bake-blind-e05",
+            "distanceM": 426.986,
+            "crashed": true,
+            "ticks": 2200,
+            "hops": 3
+          },
+          {
+            "seed": "bake-blind-f06",
+            "distanceM": 418.937,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          },
+          {
+            "seed": "bake-blind-g07",
+            "distanceM": 416.87,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 1
+          },
+          {
+            "seed": "bake-blind-h08",
+            "distanceM": 404.268,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          }
+        ],
+        "meanDistanceM": 416.765,
+        "crashes": 1,
+        "hops": 4
+      },
+      "changeM": -8.232,
+      "displayThresholdM": 21.25,
+      "verdict": "inconclusive-no-credible-generalization"
+    },
+    {
+      "name": "elitist-linear",
+      "policy": {
+        "family": "linear",
+        "weights": [
+          -1.199,
+          1.377,
+          0.707,
+          -0.121,
+          -0.112,
+          0.188
+        ]
+      },
+      "measured": {
+        "rows": [
+          {
+            "seed": "bake-blind-e05",
+            "distanceM": 457.397,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 3
+          },
+          {
+            "seed": "bake-blind-f06",
+            "distanceM": 418.937,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          },
+          {
+            "seed": "bake-blind-g07",
+            "distanceM": 419.575,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 1
+          },
+          {
+            "seed": "bake-blind-h08",
+            "distanceM": 404.268,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          }
+        ],
+        "meanDistanceM": 425.044,
+        "crashes": 0,
+        "hops": 4
+      },
+      "changeM": 0.047,
+      "displayThresholdM": 21.25,
+      "verdict": "inconclusive-no-credible-generalization"
+    },
+    {
+      "name": "diagonal-es-linear",
+      "policy": {
+        "family": "linear",
+        "weights": [
+          -0.898,
+          1.633,
+          1.806,
+          0.234,
+          1.212,
+          0.313
+        ]
+      },
+      "measured": {
+        "rows": [
+          {
+            "seed": "bake-blind-e05",
+            "distanceM": 427.273,
+            "crashed": true,
+            "ticks": 2207,
+            "hops": 3
+          },
+          {
+            "seed": "bake-blind-f06",
+            "distanceM": 418.937,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          },
+          {
+            "seed": "bake-blind-g07",
+            "distanceM": 417.497,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 1
+          },
+          {
+            "seed": "bake-blind-h08",
+            "distanceM": 404.268,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          }
+        ],
+        "meanDistanceM": 416.994,
+        "crashes": 1,
+        "hops": 4
+      },
+      "changeM": -8.003,
+      "displayThresholdM": 21.25,
+      "verdict": "inconclusive-no-credible-generalization"
+    },
+    {
+      "name": "elitist-mlp",
+      "policy": {
+        "family": "mlp",
+        "weights": [
+          -1.12,
+          -1.886,
+          -0.196,
+          0.727,
+          2.605,
+          0.682,
+          -0.979,
+          -1.792,
+          -0.78,
+          -1.636,
+          0.665,
+          1.131,
+          0.611,
+          0.643,
+          -0.676,
+          -1.089,
+          -0.264,
+          -0.271,
+          1.233,
+          -0.456,
+          -0.904,
+          0.627,
+          -0.134,
+          -0.268,
+          -1.081,
+          -0.079,
+          0.604,
+          -0.759,
+          0.916,
+          -0.137,
+          -0.999,
+          0.9,
+          -0.085
+        ]
+      },
+      "measured": {
+        "rows": [
+          {
+            "seed": "bake-blind-e05",
+            "distanceM": 379.147,
+            "crashed": true,
+            "ticks": 1975,
+            "hops": 1
+          },
+          {
+            "seed": "bake-blind-f06",
+            "distanceM": 418.937,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          },
+          {
+            "seed": "bake-blind-g07",
+            "distanceM": 353.667,
+            "crashed": true,
+            "ticks": 1990,
+            "hops": 1
+          },
+          {
+            "seed": "bake-blind-h08",
+            "distanceM": 404.268,
+            "crashed": false,
+            "ticks": 2400,
+            "hops": 0
+          }
+        ],
+        "meanDistanceM": 389.005,
+        "crashes": 2,
+        "hops": 2
+      },
+      "changeM": -35.992,
+      "displayThresholdM": 21.25,
+      "verdict": "observed-regression"
+    }
+  ],
+  "trainingCost": [
+    {
+      "name": "random-linear",
+      "episodes": 20,
+      "actualTicks": 41465,
+      "plannedEpisodeCap": 20,
+      "maxScheduledTicks": 48000
+    },
+    {
+      "name": "elitist-linear",
+      "episodes": 20,
+      "actualTicks": 46702,
+      "plannedEpisodeCap": 20,
+      "maxScheduledTicks": 48000
+    },
+    {
+      "name": "diagonal-es-linear",
+      "episodes": 20,
+      "actualTicks": 42844,
+      "plannedEpisodeCap": 20,
+      "maxScheduledTicks": 48000
+    },
+    {
+      "name": "elitist-mlp",
+      "episodes": 20,
+      "actualTicks": 41486,
+      "plannedEpisodeCap": 20,
+      "maxScheduledTicks": 48000
+    }
+  ],
+  "fairness": {
+    "identicalTrainingSeeds": true,
+    "identicalEpisodeCounts": true,
+    "equalScheduledTickCaps": true,
+    "equalActualTicks": false,
+    "modelsWarmStartedDifferently": true,
+    "note": "Early crashes consume fewer actual Matter ticks; equal requested work cap is not equal executed physics-step budget. Linear elitist/diagonal ES start from a hand-selected reference; random and MLP do not."
+  },
+  "phase0GateMet": false,
+  "progressionGranted": false,
+  "modelAbiLocked": false,
+  "noClaimOfChromebookPerformance": true,
+  "noClaimOf30SeedReliability": true
+}

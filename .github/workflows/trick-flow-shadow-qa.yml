@@ -1,0 +1,62 @@
+name: Trick Flow unapproved shadow scoring evidence QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/trick-flow-shadow-qa.yml'
+      - 'tools/scoring/**'
+      - 'tests/scoring/**'
+      - 'tools/qa/fixtures/trick-baseline-sim11.json'
+      - 'docs/issue-157-trick-flow-shadow-audit.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/trick-flow-shadow-qa.yml'
+      - 'tools/scoring/**'
+      - 'tests/scoring/**'
+      - 'tools/qa/fixtures/trick-baseline-sim11.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trick-flow-research-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact source SHA
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Physics source/build identity untouched and scored source receipt intact
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm run test -- --runInBand tests/scoring/trick-flow-shadow.test.js tests/src/score.test.js tests/src/tricks.test.js
+      - name: Verify recorded banked points and independent candidate sensitivity
+        run: |
+          node --check tools/scoring/trick-flow-shadow.mjs
+          node tools/scoring/audit-stock-trick-flow.mjs > /tmp/trick-flow-shadow.jsonl
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            const raw=readFileSync("/tmp/trick-flow-shadow.jsonl","utf8");
+            const p=JSON.parse(raw.slice(raw.indexOf("{")));
+            assert.equal(p.kind,"UNAPPROVED_DEV_ONLY_TRICK_FLOW_SHADOW");
+            assert.equal(p.totals.stockIncludingLandingBonus,11060);
+            assert.equal(p.totals.shadowIncludingLandingBonus,7333);
+            assert.equal(p.totals.stockBanked,11040);
+            assert.equal(p.sensitivity.length,6);
+            assert(p.sensitivity[1].banked<p.sensitivity[4].banked);
+            assert(p.rows.every(r=>r.varietyRate===0));
+            console.log("SHADOW_ONLY_REAL_RECEIPT_RECONCILED_NO_PLAYER_SCORING_CHANGE");
+          '
