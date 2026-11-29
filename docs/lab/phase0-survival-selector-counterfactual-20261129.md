@@ -44,3 +44,28 @@ CI can run `--starts 2` as a **protocol/integrity smoke only**. Its smaller resu
 ## Product gate remains open
 
 Even if crash-first selection looks better, show an actual rider learning live over a compelling run duration (20–60s), demonstrate trainer reliability across independent *new* starts, and time to improvement on a real weak Chromebook before choosing trainer/ABI or building Guided Lab UX. That is the owner-approved Phase-0 sequencing at [[projects/truevox-bitstreambluffs/evolution-mode/lab-mvp-slice-plan-v2]]; #24, #454 and #529 remain open until properly accepted.
+
+---
+
+## Result addendum — 2026-11-29, **AFTER** sealed preregistration and measurement
+
+The source-clean locked experiment `37d1b786ccbc44012a6de6d8c806f5f119e55ffc` completed **all 244 genuine compiled Phaser/Matter episodes** and **255,094 executed physics ticks**, source-files SHA256 `cbbb03632031f6b707eff29879e8221ef05584f8cdefad24cc59fc88bc0cb257`. Full raw receipts including the original and alternative model weights, every new course seed, distances, crashes, causal witness and explicit unfavourable outcomes are archived at [`evidence/phase0-survival-selector-20261129.json.gz`](evidence/phase0-survival-selector-20261129.json.gz). Uncompressed JSON SHA256 `f8725ce33b2c8d0d7bbfcdeb879cf20f2d111ad3f1b9d9ee423cf82ba616e031`; gzip SHA256 `dfa7c97c8111a89b2bc1d1b303930ac28408ebb91443a70e7dce157c30a994f1`. A separate audit recomputes the receipt from immutable original #529 source and checks the entire result against the preregistration.
+
+| Metric on **four newly blinded 1200-tick courses** per start | Original #529 fitness selector | Crash-first final selector |
+|---|---:|---:|
+| 30 independent already-trained populations meeting original 3-part gate | **5 / 30** | **5 / 30** |
+| Mean distance gain versus paired neutral baseline | **+45.526m** | **+26.184m** |
+| Median distance gain | +46.355m | +37.731m |
+| Populations with positive mean distance gain | 30 / 30 | 23 / 30 |
+| Total fatal crashes in candidate runs (120 episodes each) | **57** | **48** |
+| Total crashes ABOVE same neutral baseline count | +27 | +18 |
+| Candidate selections actually changed | — | 10 / 30 |
+| Previously unsuccessful populations rescued | — | 2 |
+| Previously successful populations broken | — | 2 |
+| Meets proposed >=27/30 (90%) independent-start gate | **NO** | **NO** |
+
+The crash-first selector produced **nine fewer observed fatal crashes** in paired policy evaluations, but **no gain in passed populations**, a **19.342m reduction** in mean distance gain, and 2 original wins lost for 2 new wins. On multiple changed starts the selector fell back to a low-performing near-neutral candidate, exposing the selection-only tradeoff; 20 unchanged starts reproduced *exactly matching* causal witness/distance/crash data on the same courses. **Do not ship or adopt crash-first selection as the trainer default.**
+
+Caveats: This is a **comparison of selectors applied to the SAME 30 trained candidate grids**, not 30 fresh retrainings after the intervention. It tests 10s simulated stock scenarios, not 20–60s survival, genuine in-run learning, physical low-end Chromebook throughput, or player enjoyment. Do NOT pool its new 5/30 score with #529's earlier 8/30, because the two tests used **different unseen course cohorts**. Because the hypothesis was motivated by already disclosed #529 failures, this is exploratory evidence, not an independent causal validation of a newly invented trainer.
+
+**Next research direction — proposal, not approval or measured improvement:** redesign the *training/selection objective and scenario curriculum together* to penalize future hazard prediction failures, early catastrophic crashes, and fragile near-hazard behavior **during** candidate evolution, while bounding distance regression; preregister a genuinely fresh course cohort at 20–60s and compare against the 27-weight baseline under equal real physics budgets. Do not tune against these now-exposed heldouts, manufacture visual improvement, lock the ABI or grant AI progression rewards.
