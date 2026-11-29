@@ -1,0 +1,85 @@
+'use strict';
+/** P0 #442: secure local-only Electron shell, NOT a Steamworks/Cloud build. */
+const path=require('node:path');
+const fs=require('node:fs');
+const os=require('node:os');
+const {app,BrowserWindow,protocol,session}=require('electron');
+const {APP_ORIGIN,networkAllowed}=require('./secureAssets.cjs');
+const QA=process.argv.includes('--bsb-desktop-qa');
+const OFFLINE_QA=QA&&process.argv.includes('--bsb-offline-qa');
+// QA must never touch a real desktop user's saved game, including IndexedDB.
+const qaProfile=QA?fs.mkdtempSync(path.join(os.tmpdir(),'bsb-desktop-qa-')):null;
+if(qaProfile){
+  app.setPath('userData',qaProfile);
+  app.on('will-quit',()=>{try{fs.rmSync(qaProfile,{recursive:true,force:true});}catch{}});
+}
+const {assetResponse}=require('./assetResponse.cjs');
+
+// Register BEFORE ready. Crucial: corsEnabled avoids the 2026 custom-protocol
+// cross-origin read advisory; bypassCSP remains false.
+protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{
+  standard:true,secure:true,corsEnabled:true,supportFetchAPI:true,
+  allowServiceWorkers:true,stream:true,
+}}]);
+app.enableSandbox();
+
+function createWindow(){
+  const window=new BrowserWindow({
+    width:1280,height:720,minWidth:720,minHeight:405,backgroundColor:'#05060f',
+    title:'Bitstream Bluffs',autoHideMenuBar:true,show:false,
+    webPreferences:{
+      nodeIntegration:false,contextIsolation:true,sandbox:true,
+      webSecurity:true,allowRunningInsecureContent:false,
+      webviewTag:false,experimentalFeatures:false,
+    },
+  });
+  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.on('will-navigate',(event)=>event.preventDefault());
+  window.webContents.on('will-attach-webview',(event)=>event.preventDefault());
+  window.once('ready-to-show',()=>window.show());
+  return window;
+}
+
+app.whenReady().then(async()=>{
+  const dist=app.isPackaged?path.join(app.getAppPath(),'dist'):path.resolve(__dirname,'../dist');
+  const ses=session.defaultSession;
+  if(OFFLINE_QA)ses.enableNetworkEmulation({offline:true});
+  ses.setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false));
+  ses.setPermissionCheckHandler(()=>false);
+  ses.webRequest.onBeforeRequest(({url,method},callback)=>{
+    callback({cancel:!networkAllowed(url,method)});
+  });
+  // Stream directly from the admitted build path. No file:// network exception.
+  protocol.handle('app',(request)=>assetResponse(dist,request));
+  const win=createWindow();
+  await win.loadURL(APP_ORIGIN+'/');
+  if(QA) {
+    // QA runs a real sandboxed renderer and exits with a nonzero result on failure.
+    try {
+      const outcome=await win.webContents.executeJavaScript(`(async()=>{
+        const until=async(test)=>{for(let i=0;i<300;i++){if(test())return true;await new Promise(r=>setTimeout(r,50));}return false;};
+        const booted=await until(()=>window.__bbGame?.scene?.isActive('TitleScene'));
+        if(!booted)return {ok:false,reason:'title-boot-timeout'};
+        const state={origin:location.origin,node:typeof process,require:typeof require,
+          nativeFile:typeof window.require,secure:window.isSecureContext,
+          title:window.__bbGame.scene.isActive('TitleScene')};
+        window.__bbGame.scene.getScene('TitleScene').startRun('desktop-security-smoke');
+        state.run=await until(()=>window.__bbGame.scene.isActive('RunScene')&&
+          window.__bbGame.scene.getScene('RunScene')?.sled?.body);
+        state.leakStatus=(await fetch('app://game/.env')).status;
+        state.noWindow=window.open('https://invalid.example/')===null;
+        return {ok:state.leakStatus===404&&state.noWindow===true&&state.origin==='app://game'&&state.node==='undefined'&&
+          state.require==='undefined'&&state.nativeFile==='undefined'&&
+          state.secure===true&&state.title===true&&state.run===true,state};
+      })()`);
+      console.log('BSB_DESKTOP_SECURITY_SMOKE',JSON.stringify(outcome));
+      app.exit(outcome.ok?0:2);
+    } catch(err) {console.error('BSB_DESKTOP_SECURITY_SMOKE_FAIL',err);app.exit(3);}
+  }
+}).catch(err=>{console.error('BSB_DESKTOP_BOOT_FAIL',err);app.exit(4);});
+
+app.on('web-contents-created',(_evt,contents)=>{
+  contents.setWindowOpenHandler(()=>({action:'deny'}));
+  contents.on('will-attach-webview',(event)=>event.preventDefault());
+});
+app.on('window-all-closed',()=>app.quit());

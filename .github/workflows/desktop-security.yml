@@ -1,0 +1,47 @@
+name: Desktop security and offline boot
+
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'src/services.js'
+      - 'src/platform/**'
+      - 'public/sw.js'
+      - 'index.html'
+      - 'vite.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop-security.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Install game and pinned Electron
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix desktop ci --no-audit --no-fund
+      - name: Deny traversal, unsafe URL schemes, escaped files and untrusted network
+        run: npm --prefix desktop test
+      - name: Build the actual game bundle
+        run: npm run build
+      - name: Real sandboxed Electron offline Ride boot
+        run: |
+          cd desktop
+          timeout 90s xvfb-run -a ./node_modules/.bin/electron . \
+            --bsb-desktop-qa --bsb-offline-qa \
+            --use-gl=angle --use-angle=swiftshader \
+            --enable-webgl --enable-unsafe-swiftshader
