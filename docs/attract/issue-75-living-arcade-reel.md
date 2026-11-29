@@ -14,7 +14,11 @@ packed pad-change rows, **100 ground-to-sled clearance/angle samples** at
 30 Hz from a **400-tick/120Hz** run, and **three source causal fingerprints**.
 Source course: `PHYSICS-WORKER-TRICKS`, biome mask 3, QA pinned Daily UTC
 2026-11-28, SIM_REVISION 9. The `tools/attract/verify-physics-reel.mjs`
-compiler runs the REAL RunScene/Matter fork in Chromium and checks that the
+compiler runs the REAL RunScene/Matter fork in Chromium through an
+isolated QA-only `qa-title-reel-client.mjs` observer that temporarily samples
+`RunScene.update` and restores it afterwards. The source-hashed historic
+`tools/lab/qa-real-physics-runner.mjs` is **unchanged**, so prior #516
+source-locked receipts remain valid. The verifier checks that the
 reel matches independently recorded #491 Node/Chromium/Worker golden hashes,
 not just its own JSON. The 4.9KB asset is bundled, with no runtime download.
 

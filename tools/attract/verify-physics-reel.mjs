@@ -20,7 +20,7 @@ let server,browser;
 try{
  await build({configFile:false,root,publicDir:false,
   resolve:{alias:[{find:/^phaser$/,replacement:resolve(root,'tools/lab/qa-real-physics-fake-phaser.mjs')}]},
-  build:{outDir:out,emptyOutDir:true,rollupOptions:{input:{qa:resolve(root,'tools/lab/qa-real-physics.html')}}}});
+  build:{outDir:out,emptyOutDir:true,rollupOptions:{input:{qa:resolve(root,'tools/attract/qa-title-reel.html')}}}});
  server=createServer(async(req,res)=>{
   const uri=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   if(uri==='/favicon.ico'){res.writeHead(204).end();return;}
@@ -37,11 +37,11 @@ try{
   args:['--no-sandbox']});
  const page=await browser.newPage({serviceWorkers:'block'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(`http://127.0.0.1:${server.address().port}/tools/lab/qa-real-physics.html`);
- await page.waitForFunction(()=>!!window.__realPhysicsQa);
- const source=await page.evaluate(()=>window.__realPhysicsQa.runPhysicsEpisode({
+ await page.goto(`http://127.0.0.1:${server.address().port}/tools/attract/qa-title-reel.html`);
+ await page.waitForFunction(()=>!!window.__titlePhysicsQa);
+ const source=await page.evaluate(()=>window.__titlePhysicsQa.capture({
   seed:'PHYSICS-WORKER-TRICKS',biomeMask:3,policy:'tricks',ticks:400,
-  dailyRuleUtcDate:'2026-11-28',collectAttractFrames:true}));
+  dailyRuleUtcDate:'2026-11-28'}));
  assert.equal(source.tick,400);assert.equal(source.crashed,false);
  assert.equal(source.recorderFailures,0);
  assert.ok(source.attract.frames.length===100);
