@@ -8,6 +8,7 @@ import {loadContent} from '../../src/data/index.js';
 import {captureCausalState} from '../../src/systems/replay/fingerprintCapture.js';
 import {fingerprintState} from '../../src/systems/replay/fingerprint.js';
 import {physicsQaPad} from './qa-real-physics-policy.mjs';
+import {withQaDailyRule,GOLDEN_QA_UTC_DAY} from './qa-real-physics-clock.mjs';
 
 const Matter=Phaser.Physics.Matter.Matter;
 function inert(){
@@ -38,11 +39,12 @@ class World extends Emitter{
 }
 const PALETTE=new Proxy({}, {get:(_t,k)=>typeof k==='string'?0x123456:undefined});
 export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',ticks=360,
- stubRender=true}={}){
+ stubRender=true,experimentalPad,dailyRuleUtcDate=GOLDEN_QA_UTC_DAY}={}){
  if(typeof seed!=='string'||seed.length>200||!seed||
   !Number.isInteger(biomeMask)||biomeMask<0||biomeMask>2047||
   !Number.isInteger(level)||level<1||level>50||
-  !['neutral','tricks'].includes(policy)||!Number.isInteger(ticks)||ticks<1||ticks>36000)
+  !['neutral','tricks'].includes(policy)||!Number.isInteger(ticks)||ticks<1||ticks>36000||
+  (experimentalPad!==undefined&&typeof experimentalPad!=='function'))
   throw new TypeError('Invalid real physics QA episode');
  const registryMap=new Map([
   [REG.CONTENT,loadContent()],[REG.SEED,seed],[REG.PROFILE,{level}],
@@ -63,8 +65,13 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
  if(stubRender){scene.renderFrame=()=>{};scene.refreshPalette=()=>{};
   scene.updateCamera=()=>{};scene.snapCamera=()=>{};}
  Object.defineProperty(scene,'_palette_stub',{value:PALETTE});
- scene.create();
- scene.inputRouter={poll:()=>physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
+ // Must freeze current-day non-Daily modifiers at RunScene.create, without
+ // changing clocks, session IDs or production physics.
+ withQaDailyRule(dailyRuleUtcDate,()=>scene.create());
+ // Phase-0-only explicit adapter: supplied by disposable `tools/lab/spike/`.
+ // Normal production-source parity test cases continue to use the original pad.
+ scene.inputRouter={poll:()=>experimentalPad?experimentalPad(scene,scene.simClock.tick+1):
+  physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
  const checkpoints=[];
  for(let i=0;i<ticks;i++){
   if(scene.crashed)break;
@@ -75,7 +82,7 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
    checkpoints.push({tick:scene.simClock.tick,combined:fp.combined,subsystems:fp.subsystems});
   }
  }
- const report={seed,biomeMask,policy,tick:scene.simClock.tick,
+ const report={seed,biomeMask,policy:experimentalPad?'phase0-spike':policy,tick:scene.simClock.tick,
   crashed:!!scene.crashed,score:scene.score.getTotal(),distance:scene.score.distanceM,
   checkpoints,recorderFingerprints:scene.ghostRecorder?.fingerprints?.map(
    f=>({tick:f.tick,combined:f.combined})),
