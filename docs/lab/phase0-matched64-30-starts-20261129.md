@@ -24,6 +24,8 @@ Each start uses exactly **two generations × eight 27-weight candidates × four 
 
 ## Integrity requirements
 
+**Execution harness amendment before opening blind seeds:** The initial preregistration commit `f7fd6b18` used Vite development mode, which was needlessly slow on this host. Two training starts completed and the attempt was terminated **before ANY blind evaluation**, as confirmed by the zero `MATCHED64_BLIND` records. The runner now builds a private Vite production bundle and serves it from a loopback-only ephemeral HTTP server, using the established fake-Phaser QA module mapping that still calls real RunScene/Matter. The same immutable precommitted course IDs, population budget, fitness, mutation strategy, 27 weights and blind acceptance criteria are unchanged. The changed runner code is independently committed and source-hashed **before** rerunning the full experiment. The interrupted partial run is NOT used as evidence or as a model-selection input.
+
 The script must reject dirty source, malformed gameplay reports and failed causal tape recording; capture source SHA, source commit, all weights, selected candidates and fitness measurements, every seed, physical distance, crash, score, actual ticks and final causal checkpoint witness. Its counterpart verifier must recompute all 2,044 episodes, all 30 selected winners, all paired blind deltas, actual physics-step budget, original plan hash and final verdict. A strict CI real Chromium run checks that the methodology still executes, but a passed CI code check **does not** mean the commercial learning milestone passed.
 
 ## Result

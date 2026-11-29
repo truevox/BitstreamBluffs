@@ -3,11 +3,13 @@
  * All 30 champions frozen BEFORE even running the first blind course.
  * Read-only QA: no player saves, model ABI, ranking or rewards.
  */
-import {spawn,execFileSync} from 'node:child_process';
-import {createServer as netServer} from 'node:net';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {readFile,writeFile} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {readFile,writeFile,mkdtemp,stat,rm} from 'node:fs/promises';
+import {join,resolve,sep,extname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {build} from 'vite';
 import {chromium} from 'playwright';
 import {SIM_REVISION} from '../../../src/systems/replay/ruleset.js';
 import {fitness,checkedWeights} from './linear27-controller.mjs';
@@ -38,25 +40,29 @@ if(dirty)throw Error('MATCHED64_EVIDENCE_REQUIRES_CLEAN_COMMITTED_SOURCE');
 const sha=createHash('sha256');
 for(const path of requiredFiles){sha.update(path+'\n');sha.update(await readFile(join(root,path)));}
 const sourceSha256=sha.digest('hex');
-const allocate=()=>new Promise((yes,no)=>{
- const net=netServer();net.on('error',no);
- net.listen(0,'127.0.0.1',()=>{const port=net.address().port;net.close(()=>yes(port));});
-});
-const port=await allocate(),started=performance.now();
+const started=performance.now();
 let server,browser,episodes=0,trainingTicks=0,heldoutTicks=0;
 const browserErrors=[];
+const folder=await mkdtemp(join(tmpdir(),'bsb529-matched64-'));
 try{
- server=spawn(join(root,'node_modules/.bin/vite'),
-  ['--host','127.0.0.1','--port',String(port),'--strictPort'],
-  {cwd:root,stdio:['ignore','pipe','pipe'],env:{...process.env,BROWSER:'none'}});
- const url=`http://127.0.0.1:${port}/tools/lab/spike/linear27.html`;
- let ready=false;
- for(let i=0;i<300;i++){
-  try{if((await fetch(url)).ok){ready=true;break;}}catch{}
-  if(server.exitCode!==null)break;
-  await new Promise(res=>setTimeout(res,100));
- }
- if(!ready)throw Error('MATCHED64_VITE_SERVER_FAILED');
+ await build({configFile:false,root,publicDir:false,
+  resolve:{alias:[{find:/^phaser$/,replacement:resolve(root,
+   'tools/lab/qa-real-physics-fake-phaser.mjs')}]},
+  build:{outDir:folder,emptyOutDir:true,rollupOptions:{
+   input:{qa:resolve(root,'tools/lab/spike/linear27.html')}}}});
+ server=createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/favicon.ico'){res.writeHead(204).end();return;}
+  const file=resolve(folder,decodeURIComponent(url.pathname).slice(1));
+  if(!file.startsWith(folder+sep)){res.writeHead(403).end();return;}
+  try{
+   if(!(await stat(file)).isFile())throw Error('Not Found');
+   res.writeHead(200,{'Content-Type':extname(file)==='.js'?'text/javascript':'text/html',
+    'Cache-Control':'no-store'}).end(await readFile(file));
+  }catch{res.writeHead(404).end();}
+ });
+ await new Promise(done=>server.listen(0,'127.0.0.1',done));
+ const url=`http://127.0.0.1:${server.address().port}/tools/lab/spike/linear27.html`;
  browser=await chromium.launch({headless:true,
   executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),
   args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -138,5 +144,6 @@ try{
   wallMs:report.wallMs,output:out,learningGateMet:summary.acceptanceMet}));
 }finally{
  await browser?.close().catch(()=>{});
- server?.kill('SIGTERM');
+ if(server)await new Promise(done=>server.close(done));
+ await rm(folder,{recursive:true,force:true});
 }
