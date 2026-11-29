@@ -38,6 +38,15 @@ jobs:
         run: npm --prefix desktop test
       - name: Build the actual game bundle
         run: npm run build
+      # Ubuntu's restricted user namespaces require the Chromium SUID sandbox
+      # helper. Configure the helper correctly, NEVER use --no-sandbox.
+      - name: Configure real Chromium sandbox on hosted Linux
+        run: |
+          helper=desktop/node_modules/electron/dist/chrome-sandbox
+          test -f "$helper"
+          sudo chown root:root "$helper"
+          sudo chmod 4755 "$helper"
+          test "$(stat -c '%a:%u:%g' "$helper")" = '4755:0:0'
       - name: Real sandboxed Electron offline Ride boot
         run: |
           cd desktop

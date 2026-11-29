@@ -37,7 +37,12 @@ xvfb-run -a ./node_modules/.bin/electron . --bsb-desktop-qa --bsb-offline-qa \
 ```
 
 The software renderer flags in the **QA command** are for headless Linux only,
-not production. The shell has **no `--no-sandbox` fallback**. The GitHub
+not production. The shell has **no `--no-sandbox` fallback**. On GitHub-hosted Ubuntu,
+user namespaces are restricted; CI explicitly configures Electron's bundled
+`chrome-sandbox` helper as root-owned with mode `4755` and asserts it before
+launching (the first real CI run failed correctly without this step). This
+CI-only privileged helper setup is not an installer/distribution proof. Linux
+installers must use a reviewed sandbox setup appropriate to the target. The GitHub
 `desktop-security` job repeats the security tests and an actual offline boot
 on desktop/adapter/entrypoint changes. Before a Steam release candidate, invoke
 `workflow_dispatch` against the exact release head to catch unrelated game
