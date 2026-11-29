@@ -1,0 +1,1209 @@
+{
+  "kind": "phase0-real-matter-confirmation-frozen-original-champion",
+  "sourceCommit": "370611b517b1e6214691effbb373ed4e2912fe3e",
+  "sourceClean": true,
+  "originalEvidenceSha256": "0ed74db20221e26a82523c6cf5fc92498c72d824b97d008c090b38d2b5614352",
+  "originalEvidenceSourceCommit": "47b187fee0dc7712e7c6bc93a4dea794a5064134",
+  "frozenWeights": [
+    -2.2497408339180622,
+    0.8097292414078348,
+    0.7062822990835858,
+    -1.4651592007766547,
+    3.272529579699039,
+    -0.4513339483394072,
+    2.308554262854159,
+    -0.09761830397809926,
+    -1.2974551094409363,
+    -4.195336417151758,
+    1.8971653529801047,
+    1.4529691690292494,
+    0.6089575889591987,
+    2.3970040027052164,
+    0.5755953555210278,
+    -2.0016137775606833,
+    0.6337578136187333,
+    3.356093805856429,
+    -1.4773915106287367,
+    1.509285530147071,
+    -2.871389270115357,
+    -0.9896878633075035,
+    -0.45040795866113437,
+    -2.932083872146904,
+    -4.969029114438364,
+    -1.7636323599144816,
+    2.94210161977949
+  ],
+  "preregSha256": "e9c1b2dc6e465c5a8119a430b392f0452cd62093b30831ff65908a18d9957a59",
+  "randomSalt": "3a4d97f9b24409c6b3b98a32c76cdd87",
+  "utcDailyRule": "2026-11-29",
+  "simRevision": 9,
+  "trainingEpisodes": 0,
+  "reoptimizedOnFreshSeeds": false,
+  "heldoutSeedLabels": [
+    "phase0-blind-20261129-ecac624b34dee7db3713",
+    "phase0-blind-20261129-b14b653a4d844363f0c2",
+    "phase0-blind-20261129-9cda47ffaaceb341a171",
+    "phase0-blind-20261129-350e913e22acb67bd776",
+    "phase0-blind-20261129-96ec712306c76e5eeb23",
+    "phase0-blind-20261129-021a8c33144443fa774f",
+    "phase0-blind-20261129-ef8096a183cab8b3723a",
+    "phase0-blind-20261129-3daaa1f1234cadb5718e",
+    "phase0-blind-20261129-e481b4b7e53ecca0f91d",
+    "phase0-blind-20261129-7753741bad9feda7fb01",
+    "phase0-blind-20261129-72611f346a41c9d785ff",
+    "phase0-blind-20261129-19522c82446273cf90bc",
+    "phase0-blind-20261129-a6d632e28c34ea6ada90",
+    "phase0-blind-20261129-8908723a04ee9eedb73a",
+    "phase0-blind-20261129-f0ae7f72f8d92f5d1633",
+    "phase0-blind-20261129-e900876a9587074feca5",
+    "phase0-blind-20261129-fe1e572c059a6e0b7fbf",
+    "phase0-blind-20261129-711b1d308d66407a03e2",
+    "phase0-blind-20261129-78a64638d17d38f2dc75",
+    "phase0-blind-20261129-81692182053e5bf2e0e6",
+    "phase0-blind-20261129-2e0a4229b30ef272ec41",
+    "phase0-blind-20261129-3f9730f27ec3c4875753",
+    "phase0-blind-20261129-64312ac2e3276498bf02",
+    "phase0-blind-20261129-8d6b536482365ad2c6cd",
+    "phase0-blind-20261129-3698cf3be0d93eae41dc",
+    "phase0-blind-20261129-0d93bb073c659d675cfa",
+    "phase0-blind-20261129-ceac3f09060acbac12e3",
+    "phase0-blind-20261129-4e8a8c305f581db92f88",
+    "phase0-blind-20261129-783b4985380047415d71",
+    "phase0-blind-20261129-6a56f65fdcc20e17dd0b"
+  ],
+  "horizons": [
+    {
+      "ticks": 1200,
+      "summary": {
+        "meanBaselineM": 220.67720443635275,
+        "meanChampionM": 228.7135545323136,
+        "meanGainM": 8.036350095960936,
+        "medianGainM": 5.382406187739122,
+        "wins": 23,
+        "losses": 7,
+        "ties": 0,
+        "baseCrashes": 5,
+        "championCrashes": 6,
+        "pairedBootstrap95M": [
+          -4.186508936906984,
+          19.300063635819
+        ],
+        "predeclaredThresholdM": 5,
+        "verdict": "predeclared-gain-not-reproduced",
+        "seedCount": 30,
+        "perSeedGainsM": [
+          7.6381597246015644,
+          3.2813290443045275,
+          44.52838458029291,
+          1.909217259067617,
+          -48.95796842692144,
+          77.35059087578543,
+          3.919124184956729,
+          70.65184114164529,
+          -50.81828020391134,
+          -25.686739358860677,
+          5.369755651610518,
+          5.316035482844882,
+          5.733922373218462,
+          -5.490624525579449,
+          34.02559490408419,
+          37.09317581698522,
+          0.8573971231726034,
+          -85.88464994244978,
+          -9.533317242597434,
+          -5.077218091788808,
+          10.299617692327956,
+          5.3729050058127825,
+          39.22335067113738,
+          29.858205717236046,
+          23.92239344949712,
+          39.13664244099192,
+          11.058365234029452,
+          8.03805976142354,
+          5.391907369665461,
+          2.56332516624542
+        ]
+      },
+      "pairs": [
+        {
+          "seed": "phase0-blind-20261129-ecac624b34dee7db3713",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 242.307496096894,
+            "score": 242,
+            "witness": "xxh32x2:4ec48371a0c56f67"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 249.94565582149556,
+            "score": 269,
+            "witness": "xxh32x2:f2cde1a7bd1cd9b1"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-b14b653a4d844363f0c2",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 193.87941481092787,
+            "score": 193,
+            "witness": "xxh32x2:d0b480ca5fe013f6"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 197.1607438552324,
+            "score": 217,
+            "witness": "xxh32x2:fdfbb3b501401c9c"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-9cda47ffaaceb341a171",
+          "base": {
+            "tick": 1014,
+            "crashed": true,
+            "distance": 190.299200948765,
+            "score": 190,
+            "witness": "xxh32x2:f0b16da45946190d"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 234.8275855290579,
+            "score": 369,
+            "witness": "xxh32x2:277b914d91e0963c"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-350e913e22acb67bd776",
+          "base": {
+            "tick": 848,
+            "crashed": true,
+            "distance": 165.93927129308344,
+            "score": 165,
+            "witness": "xxh32x2:aa8b6b5b5bc1178e"
+          },
+          "champion": {
+            "tick": 861,
+            "crashed": true,
+            "distance": 167.84848855215105,
+            "score": 187,
+            "witness": "xxh32x2:39a6c9d2fc9bbb4d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-96ec712306c76e5eeb23",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 233.62013058419444,
+            "score": 233,
+            "witness": "xxh32x2:26ff87c06b3b3ddf"
+          },
+          "champion": {
+            "tick": 865,
+            "crashed": true,
+            "distance": 184.662162157273,
+            "score": 365,
+            "witness": "xxh32x2:55f586e7bfd6e824"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-021a8c33144443fa774f",
+          "base": {
+            "tick": 858,
+            "crashed": true,
+            "distance": 172.0526014233984,
+            "score": 172,
+            "witness": "xxh32x2:4d588d88be6599b2"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 249.40319229918381,
+            "score": 314,
+            "witness": "xxh32x2:1d473b6a6beec356"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-ef8096a183cab8b3723a",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 217.6450297844627,
+            "score": 397,
+            "witness": "xxh32x2:eccaffba690050cd"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 221.56415396941944,
+            "score": 421,
+            "witness": "xxh32x2:5d0c0f77a08593f8"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3daaa1f1234cadb5718e",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 245.60313946966912,
+            "score": 425,
+            "witness": "xxh32x2:1f22b259f159701a"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 316.2549806113144,
+            "score": 426,
+            "witness": "xxh32x2:723902ad09890cc2"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-e481b4b7e53ecca0f91d",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 243.0376496747985,
+            "score": 243,
+            "witness": "xxh32x2:0f0a67e9a890e357"
+          },
+          "champion": {
+            "tick": 925,
+            "crashed": true,
+            "distance": 192.21936947088716,
+            "score": 387,
+            "witness": "xxh32x2:da9cec6b9a5b7ea3"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-7753741bad9feda7fb01",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 224.69211514670906,
+            "score": 224,
+            "witness": "xxh32x2:6bec9d4bd7617ca6"
+          },
+          "champion": {
+            "tick": 986,
+            "crashed": true,
+            "distance": 199.00537578784838,
+            "score": 219,
+            "witness": "xxh32x2:f316b0012e296965"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-72611f346a41c9d785ff",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 208.66147534127413,
+            "score": 348,
+            "witness": "xxh32x2:13aa973945740b33"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 214.03123099288464,
+            "score": 399,
+            "witness": "xxh32x2:cd7dc1490a6cdaf5"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-19522c82446273cf90bc",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 219.01826966926257,
+            "score": 219,
+            "witness": "xxh32x2:7e3cc7025dae23b7"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 224.33430515210745,
+            "score": 244,
+            "witness": "xxh32x2:c56682bab1661ffe"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-a6d632e28c34ea6ada90",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 222.30761632898808,
+            "score": 222,
+            "witness": "xxh32x2:34bec2e585f46d41"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 228.04153870220654,
+            "score": 248,
+            "witness": "xxh32x2:bebed77c63979840"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-8908723a04ee9eedb73a",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 232.88411519882433,
+            "score": 232,
+            "witness": "xxh32x2:140693529cf53adc"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 227.39349067324488,
+            "score": 247,
+            "witness": "xxh32x2:24689237e8ce2c8e"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-f0ae7f72f8d92f5d1633",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 238.89912964280887,
+            "score": 238,
+            "witness": "xxh32x2:8b83835fd6dc39bb"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 272.92472454689306,
+            "score": 332,
+            "witness": "xxh32x2:0872f98e566c14c4"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-e900876a9587074feca5",
+          "base": {
+            "tick": 1049,
+            "crashed": true,
+            "distance": 199.05206341641093,
+            "score": 199,
+            "witness": "xxh32x2:c26f14d0ff93b5db"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 236.14523923339615,
+            "score": 301,
+            "witness": "xxh32x2:b9d8332cb4243508"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-fe1e572c059a6e0b7fbf",
+          "base": {
+            "tick": 943,
+            "crashed": true,
+            "distance": 169.6344977127081,
+            "score": 169,
+            "witness": "xxh32x2:1873652da0516b72"
+          },
+          "champion": {
+            "tick": 886,
+            "crashed": true,
+            "distance": 170.49189483588071,
+            "score": 190,
+            "witness": "xxh32x2:2b87badef1e89082"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-711b1d308d66407a03e2",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 243.19803487340363,
+            "score": 243,
+            "witness": "xxh32x2:1cdc0e28ced7a1fa"
+          },
+          "champion": {
+            "tick": 817,
+            "crashed": true,
+            "distance": 157.31338493095384,
+            "score": 197,
+            "witness": "xxh32x2:0a591011f5746a7d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-78a64638d17d38f2dc75",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 235.45020262000304,
+            "score": 235,
+            "witness": "xxh32x2:80b6a01f1853d2b9"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 225.9168853774056,
+            "score": 265,
+            "witness": "xxh32x2:89079549121505fc"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-81692182053e5bf2e0e6",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 243.21525159228887,
+            "score": 243,
+            "witness": "xxh32x2:252a06afc9c07967"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 238.13803350050006,
+            "score": 258,
+            "witness": "xxh32x2:d0098df2c235ea58"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-2e0a4229b30ef272ec41",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 208.67260514443902,
+            "score": 208,
+            "witness": "xxh32x2:3df01a79a2c9952b"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 218.97222283676697,
+            "score": 258,
+            "witness": "xxh32x2:ea6fd77fc852589d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3f9730f27ec3c4875753",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 232.793799148643,
+            "score": 307,
+            "witness": "xxh32x2:a938903ddf652940"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 238.16670415445577,
+            "score": 333,
+            "witness": "xxh32x2:97979dd8a20b1f8b"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-64312ac2e3276498bf02",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 250.1699559953742,
+            "score": 250,
+            "witness": "xxh32x2:d06a9ffe32442c4d"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 289.3933066665116,
+            "score": 369,
+            "witness": "xxh32x2:68920a1cade56aa1"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-8d6b536482365ad2c6cd",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 241.0439377316868,
+            "score": 241,
+            "witness": "xxh32x2:d9dbf5d79898d53b"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 270.90214344892286,
+            "score": 330,
+            "witness": "xxh32x2:7d50e695e9aea42b"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3698cf3be0d93eae41dc",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 221.07660255838314,
+            "score": 221,
+            "witness": "xxh32x2:762d9caef70d043f"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 244.99899600788027,
+            "score": 304,
+            "witness": "xxh32x2:2f818a04b4881841"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-0d93bb073c659d675cfa",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 243.5229886387133,
+            "score": 423,
+            "witness": "xxh32x2:451b40d76872df6c"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 282.6596310797052,
+            "score": 322,
+            "witness": "xxh32x2:b97d8f2cc48cb297"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-ceac3f09060acbac12e3",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 231.57962030631356,
+            "score": 231,
+            "witness": "xxh32x2:6a5713e4c76a602f"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 242.637985540343,
+            "score": 262,
+            "witness": "xxh32x2:3b38311243d7b3af"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-4e8a8c305f581db92f88",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 210.2490595465424,
+            "score": 350,
+            "witness": "xxh32x2:c286f8106532e19c"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 218.28711930796595,
+            "score": 378,
+            "witness": "xxh32x2:e7114c86b3e6611f"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-783b4985380047415d71",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 215.00092351116706,
+            "score": 215,
+            "witness": "xxh32x2:45e6ba6851b8103f"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 220.39283088083252,
+            "score": 240,
+            "witness": "xxh32x2:6e6a883f474b09cd"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-6a56f65fdcc20e17dd0b",
+          "base": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 224.80993488044228,
+            "score": 224,
+            "witness": "xxh32x2:970fbaa1f107e16e"
+          },
+          "champion": {
+            "tick": 1200,
+            "crashed": false,
+            "distance": 227.3732600466877,
+            "score": 247,
+            "witness": "xxh32x2:2e4e3b2a7bde65ee"
+          }
+        }
+      ]
+    },
+    {
+      "ticks": 2400,
+      "summary": {
+        "meanBaselineM": 332.4953963294066,
+        "meanChampionM": 418.50055826030143,
+        "meanGainM": 86.00516193089474,
+        "medianGainM": 61.39766058731064,
+        "wins": 25,
+        "losses": 5,
+        "ties": 0,
+        "baseCrashes": 24,
+        "championCrashes": 14,
+        "pairedBootstrap95M": [
+          29.801167308158362,
+          141.41707333152272
+        ],
+        "predeclaredThresholdM": 5,
+        "verdict": "predeclared-gain-reproduced",
+        "seedCount": 30,
+        "perSeedGainsM": [
+          0.8659443270080374,
+          54.0736571246872,
+          320.87431827902776,
+          1.909217259067617,
+          -143.55349095149862,
+          335.08792697114507,
+          0.8469913935357454,
+          323.67521668120503,
+          -164.2756396304212,
+          -207.55112511374597,
+          194.2367600987904,
+          0.1054645668831995,
+          72.83476880575637,
+          94.12490292548779,
+          0.523340559427595,
+          334.37826101627223,
+          0.8573971231726034,
+          -213.5989461065981,
+          260.81990803028594,
+          248.2142358064532,
+          203.0392905349396,
+          16.188759416919197,
+          258.59982327737237,
+          58.07212900144003,
+          154.68561981587408,
+          3.329053143857834,
+          219.87334127587212,
+          64.72319217318125,
+          -0.30191862897004285,
+          87.49645875041404
+        ]
+      },
+      "pairs": [
+        {
+          "seed": "phase0-blind-20261129-ecac624b34dee7db3713",
+          "base": {
+            "tick": 1562,
+            "crashed": true,
+            "distance": 324.9903180319319,
+            "score": 324,
+            "witness": "xxh32x2:3ba4aa20cb78950f"
+          },
+          "champion": {
+            "tick": 1471,
+            "crashed": true,
+            "distance": 325.85626235893994,
+            "score": 365,
+            "witness": "xxh32x2:c7a017678f356ae1"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-b14b653a4d844363f0c2",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 406.61662854743645,
+            "score": 406,
+            "witness": "xxh32x2:81321e7b7f377fb9"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 460.69028567212365,
+            "score": 580,
+            "witness": "xxh32x2:14dadd4015115651"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-9cda47ffaaceb341a171",
+          "base": {
+            "tick": 1014,
+            "crashed": true,
+            "distance": 190.299200948765,
+            "score": 190,
+            "witness": "xxh32x2:f0b16da45946190d"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 511.1735192277928,
+            "score": 766,
+            "witness": "xxh32x2:ac1ff4c6ea51c3ac"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-350e913e22acb67bd776",
+          "base": {
+            "tick": 848,
+            "crashed": true,
+            "distance": 165.93927129308344,
+            "score": 165,
+            "witness": "xxh32x2:aa8b6b5b5bc1178e"
+          },
+          "champion": {
+            "tick": 861,
+            "crashed": true,
+            "distance": 167.84848855215105,
+            "score": 187,
+            "witness": "xxh32x2:39a6c9d2fc9bbb4d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-96ec712306c76e5eeb23",
+          "base": {
+            "tick": 1591,
+            "crashed": true,
+            "distance": 328.2156531087716,
+            "score": 328,
+            "witness": "xxh32x2:365ce1704a2d6137"
+          },
+          "champion": {
+            "tick": 865,
+            "crashed": true,
+            "distance": 184.662162157273,
+            "score": 365,
+            "witness": "xxh32x2:55f586e7bfd6e824"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-021a8c33144443fa774f",
+          "base": {
+            "tick": 858,
+            "crashed": true,
+            "distance": 172.0526014233984,
+            "score": 172,
+            "witness": "xxh32x2:4d588d88be6599b2"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 507.1405283945434,
+            "score": 762,
+            "witness": "xxh32x2:b72b61ed65694e24"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-ef8096a183cab8b3723a",
+          "base": {
+            "tick": 1638,
+            "crashed": true,
+            "distance": 323.29128210747007,
+            "score": 503,
+            "witness": "xxh32x2:99ee03c43f054738"
+          },
+          "champion": {
+            "tick": 1596,
+            "crashed": true,
+            "distance": 324.1382735010058,
+            "score": 544,
+            "witness": "xxh32x2:012f5befa3dd3826"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3daaa1f1234cadb5718e",
+          "base": {
+            "tick": 1460,
+            "crashed": true,
+            "distance": 312.58880244233467,
+            "score": 492,
+            "witness": "xxh32x2:d24d9b03f670441b"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 636.2640191235397,
+            "score": 886,
+            "witness": "xxh32x2:6a16e0cd69b1a8ae"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-e481b4b7e53ecca0f91d",
+          "base": {
+            "tick": 1701,
+            "crashed": true,
+            "distance": 356.49500910130837,
+            "score": 356,
+            "witness": "xxh32x2:13be46379ca3d9c0"
+          },
+          "champion": {
+            "tick": 925,
+            "crashed": true,
+            "distance": 192.21936947088716,
+            "score": 387,
+            "witness": "xxh32x2:da9cec6b9a5b7ea3"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-7753741bad9feda7fb01",
+          "base": {
+            "tick": 2116,
+            "crashed": true,
+            "distance": 406.55650090159435,
+            "score": 406,
+            "witness": "xxh32x2:48807369941b686d"
+          },
+          "champion": {
+            "tick": 986,
+            "crashed": true,
+            "distance": 199.00537578784838,
+            "score": 219,
+            "witness": "xxh32x2:f316b0012e296965"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-72611f346a41c9d785ff",
+          "base": {
+            "tick": 1218,
+            "crashed": true,
+            "distance": 211.137141413219,
+            "score": 351,
+            "witness": "xxh32x2:13aa973945740b33"
+          },
+          "champion": {
+            "tick": 1974,
+            "crashed": true,
+            "distance": 405.3739015120094,
+            "score": 675,
+            "witness": "xxh32x2:9ea9267cd5671dc7"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-19522c82446273cf90bc",
+          "base": {
+            "tick": 1732,
+            "crashed": true,
+            "distance": 344.4465220067395,
+            "score": 449,
+            "witness": "xxh32x2:4215f8bd0a46af09"
+          },
+          "champion": {
+            "tick": 1653,
+            "crashed": true,
+            "distance": 344.5519865736227,
+            "score": 404,
+            "witness": "xxh32x2:6a73856a66233cf4"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-a6d632e28c34ea6ada90",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 449.7063787499881,
+            "score": 449,
+            "witness": "xxh32x2:7bdf4261533748c8"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 522.5411475557445,
+            "score": 682,
+            "witness": "xxh32x2:466aac1e37f28bcd"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-8908723a04ee9eedb73a",
+          "base": {
+            "tick": 2053,
+            "crashed": true,
+            "distance": 416.87990718665435,
+            "score": 416,
+            "witness": "xxh32x2:50d2d81a770d620e"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 511.00481011214214,
+            "score": 736,
+            "witness": "xxh32x2:f6fecb347f42fc8a"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-f0ae7f72f8d92f5d1633",
+          "base": {
+            "tick": 1774,
+            "crashed": true,
+            "distance": 363.16944345186585,
+            "score": 363,
+            "witness": "xxh32x2:9d0cdf97e83e9c19"
+          },
+          "champion": {
+            "tick": 1518,
+            "crashed": true,
+            "distance": 363.69278401129344,
+            "score": 443,
+            "witness": "xxh32x2:4c3d6ffc380a3fec"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-e900876a9587074feca5",
+          "base": {
+            "tick": 1049,
+            "crashed": true,
+            "distance": 199.05206341641093,
+            "score": 199,
+            "witness": "xxh32x2:c26f14d0ff93b5db"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 533.4303244326832,
+            "score": 803,
+            "witness": "xxh32x2:b79c4b72d709f80d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-fe1e572c059a6e0b7fbf",
+          "base": {
+            "tick": 943,
+            "crashed": true,
+            "distance": 169.6344977127081,
+            "score": 169,
+            "witness": "xxh32x2:1873652da0516b72"
+          },
+          "champion": {
+            "tick": 886,
+            "crashed": true,
+            "distance": 170.49189483588071,
+            "score": 190,
+            "witness": "xxh32x2:2b87badef1e89082"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-711b1d308d66407a03e2",
+          "base": {
+            "tick": 1749,
+            "crashed": true,
+            "distance": 370.91233103755195,
+            "score": 370,
+            "witness": "xxh32x2:0f279e00a63c1deb"
+          },
+          "champion": {
+            "tick": 817,
+            "crashed": true,
+            "distance": 157.31338493095384,
+            "score": 197,
+            "witness": "xxh32x2:0a591011f5746a7d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-78a64638d17d38f2dc75",
+          "base": {
+            "tick": 1528,
+            "crashed": true,
+            "distance": 317.8894200429299,
+            "score": 317,
+            "witness": "xxh32x2:3622fc12aa297734"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 578.7093280732158,
+            "score": 848,
+            "witness": "xxh32x2:3667081aac62df1d"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-81692182053e5bf2e0e6",
+          "base": {
+            "tick": 1455,
+            "crashed": true,
+            "distance": 307.6290020984326,
+            "score": 307,
+            "witness": "xxh32x2:3d8b33a459314c33"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 555.8432379048858,
+            "score": 785,
+            "witness": "xxh32x2:47e373827057f89b"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-2e0a4229b30ef272ec41",
+          "base": {
+            "tick": 1825,
+            "crashed": true,
+            "distance": 333.13833678068306,
+            "score": 333,
+            "witness": "xxh32x2:29cbd33f23db92b0"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 536.1776273156227,
+            "score": 806,
+            "witness": "xxh32x2:8893cff74f41ce51"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3f9730f27ec3c4875753",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 413.23687424426544,
+            "score": 563,
+            "witness": "xxh32x2:803cab1b7c7efcda"
+          },
+          "champion": {
+            "tick": 1860,
+            "crashed": true,
+            "distance": 429.42563366118463,
+            "score": 749,
+            "witness": "xxh32x2:353c9451da7e9246"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-64312ac2e3276498bf02",
+          "base": {
+            "tick": 1480,
+            "crashed": true,
+            "distance": 319.2110292774415,
+            "score": 319,
+            "witness": "xxh32x2:3dd5687e5c262c6a"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 577.8108525548139,
+            "score": 847,
+            "witness": "xxh32x2:843719285c51dd2a"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-8d6b536482365ad2c6cd",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 450.54759558829994,
+            "score": 450,
+            "witness": "xxh32x2:2dc1ece135ec8f7d"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 508.61972458974,
+            "score": 708,
+            "witness": "xxh32x2:ad0cfe90101223bf"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-3698cf3be0d93eae41dc",
+          "base": {
+            "tick": 1694,
+            "crashed": true,
+            "distance": 328.9073099440453,
+            "score": 328,
+            "witness": "xxh32x2:3f415de01ad5d366"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 483.5929297599194,
+            "score": 628,
+            "witness": "xxh32x2:eba703ceebb8e748"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-0d93bb073c659d675cfa",
+          "base": {
+            "tick": 1956,
+            "crashed": true,
+            "distance": 394.1863506791369,
+            "score": 574,
+            "witness": "xxh32x2:bfa7cf7aec0e8fe5"
+          },
+          "champion": {
+            "tick": 1673,
+            "crashed": true,
+            "distance": 397.51540382299476,
+            "score": 482,
+            "witness": "xxh32x2:3d966a9de269ea67"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-ceac3f09060acbac12e3",
+          "base": {
+            "tick": 1769,
+            "crashed": true,
+            "distance": 362.13139215483716,
+            "score": 362,
+            "witness": "xxh32x2:b316df7ca58adcfa"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 582.0047334307093,
+            "score": 807,
+            "witness": "xxh32x2:6d9bb1829e57ed09"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-4e8a8c305f581db92f88",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 429.8772626740263,
+            "score": 594,
+            "witness": "xxh32x2:a4a30514081e3cbc"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 494.6004548472076,
+            "score": 719,
+            "witness": "xxh32x2:1d68f162fd5cf416"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-783b4985380047415d71",
+          "base": {
+            "tick": 1848,
+            "crashed": true,
+            "distance": 347.8095085885285,
+            "score": 347,
+            "witness": "xxh32x2:204201ea8a58477f"
+          },
+          "champion": {
+            "tick": 1702,
+            "crashed": true,
+            "distance": 347.50758995955846,
+            "score": 387,
+            "witness": "xxh32x2:0e8b485adecedce9"
+          }
+        },
+        {
+          "seed": "phase0-blind-20261129-6a56f65fdcc20e17dd0b",
+          "base": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 458.3142549283408,
+            "score": 458,
+            "witness": "xxh32x2:134bfbf6811d03a4"
+          },
+          "champion": {
+            "tick": 2400,
+            "crashed": false,
+            "distance": 545.8107136787548,
+            "score": 725,
+            "witness": "xxh32x2:dfcfb5b384847563"
+          }
+        }
+      ]
+    }
+  ],
+  "episodes": 120,
+  "chromeErrors": [],
+  "caveat": "Fresh seeds generated BEFORE any evaluation and committed; same 30 seeds evaluated at 1200 and 2400 ticks; no hardware/player test or two-minute observable training; 95% bootstrap interval is descriptive, not a preregistered significance gate."
+}
