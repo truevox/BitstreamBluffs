@@ -53,6 +53,7 @@ import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
 import { showTakeoverNotice } from '../ui/TakeoverNotice.js';
 import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
+import {consumePostcardLink} from '../systems/replay/PostcardLink.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
@@ -128,10 +129,18 @@ export class TitleScene extends Phaser.Scene {
       this._unbindIdleInputs();
       this._suspendPeekGeneration=(this._suspendPeekGeneration||0)+1;
       this._suspendBackupBytes=null;
+      if (this._postcardHashChange && typeof window !== 'undefined')
+        window.removeEventListener('hashchange', this._postcardHashChange);
+      this._postcardHashChange = null;
       this._closeView();
     });
     this.cameras.main.fadeIn(180, 5, 6, 15);
     showTakeoverNotice(this, theme); // #72: why a takeover was refused or aborted, shown once
+    // #74: both cold links and same-tab fragment navigations open a PREVIEW.
+    // Neither runs a replay until the player explicitly presses OPEN.
+    this._postcardHashChange = () => this._maybeOpenPostcardLink();
+    if (typeof window !== 'undefined') window.addEventListener('hashchange', this._postcardHashChange);
+    this._maybeOpenPostcardLink(true); // create() runs before Phaser marks the scene active
   }
 
   // ------------------------------------------------------------------ logo
@@ -665,12 +674,31 @@ export class TitleScene extends Phaser.Scene {
     window.location.assign(MUSEUM_GALLERY_PATH);
   }
 
-  /** #67: the open-postcard view. Nothing is read or started until the player presses OPEN. */
-  _openPostcard(fromButton) {
+  /** #74: consume only our fragment and queue inert preview after the Title's
+   * own UI has settled. If another modal is open, leave the hash untouched.
+   */
+  _maybeOpenPostcardLink(initialCreate = false) {
+    if (this.starting || this.view || (!initialCreate && !this.scene?.isActive?.(SCENES.TITLE))) return;
+    const incoming = consumePostcardLink({
+      location: typeof window !== 'undefined' ? window.location : null,
+      history: typeof window !== 'undefined' ? window.history : null,
+    });
+    if (incoming) this.time.delayedCall(180, () => {
+      if (this.scene?.isActive(SCENES.TITLE) && !this.starting && !this.view)
+        this._openPostcard(false, incoming);
+    });
+  }
+
+  /** #67/#74: never start gameplay merely because a link was received. */
+  _openPostcard(fromButton, incoming = null) {
     if (this.starting || this.view) return;
-    if (!fromButton) uiSfx(this, 'uiSelect');
+    if (!fromButton && !incoming) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
-    this._openView(new PostcardOpenView(this, this.theme, { onClose: () => this._closeView(), onOpen: (d) => this._launchPostcard(d) }));
+    this._openView(new PostcardOpenView(this, this.theme, {
+      onClose: () => this._closeView(), onOpen: (d) => this._launchPostcard(d),
+      initialCode: incoming?.ok ? incoming.code : '',
+      linkError: incoming && !incoming.ok ? incoming.reason : null,
+    }));
   }
 
   /** #67: hand a validated postcard descriptor to RunScene (an UNRANKED takeover; RunScene re-validates it and checks the fingerprint at N). */

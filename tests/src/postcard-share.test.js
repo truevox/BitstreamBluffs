@@ -9,6 +9,7 @@ const { buildTakeoverDescriptor, validateTakeoverDescriptor } = await import('..
 const { decodePostcard, encodePostcard, postcardWire, POSTCARD_PREFIX } = await import('../../src/systems/replay/Postcard.js');
 const { currentPostcardIdentity, shareFromReady, copyText, saveFile, POSTCARD_EXT, shareFilename, shareLines } = await import('../../src/systems/replay/PostcardShare.js');
 const { openPostcardText } = await import('../../src/systems/replay/PostcardOpen.js');
+const { makePostcardLink, consumePostcardLink } = await import('../../src/systems/replay/PostcardLink.js');
 const { canonicalBytes } = await import('../../src/systems/replay/canonicalJson.js');
 const { digestOf } = await import('../../src/systems/replay/canonicalSha256.js');
 const { CURRENT_RULESET_ID } = await import('../../src/systems/replay/currentRulesetId.js');
@@ -154,5 +155,24 @@ describe('opening a postcard: decode, compatible, descriptor', () => {
   });
   test('an oversize paste is refused before decoding', async () => {
     expect(await openPostcardText(POSTCARD_PREFIX + 'A'.repeat(300000), { identity: identity(), codec })).toMatchObject({ ok: false, reason: 'too-large' });
+  });
+});
+
+
+describe('one-click #74 link from a real frozen takeover READY',()=>{
+  test('actual 640-tick postcard becomes a same-build unranked link that still requires OPEN', async()=>{
+    const s=readyScene(640);
+    const share=await shareFromReady(s,{codec});
+    expect(share.ok).toBe(true);
+    const link=makePostcardLink(share.code,{href:'https://simulate.sledhead.ing/?utm_source=unit'});
+    expect(link.ok).toBe(true);
+    expect(link.url).not.toContain('utm_source');
+    const parsed=new URL(link.url),calls=[];
+    const receipt=consumePostcardLink({location:parsed,history:{state:null,replaceState:(_,__,path)=>calls.push(path)}});
+    expect(receipt.ok).toBe(true);
+    expect(calls).toEqual(['/']);
+    const opened=await openPostcardText(receipt.code,{identity:currentPostcardIdentity(s.registry),codec});
+    expect(opened).toMatchObject({ok:true,postcard:share.postcard});
+    expect(opened.descriptor).toMatchObject({source:'postcard',coverage:'fingerprint-only'});
   });
 });
