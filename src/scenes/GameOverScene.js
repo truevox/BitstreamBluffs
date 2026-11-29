@@ -17,6 +17,7 @@ import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, SCORING } from '../constants.js';
 import { updateSetting } from '../services.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
 import {
@@ -158,6 +159,15 @@ export class GameOverScene extends Phaser.Scene {
     this._buildHeader();
     this._buildStats();
     this.right = new Panel(this, theme, { x: 250, y: PANEL_Y, w: 216, h: PANEL_H, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
+    // Local-only optional Daily event result in the ledger's UNUSED title-tab
+    // band. No new row, no altered RunRecord, no hidden official payout.
+    const dailyGoal = dailyEventResult(rec);
+    if (dailyGoal.status === 'complete' || dailyGoal.status === 'incomplete') {
+      const feedback = `${dailyGoal.event.name} ${dailyGoal.status === 'complete' ? 'CLEAR' : 'RETRY'}`;
+      this.right.add(new NeonText(this, theme, 74, 4, ellipsize(feedback, 122), {
+        color: dailyGoal.status === 'complete' ? 'lime' : 'amber', outline: 'none',
+      }));
+    }
     this.board = new LeaderboardTable(this, theme, {
       x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
       rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,

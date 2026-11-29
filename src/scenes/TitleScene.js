@@ -26,6 +26,7 @@ import packageInfo from '../../package.json';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
 import { rankableOnly } from '../systems/Ranking.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -274,7 +275,7 @@ export class TitleScene extends Phaser.Scene {
     // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
       { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
-      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(this.daily.rule ? this.daily.rule.name.toUpperCase() : '', 76), onSelect: () => this._openDailyModes() },
+      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
       { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: () => this._openSeed() },
       {
         kind: 'action',
@@ -477,6 +478,10 @@ export class TitleScene extends Phaser.Scene {
   _applyDaily() {
     const rule = this.daily.rule || { name: '-', description: '', id: '' };
     const name = rule.name.toUpperCase();
+    // Personal goals are an additive presentation only: today's original
+    // rule, biome mask, seed and competitive lanes NEVER change.
+    const event = dailyEventForDateKey(this.daily.dateKey);
+    if (this.dailyHeadText) this.dailyHeadText.setText(event ? 'DAILY EVENT' : 'DAILY PATCH');
     if (this.dailyDateText) {
       // MM-DD: the year is noise on a daily card, and the full key is on the DAILY RUN screen
       this.dailyDateText.setText(`${String(this.daily.dateKey).slice(5)} UTC`);
@@ -488,10 +493,10 @@ export class TitleScene extends Phaser.Scene {
       this.dailyRuleText.setScale(big ? 2 : 1);
       this.dailyRuleText.y = TITLE_CARD.sections.ruleName + (big ? 0 : 4);
     }
-    this.dailyDesc = rule.description || idToLabel(rule.id);
+    this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
     if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TITLE_CARD_INNER_W, 2));
     const row = this.menu && this.menu.rows[1];
-    if (row && row.sub) row.sub.setText(ellipsize(name, 76));
+    if (row && row.sub) row.sub.setText(ellipsize(event ? event.name : name, 76));
     if (this.cardG) this._paintCard(this.theme.pal);
   }
 
@@ -914,6 +919,9 @@ export class TitleScene extends Phaser.Scene {
    */
   _openDailyModes(){
     const openChoices=()=>this._openView(new DailyModesView(this,this.theme,{
+      // Re-read UTC when opening the modal, not from the stale Title card.
+      // Daily launch itself still recomputes date/seed/mask at the gesture.
+      event:dailyEventForDate(new Date()),
       onClose:()=>this._closeView(),
       onClassic:()=>this._startDaily('classic'),
       onDraft:()=>this._startDaily('draft'),

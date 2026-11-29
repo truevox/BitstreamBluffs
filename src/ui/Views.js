@@ -2463,9 +2463,16 @@ export class DailyModesView extends View {
   constructor(scene,theme,o){
     super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['ENTER'],label:'GO'}]});
-    this.panel.add(new NeonText(scene,theme,14,29,'SAME DAILY SEED + RULE. SEPARATE RANKINGS.',{
+    // A curated event adds a personal goal, not a new seed, physics mode,
+    // shard reward or ranking. Both official Daily lanes remain unchanged.
+    const event=o.event||null;
+    this.panel.add(new NeonText(scene,theme,14,29,event
+      ? `EVENT: ${event.name}  //  OPTIONAL GOAL`
+      : 'SAME DAILY SEED + RULE. SEPARATE RANKINGS.',{
       color:'cyan',outline:'none'}));
-    this.panel.add(new NeonText(scene,theme,14,43,`DRAFT: ${DRAFT_BUDGET} FREE CREDITS, REBUILD ANYTIME`,{
+    this.panel.add(new NeonText(scene,theme,14,43,event
+      ? `GOAL: ${event.goal}`
+      : `DRAFT: ${DRAFT_BUDGET} FREE CREDITS, REBUILD ANYTIME`,{
       color:'text',outline:'none'}));
     // Each lane is a card: a framed slot in its own colour behind the row, with a lane number tab. Painted
     // before the list so the cursor and labels sit on top.
