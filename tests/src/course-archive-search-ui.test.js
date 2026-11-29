@@ -2,7 +2,8 @@
 import { jest } from '@jest/globals';
 jest.unstable_mockModule('phaser',()=>({default:{Scene:class{},GameObjects:new Proxy({},{get:()=>class{}})}}));
 jest.unstable_mockModule('../../src/data/index.js',()=>({content:{},loadContent:()=>({})}));
-const {ShopView}=await import('../../src/ui/Views.js');
+const {ShopView, AchievementsView, TitlesView}=await import('../../src/ui/Views.js');
+const {View}=await import('../../src/ui/View.js');
 const {courseKey}=await import('../../src/systems/ghost/GhostTape.js');
 const proto=ShopView.prototype;
 const archive=(seed,biomeMask=0)=>({seed,biomeMask,key:courseKey(seed,biomeMask),favorites:[]});
@@ -57,4 +58,45 @@ test('search modal captures menu cancel/confirm without leaving the Shop',()=>{
   expect(ctx.close).not.toHaveBeenCalled();
   expect(proto.handleAction.call(ctx,'confirm')).toBe(true);
   expect(ctx._applyArchiveSearch).toHaveBeenCalledWith('beta');
+});
+
+
+test.each([
+  ['AchievementsView', AchievementsView],
+  ['TitlesView', TitlesView],
+])('%s destruction must never invoke ShopView-only archive cleanup', (_name, Klass) => {
+  const baseDestroy=jest.spyOn(View.prototype,'destroy').mockImplementation(function(){this.alive=false;});
+  try {
+    const view=Object.create(Klass.prototype);
+    view.alive=true;
+    view.bankTexts=[];
+    expect(typeof view._closeArchiveSearch).toBe('undefined');
+    expect(()=>view.destroy()).not.toThrow();
+    expect(baseDestroy).toHaveBeenCalledTimes(1);
+    expect(view.alive).toBe(false);
+  } finally {
+    baseDestroy.mockRestore();
+  }
+});
+
+test('ShopView teardown still cleans the search overlay', () => {
+  const baseDestroy=jest.spyOn(View.prototype,'destroy').mockImplementation(function(){this.alive=false;});
+  const box={destroy:jest.fn()};
+  const panel={destroy:jest.fn()};
+  const dim={destroy:jest.fn()};
+  try {
+    const view=Object.create(ShopView.prototype);
+    view.alive=true;
+    view.archiveSearchBox=box;
+    view.archiveSearchPanel=panel;
+    view.archiveSearchDim=dim;
+    view.bankTexts=[];
+    expect(()=>view.destroy()).not.toThrow();
+    expect(box.destroy).toHaveBeenCalledTimes(1);
+    expect(panel.destroy).toHaveBeenCalledTimes(1);
+    expect(dim.destroy).toHaveBeenCalledTimes(1);
+    expect(baseDestroy).toHaveBeenCalledTimes(1);
+  } finally {
+    baseDestroy.mockRestore();
+  }
 });
