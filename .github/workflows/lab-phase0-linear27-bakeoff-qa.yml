@@ -1,0 +1,89 @@
+name: Lab Phase 0 second independent linear27 real-physics bakeoff
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-linear27-bakeoff-qa.yml'
+      - 'tools/lab/spike/**'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tests/lab/phase0-linear27-bakeoff.test.js'
+      - 'docs/lab/phase0-linear27-bakeoff.md'
+      - 'docs/lab/evidence/phase0-linear27-sim9-20261128.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-linear27-bakeoff-qa.yml'
+      - 'tools/lab/spike/**'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tests/lab/phase0-linear27-bakeoff.test.js'
+      - 'docs/lab/phase0-linear27-bakeoff.md'
+      - 'docs/lab/evidence/phase0-linear27-sim9-20261128.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase0-real-physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check exact triggering head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Source/identity and pure controller golden tests
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm run test -- --runInBand tests/lab/phase0-linear27-bakeoff.test.js tests/lab/episode-batch.test.js
+      - name: Install Chromium (runner mirror fallback)
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            echo '::warning::APT mirror failed; retrying browser download with hosted runtime libraries'
+            npx playwright install chromium
+          fi
+      - name: Real Matter experiment; negative skill result does not fake a green learning claim
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p phase0-artifacts
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/linear27-train.mjs --generations 1 --population 6 --train 2 --holdout 2 --ticks 900 --seed ci-real-phase0-smoke --out phase0-artifacts/actual-runscene.json
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const p=JSON.parse(readFileSync("phase0-artifacts/actual-runscene.json","utf8"));
+            assert.equal(p.sourceCommit,process.env.EXPECTED_HEAD);
+            assert.equal(p.episodes,2+6*2+2*2);
+            assert.equal(p.sourceDirty,false);
+            assert.equal(p.qaRuleDateUTC,'2026-11-29');
+            assert.match(p.sourceSha256,/^[0-9a-f]{64}$/);
+            assert.equal(p.safety.trainingOnlySelection,true);
+            assert.equal(p.safety.heldoutUntouchedUntilFreeze,true);
+            assert.equal(p.safety.noPlayerRewards,true);
+            assert.equal(p.safety.noPublicAI,true);
+            assert.deepEqual(p.errors,[]);
+            assert(new Set(p.history[0].candidates.map(x=>x.meanDistance.toFixed(5))).size>1,
+              "Controller did not produce distinct real-physics behavior");
+            assert.equal(p.trainingSeeds.filter(x=>p.holdoutSeeds.includes(x)).length,0);
+            for(const trial of [p.baselineTraining,p.heldoutBaseline,p.heldoutChampion])
+              assert(trial.runs.every(x=>Number.isFinite(x.distance)&&Number.isFinite(x.fitness)&&x.witness));
+            console.log("PHASE0_EVIDENCE_INTEGRITY_PASS",p.evaluation.verdict);
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-real-matter-evidence
+          path: phase0-artifacts/actual-runscene.json
+          if-no-files-found: ignore
+          retention-days: 30
