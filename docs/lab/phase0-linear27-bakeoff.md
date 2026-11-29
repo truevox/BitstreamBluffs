@@ -20,6 +20,15 @@ CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/lab/spike/linear27-train.mjs \
 
 The new `lab-phase0-linear27-bakeoff-qa.yml` runs a smaller **real** Chromium experiment on the exact PR commit, validates evidence/provenance and uploads the raw result. CI passing means the measurements are real and the protocol is sound; **it does not mean a policy learned**. Inspect the separate held-out verdict. A provisional meaningful result requires mean gain ≥ max(5 metres, 1% of baseline held-out distance) and improvement on at least 60% of held-out seeds.
 
+## Measured clean-source outcome — November 29 UTC, preliminary
+
+The full 128-episode real-Matter run was repeated from **clean committed source `47b187fee0dc7712e7c6bc93a4dea794a5064134`** using an explicitly pinned **2026-11-29 UTC Daily rule**. Source SHA-256 over runner/controller/client/trainer: `75113fe323b9aa3c84dccd28bb03e078bbc9ab401c1332038659a04e2c0d5e99`. Exact source and per-episode evidence: [`docs/lab/evidence/phase0-linear27-sim9-20261129.json`](evidence/phase0-linear27-sim9-20261129.json); `tests/lab/phase0-linear27-evidence.test.js` recomputes all objective metrics and model-selection provenance.
+
+- **Training**: 2 generations × 8 physically different candidate policy vectors × 4 shared training course seeds (64 candidate episodes); final training champion mean fitness 251.96 versus scripted baseline 234.41.
+- **Frozen final champion**: tested once on **30 disjoint held-out course seeds**; mean recorded distance 231.39 m versus scripted stock-input baseline 215.92 m (**+15.47 m**, approximately +7.2%), improved on **29/30** seeds. Crash count 5/30 instead of baseline 8/30. 1 seed slightly regressed.
+- **Verdict**: `heldout-gain-observed` against provisional threshold max(5 m, 1% baseline) with ≥60% positive courses. No cherry-picked heldout policy selection, though developer exploration and model design happened before this formal run.
+- **Important distinction from other Phase 0 pilots**: merged PR #512's simpler hop-only search and separate draft PR #515 reported **inconclusive or negative** held-out learning. This candidate additionally controls airborne **Tilt** and is evaluated over 1,200 ticks (~10 seconds); it is another search-arm receipt, not a claim that the entire Lab's training algorithm is now selected or the commercial hook is proven.
+
 ## Explicit limitations and product gate
 
 The QA runner uses inert presentation stubs and short episodes, not a finished worker trainer, not 300-second uninterrupted survival, not an in-game rendered champion/ghost viewer, and not a low-end Chromebook. Some policies may improve only through simplistic timing or input rules rather than generalizable sled skill. These results require independent reproducible follow-up with 30 population seeds, diverse biomes and course difficulty, exploit audits, consistent physics across worker/browser, genuine visible champion replay, and actual physical Chromebook/user testing before any 2-minute player experience claim. Do not lock the model ABI or release AlphaBluffs just because this QA gate is green.
