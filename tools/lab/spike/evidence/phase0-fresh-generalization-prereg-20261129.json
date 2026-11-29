@@ -1,0 +1,23 @@
+{
+  "kind": "phase0-frozen-champion-fresh-course-prereg-v1",
+  "createdDateUTC": "2026-11-29",
+  "freezePrinciple": "Freeze merged #516 champion and stock script before opening new seeds; NO retraining or hyperparameter changes",
+  "frozenOriginalSourceCommit": "47b187fee0dc7712e7c6bc93a4dea794a5064134",
+  "originalEvidenceSha256": "0ed74db20221e26a82523c6cf5fc92498c72d824b97d008c090b38d2b5614352",
+  "simRevision": 9,
+  "utcDailyRule": "2026-11-29",
+  "randomSalt": "3a4d97f9b24409c6b3b98a32c76cdd87",
+  "seedCount": 30,
+  "horizonsTicks": [
+    1200,
+    2400
+  ],
+  "courseSeedDerivation": "sha256(randomSalt|fresh-course|i), prefix phase0-blind-20261129-, first 20 hex",
+  "baseline": "same fixed Push/Hop input as original #516",
+  "champion": "exact original frozenChampion weights",
+  "primaryHorizonTicks": 1200,
+  "secondaryHorizonTicks": 2400,
+  "positiveGate": "mean matched distance gain >=max(5m,1% mean baseline); >=18/30 positive distance courses; no more champion crashes than baseline",
+  "doNotUseFor": "ABIs, new learning selection, player credits, commercial two-minute promise, 30 independent population seeds",
+  "closure": "run-results-may-not-change-seeds-algorithm-or-milestone"
+}
