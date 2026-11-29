@@ -5,7 +5,8 @@ on:
       - 'tools/lab/spike/linear27-reliability-*'
       - '.github/workflows/lab-phase0-30-population-reliability-qa.yml'
       - 'docs/lab/phase0-30-population-reliability.md'
-      - 'docs/lab/evidence/phase0-populations-sim9-20261129.json'
+      - 'docs/lab/evidence/phase0-populations-sim9-20261129.json.gz'
+      - 'tests/lab/phase0-30-population-evidence.test.js'
   push:
     branches: [main]
     paths:
@@ -38,6 +39,8 @@ jobs:
       - run: node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Independent initializations, heldout freeze and budget guards
         run: node --test tools/lab/spike/linear27-reliability-core.test.mjs
+      - name: Verify immutable full 30-population actual-Matter evidence
+        run: npm test -- --runInBand tests/lab/phase0-30-population-evidence.test.js
       - name: Install Chromium and runner dependencies
         run: |
           if ! npx playwright install --with-deps chromium; then

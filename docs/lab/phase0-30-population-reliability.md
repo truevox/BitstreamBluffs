@@ -31,6 +31,21 @@ CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/lab/spike/linear27-reliability-
 
 The script prints a progress record after every independently seeded population and a source-stamped JSON outcome with `sourceHead`, `sourceDirty`, `sourceSha256` for the game source + experimental runner/controller, `simRevision` and complete per-episode weights/outcomes/causal fingerprints. It refuses bad plans and malformed witnesses. The exact-head CI reruns a **2-population real Chromium smoke** and verifies integrity; a green CI job is **not** an AI-learning gate.
 
-**Status:** evidence/reproduction results below once collected. Keep P0 #454 and #24 **OPEN** until independent human-visible learning, meaningful survival, hardware feasibility and owner-accepted algorithm/frequency/fitness/ABI.
+## Measured clean-source result — November 29, 2026
+
+**The full 30-population reliability gate FAILS.** Using clean source commit `027a0103422a259b8b698b99f2d6bbf9d7545539`, sourceDirty=false, SIM_REVISION=9, QA UTC Day=2026-11-29, real compiled Chromium/Phaser Matter executed **1,620 episodes** and **1,197,565 actual training physics ticks** (versus a 1,296,000 maximum scheduled training-tick budget). All **360 course IDs** are distinct and all 30 varied starting-population genomes are unique. The real evolution/evaluation loop took **132.441 seconds on this development host**, excluding setup/build; this is NOT a Chromebook or production worker throughput benchmark.
+
+| Independent training populations | Count |
+|---|---:|
+| Met the **provisional Gen2-over-own-Gen1** signal | **7 / 30 = 23.3%** |
+| Gen2 had any positive held-out distance gain vs own Gen1 | 13 / 30 |
+| Gen2 made exactly zero held-out distance progress | 12 / 30 |
+| Gen2 regressed vs own Gen1 | 5 / 30 |
+
+**Distribution of independent Gen2 minus Gen1 held-out mean distance:** mean **+6.364 m** (positive skew from a few good runs), **median 0 m**, 10th percentile **−1.545 m**, 90th percentile **+23.472 m**. The 7/30 threshold is nowhere near the provisional **90%** reliable-onboarding target. The single-population +15.47 m in #516 is authentic experimental evidence but **not reliable across independent restarts**. Some starts learn, most do not; no fixed outcome is staged.
+
+**Raw source-stamped report:** [phase0-populations-sim9-20261129.json.gz](evidence/phase0-populations-sim9-20261129.json.gz) (185 KiB gzip; raw JSON SHA-256 `d27adeb1e63d1242484b6c3fd515625dae9f893b52c277c03c28beeb71c14b26`, gz SHA-256 `7af3265f64f457e6fcc1a08779ee5d01f62378010407a0d181dcd57b80ef3d73`). `tests/lab/phase0-30-population-evidence.test.js` recomputes full actual executed steps, source SHA, all training winner choices, Gen1/Gen2 vs neutral results, disjoint seeds and sample statistics. The complete first- and last-generation policy weights and per-seed outcomes remain auditable. Source files were unchanged between the clean run and adding this evidence.
+
+**Commercial/Phase0 disposition:** **RED / NOT ACCEPTED.** This is 10 seconds of physics per candidate, one pinned UTC modifier and a short two-generation training budget; it does not establish two-minute genuine visible improvement, difficult/varied biomes, player retention, or low-end Chromebook performance. Next work should address **search/curriculum design and stabilization on the runs that fail to improve**, rather than rewriting the model ABI or declaring a Lab release. Keep P0 #454 and #24 **OPEN** until independent human-visible learning, longer survival, weak-device proof and owner-reviewed algorithm/fitness/cadence/ABI.
 
 **Authorship/provenance:** Gal Friday's experiment design and measurement, not new owner approval. Real source/test results belong to a specific Git commit and UTC ruleset.
