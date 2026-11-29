@@ -1,0 +1,1498 @@
+{
+  "kind": "DISPOSABLE_PHASE0_REAL_GAME_SPIKE",
+  "simRevision": 9,
+  "plan": {
+    "runSeed": "spike-20261128-proof",
+    "trainingSeeds": [
+      "lab-spike-train-A",
+      "lab-spike-train-B",
+      "lab-spike-train-C",
+      "lab-spike-train-D"
+    ],
+    "heldoutSeeds": [
+      "lab-spike-hidden-E",
+      "lab-spike-hidden-F",
+      "lab-spike-hidden-G"
+    ],
+    "generations": 2,
+    "population": 4,
+    "courseCount": 2,
+    "ticks": 3600,
+    "cadenceTicks": 8
+  },
+  "generations": [
+    {
+      "generation": 0,
+      "seeds": [
+        "lab-spike-train-A",
+        "lab-spike-train-B"
+      ],
+      "winnerIndex": 3,
+      "meanFitness": 536.959,
+      "rows": [
+        {
+          "index": 3,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              -0.2404,
+              0.8288,
+              -0.9742,
+              0.8091,
+              -0.2023,
+              0.4532,
+              0.7509,
+              -0.0925,
+              -0.4784,
+              0.7335,
+              -0.1735,
+              0.6634,
+              -0.2475,
+              0.8089,
+              0.1515,
+              -0.6217,
+              0.646,
+              0.5887,
+              0.2272,
+              0.5066
+            ]
+          },
+          "meanFitness": 536.959,
+          "trials": [
+            {
+              "seed": "lab-spike-train-A",
+              "ticks": 2017,
+              "distanceM": 369.306,
+              "crashed": true,
+              "fitness": 359.306,
+              "fingerprint": "xxh32x2:d4f1151f691fc987",
+              "inputs": {
+                "polls": 2017,
+                "hopPresses": 2,
+                "tiltFrames": 26
+              },
+              "sensor": {
+                "nearHazardTicks": 95,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9908645639940542,
+                "maxHopLogit": 0.8315468649568643,
+                "maxHopLogitNear": 0.6291748006367025
+              }
+            },
+            {
+              "seed": "lab-spike-train-B",
+              "ticks": 3600,
+              "distanceM": 714.611,
+              "crashed": false,
+              "fitness": 714.611,
+              "fingerprint": "xxh32x2:2ee1a5c0524ac178",
+              "inputs": {
+                "polls": 3600,
+                "hopPresses": 3,
+                "tiltFrames": 113
+              },
+              "sensor": {
+                "nearHazardTicks": 124,
+                "groundedNearTicks": 4,
+                "maxNearHazard": 0.9931041620186493,
+                "maxHopLogit": 0.862531597636401,
+                "maxHopLogitNear": 0.6261395278468278
+              }
+            }
+          ]
+        },
+        {
+          "index": 0,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              -0.1303,
+              0.428,
+              -0.9926,
+              -0.4077,
+              -0.4739,
+              -0.2113,
+              -0.5009,
+              -0.3544,
+              0.8277,
+              0.7207,
+              0.7366,
+              0.3882,
+              0.0473,
+              0.7916,
+              -0.96,
+              -0.8551,
+              -0.9572,
+              -0.5643,
+              0.111,
+              -0.8727
+            ]
+          },
+          "meanFitness": 510.125,
+          "trials": [
+            {
+              "seed": "lab-spike-train-A",
+              "ticks": 1842,
+              "distanceM": 339.841,
+              "crashed": true,
+              "fitness": 329.841,
+              "fingerprint": "xxh32x2:d49e97f212338665",
+              "inputs": {
+                "polls": 1842,
+                "hopPresses": 0,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 44,
+                "groundedNearTicks": 44,
+                "maxNearHazard": 0.8608675430215251,
+                "maxHopLogit": 0.1809134964990623,
+                "maxHopLogitNear": -0.3093243148172845
+              }
+            },
+            {
+              "seed": "lab-spike-train-B",
+              "ticks": 3600,
+              "distanceM": 690.409,
+              "crashed": false,
+              "fitness": 690.409,
+              "fingerprint": "xxh32x2:b74c693a13bebeb1",
+              "inputs": {
+                "polls": 3600,
+                "hopPresses": 0,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 95,
+                "groundedNearTicks": 95,
+                "maxNearHazard": 0.9869673888268194,
+                "maxHopLogit": 0.18956944505708,
+                "maxHopLogitNear": -0.30714667763238546
+              }
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              -0.1106,
+              0.0038,
+              -0.9859,
+              -0.6442,
+              -0.8289,
+              -0.5774,
+              -0.9044,
+              -0.0851,
+              -0.6513,
+              -0.0348,
+              -0.5731,
+              -0.8006,
+              -0.5795,
+              -0.4164,
+              -0.1305,
+              0.9189,
+              -0.9993,
+              0.414,
+              0.8136,
+              0.0096
+            ]
+          },
+          "meanFitness": 492.361,
+          "trials": [
+            {
+              "seed": "lab-spike-train-A",
+              "ticks": 2017,
+              "distanceM": 369.302,
+              "crashed": true,
+              "fitness": 359.302,
+              "fingerprint": "xxh32x2:8c26ca91fca51c19",
+              "inputs": {
+                "polls": 2017,
+                "hopPresses": 2,
+                "tiltFrames": 6
+              },
+              "sensor": {
+                "nearHazardTicks": 95,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9906158916481466,
+                "maxHopLogit": 0.37572181740336635,
+                "maxHopLogitNear": 0.37572181740336635
+              }
+            },
+            {
+              "seed": "lab-spike-train-B",
+              "ticks": 3600,
+              "distanceM": 625.42,
+              "crashed": false,
+              "fitness": 625.42,
+              "fingerprint": "xxh32x2:695758cc63676175",
+              "inputs": {
+                "polls": 3600,
+                "hopPresses": 3,
+                "tiltFrames": 127
+              },
+              "sensor": {
+                "nearHazardTicks": 126,
+                "groundedNearTicks": 4,
+                "maxNearHazard": 0.9972551899222873,
+                "maxHopLogit": 0.6030476769412734,
+                "maxHopLogitNear": 0.3477194842478348
+              }
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              -0.4516,
+              -0.0072,
+              0.3003,
+              -0.9269,
+              0.408,
+              0.9608,
+              0.8805,
+              0.3445,
+              0.2747,
+              0.3209,
+              -0.0977,
+              0.1049,
+              -0.7767,
+              0.9682,
+              -0.6901,
+              0.8534,
+              -0.5054,
+              0.1305,
+              -0.7396,
+              0.7128
+            ]
+          },
+          "meanFitness": 269.499,
+          "trials": [
+            {
+              "seed": "lab-spike-train-A",
+              "ticks": 1391,
+              "distanceM": 234.007,
+              "crashed": true,
+              "fitness": 224.007,
+              "fingerprint": "xxh32x2:202c2e745371eebd",
+              "inputs": {
+                "polls": 1391,
+                "hopPresses": 0,
+                "tiltFrames": 222
+              },
+              "sensor": {
+                "nearHazardTicks": 0,
+                "groundedNearTicks": 0,
+                "maxNearHazard": 0,
+                "maxHopLogit": 0.22378685062862486,
+                "maxHopLogitNear": -99
+              }
+            },
+            {
+              "seed": "lab-spike-train-B",
+              "ticks": 1960,
+              "distanceM": 324.99,
+              "crashed": true,
+              "fitness": 314.99,
+              "fingerprint": "xxh32x2:9cfe12fc15a91aa2",
+              "inputs": {
+                "polls": 1960,
+                "hopPresses": 1,
+                "tiltFrames": 467
+              },
+              "sensor": {
+                "nearHazardTicks": 34,
+                "groundedNearTicks": 1,
+                "maxNearHazard": 0.9976927065263267,
+                "maxHopLogit": 0.2524368402441048,
+                "maxHopLogitNear": 0.20746287740159658
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "generation": 1,
+      "seeds": [
+        "lab-spike-train-C",
+        "lab-spike-train-D"
+      ],
+      "winnerIndex": 1,
+      "meanFitness": 396.662,
+      "rows": [
+        {
+          "index": 1,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              0.0128,
+              1.125,
+              -0.5877,
+              1.173,
+              -0.3452,
+              0.5912,
+              0.616,
+              -0.128,
+              -0.5184,
+              0.403,
+              0.0604,
+              0.363,
+              0.0089,
+              0.4514,
+              -0.0993,
+              -0.8568,
+              1.0124,
+              0.812,
+              -0.151,
+              0.3745
+            ]
+          },
+          "meanFitness": 396.662,
+          "trials": [
+            {
+              "seed": "lab-spike-train-C",
+              "ticks": 2197,
+              "distanceM": 395.239,
+              "crashed": true,
+              "fitness": 385.239,
+              "fingerprint": "xxh32x2:bf201b9105809e8d",
+              "inputs": {
+                "polls": 2197,
+                "hopPresses": 2,
+                "tiltFrames": 16
+              },
+              "sensor": {
+                "nearHazardTicks": 107,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9997946963021191,
+                "maxHopLogit": 0.7233459428362256,
+                "maxHopLogitNear": 0.4765704976432914
+              }
+            },
+            {
+              "seed": "lab-spike-train-D",
+              "ticks": 2357,
+              "distanceM": 418.084,
+              "crashed": true,
+              "fitness": 408.084,
+              "fingerprint": "xxh32x2:2090d5b69f9de929",
+              "inputs": {
+                "polls": 2357,
+                "hopPresses": 1,
+                "tiltFrames": 80
+              },
+              "sensor": {
+                "nearHazardTicks": 44,
+                "groundedNearTicks": 1,
+                "maxNearHazard": 0.9870764387074566,
+                "maxHopLogit": 0.7399201118830497,
+                "maxHopLogitNear": 0.47718978335703177
+              }
+            }
+          ]
+        },
+        {
+          "index": 0,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              -0.2404,
+              0.8288,
+              -0.9742,
+              0.8091,
+              -0.2023,
+              0.4532,
+              0.7509,
+              -0.0925,
+              -0.4784,
+              0.7335,
+              -0.1735,
+              0.6634,
+              -0.2475,
+              0.8089,
+              0.1515,
+              -0.6217,
+              0.646,
+              0.5887,
+              0.2272,
+              0.5066
+            ]
+          },
+          "meanFitness": 396.592,
+          "trials": [
+            {
+              "seed": "lab-spike-train-C",
+              "ticks": 2196,
+              "distanceM": 395.089,
+              "crashed": true,
+              "fitness": 385.089,
+              "fingerprint": "xxh32x2:4f154291897c32fe",
+              "inputs": {
+                "polls": 2196,
+                "hopPresses": 2,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 107,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9997946963021191,
+                "maxHopLogit": 0.7955249983131385,
+                "maxHopLogitNear": 0.6223699059070666
+              }
+            },
+            {
+              "seed": "lab-spike-train-D",
+              "ticks": 2357,
+              "distanceM": 418.095,
+              "crashed": true,
+              "fitness": 408.095,
+              "fingerprint": "xxh32x2:ec5f915c269e8a4a",
+              "inputs": {
+                "polls": 2357,
+                "hopPresses": 1,
+                "tiltFrames": 66
+              },
+              "sensor": {
+                "nearHazardTicks": 44,
+                "groundedNearTicks": 1,
+                "maxNearHazard": 0.9880341033551883,
+                "maxHopLogit": 0.890131590696484,
+                "maxHopLogitNear": 0.6090827154090934
+              }
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              0.2567,
+              -0.5434,
+              -0.2332,
+              0.5074,
+              0.5081,
+              -0.4871,
+              0.3841,
+              0.4866,
+              -0.4832,
+              -0.4211,
+              0.248,
+              0.3766,
+              -0.1046,
+              0.5842,
+              -0.4125,
+              0.7755,
+              0.4871,
+              -0.1899,
+              0.8579,
+              -0.7198
+            ]
+          },
+          "meanFitness": 396.586,
+          "trials": [
+            {
+              "seed": "lab-spike-train-C",
+              "ticks": 2196,
+              "distanceM": 395.089,
+              "crashed": true,
+              "fitness": 385.089,
+              "fingerprint": "xxh32x2:4f154291897c32fe",
+              "inputs": {
+                "polls": 2196,
+                "hopPresses": 2,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 107,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9997946963021191,
+                "maxHopLogit": 0.25884584304276653,
+                "maxHopLogitNear": 0.25884584304276653
+              }
+            },
+            {
+              "seed": "lab-spike-train-D",
+              "ticks": 2357,
+              "distanceM": 418.083,
+              "crashed": true,
+              "fitness": 408.083,
+              "fingerprint": "xxh32x2:234cc70eb01fc2e6",
+              "inputs": {
+                "polls": 2357,
+                "hopPresses": 1,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 44,
+                "groundedNearTicks": 1,
+                "maxNearHazard": 0.987031562480173,
+                "maxHopLogit": 0.27652994913729956,
+                "maxHopLogitNear": 0.24516885943733352
+              }
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "policy": {
+            "kind": "DISPOSABLE_LINEAR_SPIKE",
+            "weights": [
+              0.0959,
+              0.5713,
+              -1.064,
+              0.8587,
+              -0.3657,
+              0.5296,
+              0.5385,
+              -0.2971,
+              -0.8612,
+              0.9743,
+              -0.4596,
+              0.7312,
+              -0.5371,
+              0.5044,
+              -0.0105,
+              -0.8789,
+              0.5231,
+              0.3531,
+              0.5106,
+              0.8391
+            ]
+          },
+          "meanFitness": 396.583,
+          "trials": [
+            {
+              "seed": "lab-spike-train-C",
+              "ticks": 2196,
+              "distanceM": 395.089,
+              "crashed": true,
+              "fitness": 385.089,
+              "fingerprint": "xxh32x2:4f154291897c32fe",
+              "inputs": {
+                "polls": 2196,
+                "hopPresses": 2,
+                "tiltFrames": 0
+              },
+              "sensor": {
+                "nearHazardTicks": 107,
+                "groundedNearTicks": 2,
+                "maxNearHazard": 0.9997946963021191,
+                "maxHopLogit": 1,
+                "maxHopLogitNear": 0.7862665353501411
+              }
+            },
+            {
+              "seed": "lab-spike-train-D",
+              "ticks": 2357,
+              "distanceM": 418.078,
+              "crashed": true,
+              "fitness": 408.078,
+              "fingerprint": "xxh32x2:8dcd0fc8441d4dee",
+              "inputs": {
+                "polls": 2357,
+                "hopPresses": 1,
+                "tiltFrames": 64
+              },
+              "sensor": {
+                "nearHazardTicks": 44,
+                "groundedNearTicks": 1,
+                "maxNearHazard": 0.9866008567741201,
+                "maxHopLogit": 1,
+                "maxHopLogitNear": 0.7742373406487588
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "initialPolicy": {
+    "kind": "DISPOSABLE_LINEAR_SPIKE",
+    "weights": [
+      -0.2404,
+      0.8288,
+      -0.9742,
+      0.8091,
+      -0.2023,
+      0.4532,
+      0.7509,
+      -0.0925,
+      -0.4784,
+      0.7335,
+      -0.1735,
+      0.6634,
+      -0.2475,
+      0.8089,
+      0.1515,
+      -0.6217,
+      0.646,
+      0.5887,
+      0.2272,
+      0.5066
+    ]
+  },
+  "championPolicy": {
+    "kind": "DISPOSABLE_LINEAR_SPIKE",
+    "weights": [
+      0.0128,
+      1.125,
+      -0.5877,
+      1.173,
+      -0.3452,
+      0.5912,
+      0.616,
+      -0.128,
+      -0.5184,
+      0.403,
+      0.0604,
+      0.363,
+      0.0089,
+      0.4514,
+      -0.0993,
+      -0.8568,
+      1.0124,
+      0.812,
+      -0.151,
+      0.3745
+    ]
+  },
+  "heldout": {
+    "initial": {
+      "role": "initial-champion",
+      "meanFitness": 435.394,
+      "rows": [
+        {
+          "seed": "lab-spike-hidden-E",
+          "ticks": 1021,
+          "distanceM": 179.554,
+          "crashed": true,
+          "fitness": 169.554,
+          "fingerprint": "xxh32x2:9310fdfbe5dc3bb4",
+          "inputs": {
+            "polls": 1021,
+            "hopPresses": 1,
+            "tiltFrames": 0
+          },
+          "sensor": {
+            "nearHazardTicks": 47,
+            "groundedNearTicks": 1,
+            "maxNearHazard": 0.9800280337196641,
+            "maxHopLogit": 0.7887240028924072,
+            "maxHopLogitNear": 0.6026722871321127
+          },
+          "trace": [
+            {
+              "tick": 24,
+              "x": 55.73,
+              "y": 0.55,
+              "grounded": true,
+              "angleDeg": 18.8,
+              "distanceM": 0.59
+            },
+            {
+              "tick": 48,
+              "x": 77.52,
+              "y": 8.97,
+              "grounded": true,
+              "angleDeg": 23.18,
+              "distanceM": 1.68
+            },
+            {
+              "tick": 72,
+              "x": 107.26,
+              "y": 21.97,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 3.16
+            },
+            {
+              "tick": 96,
+              "x": 145.62,
+              "y": 39.05,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 5.08
+            },
+            {
+              "tick": 120,
+              "x": 192.1,
+              "y": 59.74,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 7.4
+            },
+            {
+              "tick": 144,
+              "x": 246.08,
+              "y": 83.78,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 10.1
+            },
+            {
+              "tick": 168,
+              "x": 306.99,
+              "y": 110.9,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 13.15
+            },
+            {
+              "tick": 192,
+              "x": 374.24,
+              "y": 140.84,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 16.51
+            },
+            {
+              "tick": 216,
+              "x": 447.28,
+              "y": 173.36,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 20.16
+            },
+            {
+              "tick": 240,
+              "x": 525.59,
+              "y": 208.22,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 24.08
+            },
+            {
+              "tick": 264,
+              "x": 608.66,
+              "y": 245.21,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 28.23
+            },
+            {
+              "tick": 288,
+              "x": 696.05,
+              "y": 284.12,
+              "grounded": true,
+              "angleDeg": 23.94,
+              "distanceM": 32.6
+            },
+            {
+              "tick": 312,
+              "x": 787.33,
+              "y": 324.76,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 37.17
+            },
+            {
+              "tick": 336,
+              "x": 882.09,
+              "y": 366.95,
+              "grounded": true,
+              "angleDeg": 23.93,
+              "distanceM": 41.9
+            },
+            {
+              "tick": 360,
+              "x": 976.48,
+              "y": 381.05,
+              "grounded": true,
+              "angleDeg": -12.25,
+              "distanceM": 46.62
+            },
+            {
+              "tick": 384,
+              "x": 1058.03,
+              "y": 365.17,
+              "grounded": true,
+              "angleDeg": -6.97,
+              "distanceM": 50.7
+            },
+            {
+              "tick": 408,
+              "x": 1133.02,
+              "y": 370.78,
+              "grounded": false,
+              "angleDeg": 30.87,
+              "distanceM": 54.45
+            },
+            {
+              "tick": 432,
+              "x": 1204.34,
+              "y": 404.22,
+              "grounded": false,
+              "angleDeg": 52.64,
+              "distanceM": 58.02
+            },
+            {
+              "tick": 456,
+              "x": 1272.03,
+              "y": 464.02,
+              "grounded": false,
+              "angleDeg": 52.8,
+              "distanceM": 61.4
+            },
+            {
+              "tick": 480,
+              "x": 1336.01,
+              "y": 548.54,
+              "grounded": false,
+              "angleDeg": 50.96,
+              "distanceM": 64.6
+            },
+            {
+              "tick": 504,
+              "x": 1418.83,
+              "y": 623.8,
+              "grounded": true,
+              "angleDeg": 35.99,
+              "distanceM": 68.74
+            },
+            {
+              "tick": 528,
+              "x": 1514.96,
+              "y": 693.64,
+              "grounded": true,
+              "angleDeg": 35.99,
+              "distanceM": 73.55
+            },
+            {
+              "tick": 552,
+              "x": 1617.89,
+              "y": 765.09,
+              "grounded": true,
+              "angleDeg": 32.16,
+              "distanceM": 78.69
+            },
+            {
+              "tick": 576,
+              "x": 1731.08,
+              "y": 827.96,
+              "grounded": true,
+              "angleDeg": 25.66,
+              "distanceM": 84.35
+            },
+            {
+              "tick": 600,
+              "x": 1851.79,
+              "y": 877.65,
+              "grounded": true,
+              "angleDeg": 18.79,
+              "distanceM": 90.39
+            },
+            {
+              "tick": 624,
+              "x": 1975.73,
+              "y": 911.82,
+              "grounded": true,
+              "angleDeg": 11.79,
+              "distanceM": 96.59
+            },
+            {
+              "tick": 648,
+              "x": 2097.52,
+              "y": 932.52,
+              "grounded": true,
+              "angleDeg": 8.99,
+              "distanceM": 102.68
+            },
+            {
+              "tick": 672,
+              "x": 2214.06,
+              "y": 950.98,
+              "grounded": true,
+              "angleDeg": 8.99,
+              "distanceM": 108.5
+            },
+            {
+              "tick": 696,
+              "x": 2325.59,
+              "y": 969.28,
+              "grounded": true,
+              "angleDeg": 8.81,
+              "distanceM": 114.08
+            },
+            {
+              "tick": 720,
+              "x": 2432.88,
+              "y": 983.87,
+              "grounded": true,
+              "angleDeg": 7.29,
+              "distanceM": 119.44
+            },
+            {
+              "tick": 744,
+              "x": 2535.65,
+              "y": 998,
+              "grounded": true,
+              "angleDeg": 8.12,
+              "distanceM": 124.58
+            },
+            {
+              "tick": 768,
+              "x": 2634.53,
+              "y": 1012.17,
+              "grounded": true,
+              "angleDeg": 8.11,
+              "distanceM": 129.53
+            },
+            {
+              "tick": 792,
+              "x": 2729.44,
+              "y": 1025.75,
+              "grounded": true,
+              "angleDeg": 8.06,
+              "distanceM": 134.27
+            },
+            {
+              "tick": 816,
+              "x": 2821.77,
+              "y": 1038.91,
+              "grounded": true,
+              "angleDeg": 8.06,
+              "distanceM": 138.89
+            },
+            {
+              "tick": 840,
+              "x": 2911.91,
+              "y": 1051.72,
+              "grounded": true,
+              "angleDeg": 8.01,
+              "distanceM": 143.4
+            },
+            {
+              "tick": 864,
+              "x": 3015.07,
+              "y": 1066.57,
+              "grounded": true,
+              "angleDeg": 8.33,
+              "distanceM": 148.55
+            },
+            {
+              "tick": 888,
+              "x": 3115.7,
+              "y": 1081.49,
+              "grounded": true,
+              "angleDeg": 8.5,
+              "distanceM": 153.58
+            },
+            {
+              "tick": 912,
+              "x": 3212.97,
+              "y": 1095.98,
+              "grounded": true,
+              "angleDeg": 8.41,
+              "distanceM": 158.45
+            },
+            {
+              "tick": 936,
+              "x": 3308.01,
+              "y": 1109.82,
+              "grounded": true,
+              "angleDeg": 8.07,
+              "distanceM": 163.2
+            },
+            {
+              "tick": 960,
+              "x": 3401.2,
+              "y": 1122.71,
+              "grounded": true,
+              "angleDeg": 7.56,
+              "distanceM": 167.86
+            },
+            {
+              "tick": 984,
+              "x": 3495.31,
+              "y": 1106.5,
+              "grounded": false,
+              "angleDeg": 9.38,
+              "distanceM": 172.57
+            },
+            {
+              "tick": 1008,
+              "x": 3589.68,
+              "y": 1099.09,
+              "grounded": false,
+              "angleDeg": 17.69,
+              "distanceM": 177.28
+            }
+          ]
+        },
+        {
+          "seed": "lab-spike-hidden-F",
+          "ticks": 3600,
+          "distanceM": 684.077,
+          "crashed": false,
+          "fitness": 684.077,
+          "fingerprint": "xxh32x2:c83d75d512ac6029",
+          "inputs": {
+            "polls": 3600,
+            "hopPresses": 1,
+            "tiltFrames": 150
+          },
+          "sensor": {
+            "nearHazardTicks": 35,
+            "groundedNearTicks": 1,
+            "maxNearHazard": 0.9859974812770526,
+            "maxHopLogit": 0.9499144407030087,
+            "maxHopLogitNear": 0.6401766063678972
+          }
+        },
+        {
+          "seed": "lab-spike-hidden-G",
+          "ticks": 2631,
+          "distanceM": 462.552,
+          "crashed": true,
+          "fitness": 452.552,
+          "fingerprint": "xxh32x2:0732d9d5955636ad",
+          "inputs": {
+            "polls": 2631,
+            "hopPresses": 2,
+            "tiltFrames": 29
+          },
+          "sensor": {
+            "nearHazardTicks": 78,
+            "groundedNearTicks": 2,
+            "maxNearHazard": 0.9712443956868232,
+            "maxHopLogit": 0.8367560970400203,
+            "maxHopLogitNear": 0.63856520022758
+          }
+        }
+      ]
+    },
+    "final": {
+      "role": "final-champion",
+      "meanFitness": 435.496,
+      "rows": [
+        {
+          "seed": "lab-spike-hidden-E",
+          "ticks": 1021,
+          "distanceM": 179.554,
+          "crashed": true,
+          "fitness": 169.554,
+          "fingerprint": "xxh32x2:9310fdfbe5dc3bb4",
+          "inputs": {
+            "polls": 1021,
+            "hopPresses": 1,
+            "tiltFrames": 5
+          },
+          "sensor": {
+            "nearHazardTicks": 47,
+            "groundedNearTicks": 1,
+            "maxNearHazard": 0.9800280337196641,
+            "maxHopLogit": 0.7172863123337797,
+            "maxHopLogitNear": 0.4554852633343727
+          },
+          "trace": [
+            {
+              "tick": 24,
+              "x": 55.73,
+              "y": 0.55,
+              "grounded": true,
+              "angleDeg": 18.8,
+              "distanceM": 0.59
+            },
+            {
+              "tick": 48,
+              "x": 77.52,
+              "y": 8.97,
+              "grounded": true,
+              "angleDeg": 23.18,
+              "distanceM": 1.68
+            },
+            {
+              "tick": 72,
+              "x": 107.26,
+              "y": 21.97,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 3.16
+            },
+            {
+              "tick": 96,
+              "x": 145.62,
+              "y": 39.05,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 5.08
+            },
+            {
+              "tick": 120,
+              "x": 192.1,
+              "y": 59.74,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 7.4
+            },
+            {
+              "tick": 144,
+              "x": 246.08,
+              "y": 83.78,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 10.1
+            },
+            {
+              "tick": 168,
+              "x": 306.99,
+              "y": 110.9,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 13.15
+            },
+            {
+              "tick": 192,
+              "x": 374.24,
+              "y": 140.84,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 16.51
+            },
+            {
+              "tick": 216,
+              "x": 447.28,
+              "y": 173.36,
+              "grounded": true,
+              "angleDeg": 23.96,
+              "distanceM": 20.16
+            },
+            {
+              "tick": 240,
+              "x": 525.59,
+              "y": 208.22,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 24.08
+            },
+            {
+              "tick": 264,
+              "x": 608.66,
+              "y": 245.21,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 28.23
+            },
+            {
+              "tick": 288,
+              "x": 696.05,
+              "y": 284.12,
+              "grounded": true,
+              "angleDeg": 23.94,
+              "distanceM": 32.6
+            },
+            {
+              "tick": 312,
+              "x": 787.33,
+              "y": 324.76,
+              "grounded": true,
+              "angleDeg": 23.95,
+              "distanceM": 37.17
+            },
+            {
+              "tick": 336,
+              "x": 882.09,
+              "y": 366.95,
+              "grounded": true,
+              "angleDeg": 23.93,
+              "distanceM": 41.9
+            },
+            {
+              "tick": 360,
+              "x": 976.48,
+              "y": 381.05,
+              "grounded": true,
+              "angleDeg": -12.25,
+              "distanceM": 46.62
+            },
+            {
+              "tick": 384,
+              "x": 1058.03,
+              "y": 365.17,
+              "grounded": true,
+              "angleDeg": -6.97,
+              "distanceM": 50.7
+            },
+            {
+              "tick": 408,
+              "x": 1133.02,
+              "y": 370.78,
+              "grounded": false,
+              "angleDeg": 30.87,
+              "distanceM": 54.45
+            },
+            {
+              "tick": 432,
+              "x": 1204.34,
+              "y": 404.22,
+              "grounded": false,
+              "angleDeg": 52.64,
+              "distanceM": 58.02
+            },
+            {
+              "tick": 456,
+              "x": 1272.03,
+              "y": 464.02,
+              "grounded": false,
+              "angleDeg": 52.8,
+              "distanceM": 61.4
+            },
+            {
+              "tick": 480,
+              "x": 1336.01,
+              "y": 548.54,
+              "grounded": false,
+              "angleDeg": 50.96,
+              "distanceM": 64.6
+            },
+            {
+              "tick": 504,
+              "x": 1418.83,
+              "y": 623.8,
+              "grounded": true,
+              "angleDeg": 35.99,
+              "distanceM": 68.74
+            },
+            {
+              "tick": 528,
+              "x": 1514.96,
+              "y": 693.64,
+              "grounded": true,
+              "angleDeg": 35.99,
+              "distanceM": 73.55
+            },
+            {
+              "tick": 552,
+              "x": 1617.89,
+              "y": 765.09,
+              "grounded": true,
+              "angleDeg": 32.16,
+              "distanceM": 78.69
+            },
+            {
+              "tick": 576,
+              "x": 1731.08,
+              "y": 827.96,
+              "grounded": true,
+              "angleDeg": 25.66,
+              "distanceM": 84.35
+            },
+            {
+              "tick": 600,
+              "x": 1851.79,
+              "y": 877.65,
+              "grounded": true,
+              "angleDeg": 18.79,
+              "distanceM": 90.39
+            },
+            {
+              "tick": 624,
+              "x": 1975.73,
+              "y": 911.82,
+              "grounded": true,
+              "angleDeg": 11.79,
+              "distanceM": 96.59
+            },
+            {
+              "tick": 648,
+              "x": 2097.52,
+              "y": 932.52,
+              "grounded": true,
+              "angleDeg": 8.99,
+              "distanceM": 102.68
+            },
+            {
+              "tick": 672,
+              "x": 2214.06,
+              "y": 950.98,
+              "grounded": true,
+              "angleDeg": 8.99,
+              "distanceM": 108.5
+            },
+            {
+              "tick": 696,
+              "x": 2325.59,
+              "y": 969.28,
+              "grounded": true,
+              "angleDeg": 8.81,
+              "distanceM": 114.08
+            },
+            {
+              "tick": 720,
+              "x": 2432.88,
+              "y": 983.87,
+              "grounded": true,
+              "angleDeg": 7.29,
+              "distanceM": 119.44
+            },
+            {
+              "tick": 744,
+              "x": 2535.65,
+              "y": 998,
+              "grounded": true,
+              "angleDeg": 8.12,
+              "distanceM": 124.58
+            },
+            {
+              "tick": 768,
+              "x": 2634.53,
+              "y": 1012.17,
+              "grounded": true,
+              "angleDeg": 8.11,
+              "distanceM": 129.53
+            },
+            {
+              "tick": 792,
+              "x": 2729.44,
+              "y": 1025.75,
+              "grounded": true,
+              "angleDeg": 8.06,
+              "distanceM": 134.27
+            },
+            {
+              "tick": 816,
+              "x": 2821.77,
+              "y": 1038.91,
+              "grounded": true,
+              "angleDeg": 8.06,
+              "distanceM": 138.89
+            },
+            {
+              "tick": 840,
+              "x": 2911.91,
+              "y": 1051.72,
+              "grounded": true,
+              "angleDeg": 8.01,
+              "distanceM": 143.4
+            },
+            {
+              "tick": 864,
+              "x": 3015.07,
+              "y": 1066.57,
+              "grounded": true,
+              "angleDeg": 8.33,
+              "distanceM": 148.55
+            },
+            {
+              "tick": 888,
+              "x": 3115.7,
+              "y": 1081.49,
+              "grounded": true,
+              "angleDeg": 8.5,
+              "distanceM": 153.58
+            },
+            {
+              "tick": 912,
+              "x": 3212.97,
+              "y": 1095.98,
+              "grounded": true,
+              "angleDeg": 8.41,
+              "distanceM": 158.45
+            },
+            {
+              "tick": 936,
+              "x": 3308.01,
+              "y": 1109.82,
+              "grounded": true,
+              "angleDeg": 8.07,
+              "distanceM": 163.2
+            },
+            {
+              "tick": 960,
+              "x": 3401.2,
+              "y": 1122.71,
+              "grounded": true,
+              "angleDeg": 7.56,
+              "distanceM": 167.86
+            },
+            {
+              "tick": 984,
+              "x": 3495.31,
+              "y": 1106.5,
+              "grounded": false,
+              "angleDeg": 9.38,
+              "distanceM": 172.57
+            },
+            {
+              "tick": 1008,
+              "x": 3589.68,
+              "y": 1099.09,
+              "grounded": false,
+              "angleDeg": 17.69,
+              "distanceM": 177.28
+            }
+          ]
+        },
+        {
+          "seed": "lab-spike-hidden-F",
+          "ticks": 3600,
+          "distanceM": 684.384,
+          "crashed": false,
+          "fitness": 684.384,
+          "fingerprint": "xxh32x2:30dfdce6615edd29",
+          "inputs": {
+            "polls": 3600,
+            "hopPresses": 1,
+            "tiltFrames": 80
+          },
+          "sensor": {
+            "nearHazardTicks": 35,
+            "groundedNearTicks": 1,
+            "maxNearHazard": 0.9863228920399499,
+            "maxHopLogit": 0.8276076542196168,
+            "maxHopLogitNear": 0.5154474298729692
+          }
+        },
+        {
+          "seed": "lab-spike-hidden-G",
+          "ticks": 2627,
+          "distanceM": 462.549,
+          "crashed": true,
+          "fitness": 452.549,
+          "fingerprint": "xxh32x2:b36475f6f88082fb",
+          "inputs": {
+            "polls": 2627,
+            "hopPresses": 2,
+            "tiltFrames": 3
+          },
+          "sensor": {
+            "nearHazardTicks": 78,
+            "groundedNearTicks": 2,
+            "maxNearHazard": 0.9732359079282435,
+            "maxHopLogit": 0.7379834551391787,
+            "maxHopLogitNear": 0.49531821970318424
+          }
+        }
+      ]
+    },
+    "change": 0.102,
+    "visibilityThreshold": 8.708,
+    "verdict": "inconclusive-no-credible-generalization"
+  },
+  "completedPhysicsSteps": 52740,
+  "episodes": 22,
+  "wallMs": 7467,
+  "guarantees": {
+    "runScenePhysics": true,
+    "trainingAndHeldoutDistinct": true,
+    "frozenChampionBeforeHeldout": true,
+    "aiGeneratedDemonstrationsUsed": false,
+    "simRevisionStable": true,
+    "modelAbiLocked": false,
+    "playerRewards": false,
+    "noClaimOfPlayerVisibleTraining": true,
+    "playtestAcceptancePassed": false
+  },
+  "source": {
+    "gitHead": "ea930c128fa14b580d82e60c3f5e1dc3bf07e352",
+    "dirty": false,
+    "simulation": "Actual RunScene/Phaser Matter; Vite QA fake presentation shell",
+    "scope": "Developer-only disposable phase-0, no stable brain ABI, no game rewards"
+  }
+}
