@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "sourceGitHead": "6f096cceeea723e77705f662595568acdcd60b91",
+  "sourceBuild": "local Vite/dev build (not Steam desktop build)",
+  "captureHarness": "tools/sim/shots.mjs bridge / biomes using actual Phaser/Matter RunScene",
+  "status": "illustrative-unapproved-candidates",
+  "screenshots": [
+    {
+      "file": "01-opening-downhill.png",
+      "label": "Opening descent",
+      "captureMode": "bridge",
+      "source": {
+        "name": "opening-downhill",
+        "sledXm": 13,
+        "biome": "debutmont",
+        "crashed": false,
+        "t": 1217,
+        "look": "debutmont",
+        "veil": 0,
+        "frac": -15.262
+      },
+      "pinned": false,
+      "sha256": "d0baad6726b732ba453943fd8e5de0c01c2a69476652308e722177f761bfb0ca",
+      "uploadApproved": false
+    },
+    {
+      "file": "02-arcade-bridge.png",
+      "label": "Glitch arcade bridge",
+      "captureMode": "bridge",
+      "source": {
+        "name": "glitch-bridge",
+        "sledXm": 1092,
+        "biome": null,
+        "crashed": false,
+        "t": 2550,
+        "look": null,
+        "veil": 1,
+        "frac": 0.499
+      },
+      "pinned": true,
+      "sha256": "db75e7dff6b500c672758cdd1eabeddd063e6a72c51d40f4face3e897a30a9a3",
+      "uploadApproved": false
+    },
+    {
+      "file": "03-garbage-dump-glacier.png",
+      "label": "Garbage Dump Glacier",
+      "captureMode": "biomes",
+      "source": {
+        "biome": "garbage-dump-glacier",
+        "sector": 4,
+        "mask": 2,
+        "sledX": 36001
+      },
+      "pinned": true,
+      "sha256": "4369d33ebb320cae4674bb19752e706ef49e78ee4ae36e8fb18a15befed99feb",
+      "uploadApproved": false
+    },
+    {
+      "file": "04-underwater-mountain.png",
+      "label": "Underwater Mountain",
+      "captureMode": "biomes",
+      "source": {
+        "biome": "underwater-mountain",
+        "sector": 3,
+        "mask": 8,
+        "sledX": 26001
+      },
+      "pinned": true,
+      "sha256": "74060afa28cf1166039058c59e422783cd1fbbe5aea82335bcab48aa5c1e07f3",
+      "uploadApproved": false
+    },
+    {
+      "file": "05-crystal-cavern.png",
+      "label": "Crystal Cavern",
+      "captureMode": "biomes",
+      "source": {
+        "biome": "crystal-cavern",
+        "sector": 3,
+        "mask": 16,
+        "sledX": 26001
+      },
+      "pinned": true,
+      "sha256": "0c24edabdd2d74f5c17cb07c870791035d73770d1fdffe2fac76a99216b9d69f",
+      "uploadApproved": false
+    }
+  ]
+}
