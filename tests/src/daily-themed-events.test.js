@@ -63,7 +63,9 @@ test('a corrupt/ambiguous/missing catalog falls back to normal Daily without alt
   {...row,target:Infinity},{...row,target:1.5},
   {...row,kind:'browser-javascript'}, {...row,id:'../../evil'},
   {...row,name:'A\nSCORE+999'},{...row,goal:'GIVE SHARDS!'},
-  {...row,goal:'TOO LONG '.repeat(20)},null,[],false,42,
+  {...row,goal:'TOO LONG '.repeat(20)},
+  {...row,id:123},{...row,name:42},{...row,goal:17},{...row,kind:5},
+  null,[],false,42,
  ];
  for(const error of errors)expect(validateDailyEvent(error,eventDate)).toBeNull();
  for(const error of errors)expect(dailyEventForDateKey(eventDate,[error])).toBeNull();

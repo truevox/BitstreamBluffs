@@ -49,7 +49,9 @@ const isRecord=o=>o&&typeof o==='object'&&!Array.isArray(o)&&
 export function validateDailyEvent(entry,dateKey){
  const info=DailyPatch.infoForDateKey(dateKey);
  if(!info||!isRecord(entry)||entry.dateKey!==dateKey||
-  !SAFE_ID.test(entry.id||'')||!SAFE_TEXT.test(entry.name||'')||
+  typeof entry.id!=='string'||typeof entry.name!=='string'||
+  typeof entry.goal!=='string'||typeof entry.kind!=='string'||
+  !SAFE_ID.test(entry.id)||!SAFE_TEXT.test(entry.name)||
   entry.name.length>24||!SAFE_TEXT.test(entry.goal||'')||entry.goal.length>54||
   /\b(?:SHARDS?|XP|REWARDS?|PRIZES?|CREDITS?|BITS?)\b/.test(entry.goal)||
   !KINDS.includes(entry.kind)||!Number.isSafeInteger(entry.target)||
