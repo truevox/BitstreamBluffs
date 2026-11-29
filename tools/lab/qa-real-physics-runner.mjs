@@ -38,11 +38,14 @@ class World extends Emitter{
 }
 const PALETTE=new Proxy({}, {get:(_t,k)=>typeof k==='string'?0x123456:undefined});
 export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',ticks=360,
- stubRender=true}={}){
+ stubRender=true,experimentalPad=null,experimentalTraceEvery=0}={}){
  if(typeof seed!=='string'||seed.length>200||!seed||
   !Number.isInteger(biomeMask)||biomeMask<0||biomeMask>2047||
   !Number.isInteger(level)||level<1||level>50||
-  !['neutral','tricks'].includes(policy)||!Number.isInteger(ticks)||ticks<1||ticks>36000)
+  !['neutral','tricks','spike'].includes(policy)||!Number.isInteger(ticks)||ticks<1||ticks>36000||
+  (policy==='spike')!== (typeof experimentalPad==='function')||
+  (policy!=='spike'&&experimentalTraceEvery!==0)||
+  !Number.isInteger(experimentalTraceEvery)||experimentalTraceEvery<0||experimentalTraceEvery>120)
   throw new TypeError('Invalid real physics QA episode');
  const registryMap=new Map([
   [REG.CONTENT,loadContent()],[REG.SEED,seed],[REG.PROFILE,{level}],
@@ -64,12 +67,29 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
   scene.updateCamera=()=>{};scene.snapCamera=()=>{};}
  Object.defineProperty(scene,'_palette_stub',{value:PALETTE});
  scene.create();
- scene.inputRouter={poll:()=>physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
+ const experimentalInputs={polls:0,hopPresses:0,tiltFrames:0};
+ scene.inputRouter={poll:()=>{
+  if(policy!=='spike')return physicsQaPad(policy,scene.simClock.tick+1);
+  const pad=experimentalPad(scene,scene.simClock.tick+1);
+  experimentalInputs.polls++;
+  if(pad?.pressed?.hop)experimentalInputs.hopPresses++;
+  if(pad?.tilt)experimentalInputs.tiltFrames++;
+  return pad;
+ },setEnabled(){}};
  const checkpoints=[];
+ const experimentalTrace=[];
  for(let i=0;i<ticks;i++){
   if(scene.crashed)break;
   const before=scene.simClock.tick;
   scene.update(0,scene.simClock.tickMs);
+  if(experimentalTraceEvery>0&&scene.simClock.tick>before&&
+   scene.simClock.tick%experimentalTraceEvery===0&&experimentalTrace.length<3000){
+   const sled=scene.sled;
+   experimentalTrace.push({tick:scene.simClock.tick,
+    x:Math.round(sled.x*100)/100,y:Math.round(sled.y*100)/100,
+    grounded:!!sled.grounded,angleDeg:Math.round(sled.angleDeg*100)/100,
+    distanceM:Math.round(scene.score.distanceM*100)/100});
+  }
   if(scene.simClock.tick>before&&scene.simClock.tick%120===0){
    const fp=fingerprintState(captureCausalState(scene,{chunkMemo:false}));
    checkpoints.push({tick:scene.simClock.tick,combined:fp.combined,subsystems:fp.subsystems});
@@ -80,5 +100,8 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
   checkpoints,recorderFingerprints:scene.ghostRecorder?.fingerprints?.map(
    f=>({tick:f.tick,combined:f.combined})),
   recorderFailures:scene.ghostRecorder?.fingerprintErrorCount??0};
+ if(policy==='spike'){report.experimentalTrace=experimentalTrace;
+  report.experimentalInputs=experimentalInputs;
+  report.experimentalSensor=experimentalPad.debug??null;}
  return report;
 }
