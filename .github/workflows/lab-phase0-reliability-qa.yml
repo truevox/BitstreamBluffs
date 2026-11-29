@@ -47,7 +47,7 @@ jobs:
           node --input-type=module -e '
             import {readFile} from "node:fs/promises";
             const r=JSON.parse(await readFile("/tmp/phase0-smoke.json","utf8"));
-            if(r.sourceDirty||r.trainingStarts.length!==2||r.actualMatterEpisodes!==16||
+            if(r.sourceDirty||r.trainingStarts.length!==2||r.actualMatterEpisodes!==18||
               r.fullyFrozenBeforeHoldout!==true||r.qaRuleDateUTC!=="2026-11-29")
               throw Error("Real-physics independent starts smoke contract failed");
             console.log("PASS_BOUNDED_REAL_MATTER_STARTS",r.summary.successes,"of 2; NOT commercial validation");
