@@ -1,0 +1,1890 @@
+{
+  "kind": "DEVELOPER-ONLY-disposable-RunScene-linear-policy-evolution",
+  "simRevision": 9,
+  "sourceCommit": "47b187fee0dc7712e7c6bc93a4dea794a5064134",
+  "sourceSha256": "75113fe323b9aa3c84dccd28bb03e078bbc9ab401c1332038659a04e2c0d5e99",
+  "sourceFiles": [
+    "tools/lab/qa-real-physics-runner.mjs",
+    "tools/lab/spike/linear27-controller.mjs",
+    "tools/lab/spike/linear27-client.mjs",
+    "tools/lab/spike/linear27-train.mjs"
+  ],
+  "sourceDirty": false,
+  "options": {
+    "generations": 2,
+    "population": 8,
+    "train": 4,
+    "holdout": 30,
+    "ticks": 1200,
+    "seed": "phase0-independent-v2-20261128",
+    "out": "/tmp/bsb454-linear27-clean-source-evidence.json"
+  },
+  "trainingSeeds": [
+    "phase0-independent-v2-20261128-train-01",
+    "phase0-independent-v2-20261128-train-02",
+    "phase0-independent-v2-20261128-train-03",
+    "phase0-independent-v2-20261128-train-04"
+  ],
+  "holdoutSeeds": [
+    "phase0-independent-v2-20261128-heldout-01",
+    "phase0-independent-v2-20261128-heldout-02",
+    "phase0-independent-v2-20261128-heldout-03",
+    "phase0-independent-v2-20261128-heldout-04",
+    "phase0-independent-v2-20261128-heldout-05",
+    "phase0-independent-v2-20261128-heldout-06",
+    "phase0-independent-v2-20261128-heldout-07",
+    "phase0-independent-v2-20261128-heldout-08",
+    "phase0-independent-v2-20261128-heldout-09",
+    "phase0-independent-v2-20261128-heldout-10",
+    "phase0-independent-v2-20261128-heldout-11",
+    "phase0-independent-v2-20261128-heldout-12",
+    "phase0-independent-v2-20261128-heldout-13",
+    "phase0-independent-v2-20261128-heldout-14",
+    "phase0-independent-v2-20261128-heldout-15",
+    "phase0-independent-v2-20261128-heldout-16",
+    "phase0-independent-v2-20261128-heldout-17",
+    "phase0-independent-v2-20261128-heldout-18",
+    "phase0-independent-v2-20261128-heldout-19",
+    "phase0-independent-v2-20261128-heldout-20",
+    "phase0-independent-v2-20261128-heldout-21",
+    "phase0-independent-v2-20261128-heldout-22",
+    "phase0-independent-v2-20261128-heldout-23",
+    "phase0-independent-v2-20261128-heldout-24",
+    "phase0-independent-v2-20261128-heldout-25",
+    "phase0-independent-v2-20261128-heldout-26",
+    "phase0-independent-v2-20261128-heldout-27",
+    "phase0-independent-v2-20261128-heldout-28",
+    "phase0-independent-v2-20261128-heldout-29",
+    "phase0-independent-v2-20261128-heldout-30"
+  ],
+  "qaRuleDateUTC": "2026-11-29",
+  "reference": "real RunScene+Phaser Matter; no synthetic physics",
+  "baselineTraining": {
+    "runs": [
+      {
+        "seed": "phase0-independent-v2-20261128-train-01",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 222.42016747546842,
+        "score": 222,
+        "fitness": 222.42016747546842,
+        "witness": "xxh32x2:f665001e84a82169"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-train-02",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 246.85697908486023,
+        "score": 246,
+        "fitness": 246.85697908486023,
+        "witness": "xxh32x2:36871a442aa6db48"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-train-03",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 204.24474783631473,
+        "score": 204,
+        "fitness": 204.24474783631473,
+        "witness": "xxh32x2:e4f49d5fc50f7bff"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-train-04",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 264.13717560876137,
+        "score": 264,
+        "fitness": 264.13717560876137,
+        "witness": "xxh32x2:307ad4efc1ad3843"
+      }
+    ],
+    "meanFitness": 234.41476750135118,
+    "meanDistance": 234.41476750135118
+  },
+  "history": [
+    {
+      "generation": 0,
+      "candidates": [
+        {
+          "weights": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 196.97891723147234,
+              "score": 196,
+              "fitness": 196.97891723147234,
+              "witness": "xxh32x2:15a76a8b41f5c3fe"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 225.57288024953067,
+              "score": 225,
+              "fitness": 225.57288024953067,
+              "witness": "xxh32x2:edcce0105219530b"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 177.96554501198776,
+              "score": 177,
+              "fitness": 177.96554501198776,
+              "witness": "xxh32x2:27760739a7cd9db0"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 237.96137928475144,
+              "score": 237,
+              "fitness": 237.96137928475144,
+              "witness": "xxh32x2:9f8f2ff9a750c5d6"
+            }
+          ],
+          "meanFitness": 209.61968044443557,
+          "meanDistance": 209.61968044443557
+        },
+        {
+          "weights": [
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 196.97891723147234,
+              "score": 196,
+              "fitness": 196.97891723147234,
+              "witness": "xxh32x2:d73abe32a7a3a423"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 225.57288024953067,
+              "score": 225,
+              "fitness": 225.57288024953067,
+              "witness": "xxh32x2:ad87dd31f60f8464"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 177.96554501198776,
+              "score": 177,
+              "fitness": 177.96554501198776,
+              "witness": "xxh32x2:26d660859b84fac5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 237.96137928475144,
+              "score": 237,
+              "fitness": 237.96137928475144,
+              "witness": "xxh32x2:cccc41d67df212ac"
+            }
+          ],
+          "meanFitness": 209.61968044443557,
+          "meanDistance": 209.61968044443557
+        },
+        {
+          "weights": [
+            0.5,
+            0,
+            -3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 196.97891723147234,
+              "score": 196,
+              "fitness": 196.97891723147234,
+              "witness": "xxh32x2:d73abe32a7a3a423"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 225.57288024953067,
+              "score": 225,
+              "fitness": 225.57288024953067,
+              "witness": "xxh32x2:ad87dd31f60f8464"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 177.96554501198776,
+              "score": 177,
+              "fitness": 177.96554501198776,
+              "witness": "xxh32x2:26d660859b84fac5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 237.96137928475144,
+              "score": 237,
+              "fitness": 237.96137928475144,
+              "witness": "xxh32x2:cccc41d67df212ac"
+            }
+          ],
+          "meanFitness": 209.61968044443557,
+          "meanDistance": 209.61968044443557
+        },
+        {
+          "weights": [
+            1.5,
+            0,
+            -3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 196.97891723147234,
+              "score": 196,
+              "fitness": 196.97891723147234,
+              "witness": "xxh32x2:d73abe32a7a3a423"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 225.57288024953067,
+              "score": 225,
+              "fitness": 225.57288024953067,
+              "witness": "xxh32x2:ad87dd31f60f8464"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 177.96554501198776,
+              "score": 177,
+              "fitness": 177.96554501198776,
+              "witness": "xxh32x2:26d660859b84fac5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 237.96137928475144,
+              "score": 237,
+              "fitness": 237.96137928475144,
+              "witness": "xxh32x2:cccc41d67df212ac"
+            }
+          ],
+          "meanFitness": 209.61968044443557,
+          "meanDistance": 209.61968044443557
+        },
+        {
+          "weights": [
+            0,
+            2,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -4,
+            -3,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 224.14827208475407,
+              "score": 244,
+              "fitness": 224.14827208475407,
+              "witness": "xxh32x2:cb1e3fe154fe6db6"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 250.81647996712837,
+              "score": 270,
+              "fitness": 250.81647996712837,
+              "witness": "xxh32x2:5e6bff4c3f627752"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 202.24461552244833,
+              "score": 222,
+              "fitness": 202.24461552244833,
+              "witness": "xxh32x2:8b4316b47afe5ec5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 267.1556192723609,
+              "score": 287,
+              "fitness": 267.1556192723609,
+              "witness": "xxh32x2:1c8a997de2270af2"
+            }
+          ],
+          "meanFitness": 236.09124671167294,
+          "meanDistance": 236.09124671167294
+        },
+        {
+          "weights": [
+            0,
+            2,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -0.4,
+            0,
+            0,
+            0,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -4,
+            -3,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 224.14827208475407,
+              "score": 244,
+              "fitness": 224.14827208475407,
+              "witness": "xxh32x2:cb1e3fe154fe6db6"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 250.81647996712837,
+              "score": 270,
+              "fitness": 250.81647996712837,
+              "witness": "xxh32x2:5e6bff4c3f627752"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 202.24461552244833,
+              "score": 222,
+              "fitness": 202.24461552244833,
+              "witness": "xxh32x2:8b4316b47afe5ec5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 267.1556192723609,
+              "score": 287,
+              "fitness": 267.1556192723609,
+              "witness": "xxh32x2:1c8a997de2270af2"
+            }
+          ],
+          "meanFitness": 236.09124671167294,
+          "meanDistance": 236.09124671167294
+        },
+        {
+          "weights": [
+            0.2,
+            0,
+            -1,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -0.7,
+            0,
+            0,
+            0,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            3,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 229.1233947942479,
+              "score": 413,
+              "fitness": 229.1233947942479,
+              "witness": "xxh32x2:d5fe63d0a4122906"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1186,
+              "crashed": true,
+              "distance": 252.51857145456864,
+              "score": 436,
+              "fitness": 189.38892859092647,
+              "witness": "xxh32x2:ee84846972f17d42"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 209.4220469294309,
+              "score": 393,
+              "fitness": 209.4220469294309,
+              "witness": "xxh32x2:523aa2bee55a92f3"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 151.34502445867832,
+              "score": 226,
+              "fitness": 151.34502445867832,
+              "witness": "xxh32x2:4e02d276dc244dc8"
+            }
+          ],
+          "meanFitness": 194.81984869332092,
+          "meanDistance": 210.60225940923146
+        },
+        {
+          "weights": [
+            2,
+            0,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -0.4,
+            0,
+            0,
+            0,
+            3,
+            2,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 229.70240790954472,
+              "score": 414,
+              "fitness": 229.70240790954472,
+              "witness": "xxh32x2:28fc171a17e4da42"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1180,
+              "crashed": true,
+              "distance": 252.311836826062,
+              "score": 437,
+              "fitness": 189.2338776195465,
+              "witness": "xxh32x2:a98ac98f91dc4446"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 209.73607280341062,
+              "score": 394,
+              "fitness": 209.73607280341062,
+              "witness": "xxh32x2:ddf1d90de6eb62b5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 189.45601968402963,
+              "score": 209,
+              "fitness": 189.45601968402963,
+              "witness": "xxh32x2:0d898961dd99aadd"
+            }
+          ],
+          "meanFitness": 204.53209450413289,
+          "meanDistance": 220.30158430576176
+        }
+      ],
+      "winnerIndex": 4,
+      "championTrainingMean": 236.09124671167294
+    },
+    {
+      "generation": 1,
+      "candidates": [
+        {
+          "weights": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 196.97891723147234,
+              "score": 196,
+              "fitness": 196.97891723147234,
+              "witness": "xxh32x2:15a76a8b41f5c3fe"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 225.57288024953067,
+              "score": 225,
+              "fitness": 225.57288024953067,
+              "witness": "xxh32x2:edcce0105219530b"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 177.96554501198776,
+              "score": 177,
+              "fitness": 177.96554501198776,
+              "witness": "xxh32x2:27760739a7cd9db0"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 237.96137928475144,
+              "score": 237,
+              "fitness": 237.96137928475144,
+              "witness": "xxh32x2:9f8f2ff9a750c5d6"
+            }
+          ],
+          "meanFitness": 209.61968044443557,
+          "meanDistance": 209.61968044443557
+        },
+        {
+          "weights": [
+            0,
+            2,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -4,
+            -3,
+            0
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 224.14827208475407,
+              "score": 244,
+              "fitness": 224.14827208475407,
+              "witness": "xxh32x2:cb1e3fe154fe6db6"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 250.81647996712837,
+              "score": 270,
+              "fitness": 250.81647996712837,
+              "witness": "xxh32x2:5e6bff4c3f627752"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 202.24461552244833,
+              "score": 222,
+              "fitness": 202.24461552244833,
+              "witness": "xxh32x2:8b4316b47afe5ec5"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 267.1556192723609,
+              "score": 287,
+              "fitness": 267.1556192723609,
+              "witness": "xxh32x2:1c8a997de2270af2"
+            }
+          ],
+          "meanFitness": 236.09124671167294,
+          "meanDistance": 236.09124671167294
+        },
+        {
+          "weights": [
+            -3.691633933653625,
+            2.429245662660553,
+            -3.0510722879463663,
+            -2.502671402091017,
+            -0.35576389672664493,
+            -1.8776203462710745,
+            -0.06204783773192992,
+            4.256317295635548,
+            2.0795133899754057,
+            -3.257992343117411,
+            -2.101429761745609,
+            1.0428271446233757,
+            -0.9489314243770561,
+            0.6983133695589808,
+            -0.3817645883044371,
+            -0.5868620228452177,
+            -1.3781539712531061,
+            1.7821432252486162,
+            -0.13402514338779906,
+            -1.1617356696381018,
+            -2.6924727262499237,
+            -1.1588949126263077,
+            -0.09127227696948326,
+            -1.635838782844635,
+            -2.2632202150013585,
+            -5.3754333812170305,
+            0.2168810707875169
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 224.11698970654317,
+              "score": 244,
+              "fitness": 224.11698970654317,
+              "witness": "xxh32x2:1e2bdd4238f9cedb"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 250.82706746325806,
+              "score": 270,
+              "fitness": 250.82706746325806,
+              "witness": "xxh32x2:54e3d0d10242ddca"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 202.27527082936442,
+              "score": 222,
+              "fitness": 202.27527082936442,
+              "witness": "xxh32x2:3ed68dd7813ac0d3"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 269.0484061722263,
+              "score": 289,
+              "fitness": 269.0484061722263,
+              "witness": "xxh32x2:e31c87725a822cef"
+            }
+          ],
+          "meanFitness": 236.566933542848,
+          "meanDistance": 236.566933542848
+        },
+        {
+          "weights": [
+            0.43957056513486,
+            -3.1079989188852215,
+            -5.267748112861926,
+            1.115386145762526,
+            -4.040871682720115,
+            -0.9443342427794749,
+            1.2276035554420488,
+            1.556799866688939,
+            -2.1030053542926908,
+            0.3715438170788379,
+            -1.506834471454987,
+            -1.0329712655108707,
+            -1.1044508666516495,
+            -3.4252079253872996,
+            3.7857502355025363,
+            0.05717225551891785,
+            1.723088315831354,
+            1.2337144915587626,
+            -3.529125878659005,
+            -5.0327001218325815,
+            1.7321099516434164,
+            1.8567176474831424,
+            4.441896509020947,
+            -3.0328675997085295,
+            -6.982400976336346,
+            -6.406314253807068,
+            1.495115984087953
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 193.9173536830436,
+              "score": 193,
+              "fitness": 193.9173536830436,
+              "witness": "xxh32x2:497bab195e874424"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 221.49714949589605,
+              "score": 221,
+              "fitness": 221.49714949589605,
+              "witness": "xxh32x2:8a923a1315fd7aaa"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 176.0818861654967,
+              "score": 176,
+              "fitness": 176.0818861654967,
+              "witness": "xxh32x2:bd9f8cc4c6cf2b8c"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 232.1427932345745,
+              "score": 232,
+              "fitness": 232.1427932345745,
+              "witness": "xxh32x2:4e4657f2c9db8f3a"
+            }
+          ],
+          "meanFitness": 205.9097956447527,
+          "meanDistance": 205.9097956447527
+        },
+        {
+          "weights": [
+            -1.2112926598638296,
+            1.7627064320616999,
+            3.4200704200193286,
+            -2.3870127332898283,
+            -2.072989367879927,
+            1.3751169605753741,
+            -2.6307678448322873,
+            1.328813234129204,
+            -2.0911167132166715,
+            -3.7178469495131417,
+            0.1434654713823245,
+            -0.16067002828304583,
+            -1.119397967480696,
+            -2.0152150370323887,
+            0.31641340921991146,
+            -2.43890870649081,
+            2.67695917103153,
+            -4.296622500181771,
+            1.9631009978743699,
+            0.7016889070375607,
+            1.54103610628786,
+            -0.411488557807528,
+            -3.0086731942943654,
+            -1.0599697678564832,
+            -3.6862749787620626,
+            -6.604270585167866,
+            -2.9071172570379877
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 223.26898135240518,
+              "score": 243,
+              "fitness": 223.26898135240518,
+              "witness": "xxh32x2:54afee9162e36e48"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 250.06921753144215,
+              "score": 270,
+              "fitness": 250.06921753144215,
+              "witness": "xxh32x2:33ff4f541c3e19ea"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 200.4037266967052,
+              "score": 220,
+              "fitness": 200.4037266967052,
+              "witness": "xxh32x2:85f5a1525ca16822"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 267.60175774672086,
+              "score": 287,
+              "fitness": 267.60175774672086,
+              "witness": "xxh32x2:557cc13e094fd256"
+            }
+          ],
+          "meanFitness": 235.33592083181836,
+          "meanDistance": 235.33592083181836
+        },
+        {
+          "weights": [
+            -1.8399272554625683,
+            -0.4465160788251801,
+            0.666970706831377,
+            3.143039878744345,
+            0.7462184564568675,
+            1.9282063365412445,
+            -2.7766669878306294,
+            -2.7647681745628896,
+            -1.3763641780958724,
+            -6.1577843691294,
+            -1.919029653788759,
+            1.557947566302923,
+            -1.7777638925382722,
+            4.614002770529343,
+            -0.32219794113188976,
+            -0.6062366555516536,
+            -3.4917270463819685,
+            3.869877100134125,
+            1.5667003203326693,
+            1.2262311638691104,
+            -2.076262952401661,
+            -1.5225841513333411,
+            -2.911257351963566,
+            3.474520006073782,
+            -7.486785215970415,
+            -4.422419109238454,
+            -0.888387792242261
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 223.26462225776748,
+              "score": 243,
+              "fitness": 223.26462225776748,
+              "witness": "xxh32x2:f5166bc06f507274"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 249.91980424075115,
+              "score": 269,
+              "fitness": 249.91980424075115,
+              "witness": "xxh32x2:ca932526c169202e"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 201.15336888058204,
+              "score": 221,
+              "fitness": 201.15336888058204,
+              "witness": "xxh32x2:251ea6ddff8c3c39"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 267.59920386641676,
+              "score": 287,
+              "fitness": 267.59920386641676,
+              "witness": "xxh32x2:fd2f51ecf714cc1c"
+            }
+          ],
+          "meanFitness": 235.48424981137936,
+          "meanDistance": 235.48424981137936
+        },
+        {
+          "weights": [
+            -2.2497408339180622,
+            0.8097292414078348,
+            0.7062822990835858,
+            -1.4651592007766547,
+            3.272529579699039,
+            -0.4513339483394072,
+            2.308554262854159,
+            -0.09761830397809926,
+            -1.2974551094409363,
+            -4.195336417151758,
+            1.8971653529801047,
+            1.4529691690292494,
+            0.6089575889591987,
+            2.3970040027052164,
+            0.5755953555210278,
+            -2.0016137775606833,
+            0.6337578136187333,
+            3.356093805856429,
+            -1.4773915106287367,
+            1.509285530147071,
+            -2.871389270115357,
+            -0.9896878633075035,
+            -0.45040795866113437,
+            -2.932083872146904,
+            -4.969029114438364,
+            -1.7636323599144816,
+            2.94210161977949
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 246.0292823713964,
+              "score": 306,
+              "fitness": 246.0292823713964,
+              "witness": "xxh32x2:63f8678a8c850bed"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 281.09004913091786,
+              "score": 341,
+              "fitness": 281.09004913091786,
+              "witness": "xxh32x2:c0d45153fd737f56"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 983,
+              "crashed": true,
+              "distance": 180.07009564047766,
+              "score": 379,
+              "fitness": 135.05257173035824,
+              "witness": "xxh32x2:e44815931df0b82d"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 345.6744248469075,
+              "score": 445,
+              "fitness": 345.6744248469075,
+              "witness": "xxh32x2:0d3e6946612a041a"
+            }
+          ],
+          "meanFitness": 251.96158201989502,
+          "meanDistance": 263.21596299742487
+        },
+        {
+          "weights": [
+            2.9438496452684584,
+            3.0949096979143524,
+            -1.4931029190237706,
+            1.576680429996206,
+            0.6649156677751586,
+            4.094642645751054,
+            0.9020255925133823,
+            -1.2840525343870886,
+            -2.395165376365185,
+            -0.38978543340300154,
+            -2.6139029226480766,
+            -2.5125786106890207,
+            1.8476824415847657,
+            0.6454809529420275,
+            -0.7870466702689345,
+            -2.6619532647041173,
+            -1.5696101872107155,
+            -4.405321572692348,
+            0.5608327264109483,
+            -0.5017167494560663,
+            2.6921159537652364,
+            3.0799201073554845,
+            -1.3690804589826326,
+            -5.061596168849904,
+            -2.3671018681847134,
+            -3.1295007725891013,
+            -2.0648484809610705
+          ],
+          "runs": [
+            {
+              "seed": "phase0-independent-v2-20261128-train-01",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 194.32087364495834,
+              "score": 194,
+              "fitness": 194.32087364495834,
+              "witness": "xxh32x2:61ca6f211e39939c"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-02",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 222.0403277214935,
+              "score": 222,
+              "fitness": 222.0403277214935,
+              "witness": "xxh32x2:d170815e082e6b8b"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-03",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 175.92125683800103,
+              "score": 175,
+              "fitness": 175.92125683800103,
+              "witness": "xxh32x2:a8198167a2bf95ac"
+            },
+            {
+              "seed": "phase0-independent-v2-20261128-train-04",
+              "tick": 1200,
+              "crashed": false,
+              "distance": 232.63829358367735,
+              "score": 232,
+              "fitness": 232.63829358367735,
+              "witness": "xxh32x2:7bc930e35dd6395b"
+            }
+          ],
+          "meanFitness": 206.23018794703256,
+          "meanDistance": 206.23018794703256
+        }
+      ],
+      "winnerIndex": 6,
+      "championTrainingMean": 251.96158201989502
+    }
+  ],
+  "frozenChampion": [
+    -2.2497408339180622,
+    0.8097292414078348,
+    0.7062822990835858,
+    -1.4651592007766547,
+    3.272529579699039,
+    -0.4513339483394072,
+    2.308554262854159,
+    -0.09761830397809926,
+    -1.2974551094409363,
+    -4.195336417151758,
+    1.8971653529801047,
+    1.4529691690292494,
+    0.6089575889591987,
+    2.3970040027052164,
+    0.5755953555210278,
+    -2.0016137775606833,
+    0.6337578136187333,
+    3.356093805856429,
+    -1.4773915106287367,
+    1.509285530147071,
+    -2.871389270115357,
+    -0.9896878633075035,
+    -0.45040795866113437,
+    -2.932083872146904,
+    -4.969029114438364,
+    -1.7636323599144816,
+    2.94210161977949
+  ],
+  "championTrainingFitness": 251.96158201989502,
+  "heldoutBaseline": {
+    "runs": [
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-01",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 228.7852925043488,
+        "score": 228,
+        "fitness": 228.7852925043488,
+        "witness": "xxh32x2:696907d237829f80"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-02",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 242.82781233937186,
+        "score": 242,
+        "fitness": 242.82781233937186,
+        "witness": "xxh32x2:17211e5dab707f72"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-03",
+        "tick": 871,
+        "crashed": true,
+        "distance": 168.07102013213103,
+        "score": 168,
+        "fitness": 126.05326509909827,
+        "witness": "xxh32x2:72fb813fc5e4b4d0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-04",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 244.40843994510197,
+        "score": 424,
+        "fitness": 244.40843994510197,
+        "witness": "xxh32x2:bf4bef968bda0802"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-05",
+        "tick": 799,
+        "crashed": true,
+        "distance": 168.38893265089146,
+        "score": 168,
+        "fitness": 126.2916994881686,
+        "witness": "xxh32x2:8ce509718210c653"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-06",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 217.0173776543092,
+        "score": 217,
+        "fitness": 217.0173776543092,
+        "witness": "xxh32x2:b220c0b549c4444d"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-07",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 232.82731991614955,
+        "score": 232,
+        "fitness": 232.82731991614955,
+        "witness": "xxh32x2:6995b9a808678f68"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-08",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 220.61998134662522,
+        "score": 220,
+        "fitness": 220.61998134662522,
+        "witness": "xxh32x2:3a02e4d2979f2cfc"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-09",
+        "tick": 841,
+        "crashed": true,
+        "distance": 162.64652250599818,
+        "score": 162,
+        "fitness": 121.98489187949863,
+        "witness": "xxh32x2:aa57fa1d5fa654bd"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-10",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 253.27465901596628,
+        "score": 253,
+        "fitness": 253.27465901596628,
+        "witness": "xxh32x2:52709ad0acc2fdc1"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-11",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 220.12405426472134,
+        "score": 220,
+        "fitness": 220.12405426472134,
+        "witness": "xxh32x2:76a450efa26eba9f"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-12",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 233.34384450458643,
+        "score": 233,
+        "fitness": 233.34384450458643,
+        "witness": "xxh32x2:02308a4a656ecd14"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-13",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 231.63563503017713,
+        "score": 231,
+        "fitness": 231.63563503017713,
+        "witness": "xxh32x2:a5a8947132a5a9b4"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-14",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 218.46472300667583,
+        "score": 443,
+        "fitness": 218.46472300667583,
+        "witness": "xxh32x2:dc81d6ec64c37223"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-15",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 203.380873675749,
+        "score": 203,
+        "fitness": 203.380873675749,
+        "witness": "xxh32x2:a2c3991079c0e13f"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-16",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 222.55064102673805,
+        "score": 222,
+        "fitness": 222.55064102673805,
+        "witness": "xxh32x2:a3a474c4420c50d0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-17",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 220.80886083989157,
+        "score": 220,
+        "fitness": 220.80886083989157,
+        "witness": "xxh32x2:2b166a970abd109d"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-18",
+        "tick": 770,
+        "crashed": true,
+        "distance": 157.30659878502524,
+        "score": 157,
+        "fitness": 117.97994908876893,
+        "witness": "xxh32x2:d58d33965eff2754"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-19",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 238.64969946171283,
+        "score": 288,
+        "fitness": 238.64969946171283,
+        "witness": "xxh32x2:c8ac1944fa139718"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-20",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 222.33169124453406,
+        "score": 402,
+        "fitness": 222.33169124453406,
+        "witness": "xxh32x2:d24beaafb1051eb4"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-21",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 232.67715361979725,
+        "score": 232,
+        "fitness": 232.67715361979725,
+        "witness": "xxh32x2:1c20da31af7eadb0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-22",
+        "tick": 1200,
+        "crashed": true,
+        "distance": 215.11853659229627,
+        "score": 215,
+        "fitness": 161.33890244422219,
+        "witness": "xxh32x2:6d70bb34ac3f8e4f"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-23",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 254.10974206395684,
+        "score": 254,
+        "fitness": 254.10974206395684,
+        "witness": "xxh32x2:a28fc9874b4effc6"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-24",
+        "tick": 1087,
+        "crashed": true,
+        "distance": 194.93210221062455,
+        "score": 194,
+        "fitness": 146.19907665796842,
+        "witness": "xxh32x2:27e1500e5549c3bf"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-25",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 237.3309268411249,
+        "score": 237,
+        "fitness": 237.3309268411249,
+        "witness": "xxh32x2:501efd4a8957d03b"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-26",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 226.07432579174375,
+        "score": 226,
+        "fitness": 226.07432579174375,
+        "witness": "xxh32x2:c05a161bf7e4d9c0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-27",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 244.0155516963069,
+        "score": 244,
+        "fitness": 244.0155516963069,
+        "witness": "xxh32x2:25f57833833f386f"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-28",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 229.45605535147826,
+        "score": 304,
+        "fitness": 229.45605535147826,
+        "witness": "xxh32x2:5c52f8abfd786e7a"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-29",
+        "tick": 812,
+        "crashed": true,
+        "distance": 158.88617468260173,
+        "score": 158,
+        "fitness": 119.1646310119513,
+        "witness": "xxh32x2:55832533c74dda39"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-30",
+        "tick": 917,
+        "crashed": true,
+        "distance": 177.55518357374766,
+        "score": 177,
+        "fitness": 133.16638768031075,
+        "witness": "xxh32x2:47ef38515f7559ff"
+      }
+    ],
+    "meanFitness": 204.22978214970183,
+    "meanDistance": 215.92065774247948
+  },
+  "heldoutChampion": {
+    "runs": [
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-01",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 246.48540540248814,
+        "score": 266,
+        "fitness": 246.48540540248814,
+        "witness": "xxh32x2:4fd7a4f437b3ca8a"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-02",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 270.22629630768245,
+        "score": 330,
+        "fitness": 270.22629630768245,
+        "witness": "xxh32x2:d75ee88cdcfc6d87"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-03",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 232.57095741312781,
+        "score": 277,
+        "fitness": 232.57095741312781,
+        "witness": "xxh32x2:c6efd4599c641afc"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-04",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 263.84563105628956,
+        "score": 323,
+        "fitness": 263.84563105628956,
+        "witness": "xxh32x2:be50930633db43a2"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-05",
+        "tick": 817,
+        "crashed": true,
+        "distance": 169.54189177520027,
+        "score": 189,
+        "fitness": 127.1564188314002,
+        "witness": "xxh32x2:3ada92f7e7608ee5"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-06",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 222.2378564825952,
+        "score": 242,
+        "fitness": 222.2378564825952,
+        "witness": "xxh32x2:51554c26cf30d0eb"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-07",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 239.2801245854922,
+        "score": 259,
+        "fitness": 239.2801245854922,
+        "witness": "xxh32x2:ee3c053c5dd4b260"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-08",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 241.52985077491599,
+        "score": 281,
+        "fitness": 241.52985077491599,
+        "witness": "xxh32x2:1215de9910d3a693"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-09",
+        "tick": 881,
+        "crashed": true,
+        "distance": 169.05277571801437,
+        "score": 214,
+        "fitness": 126.78958178851079,
+        "witness": "xxh32x2:0acff02eff2e4fbf"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-10",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 279.7345270878101,
+        "score": 319,
+        "fitness": 279.7345270878101,
+        "witness": "xxh32x2:1dbe29bbf3b22281"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-11",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 219.3774022997312,
+        "score": 239,
+        "fitness": 219.3774022997312,
+        "witness": "xxh32x2:1e59ee659e94638e"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-12",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 238.6776469299388,
+        "score": 258,
+        "fitness": 238.6776469299388,
+        "witness": "xxh32x2:d70f4dc3d165f9fe"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-13",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 236.90642746952716,
+        "score": 256,
+        "fitness": 236.90642746952716,
+        "witness": "xxh32x2:e35eeef5afdcdc3b"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-14",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 225.62476423158606,
+        "score": 470,
+        "fitness": 225.62476423158606,
+        "witness": "xxh32x2:97abbb71111352b0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-15",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 209.3513994124374,
+        "score": 229,
+        "fitness": 209.3513994124374,
+        "witness": "xxh32x2:620569d53a94b47b"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-16",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 245.05878893459325,
+        "score": 305,
+        "fitness": 245.05878893459325,
+        "witness": "xxh32x2:e9751d0d24936a85"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-17",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 229.66580059199268,
+        "score": 249,
+        "fitness": 229.66580059199268,
+        "witness": "xxh32x2:9e4e0652c9998ae1"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-18",
+        "tick": 890,
+        "crashed": true,
+        "distance": 163.55305711000872,
+        "score": 208,
+        "fitness": 122.66479283250655,
+        "witness": "xxh32x2:67575f47283175b2"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-19",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 264.12084760759853,
+        "score": 374,
+        "fitness": 264.12084760759853,
+        "witness": "xxh32x2:1df92f67c73ecc87"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-20",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 227.96452966471006,
+        "score": 427,
+        "fitness": 227.96452966471006,
+        "witness": "xxh32x2:d3b32e79e84124e0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-21",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 239.14445455759295,
+        "score": 259,
+        "fitness": 239.14445455759295,
+        "witness": "xxh32x2:8f4e3c02db4b3d21"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-22",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 223.87158486197364,
+        "score": 288,
+        "fitness": 223.87158486197364,
+        "witness": "xxh32x2:d0ade4ab8aeee500"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-23",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 265.2613921053731,
+        "score": 305,
+        "fitness": 265.2613921053731,
+        "witness": "xxh32x2:0c1562008c7bf332"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-24",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 222.68243686552,
+        "score": 287,
+        "fitness": 222.68243686552,
+        "witness": "xxh32x2:2317f17379083a12"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-25",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 250.23337712653338,
+        "score": 310,
+        "fitness": 250.23337712653338,
+        "witness": "xxh32x2:cdd13240f5359c3b"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-26",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 243.7861970242156,
+        "score": 283,
+        "fitness": 243.7861970242156,
+        "witness": "xxh32x2:30ee1bf890102906"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-27",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 315.9669708061152,
+        "score": 415,
+        "fitness": 315.9669708061152,
+        "witness": "xxh32x2:e776080e07460434"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-28",
+        "tick": 1200,
+        "crashed": false,
+        "distance": 243.8681308601803,
+        "score": 338,
+        "fitness": 243.8681308601803,
+        "witness": "xxh32x2:aee95b85bc525ce0"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-29",
+        "tick": 830,
+        "crashed": true,
+        "distance": 159.86097885891326,
+        "score": 179,
+        "fitness": 119.89573414418494,
+        "witness": "xxh32x2:eaf5de4f7706f9d6"
+      },
+      {
+        "seed": "phase0-independent-v2-20261128-heldout-30",
+        "tick": 936,
+        "crashed": true,
+        "distance": 182.22006349435986,
+        "score": 227,
+        "fitness": 136.66504762076988,
+        "witness": "xxh32x2:f8d6fb2754bea054"
+      }
+    ],
+    "meanFitness": 224.35481252257978,
+    "meanDistance": 231.39005224721728
+  },
+  "evaluation": {
+    "verdict": "heldout-gain-observed",
+    "meanDistanceGainM": 15.4693945047378,
+    "requiredThresholdM": 5,
+    "improved": 29,
+    "regressed": 1,
+    "unchanged": 0,
+    "perSeedGainsM": [
+      17.700112898139338,
+      27.398483968310586,
+      64.49993728099679,
+      19.437191111187587,
+      1.1529591243088078,
+      5.220478828285991,
+      6.45280466934264,
+      20.90986942829076,
+      6.406253212016196,
+      26.4598680718438,
+      -0.74665196499015,
+      5.33380242535236,
+      5.270792439350032,
+      7.1600412249102305,
+      5.970525736688387,
+      22.508147907855204,
+      8.856939752101113,
+      6.246458324983479,
+      25.471148145885707,
+      5.632838420176,
+      6.467300937795699,
+      8.753048269677379,
+      11.151650041416246,
+      27.750334654895454,
+      12.902450285408491,
+      17.71187123247185,
+      71.95141910980834,
+      14.412075508702031,
+      0.9748041763115225,
+      4.664879920612208
+    ]
+  },
+  "episodes": 128,
+  "wallMs": 116396,
+  "safety": {
+    "trainingOnlySelection": true,
+    "heldoutUntouchedUntilFreeze": true,
+    "noDemonstrationDistillation": true,
+    "noPlayerRewards": true,
+    "noPublicAI": true,
+    "claimOfTwoMinutePlayerLearning": false,
+    "chromebookMeasured": false
+  },
+  "errors": []
+}
