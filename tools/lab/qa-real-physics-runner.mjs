@@ -39,12 +39,14 @@ class World extends Emitter{
 }
 const PALETTE=new Proxy({}, {get:(_t,k)=>typeof k==='string'?0x123456:undefined});
 export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',ticks=360,
- stubRender=true,experimentalPad,dailyRuleUtcDate=GOLDEN_QA_UTC_DAY}={}){
+ stubRender=true,experimentalPad,dailyRuleUtcDate=GOLDEN_QA_UTC_DAY,
+ collectAttractFrames=false}={}){
  if(typeof seed!=='string'||seed.length>200||!seed||
   !Number.isInteger(biomeMask)||biomeMask<0||biomeMask>2047||
   !Number.isInteger(level)||level<1||level>50||
   !['neutral','tricks'].includes(policy)||!Number.isInteger(ticks)||ticks<1||ticks>36000||
-  (experimentalPad!==undefined&&typeof experimentalPad!=='function'))
+  (experimentalPad!==undefined&&typeof experimentalPad!=='function')||
+  typeof collectAttractFrames!=='boolean')
   throw new TypeError('Invalid real physics QA episode');
  const registryMap=new Map([
   [REG.CONTENT,loadContent()],[REG.SEED,seed],[REG.PROFILE,{level}],
@@ -72,11 +74,21 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
  // Normal production-source parity test cases continue to use the original pad.
  scene.inputRouter={poll:()=>experimentalPad?experimentalPad(scene,scene.simClock.tick+1):
   physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
- const checkpoints=[];
+ const checkpoints=[],attractFrames=[];
  for(let i=0;i<ticks;i++){
   if(scene.crashed)break;
   const before=scene.simClock.tick;
   scene.update(0,scene.simClock.tickMs);
+  if(collectAttractFrames&&scene.simClock.tick>before&&scene.simClock.tick%4===0){
+   const tick=scene.simClock.tick,body=scene.sled.body;
+   const ground=scene.terrain.heightAt(body.position.x);
+   // Cosmetic projection of TRUE physics pose, not a real game replay.
+   // Three-digit rounding keeps the TITLE BUNDLE tiny, not score-authoritative.
+   const q=x=>Math.round(x*1000)/1000;
+   if(![ground,body.position.y,body.angle].every(Number.isFinite))
+    throw Error('Nonfinite physics-attract pose');
+   attractFrames.push([tick,q(ground-body.position.y),q(body.angle)]);
+  }
   if(scene.simClock.tick>before&&scene.simClock.tick%120===0){
    const fp=fingerprintState(captureCausalState(scene,{chunkMemo:false}));
    checkpoints.push({tick:scene.simClock.tick,combined:fp.combined,subsystems:fp.subsystems});
@@ -87,5 +99,11 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
   checkpoints,recorderFingerprints:scene.ghostRecorder?.fingerprints?.map(
    f=>({tick:f.tick,combined:f.combined})),
   recorderFailures:scene.ghostRecorder?.fingerprintErrorCount??0};
+ if(collectAttractFrames)report.attract={
+  frames:attractFrames,
+  // Sparse input rows are the ACTUAL GhostRecorder's canonical packed pads.
+  inputs:scene.ghostRecorder?.inputs?.map(r=>[...r])??[],
+  recorderCheckpoints:scene.ghostRecorder?.checkpoints?.map(r=>[...r])??[],
+ };
  return report;
 }
