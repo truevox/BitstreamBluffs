@@ -1,0 +1,72 @@
+name: Lab Phase 0 matched #516 64-episode training budget QA
+on:
+  pull_request:
+    paths:
+      - 'tools/lab/spike/phase0-matched64-*'
+      - 'docs/lab/phase0-matched64-30-starts-20261129.md'
+      - 'docs/lab/evidence/phase0-matched64-20261129.json.gz'
+      - 'tests/lab/phase0-matched64-evidence.test.js'
+      - '.github/workflows/lab-phase0-matched64-qa.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/lab/spike/phase0-matched64-*'
+      - 'docs/lab/evidence/phase0-matched64-20261129.json.gz'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matched-budget-real-matter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Ensure exact invoking source head
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Matched-budget protocol and pristine game identity
+        run: |
+          node --test tools/lab/spike/phase0-matched64-core.test.mjs
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Independently audit complete archived evidence
+        run: npm test -- --runInBand tests/lab/phase0-matched64-evidence.test.js
+      - name: Install genuine Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Actual compiled-gameloop 2-population regression smoke
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-matched64-run.mjs \
+            --starts 2 --out /tmp/phase0-matched64-smoke.json
+      - name: Report integrity separate from product-learning acceptance
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync(process.argv[1],"utf8"));
+            assert.equal(r.episodes,2*64+4+2*4);
+            assert.equal(r.sourceDirty,false);
+            assert.equal(r.safety.noPlayerRewards,true);
+            assert.equal(r.summary.acceptanceMet,false);
+            console.log("MATCHED64_2_POP_INTEGRITY_PASS");
+            console.log("::warning::A green CI suite is experiment integrity, NOT 30-start reliable learning");
+          ' /tmp/phase0-matched64-smoke.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-matched64-two-population-qa
+          path: /tmp/phase0-matched64-smoke.json
+          retention-days: 14
+          if-no-files-found: ignore
