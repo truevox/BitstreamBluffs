@@ -12,11 +12,12 @@ h1{font-size:1.5rem;margin:0}p{margin:5px 0 15px;color:#afbad5;max-width:90ch}la
 <header><h1>BITSTREAM BLUFFS — Champion Replay Lab</h1>
 <p>Private Phase 0 visual inspection. Actual rendered RunScene/Matter in two isolated game frames, identical course. <strong>Not a player feature, not a Verified run, and not evidence of successful generalization.</strong></p></header>
 <div class="controls"><label for="seed">Previously evaluated held-out course</label><select id="seed"></select>
+<label for="compare">Compare with champion</label><select id="compare"><option value="baseline">Fixed scripted QA baseline</option><option value="gen1">First-generation selected policy</option></select>
 <button id="restart" disabled>Restart both</button><button id="play" disabled>Play</button><button id="step" disabled>Step 4 ticks</button>
 <span id="summary" aria-live="polite">Loading…</span></div>
-<div class="lanes"><article><h2>Baseline — neutral scripted controls</h2><small>Not learned; the fixed control comparator</small><div class="viewport"><iframe id="baseline" src="/" title="Baseline real rendered game"></iframe></div>
+<div class="lanes"><article><h2 id="reference-title">Baseline — fixed scripted controls</h2><small id="reference-description">Not learned; a fixed Push/Hop comparison script, NOT hands-off</small><div class="viewport"><iframe id="baseline" src="/" title="Baseline real rendered game"></iframe></div>
 <div class="inputs" id="input-baseline">Inputs: —</div><div class="status" id="status-baseline">Loading…</div></article>
 <article><h2>Frozen evolved 27-weight policy</h2><small>Selected using training courses only; never updated on this course</small><div class="viewport"><iframe id="champion" src="/" title="Champion real rendered game"></iframe></div>
 <div class="inputs" id="input-champion">Inputs: —</div><div class="status" id="status-champion">Loading…</div></article></div>
-<div class="notice">A result is marked <strong>MATCH</strong> only if the fully rendered replay agrees with independently recorded real-physics trial results. A mismatch is shown, not concealed. This viewer runs only on a disposable local loopback browser context; it must never write a player save, upload anything or award progress.</div>
+<div class="notice">A result is marked <strong>MATCH</strong> only if the fully rendered replay agrees with independently recorded real-physics trial results. A mismatch is shown, not concealed. Generation 1 has no separate archived held-out witness and is marked UNBENCHMARKED, not MATCH. Every run activates unranked practice <em>before tick zero</em>. This viewer uses a disposable local loopback browser context and never writes ranked saves, uploads or awards progress.</div>
 <script type="module" src="./champion-viewer.mjs"></script></body></html>

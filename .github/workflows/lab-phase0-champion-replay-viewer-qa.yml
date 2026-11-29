@@ -8,6 +8,8 @@ on:
       - 'tools/lab/spike/test-champion-viewer-browser.mjs'
       - 'tools/lab/spike/linear27-controller.mjs'
       - 'docs/lab/evidence/phase0-linear27-sim9-20261129.json'
+      - 'docs/lab/phase0-visual-champion-replay.md'
+      - 'docs/lab/evidence/phase0-canonical-firstgen-vs-champion-sim9-20261129.png'
       - 'src/scenes/RunScene.js'
       - 'src/systems/SimClock.js'
       - 'package*.json'
@@ -40,7 +42,16 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Verify real Phaser WebGL champion and baseline replay
+      - name: Verify real Phaser WebGL champion and baseline replay plus Gen1 comparison
+        env:
+          LAB_CHAMPION_VIEWER_PROOF_DIR: phase0-rendered-proof
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/spike/test-champion-viewer-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-real-webgl-firstgen-vs-champion
+          path: phase0-rendered-proof/
+          if-no-files-found: ignore
+          retention-days: 30
