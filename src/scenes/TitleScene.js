@@ -56,6 +56,7 @@ import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
+import physicsAttractReel from '../data/attractPhysicsReel.json';
 
 /** Spare narrow chip in the center column, above Museum/Postcard/Help.
  * The main six-row cabinet menu stays unchanged. Readonly peek NEVER
@@ -821,11 +822,15 @@ export class TitleScene extends Phaser.Scene {
       color: 'amber', anchor: 'center', outline: 'dark',
     }).setDepth(30);
     this.nextTrickAt = 0;
+    // Physically sampled rider pose, rendered cosmetically while the menu idles.
+    // The title never executes RunScene or writes ranked/AI/demo progress.
+    this.backdrop.startPhysicsAttractReel?.(physicsAttractReel,this.time.now);
   }
 
   _exitAttract() {
     if (!this.attract) return;
     this.attract = false;
+    this.backdrop?.stopPhysicsAttractReel?.();
     this.attractExitAt = this.time.now;
     this.lastInputAt = this.time.now;
     const targets = this._attractTargets();
@@ -860,7 +865,7 @@ export class TitleScene extends Phaser.Scene {
       this.attractPrompt.setColorKey(!reduced && Math.floor(t / 1060) % 2 ? 'magenta' : 'text');
       this.attractSub.setText(!reduced && Math.floor(t / 2120) % 2 ? 'FREE PLAY' : 'INSERT COIN');
     }
-    if (!reduced && t >= this.nextTrickAt) {
+    if (!reduced && !this.backdrop?.hasPhysicsAttractReel?.() && t >= this.nextTrickAt) {
       this.backdrop.trick({ height: 30, flips: 2 });
       this.nextTrickAt = t + 4200;
     }

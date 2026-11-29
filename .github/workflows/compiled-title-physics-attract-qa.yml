@@ -1,0 +1,66 @@
+name: P1 real-Matter title attract reel and wake safety
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/compiled-title-physics-attract-qa.yml'
+      - 'src/data/attractPhysicsReel.json'
+      - 'src/systems/TitleAttractReel.js'
+      - 'src/ui/Backdrop.js'
+      - 'src/scenes/TitleScene.js'
+      - 'tools/attract/**'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tests/src/title-physics-attract-reel.test.js'
+      - 'docs/attract/issue-75-living-arcade-reel.md'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compiled-title-physics-attract-qa.yml'
+      - 'src/data/attractPhysicsReel.json'
+      - 'src/systems/TitleAttractReel.js'
+      - 'src/ui/Backdrop.js'
+      - 'src/scenes/TitleScene.js'
+      - 'tools/attract/**'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tests/src/title-physics-attract-reel.test.js'
+      - 'docs/attract/issue-75-living-arcade-reel.md'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  title-real-physics-reel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact triggering source
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Verify simulation identity and input/reel integrity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/src/title-physics-attract-reel.test.js tests/src/title-howtoplay.test.js
+      - name: Install Chromium and OS libraries
+        run: npx playwright install --with-deps chromium
+      - name: Prove exact reel from REAL RunScene/Matter plus prior independent golden
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/attract/verify-physics-reel.mjs
+      - name: Compile actual game, then exercise real title, wake and reduced motion
+        run: |
+          npm run build
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/attract/test-compiled-title-reel-browser.mjs

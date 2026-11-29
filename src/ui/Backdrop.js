@@ -25,6 +25,7 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { artImage, artTileSprite, bindTint, mixColor, RIDER_ORIGIN } from './MenuArt.js';
 import { MENU_LAYERS, MENU_LAYER_ORDER, MENU_TERRAIN_PERIOD, ridgeY, ridgeSlope } from './MenuTerrain.js';
 import { isReducedMotion, Ease, clamp01, lerp } from './Motion.js';
+import {validateTitleAttractReel,sampleTitleAttractReel} from '../systems/TitleAttractReel.js';
 
 const STAR_COUNT = 84;
 const SUN_D = 112;
@@ -249,6 +250,24 @@ export class Backdrop {
     return this.warpMs;
   }
 
+  /** P1 #75: fixed physics-derived pose tape played cosmetically while idle.
+   * The title NEVER runs Matter or a player replay, writes a save, or awards XP.
+   * Invalid/stale reels fall back to the existing lightweight rider motion.
+   */
+  startPhysicsAttractReel(reel,nowMs){
+    const checked=validateTitleAttractReel(reel);
+    if(!checked||!Number.isFinite(nowMs))return false;
+    this.physicsAttract={reel:checked,startMs:nowMs};
+    this.hopStart=-1;
+    return true;
+  }
+  hasPhysicsAttractReel(){return !!this.physicsAttract;}
+  stopPhysicsAttractReel(){
+    this.physicsAttract=null;
+    this.hopStart=-1;
+    this.nextHopAt=this.t+5000;
+  }
+
   /**
    * Make the attract rider throw a big trick now: a higher hop with a double flip. No-op under reduce motion
    * or while a hop is already in the air (it never cuts a flip short).
@@ -256,7 +275,7 @@ export class Backdrop {
    * @returns {boolean} whether a trick started
    */
   trick(o = {}) {
-    if (isReducedMotion(this.scene) || (!this.riderParts && !this.riderG) || this.hopStart >= 0) return false;
+    if (this.physicsAttract || isReducedMotion(this.scene) || (!this.riderParts && !this.riderG) || this.hopStart >= 0) return false;
     this.hopStart = this.t;
     this.hopH = o.height || 30;
     this.hopFlips = o.flips || 2;
@@ -414,7 +433,10 @@ export class Backdrop {
     let y = L.top + ridgeY(RIDER_LAYER, worldX);
     let rot = ridgeSlope(RIDER_LAYER, worldX);
     // the hop: a parabola with a full backflip, every 6-10 s
-    if (!this.reduced) {
+    if (!this.reduced && this.physicsAttract) {
+      const pose=sampleTitleAttractReel(this.physicsAttract.reel,t-this.physicsAttract.startMs);
+      if(pose){y-=Math.round(pose.airPx);rot+=pose.angleRad;}
+    } else if (!this.reduced) {
       if (this.hopStart < 0 && t >= this.nextHopAt) {
         this.hopStart = t;
         this.hopH = 16;
