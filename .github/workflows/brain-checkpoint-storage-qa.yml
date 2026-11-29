@@ -45,7 +45,7 @@ jobs:
         run: npm test -- --runInBand tests/brain/brain-file-preflight.test.js tests/brain/lab-checkpoint-storage.test.js tests/brain/brain-revision-policy.test.js
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Actual browser atomic IDB, reload, corrupt bytes, quota report and partition-loss warning
+      - name: Actual Chromium IDB, two-tab CAS races, reload, corrupt bytes, quota and partition-loss warning
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/test-brain-checkpoint-browser.mjs

@@ -16,6 +16,7 @@ export const LAB_CHECKPOINT_ADVISORY_MARKER='bb.lab.checkpoint.v1.ever-saved';
 const fail=code=>({ok:false,code});
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const failure=e=>e?.name==='QuotaExceededError'?'quota-exceeded':'storage-unavailable';
+const validChecksum=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 
 /** Syntax-safe, bounded storage envelope only. Never executes a brain. */
 export function inspectLabCheckpoint(input){
@@ -77,7 +78,12 @@ export class LocalBrainCheckpoints{
   })();
   return this.persistAttempt;
  }
- async _write(row){
+ /** Actual compare-and-swap happens inside the SAME IDB readwrite transaction
+  * that performs store.put. An earlier read is only the expected-version token;
+  * it does not confer ownership outside the transaction. Imported quarantined
+  * blobs never touch the active checkpoint or its CAS protocol.
+  */
+ async _write(row,expectedSha256=null){
   let db;
   try{
    db=await this._open();
@@ -100,6 +106,19 @@ export class LocalBrainCheckpoints{
       verdict=fail('sim-revision-mismatch');
      else if(row.id===ACTIVE&&prev&&prev.generation>row.generation)
       verdict=fail('stale-generation');
+     // Two tabs may read the same snapshot. Only the FIRST successful
+     // transaction may advance it; the second sees a different checksum.
+     // null means EXPLICITLY expect an absent active row, never 'overwrite'.
+     else if(row.id===ACTIVE&&(
+      (prev&&!validChecksum(prev.sha256))||
+      (prev&&prev.sha256!==expectedSha256)||
+      (!prev&&expectedSha256!==null)))
+      verdict=fail('checkpoint-conflict');
+     // A changed checkpoint with the SAME generation silently loses
+     // independent progress, even if the caller has a fresh CAS token.
+     else if(row.id===ACTIVE&&prev&&prev.generation===row.generation&&
+      prev.sha256!==row.sha256)
+      verdict=fail('generation-conflict');
      else{store.put(row);verdict={ok:true};}
     }catch{try{tx.abort();}catch{}}
    };
@@ -111,13 +130,20 @@ export class LocalBrainCheckpoints{
  /** No in-memory-only success status is allowed. `pending` is EXPORTABLE but
   * never durable until the real transaction completes.
   */
- async save(input){
+ /** First save expects no previous row. Subsequent generations MUST use
+  * the SHA-256 from a verified `read()` or the prior successful `save()`.
+  * This is a local optimistic-concurrency token, not a verified brain or
+  * a secret credential. An old tab must never overwrite the winner.
+  */
+ async save(input,{expectedSha256=null}={}){
   if(this.saving)return fail('save-in-progress');
+  if(expectedSha256!==null&&!validChecksum(expectedSha256))
+   return fail('invalid-checkpoint-token');
   this.saving=true;
-  try{return await this._save(input);}
+  try{return await this._save(input,expectedSha256);}
   finally{this.saving=false;}
  }
- async _save(input){
+ async _save(input,expectedSha256){
   const inspected=inspectLabCheckpoint(input);
   if(!inspected.ok)return inspected;
   const stable=Uint8Array.from(inspected.bytes);
@@ -126,7 +152,7 @@ export class LocalBrainCheckpoints{
   try{checksum=await digest(stable,this.cryptoRef);}catch{return {ok:false,code:'checksum-unavailable',durability:'memory-only',canExport:true};}
   const persistence=await this._persistence();
   const result=await this._write({id:ACTIVE,bytes:Uint8Array.from(stable),sha256:checksum,
-   simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,generation:inspected.generation});
+   simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,generation:inspected.generation},expectedSha256);
   if(!result.ok)return {...result,durability:'memory-only',canExport:true,
    warning:'CHECKPOINT NOT SAVED — EXPORT YOUR BRAIN NOW'};
   if(this.pending===stable)this.pending=null;
@@ -164,7 +190,7 @@ export class LocalBrainCheckpoints{
     row.modelAbi!==inspected.modelAbi||row.generation!==inspected.generation)
     return fail('checkpoint-mismatch');
    return {ok:true,admission:id===QUARANTINE?'quarantine-only':'storage-only',
-    bytes,simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,
+    bytes,sha256:row.sha256,simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,
     generation:inspected.generation};
   }catch(e){return fail(failure(e));}
   finally{db?.close?.();}
