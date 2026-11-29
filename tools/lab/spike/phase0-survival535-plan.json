@@ -1,0 +1,36 @@
+{
+  "kind": "PHASE0_535_CRASH_AWARE_PAIRED_PREREG_V1",
+  "createdUTC": "2026-11-29",
+  "ownerDecision": "No: survival-penalty candidate and experiment design are Friday proposals",
+  "salt": "17ae7e8735c4984d8c1c410715cbfbe1",
+  "simRevision": 9,
+  "utcDailyRule": "2026-11-29",
+  "originalComparison": "Merged P0 #529 PR #534: 8/30 passes at 64 training episodes/start",
+  "arms": [
+    "stock",
+    "survival"
+  ],
+  "starts": 30,
+  "generations": 2,
+  "populationSize": 8,
+  "trainingCoursesPerGen": 4,
+  "blindCourses": 4,
+  "ticksPerEpisode": 1200,
+  "initialization": "Shared per-start 27-weight STARTERS mutated by independently seeded start RNG; both arms same gen0 candidates; gen1 incumbent plus mutations via same generation-index RNG per start",
+  "courseSeed": "fresh SHA256 salt|population-index|train-or-blind|generation|index; identical per paired arm; disjoint all old #529 seeds",
+  "fitnessStock": "merged linear27-controller.fitness; max(0,distance - (crashed ? min(90, distance*.25) : 0))",
+  "fitnessSurvival": "max(0,distance - (crashed ? min(200, distance*.75) : 0))",
+  "fitnessRepetition": "Both deterministic fitness selection only, NO training from AI/TAS demonstrations",
+  "goalBar": {
+    "meanGainM": 10,
+    "minimumPositiveCourses": 3,
+    "maximumAdditionalCrashes": 0,
+    "minimumStartsPassing": 27
+  },
+  "fullEpisodes": 4440,
+  "primaryOutcome": "For each start and arm: frozen final policy vs same fixed Push/Hop stock reference across four fresh blind courses; passing requires all three original #529 criteria; compare success count and crashes and mean distance on exact paired blind seeds",
+  "secondaryOutcome": "Freeze and evaluate gen1 and gen2 on same four blind courses to see genuine improvement, explicitly secondary and not used to choose models",
+  "freezeBeforeBlind": "All 60 final champions and first-generation policies must be frozen before any blind evaluation",
+  "unapproved": "No runnable player brain, no reward/Verified/economy/ABI or gameplay change, no two-minute/physical Chromebook claim",
+  "closure": "No changes to protocol, random seeds or fitness after blind outcomes, including a failure."
+}

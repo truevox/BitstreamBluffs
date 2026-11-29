@@ -1,0 +1,50 @@
+# P0 #535: paired survival-aware selection fitness vs stock, real Phaser/Matter, Phase 0
+
+**Developer-only, unapproved model-design experiment.** Do not confuse these real simulation measurements with two-minute human-visible learning, a shipped AI, ranked accomplishments, or approved brain ABI/fitness tuning. Source engineering experiment is from Gal Friday. The owner approved the *goal* of a reliable, exciting learning Lab, not this particular crash penalty.
+
+## Why it matters
+
+Merged [P0 #529 / PR #534](https://github.com/truevox/BitstreamBluffs/pull/534) preregistered 30 independent 64-episode training starts using the original #516 fitness and obtained **8/30** complete fitness/heldout acceptance passes. Of the 30, 26 yielded positive mean distance, yet 10 of the 18 that met both distance/win criteria **introduced additional fatal crashes** on four blind courses. More training episodes alone were not enough. That suggests a plausible fitness objective problem, distinct from mere training time, available memory or graphics quality. This test changes only the crash penalty used to choose winners during real training.
+
+## Precommitted, source-bound protocol (before any new blind results)
+
+- First preregistration commit **`6ab9d5091ae5efcd28b1a24da30e101ea2486079`** freezes `tools/lab/spike/phase0-survival535-plan.json` with 128-bit random salt **`17ae7e8735c4984d8c1c410715cbfbe1`**, new disjoint SHA256-derived real training and blind seed identities, 30 independent initialization starts, matched two-arm design, predeclared original #529 success gate and fixed pinned 2026-11-29 UTC Daily rule. Recompute seeds via `phase0-survival535-core.mjs`, never hand-pick or replace seeds post-results.
+- Exact compiled real-Chromium/Phaser/Matter `RunScene` runner source commit **`38a4f22941072d5ec5f6431cd0ab0695da02a79d`**, committed on clean source before any blind course run. Test-only, never imports scoring/player reward contracts.
+- Both arms receive the **same 27-weight population of eight** in generation 0, and train on identical four fresh course seeds in each of two generations (eight independently selected candidates per generation, 1,200 original 120 Hz sim ticks per episode, identical physics and independent start-specific RNG). At each generation both choose highest mean training fitness. Second generation includes fixed baseline, incumbent and 6 mutated incumbent policies, using the SAME random perturbation stream per start and generation (but different parent after diverging first-generation selection). No held-out seed is ever used to choose a candidate.
+- Stock training selection fitness = original `max(0,distance - (crashed ? min(90,distance×0.25) : 0))`. Candidate only training selection fitness = **`max(0,distance - (crashed ? min(200,distance×0.75) : 0))`**. This candidate is a Friday engineering hypothesis, **not Marvin-approved balance or AI design**. Neither model is trained from another AI's demonstrations, TAS or replayed player data; only actual simulator outcomes drive evolutionary selection.
+- **Every one of the 60 final and 60 first-generation policies must be frozen before the first blind evaluation**. Each start has four entirely new blind courses and a shared scripted Push/Hop stock comparison; each arm's Gen1 and frozen final are evaluated on the same blind courses. The two arms and generations are **matched/paired**, not four independent sets of 30 starts.
+- **Preregistered primary gate remains byte-for-byte the #529 outcome rule**: each start's final champion must gain at least **+10m** mean paired distance over the same fixed script, improve **at least three of four** course distances, and introduce **zero more fatal crashes**; **at least 27 of 30** starts must pass. The actual stock-vs-survival success count and crash burden are reported even if the intervention fails. Gen1→Gen2 improvement is a secondary diagnostic; it cannot be used to pick winner models or vary the main gate.
+- There are **3,840 actual independently rerun training episodes** (30 × 2 arms × 2 generations × 8 candidates × 4 real courses), plus **600 actual blind episodes** (30 × [four reference + two arms × (four Gen1 + four Gen2)]), totaling **4,440 real Matter episodes**. A training-only 128-episode real browser smoke (one paired start) ran with **zero blind episodes** before the 30-start trial.
+
+## Full observations (no selective evidence)
+
+The immutable full real-Chromium receipt `docs/lab/evidence/phase0-survival535-20261129.json.gz` includes every policy, per-candidate training physics outcome, original 120 Hz tick count, real score, crash flag, authoritative causal fingerprint, per-blind-course Gen1 and final outcome, and independently rerunnable seed generator. An independent audit replays every deterministic candidate selection and the original primary gate, checks the exact preregistration source and archived training source SHA, recomputes costs, and refuses missing results, winner tampering or fake seed identities. Its CI success verifies provenance and honest accounting, **not a positive learning verdict**.
+
+## Real measured outcome — 4,440 actual physical episodes, **original gate still RED**
+
+The **complete source-clean paired run** from original committed source `38a4f22941072d5ec5f6431cd0ab0695da02a79d` completed in **384.648 seconds on the development host**, executing **4,267,812 actual training sim ticks** (up to 4,608,000 scheduled) and **684,135 blind physics ticks** (up to 720,000 scheduled). This is a developer-host experiment, **not** a physical Chromebook measurement. All 60 final policies were frozen at the exact end of 3,840 training episodes before the first of 600 blind episode requests. Browser source errors: zero.
+
+| Predeclared result | Stock original selection fitness | More crash-aware selection fitness |
+|---|---:|---:|
+| **Independent starts passing 10m / 3-of-4 / no-extra-crashes** | **9 / 30** | **8 / 30** |
+| Passes locked >=27/30 threshold? | **NO** | **NO** |
+| Mean paired distance gain vs script | **+29.234 m** | **+16.895 m** |
+| Conventional median paired distance gain | **+22.663 m** | **+9.957 m** |
+| Starts with positive mean gain | 26 / 30 | 24 / 30 |
+| Individual blind course distance wins | 94 / 120 | 89 / 120 |
+| Script/reference fatal crashes (paired, same 120 courses) | 19 / 120 | 19 / 120 |
+| Final champion fatal crashes | **28 / 120** | **21 / 120** |
+| Extra fatal crashes over reference | **+9** | **+2** |
+| Gen2 vs own Gen1 passes same secondary composite test | 7 / 30 | 7 / 30 |
+
+**Interpretation:** The heavier crash penalty DID improve measured crash incidence on these paired courses, reducing extra failures from **9 to 2**, but also reduced mean gain by **12.340 m**, and overall full acceptance went from **9/30 to 8/30**. One previously failing paired start was rescued, two originally passing starts became failures. **19/30 pairs chose the exact same final 27-weight policy** despite the different training selection objective; only 11 changed. This intervention is **not a general reliability fix**. The original 8/30 [#529](https://github.com/truevox/BitstreamBluffs/issues/529) was a different independent population/seed cohort and must NOT be compared as though it were a paired before/after control; the **9/30 vs 8/30 above IS the valid paired experiment**.
+
+**Small reporting trap:** the archived `summary.arms.*.medianGainM` field is a preregistered nearest-rank *lower-middle* element (position 15 of 30), **not the conventional even-sample median**. Its numeric entries are 22.326m stock and 9.847m survival. The table above transparently reports the correct arithmetic average of central values: **22.663m** and **9.957m**; the full raw receipt is unchanged. This distinction does not affect the preregistered success verdict or the reported mean.
+
+The source-only reproduction `node tools/lab/spike/phase0-survival535-audit.mjs docs/lab/evidence/phase0-survival535-20261129.json.gz` recomputes all 4,440 results, the exact source and originally preregistered file bytes, every generation's candidate weight/selection and paired acceptance verdict. Full raw gzip receipt SHA-256: `50a2109fc841981519fae08abc2c47aaa2d74a7a23c7c6903be6803085664683`. 12 local protocol/tamper tests PASS, including explicit refusal of fake winners, fabricated distances, malformed witness formats and blind-course replacement. **Static validation of a well-formatted causal witness cannot prove that it happened**: a separate freshly compiled real-Chromium source replay independently re-executes **8 strategically selected physical episodes**, including both arms and blind courses, and checks exact tick, distance, score, crash, and causal-fingerprint equality; all 8 PASS. This is a small source-replay sample, not re-execution of 4,440 episodes in CI.
+
+**Do not cherry-pick a corrected penalty from exposed blind courses.** The next P0 should test an independently preregistered *risk-sensitive selection design* or Pareto survival-first objective against stronger realistic human/heuristic baselines, using newly assigned train and blind seeds and real physics. A single arbitrary crash-penalty coefficient has now failed; claims of an approved algorithm or guaranteed early learning remain false.
+
+## Product status independent of this experiment
+
+P0 [#454](https://github.com/truevox/BitstreamBluffs/issues/454) and [#24](https://github.com/truevox/BitstreamBluffs/issues/24) remain open. Even a successful source-clean fitness intervention requires an independently preregistered fresh replication, a first-60s meaningful-survival milestone, actual **two-minute wall-clock learner observation** on a physical inexpensive Chromebook, and unfamiliar player tests showing it is fun and legible. Do not lock brain model/fitness ABI or ship AI player rewards based on statistical research. See the commercial priority in [[projects/truevox-bitstreambluffs]] in canonical GBrain; this is independent engineering evidence, not an owner-approved model selection.
