@@ -1,0 +1,21 @@
+{
+  "kind": "DEVELOPER-ONLY-preregistered-frozen-policy-generalization-v1",
+  "purpose": "Independent once-only real Matter follow-up on NEW courses; no retraining or cherry-picked results",
+  "p0Issue": 454,
+  "ruleUtcDate": "2026-11-29",
+  "simRevision": 9,
+  "archivedEvidencePath": "docs/lab/evidence/phase0-linear27-sim9-20261129.json",
+  "archivedEvidenceSha256": "0ed74db20221e26a82523c6cf5fc92498c72d824b97d008c090b38d2b5614352",
+  "originalPhysicsSourceSha256": "75113fe323b9aa3c84dccd28bb03e078bbc9ab401c1332038659a04e2c0d5e99",
+  "models": ["frozen-gen2-champion", "frozen-actual-gen1-selected", "scripted-stock-qa-baseline"],
+  "courseSeedPrefix": "phase0-prospective-blind-20261129-v1-course-",
+  "courseCount": 40,
+  "maxTicksPerEpisode": 1200,
+  "comparisons": [
+    {"baseline": "frozen-actual-gen1-selected", "minMeanDistanceGainM": 5, "minImprovedCourses": 24},
+    {"baseline": "scripted-stock-qa-baseline", "minMeanDistanceGainM": 5, "minImprovedCourses": 24}
+  ],
+  "selectionAllowed": false,
+  "evidenceRequired": "All 120 raw real-Matter terminal witnesses, per-course signed deltas, crash counts, no substituted physics, a non-claim if either comparison fails",
+  "claimLimit": "A prospective fixed-model generalization diagnostic, NOT 30 independent population initializations or two-minute human-observed learning or Chromebook acceptance"
+}
