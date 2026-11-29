@@ -7,10 +7,16 @@ import {evaluateLabWorkerBudget,readBrowserLabSignals} from '../../src/systems/l
 import {runBrowserWorkerBatch} from './worker-episode-batch.mjs';
 
 const denied=budget=>({ok:false,code:'admission-held',budget});
-// Per-module, per-tab reservations. Another invocation cannot spend a slot
-// already committed to a batch even when both callers report activeWorkers=0.
-// This is NOT a cross-tab or Steam Cloud entitlement lock.
+// Local reservations prevent same-tab double spend before the first await.
+// A separate browser Web Locks lease below closes the same-origin multi-tab
+// overlap gap. Both are only cooperative QA-only admission tools, not proof
+// of paid entitlements or per-slot Steam Cloud ownership.
 let reservedWorkerSlots=0;
+// Coarse origin-exclusive training lease: at most one governed QA worker batch
+// across all same-origin tabs. Deliberately underutilizes multi-slot leases;
+// future campaign-aware per-slot leasing needs an approved entitlement layer.
+// Never use this generic lock name for unrelated gameplay/save resources.
+export const LAB_TRAINING_ORIGIN_LEASE='bsb:lab:governed-worker-batch:v1';
 const isVisible=documentRef=>{
  try{if(documentRef?.visibilityState==='visible')return true;
   if(documentRef?.visibilityState==='hidden')return false;
@@ -22,7 +28,7 @@ export async function runGovernedBrowserWorkerBatch({
  campaignSeed,count,authorizedSlots,requestedSlots,activeWorkers,rideActive,
  schoolPreset=false,signal,rideStartSignal,
  navigatorRef=globalThis.navigator,documentRef=globalThis.document,
- workerFactory,timeoutMs,
+ workerFactory,timeoutMs,lockManagerRef=globalThis.navigator?.locks,
 }={}){
  // Missing/invalid authorization is a programmer error, not permission to
  // default to three Steam Sim-Slots or fabricate available worker count.
@@ -51,6 +57,12 @@ export async function runGovernedBrowserWorkerBatch({
  const admittedLanes=Math.min(budget.startsAvailable,
   Math.max(0,budget.admissionLimit-reservedWorkerSlots));
  if(admittedLanes===0)return denied(budget);
+ // If Web Locks are unavailable (unsupported browser, nonsecure origin,
+ // disabled API), do NOT create a Worker and pretend cross-tab exclusivity.
+ // The Lab targets Chromium, where localhost and HTTPS permit Web Locks.
+ if(!lockManagerRef||typeof lockManagerRef.request!=='function'||
+  globalThis.isSecureContext===false)
+  return {ok:false,code:'origin-lock-unavailable',budget};
  reservedWorkerSlots+=admittedLanes; // synchronized before any more awaits
  const ctrl=new AbortController();
  const abort=()=>ctrl.abort();
@@ -64,11 +76,27 @@ export async function runGovernedBrowserWorkerBatch({
   if(signal?.aborted||rideStartSignal?.aborted)abort();
   onVisibility(); // Fail closed if state changed during listener wiring.
   if(ctrl.signal.aborted)return {ok:false,code:'aborted'};
-  const result=await runBrowserWorkerBatch({campaignSeed,count,
-   concurrency:admittedLanes,signal:ctrl.signal,
-   ...(workerFactory!==undefined?{workerFactory}:{}),
-   ...(timeoutMs!==undefined?{timeoutMs}:{})});
-  return {...result,budget};
+  // `ifAvailable` must fail immediately rather than queue a background tab
+  // to train after the player has switched away. The Web Locks promise holds
+  // the lease through completion and through Worker termination in the
+  // runBrowserWorkerBatch finally path; any exit automatically releases it.
+  try{
+   return await lockManagerRef.request(LAB_TRAINING_ORIGIN_LEASE,
+    {mode:'exclusive',ifAvailable:true},async lock=>{
+     if(!lock)return {...denied(budget),reason:'other-tab-training'};
+     // Ride/visibility could change while the Web Locks request resolves.
+     if(ctrl.signal.aborted||!isVisible(documentRef))return {ok:false,code:'aborted'};
+     const result=await runBrowserWorkerBatch({campaignSeed,count,
+      concurrency:admittedLanes,signal:ctrl.signal,
+      ...(workerFactory!==undefined?{workerFactory}:{}),
+      ...(timeoutMs!==undefined?{timeoutMs}:{})});
+     return {...result,budget};
+    });
+  }catch{
+   // No lock means no permission to allocate Workers. A browser API error
+   // cannot silently downgrade to the old per-tab-only reservation.
+   return {ok:false,code:'origin-lock-failed',budget};
+  }
  }finally{
   reservedWorkerSlots-=admittedLanes;
   ctrl.abort();
