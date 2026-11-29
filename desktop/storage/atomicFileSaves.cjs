@@ -279,7 +279,8 @@ function createAtomicFileSaveStore({directory,deviceId='unknown',maxBytes=MAX_BY
      const quarantine=p.file+'.before-recovery-'+randomUUID();
      await fs.copyFile(p.file,quarantine,require('node:fs').constants.COPYFILE_EXCL);
      let fd=null;
-     try{fd=await fs.open(quarantine,'r');await fd.sync();}
+     // Windows FlushFileBuffers requires a write-capable handle for fsync.
+     try{fd=await fs.open(quarantine,'r+');await fd.sync();}
      finally{await fd?.close();}
      preservedPrevious=true;
     }
