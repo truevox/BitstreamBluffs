@@ -47,3 +47,20 @@ node tools/ruleset/build-ruleset.mjs --check-identity
 ```
 
 Historical frozen #516 source evidence remains bound to **the original git commit** via `git show`, not a mutable current working tree. `--diversify-init` defaults to false in `linear27-train.mjs`, so historical benchmark behavior is unchanged unless the new repeatability runner explicitly enables it. The old result is not rewritten to suit new experiments.
+
+## Preregistered real pilot: result (November 29, 2026)
+
+**Completed after preregistration above, using exact clean source** `e3218734ad5e0d74a620379842ebed4cb1560e44`, SHA-256 `3d1b1e8d37c74ba2ceb44c77229d572422626920501ca4113654a19e1877d669` over the four causal source files. Raw receipts, SHA-256 manifest and source-pinned reproducibility unit test are archived at [`evidence/phase0-independent-populations-20261129/`](evidence/phase0-independent-populations-20261129/). No population omitted or manually retrained after viewing its heldout result.
+
+| Fresh independent population | Heldout mean gain vs paired scripted baseline | Verifiable provisional verdict |
+|---|---:|---|
+| 001 | +0.468 m | **No convincing heldout gain** |
+| 002 | +6.266 m | **Heldout gain observed** |
+| 003 | **−29.653 m** | **Heldout regression** |
+| **All 3 (90 real episodes)** | **−7.640 m** mean; +0.468 m median | **Only 1/3 passes** |
+
+No crashes in the tested 900-tick heldouts; this was a **distance/fitness** regression, not a crash-rate improvement. Each training population used distinct seeded initial competitors, 2 gens × 5 candidates × 2 shared training courses, then paired scripted and frozen-brain evaluations on **4 unique previously untouched heldout courses**. They did not all ride one common course set; each within-population comparison is paired, and the three population outcomes are independently seeded.
+
+This **does not overwrite or falsify** the separate #516 observation (+15.469 m over 30 different courses after one chosen training population at 1,200 ticks). It does prove the *reliability question is still unanswered* and the short-horizon result can fail catastrophically under different seeded training starts. The present mean is negative; never market this as dependable learning. Sample N=3, holdout courses=4 per population, 900-tick horizon, desktop/CI host, so there is no defensible 90% success claim, statistically estimated population success, 2-minute first-time player milestone or low-end Chromebook performance claim.
+
+**Follow-up hypothesis, not an approved or measured outcome:** improve the fitness/survival incentives or compare other simple controllers at equal 30-seed budgets, but **preregister new independent seeds/holdouts BEFORE the next experiment**. Do not reuse these now-seen pilot course results for train-time optimization. Marv's Phase-0 viewer gate and physical weak-Chromebook timing remain separate.

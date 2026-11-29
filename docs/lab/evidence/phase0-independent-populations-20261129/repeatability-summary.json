@@ -1,0 +1,165 @@
+{
+  "kind": "DEVELOPER-ONLY-linear27-independent-population-repeatability",
+  "sourceCommit": "e3218734ad5e0d74a620379842ebed4cb1560e44",
+  "sourceSha256": "3d1b1e8d37c74ba2ceb44c77229d572422626920501ca4113654a19e1877d669",
+  "simRevision": 9,
+  "qaRuleDateUTC": "2026-11-29",
+  "inputs": {
+    "root": "p0-repeatability-pilot-20261129-first",
+    "populations": 3,
+    "generations": 2,
+    "populationSize": 5,
+    "trainingCourses": 2,
+    "heldoutCourses": 4,
+    "ticks": 900
+  },
+  "episodes": 90,
+  "observed": {
+    "positivePopulations": 1,
+    "negativeOrInconclusivePopulations": 2,
+    "observedPositiveFraction": 0.3333333333333333,
+    "meanGainM": -7.639582460360977,
+    "medianGainM": 0.46783438413721967,
+    "p10GainM": -29.652593082421077,
+    "p90GainM": 6.2660113172009275,
+    "totalWallMs": 52409,
+    "meanPopulationWallMs": 17469.666666666668,
+    "p90PopulationWallMs": 17938
+  },
+  "populations": [
+    {
+      "populationIndex": 1,
+      "populationSeed": "p0-repeatability-pilot-20261129-first-population-001",
+      "sourceCommit": "e3218734ad5e0d74a620379842ebed4cb1560e44",
+      "sourceSha256": "3d1b1e8d37c74ba2ceb44c77229d572422626920501ca4113654a19e1877d669",
+      "simRevision": 9,
+      "qaRuleDateUTC": "2026-11-29",
+      "trainingSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-001-train-01",
+        "p0-repeatability-pilot-20261129-first-population-001-train-02"
+      ],
+      "holdoutSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-001-heldout-01",
+        "p0-repeatability-pilot-20261129-first-population-001-heldout-02",
+        "p0-repeatability-pilot-20261129-first-population-001-heldout-03",
+        "p0-repeatability-pilot-20261129-first-population-001-heldout-04"
+      ],
+      "winnerSha256": "4bdcb86cff47cc42728d8c58198aa10dd26e8d9897464b793d5405f59336976e",
+      "episodes": 30,
+      "wallMs": 16678,
+      "verdict": "no-convincing-heldout-gain",
+      "meanGainM": 0.46783438413721967,
+      "requiredGainM": 5,
+      "improved": 1,
+      "regressed": 3,
+      "holdoutCourses": 4,
+      "heldoutCrashCount": 0,
+      "baselineCrashCount": 0,
+      "measuredChampionDistanceM": 165.4671777778874,
+      "measuredBaselineDistanceM": 164.99934339375017
+    },
+    {
+      "populationIndex": 2,
+      "populationSeed": "p0-repeatability-pilot-20261129-first-population-002",
+      "sourceCommit": "e3218734ad5e0d74a620379842ebed4cb1560e44",
+      "sourceSha256": "3d1b1e8d37c74ba2ceb44c77229d572422626920501ca4113654a19e1877d669",
+      "simRevision": 9,
+      "qaRuleDateUTC": "2026-11-29",
+      "trainingSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-002-train-01",
+        "p0-repeatability-pilot-20261129-first-population-002-train-02"
+      ],
+      "holdoutSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-002-heldout-01",
+        "p0-repeatability-pilot-20261129-first-population-002-heldout-02",
+        "p0-repeatability-pilot-20261129-first-population-002-heldout-03",
+        "p0-repeatability-pilot-20261129-first-population-002-heldout-04"
+      ],
+      "winnerSha256": "19bb05d9acdc85385dba0220ee6381116007a1607fb3b499fa31c26327757c2c",
+      "episodes": 30,
+      "wallMs": 17793,
+      "verdict": "heldout-gain-observed",
+      "meanGainM": 6.2660113172009275,
+      "requiredGainM": 5,
+      "improved": 4,
+      "regressed": 0,
+      "holdoutCourses": 4,
+      "heldoutCrashCount": 0,
+      "baselineCrashCount": 0,
+      "measuredChampionDistanceM": 177.929266991208,
+      "measuredBaselineDistanceM": 171.66325567400708
+    },
+    {
+      "populationIndex": 3,
+      "populationSeed": "p0-repeatability-pilot-20261129-first-population-003",
+      "sourceCommit": "e3218734ad5e0d74a620379842ebed4cb1560e44",
+      "sourceSha256": "3d1b1e8d37c74ba2ceb44c77229d572422626920501ca4113654a19e1877d669",
+      "simRevision": 9,
+      "qaRuleDateUTC": "2026-11-29",
+      "trainingSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-003-train-01",
+        "p0-repeatability-pilot-20261129-first-population-003-train-02"
+      ],
+      "holdoutSeeds": [
+        "p0-repeatability-pilot-20261129-first-population-003-heldout-01",
+        "p0-repeatability-pilot-20261129-first-population-003-heldout-02",
+        "p0-repeatability-pilot-20261129-first-population-003-heldout-03",
+        "p0-repeatability-pilot-20261129-first-population-003-heldout-04"
+      ],
+      "winnerSha256": "20709ff20c654f754cfa463a28e9318ed39237ad103379a152d0d2f61a954125",
+      "episodes": 30,
+      "wallMs": 17938,
+      "verdict": "heldout-regression",
+      "meanGainM": -29.652593082421077,
+      "requiredGainM": 5,
+      "improved": 2,
+      "regressed": 2,
+      "holdoutCourses": 4,
+      "heldoutCrashCount": 0,
+      "baselineCrashCount": 0,
+      "measuredChampionDistanceM": 142.40733192769767,
+      "measuredBaselineDistanceM": 172.05992501011877
+    }
+  ],
+  "safety": {
+    "phase0DevOnly": true,
+    "nonProduction": true,
+    "noBrainAbiLocked": true,
+    "noPlayerRewards": true,
+    "noTrainingDemonstrationDistillation": true,
+    "noTwoMinutePlayerMilestoneClaim": true,
+    "noChromebookMeasurement": true,
+    "completionTarget30PopulationSeeds": false,
+    "meetsProvisionalPopulationRate90pct": false,
+    "minimumUnfamiliarPlaytesters20Measured": false
+  },
+  "sourceFiles": [
+    "tools/lab/qa-real-physics-runner.mjs",
+    "tools/lab/spike/linear27-controller.mjs",
+    "tools/lab/spike/linear27-client.mjs",
+    "tools/lab/spike/linear27-train.mjs"
+  ],
+  "artifacts": [
+    {
+      "file": "population-001.json",
+      "sha256": "e74966120810d6b9a8729cf7578f6e47247282dc6c03b07ae0b1b6776be4fc02",
+      "populationIndex": 1
+    },
+    {
+      "file": "population-002.json",
+      "sha256": "962856743fdf6063cada09a7eaa2bc884bec79e94abc657746edb0a5e5017a7e",
+      "populationIndex": 2
+    },
+    {
+      "file": "population-003.json",
+      "sha256": "7bbecc272408bd1fa90e6be8d31e404cf51446f14f7ebef4ee42fbd752296012",
+      "populationIndex": 3
+    }
+  ],
+  "warnings": [
+    "Development-only independent real-Matter experiments, NOT a trained player model.",
+    "One clean population still cannot prove 2-minute learning. Benchmarks include browser boot and hidden-course evaluation.",
+    "No human-observed first-run demonstration or physical Chromebook timing here.",
+    "Fewer than thirty population seeds tested: reliability target NOT evaluated."
+  ]
+}

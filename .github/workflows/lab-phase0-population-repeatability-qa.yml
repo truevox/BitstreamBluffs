@@ -7,6 +7,8 @@ on:
       - 'tools/lab/spike/repeatability-audit.mjs'
       - 'tools/lab/spike/linear27-train.mjs'
       - 'tests/lab/phase0-repeatability-audit.test.js'
+      - 'tests/lab/phase0-repeatability-pilot-evidence.test.js'
+      - 'docs/lab/evidence/phase0-independent-populations-20261129/**'
       - 'tests/lab/phase0-linear27-evidence.test.js'
       - 'docs/lab/phase0-independent-population-repeatability.md'
   workflow_dispatch:
@@ -37,7 +39,7 @@ jobs:
         run: |
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
-          npm test -- --runInBand tests/lab/phase0-repeatability-audit.test.js tests/lab/phase0-linear27-evidence.test.js tests/lab/phase0-linear27-bakeoff.test.js
+          npm test -- --runInBand tests/lab/phase0-repeatability-audit.test.js tests/lab/phase0-repeatability-pilot-evidence.test.js tests/lab/phase0-linear27-evidence.test.js tests/lab/phase0-linear27-bakeoff.test.js
       - name: Install real Chromium
         run: |
           if ! npx playwright install --with-deps chromium; then
