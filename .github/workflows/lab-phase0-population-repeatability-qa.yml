@@ -1,0 +1,87 @@
+name: Lab Phase 0 independent-population repeatability QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-population-repeatability-qa.yml'
+      - 'tools/lab/spike/linear27-repeatability.mjs'
+      - 'tools/lab/spike/repeatability-audit.mjs'
+      - 'tools/lab/spike/linear27-train.mjs'
+      - 'tests/lab/phase0-repeatability-audit.test.js'
+      - 'tests/lab/phase0-linear27-evidence.test.js'
+      - 'docs/lab/phase0-independent-population-repeatability.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-stamped-populations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert source HEAD for independent evidence
+        env:
+          EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXACT_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Historical source and adversarial population-audit tests
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/lab/phase0-repeatability-audit.test.js tests/lab/phase0-linear27-evidence.test.js tests/lab/phase0-linear27-bakeoff.test.js
+      - name: Install real Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Train two ACTUAL distinct populations and test fresh holdouts
+        env:
+          EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/linear27-repeatability.mjs \
+            --runs 2 --generations 1 --population 3 --train 2 --holdout 2 --ticks 360 \
+            --seed ci-unseen-matter-populations-v1 --out "$RUNNER_TEMP/bsb454-repeatability"
+          EXPECTED_HEAD="$EXACT_HEAD" OUTPUT_DIR="$RUNNER_TEMP/bsb454-repeatability" node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            import {join} from "node:path";
+            import {createHash} from "node:crypto";
+            import {auditRepeatability} from "./tools/lab/spike/repeatability-audit.mjs";
+            const dir=process.env.OUTPUT_DIR;
+            const result=JSON.parse(readFileSync(join(dir,"repeatability-summary.json")));
+            const raws=result.artifacts.map(a=>{
+              const bytes=readFileSync(join(dir,a.file));
+              assert.equal(createHash("sha256").update(bytes).digest("hex"),a.sha256);
+              return JSON.parse(bytes);
+            });
+            const recomputed=auditRepeatability(raws,{
+              root:result.inputs.root,
+              options:{runs:result.inputs.populations,generations:result.inputs.generations,
+                population:result.inputs.populationSize,train:result.inputs.trainingCourses,
+                holdout:result.inputs.heldoutCourses,ticks:result.inputs.ticks},
+              expectedCommit:process.env.EXPECTED_HEAD,
+            });
+            assert.deepEqual(result.observed,recomputed.observed);
+            assert.equal(result.episodes,24);
+            assert.equal(result.safety.noTwoMinutePlayerMilestoneClaim,true);
+            assert.equal(result.safety.completionTarget30PopulationSeeds,false);
+            console.log("ACTUAL_TWO_POPULATION_REPEATABILITY_PROTOCOL_PASS",result.observed,
+              "NOTE: no claim of population skill improvement or 2-minute player training");
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-independent-matter-populations
+          path: ${{ runner.temp }}/bsb454-repeatability/*.json
+          if-no-files-found: ignore
+          retention-days: 30

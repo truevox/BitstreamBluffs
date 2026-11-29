@@ -16,13 +16,16 @@ import {BASELINE,STARTERS,checkedWeights,mutate,makePrng,fitness,chooseChampion}
 import {SIM_REVISION} from '../../../src/systems/replay/ruleset.js';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 function options(argv){
- const known=new Set(['generations','population','train','holdout','ticks','out','seed']);
+ const known=new Set(['generations','population','train','holdout','ticks','out','seed','diversify-init']);
  const opts={generations:3,population:5,train:3,holdout:8,ticks:1200,
-  seed:'phase0-learning-search-v1',out:null};
+  seed:'phase0-learning-search-v1',out:null,diversifyInit:false};
  for(let i=0;i<argv.length;i+=2){
   const key=argv[i]?.slice(2);
   if(!argv[i]?.startsWith('--')||!known.has(key)||!argv[i+1])throw Error('Invalid Phase 0 argument');
-  opts[key]=argv[i+1];
+  if(key==='diversify-init'){
+   if(!['true','false'].includes(argv[i+1]))throw Error('Bad diversify-init flag');
+   opts.diversifyInit=argv[i+1]==='true';
+  }else opts[key]=argv[i+1];
  }
  for(const k of ['generations','population','train','holdout','ticks']){
   opts[k]=Number(opts[k]);if(!Number.isSafeInteger(opts[k]))throw Error('Bad '+k);
@@ -87,7 +90,8 @@ async function main(){
   const history=[];
   for(let generation=0;generation<opts.generations;generation++){
    const rng=makePrng(opts.seed+'|generation|'+generation);
-   const models=generation===0?STARTERS.slice(0,opts.population).map(w=>checkedWeights([...w])):
+   const models=generation===0?STARTERS.slice(0,opts.population).map((w,i)=>
+    opts.diversifyInit&&i>0?mutate(w,rng,.7):checkedWeights([...w])):
     [checkedWeights(BASELINE),champion];
    while(models.length<opts.population){
     const parent=generation===0?STARTERS[Math.floor(rng()*STARTERS.length)]:champion;

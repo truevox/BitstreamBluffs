@@ -4,6 +4,7 @@
  */
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {SIM_REVISION} from '../../src/systems/replay/ruleset.js';
 import {fitness,chooseChampion} from '../../tools/lab/spike/linear27-controller.mjs';
 const report=JSON.parse(readFileSync('docs/lab/evidence/phase0-linear27-sim9-20261129.json','utf8'));
@@ -19,7 +20,12 @@ test('evidence source SHA/identity, clean source and exact fixed Daily rule',()=
  const sha=createHash('sha256');
  for(const f of report.sourceFiles){
   expect(f).not.toContain('..');
-  sha.update(f+'\n');sha.update(readFileSync(f));
+  // Historical evidence binds to the SOURCE AT ITS RECORDED COMMIT,
+  // not a moving latest working tree. New experiments may extend the CLI
+  // without rewriting or invalidating the immutable 2026-11-29 receipt.
+  sha.update(f+'\n');
+  sha.update(execFileSync('git',['show',report.sourceCommit+':'+f],
+   {encoding:null,maxBuffer:5*1024*1024}));
  }
  expect(sha.digest('hex')).toBe(report.sourceSha256);
  expect(report.errors).toEqual([]);
