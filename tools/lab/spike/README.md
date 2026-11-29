@@ -37,6 +37,9 @@ source physics paths remain intact.
   test adapter now pins November 28 UTC for legacy #491 goldens, and all
   Phase 0 experiments explicitly pin November 29 UTC. New evidence is rerun
   from a clean pinned-source commit, rather than blessing drifted hashes.
+- **Definitive source-pinned evidence:** `tools/lab/spike/evidence/sim9-linear-evolution-UTC-2026-11-29-pinned.json`, exactly reproducible from
+  clean source commit `c34ccc2f` (same 116 raw outcomes), with the UTC rule
+  explicitly recorded.
 - **Verdict:** **Phase 0 learning gate FAILS**. No ABI, optimizer, campaign,
   commercial two-minute milestone or human-data training claim is approved.
   This is a narrow four-seed experiment, not statistical significance.
