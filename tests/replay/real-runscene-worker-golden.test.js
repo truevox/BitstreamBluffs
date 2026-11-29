@@ -11,9 +11,11 @@ const {REG}=await import('../../src/constants.js');
 const {captureCausalState}=await import('../../src/systems/replay/fingerprintCapture.js');
 const {fingerprintState}=await import('../../src/systems/replay/fingerprint.js');
 const {PHYSICS_QA_CASES,physicsQaPad}=await import('../../tools/lab/qa-real-physics-policy.mjs');
+const {withQaDailyRule,GOLDEN_QA_UTC_DAY}=await import('../../tools/lab/qa-real-physics-clock.mjs');
 const golden=JSON.parse(fs.readFileSync('tools/lab/qa-real-physics-golden.json','utf8'));
 const evidence=({seed,biomeMask,policy,ticks})=>{
- const scene=createRun(RunScene,REG,{seed,biomeMask,stubRender:true});
+ const scene=withQaDailyRule(GOLDEN_QA_UTC_DAY,()=>
+  createRun(RunScene,REG,{seed,biomeMask,stubRender:true}));
  scene.inputRouter={poll:()=>physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
  const checkpoints=[];
  for(let i=0;i<ticks;i++){

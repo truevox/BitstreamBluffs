@@ -34,7 +34,7 @@ try{
    const result=await page.evaluate(({seed,weights})=>{
     const {runPhysicsEpisode,linearController,neverHop}=window.__labPhase0Spike;
     const controller=weights?linearController(weights):neverHop();
-    const report=runPhysicsEpisode({seed,experimentalPad:controller,ticks:2400});
+    const report=runPhysicsEpisode({seed,experimentalPad:controller,ticks:2400,dailyRuleUtcDate:'2026-11-29'});
     return {distance:report.distance,tick:report.tick,score:report.score,
      crashed:report.crashed,stats:controller.stats()};
    },{seed,weights});
@@ -47,9 +47,9 @@ try{
   const {runPhysicsEpisode,linearController}=window.__labPhase0Spike;
   const weights=[-1.1,1,1,0,0,0];
   const shown=runPhysicsEpisode({seed:'spike-parity-01',ticks:1600,
-   stubRender:false,experimentalPad:linearController(weights)});
+   stubRender:false,experimentalPad:linearController(weights),dailyRuleUtcDate:'2026-11-29'});
   const hidden=runPhysicsEpisode({seed:'spike-parity-01',ticks:1600,
-   stubRender:true,experimentalPad:linearController(weights)});
+   stubRender:true,experimentalPad:linearController(weights),dailyRuleUtcDate:'2026-11-29'});
   if(JSON.stringify(shown)!==JSON.stringify(hidden))
    throw Error('Phase-0 custom policy causes render-on/off parity divergence');
   return {tick:shown.tick,distance:shown.distance,

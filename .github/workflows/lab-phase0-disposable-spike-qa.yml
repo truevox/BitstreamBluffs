@@ -5,6 +5,7 @@ on:
       - '.github/workflows/lab-phase0-disposable-spike-qa.yml'
       - 'tools/lab/spike/**'
       - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tools/lab/qa-real-physics-clock*'
       - 'src/scenes/RunScene.js'
       - 'src/systems/TerrainGenerator.js'
       - 'src/entities/**'
@@ -38,7 +39,7 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
           npm test -- --runInBand tests/replay/real-runscene-worker-golden.test.js
-          node --test tools/lab/spike/contract.test.mjs
+          node --test tools/lab/spike/contract.test.mjs tools/lab/qa-real-physics-clock.test.mjs
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Probe real Matter policy and render-on/off causal parity

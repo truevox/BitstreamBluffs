@@ -73,7 +73,7 @@ try{
   const result=await page.evaluate(({weights,seed,ticks,hz})=>{
    const {runPhysicsEpisode,linearController,neverHop}=window.__labPhase0Spike;
    const controller=weights?linearController(weights,{hz}):neverHop();
-   const out=runPhysicsEpisode({seed,ticks,experimentalPad:controller});
+   const out=runPhysicsEpisode({seed,ticks,experimentalPad:controller,dailyRuleUtcDate:'2026-11-29'});
    return {seed,distance:out.distance,crashed:out.crashed,tick:out.tick,
     hops:controller.stats().hops};
   },{weights,seed,ticks:config.ticks,hz:config.hz});
@@ -117,7 +117,7 @@ try{
  const improvement=Number((blindChampion.meanDistanceM-blindReference.meanDistanceM).toFixed(3));
  const minimum=Number(Math.max(10,blindReference.meanDistanceM*.05).toFixed(3));
  const report={kind:'DISPOSABLE-PHASE0-real-Matter-linear-evolution',
-  simRevision:SIM_REVISION,
+  simRevision:SIM_REVISION,ruleDateUTC:'2026-11-29',
   sourceHead:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
   sourceDirty:execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim().length>0,
   config,trainingSeeds:TRAIN,heldoutSeeds:HELD,
