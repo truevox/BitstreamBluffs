@@ -42,6 +42,8 @@ jobs:
       # helper. Configure the helper correctly, NEVER use --no-sandbox.
       - name: Configure real Chromium sandbox on hosted Linux
         run: |
+          # Recent Electron versions fetch the native binary at first invocation.
+          desktop/node_modules/.bin/electron --version
           helper=desktop/node_modules/electron/dist/chrome-sandbox
           test -f "$helper"
           sudo chown root:root "$helper"
