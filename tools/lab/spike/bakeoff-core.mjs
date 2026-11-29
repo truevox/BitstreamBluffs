@@ -182,6 +182,8 @@ export async function runAlgorithmBakeoff(plan,runEpisode){
    states.set(name,selected);
    training.push(Object.freeze({name,generation:gen,seeds,
     candidateMeans:ranked.map(x=>x.meanDistanceM),
+    candidates:ranked.map(({index,policy,meanDistanceM,rows,crashes,hops})=>
+     Object.freeze({index,policy,meanDistanceM,rows,crashes,hops})),
     winnerIndex:ranked.slice().sort((a,b)=>b.meanDistanceM-a.meanDistanceM||a.index-b.index)[0].index}));
   }
  }

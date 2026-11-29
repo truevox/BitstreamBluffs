@@ -45,6 +45,14 @@ test('one real-physics protocol runs all four families on identical training see
  };
  const out=await runAlgorithmBakeoff(p,mock);
  assert.equal(out.training.length,8);
+ for(const round of out.training){
+  assert.equal(round.candidates.length,4);
+  for(const candidate of round.candidates){
+   assert.equal(candidate.rows.length,2);
+   assert.equal(candidate.meanDistanceM,
+    Math.round(candidate.rows.reduce((sum,r)=>sum+r.distanceM,0)/2*1000)/1000);
+  }
+ }
  assert.equal(out.heldout.length,4);
  assert.equal(calls.length,88);
  assert(calls.slice(0,64).every(x=>p.trainingSeeds.includes(x.seed)));
