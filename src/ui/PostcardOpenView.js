@@ -29,13 +29,15 @@ export class PostcardOpenView extends View {
     text(12, 22, 'UNRANKED PRACTICE: NOT LEADERBOARD ELIGIBLE', 'amber');
     this.status = text(12, 33, 'PASTE A POSTCARD CODE OR OPEN A FILE. NOTHING LEAVES THIS DEVICE.', 'cyan');
     this.box = new DomTextBox(scene, theme, {
-      x: this.panel.x + 12, y: this.panel.y + 46, w: 396, h: 56, multiline: true, maxLength: MAX_ENCODED_POSTCARD_CHARS * 2, value: '',
+      x: this.panel.x + 12, y: this.panel.y + 46, w: 396, h: 56, multiline: true, maxLength: MAX_ENCODED_POSTCARD_CHARS * 2, value: o.initialCode || '',
       placeholder: 'PASTE POSTCARD CODE HERE (CTRL+V)', color: 'amber', onSubmit: () => this.open(), onCancel: () => this.close(),
     });
     this.openBtn = new Button(scene, theme, { x: 12, y: 112, w: 120, h: 16, label: 'OPEN POSTCARD', color: 'lime', onClick: () => this.open() });
     this.fileBtn = new Button(scene, theme, { x: 138, y: 112, w: 110, h: 16, label: 'OPEN FILE', color: 'cyan', onClick: () => this.pickFile() });
     this.panel.add(this.openBtn); this.panel.add(this.fileBtn);
     text(12, 134, 'A POSTCARD ONLY WORKS ON THE SAME GAME BUILD IT WAS MADE ON', 'text');
+    if (o.initialCode) this.say('LINK RECEIVED: PRESS OPEN TO VERIFY (UNRANKED)', 'amber');
+    else if (o.linkError) this.say('LINK REFUSED: ' + o.linkError.replace(/-/g, ' '), 'danger');
     scene.time.delayedCall(30, () => { if (this.alive && this.box) this.box.focus(); });
   }
 

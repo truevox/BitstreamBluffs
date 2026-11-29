@@ -8,6 +8,7 @@ import { DomTextBox } from './DomTextBox.js';
 import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
 import { copyText, saveFile, shareFilename, shareLines, WINDOW_RANGE_SEC } from '../systems/replay/PostcardShare.js';
+import {makePostcardLink} from '../systems/replay/PostcardLink.js';
 
 export const POSTCARD_BANNER = 'UNRANKED PRACTICE: NOT LEADERBOARD ELIGIBLE';
 
@@ -22,6 +23,7 @@ export class PostcardView extends View {
     this.rebuild = o.rebuild;
     this.windowSec = o.windowSec;
     this.share = null;
+    this.link = null;
     this.token = 0;
     const text = (x, y, value, color = 'text') => { const t = new NeonText(scene, theme, x, y, value, { color, outline: 'none' }); this.panel.add(t); return t; };
     this.banner = text(12, 22, POSTCARD_BANNER, 'amber');
@@ -32,13 +34,14 @@ export class PostcardView extends View {
       color: 'amber', onCancel: () => this.close(),
       onShortcut: (e) => { if (e.key === 'ArrowLeft') { this.setWindow(this.windowSec - 1); return true; } if (e.key === 'ArrowRight') { this.setWindow(this.windowSec + 1); return true; } return false; },
     });
-    this.copyBtn = new Button(scene, theme, { x: 12, y: 168, w: 92, h: 16, label: 'COPY', color: 'lime', onClick: () => this.copy() });
-    this.saveBtn = new Button(scene, theme, { x: 110, y: 168, w: 112, h: 16, label: 'SAVE FILE', color: 'cyan', onClick: () => this.save() });
-    this.lessBtn = new Button(scene, theme, { x: 232, y: 168, w: 26, h: 16, label: '<', color: 'amber', onClick: () => this.setWindow(this.windowSec - 1) });
-    this.winText = text(264, 172, '', 'amber');
-    this.moreBtn = new Button(scene, theme, { x: 340, y: 168, w: 26, h: 16, label: '>', color: 'amber', onClick: () => this.setWindow(this.windowSec + 1) });
-    for (const b of [this.copyBtn, this.saveBtn, this.lessBtn, this.moreBtn]) this.panel.add(b);
-    text(12, 190, 'SENDS NOTHING ANYWHERE: COPY OR SAVE, THEN SHARE IT YOURSELF', 'text');
+    this.copyBtn = new Button(scene, theme, { x: 12, y: 168, w: 68, h: 16, label: 'COPY', color: 'lime', onClick: () => this.copy() });
+    this.linkBtn = new Button(scene, theme, { x: 84, y: 168, w: 78, h: 16, label: 'COPY LINK', color: 'lime', onClick: () => this.copyLink() });
+    this.saveBtn = new Button(scene, theme, { x: 166, y: 168, w: 88, h: 16, label: 'SAVE FILE', color: 'cyan', onClick: () => this.save() });
+    this.lessBtn = new Button(scene, theme, { x: 260, y: 168, w: 26, h: 16, label: '<', color: 'amber', onClick: () => this.setWindow(this.windowSec - 1) });
+    this.winText = text(292, 172, '', 'amber');
+    this.moreBtn = new Button(scene, theme, { x: 374, y: 168, w: 26, h: 16, label: '>', color: 'amber', onClick: () => this.setWindow(this.windowSec + 1) });
+    for (const button of [this.copyBtn, this.linkBtn, this.saveBtn, this.lessBtn, this.moreBtn]) this.panel.add(button);
+    text(12, 190, 'LINK = CLIENT-ONLY FRAGMENT. LONG CODES: COPY OR SAVE FILE.', 'text');
     this._paintWindow();
     this.setShare(o.share);
     scene.time.delayedCall(30, () => { if (this.alive && this.box) this.box.focus(); });
@@ -50,19 +53,23 @@ export class PostcardView extends View {
   setShare(share) {
     if (!this.alive) return;
     this.share = share && share.ok ? share : null;
+    this.link = null;
     if (!this.share) {
       this.lines.forEach((l, i) => l.setText(i === 0 ? 'COULD NOT MAKE A POSTCARD' : ''));
       if (share && share.message) this.lines[1].setText(String(share.message).toUpperCase().slice(0, 64));
       this.box.setValue('');
       this.status.setText('NOTHING TO SHARE');
-      this.copyBtn.setDisabled(true); this.saveBtn.setDisabled(true);
+      this.copyBtn.setDisabled(true); this.linkBtn.setDisabled(true); this.saveBtn.setDisabled(true);
       return;
     }
     const rows = shareLines(this.share.postcard);
     this.lines.forEach((l, i) => l.setText(rows[i] || ''));
     this.box.setValue(this.share.code);
-    this.status.setText(`CODE READY: ${this.share.code.length} CHARACTERS`);
+    this.link = makePostcardLink(this.share.code, typeof location !== 'undefined' ? location : null);
+    const long = this.link.reason === 'too-large';
+    this.status.setText(long ? 'LINK TOO LONG: SHARE CODE OR FILE' : `CODE READY: ${this.share.code.length} CHARACTERS`);
     this.copyBtn.setDisabled(false); this.saveBtn.setDisabled(false);
+    this.linkBtn.setDisabled(!this.link.ok);
   }
 
   /** Change the window (clamped to 5..10 s) and re-encode. */
@@ -76,7 +83,7 @@ export class PostcardView extends View {
     this.status.setText('ENCODING...');
     this.share = null;
     this.box.setValue('');
-    this.copyBtn.setDisabled(true); this.saveBtn.setDisabled(true);
+    this.copyBtn.setDisabled(true); this.linkBtn.setDisabled(true); this.saveBtn.setDisabled(true);
     let share;
     try { share = await this.rebuild(next); }
     catch (e) { share = { ok: false, message: 'could not encode this postcard' }; }
@@ -89,6 +96,13 @@ export class PostcardView extends View {
     if (!this.alive) return;
     if (r.ok) this.status.setText('COPIED TO CLIPBOARD');
     else { this.status.setText(String(r.message || 'COPY FAILED').toUpperCase().slice(0, 64)); this.box.selectAll(); }
+  }
+
+  async copyLink() {
+    if (!this.share || !this.link?.ok) return;
+    const r = await copyText(this.link.url, typeof navigator !== 'undefined' ? navigator : undefined);
+    if (!this.alive) return;
+    this.status.setText(r.ok ? 'CHALLENGE LINK COPIED: UNRANKED / SAME BUILD' : 'LINK COPY BLOCKED: USE CODE OR FILE');
   }
 
   save() {
