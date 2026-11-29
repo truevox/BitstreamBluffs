@@ -1,0 +1,65 @@
+name: P0 Phase 0 preregistered frozen champion fresh 40-course replay
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-prospective-frozen-qa.yml'
+      - 'tools/lab/spike/prospective-frozen-generalization.mjs'
+      - 'tools/lab/spike/test-prospective-plan.mjs'
+      - 'tools/lab/spike/test-prospective-receipt.mjs'
+      - 'tools/lab/spike/evidence/phase0-prospective-v1-*'
+      - 'docs/lab/evidence/phase0-linear27-sim9-20261129.json'
+      - 'docs/lab/phase0-prospective-frozen-generalization.md'
+      - 'tools/lab/spike/linear27-client.mjs'
+      - 'tools/lab/spike/linear27-controller.mjs'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/SimClock.js'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-prospective-frozen-qa.yml'
+      - 'tools/lab/spike/prospective-frozen-generalization.mjs'
+      - 'tools/lab/spike/test-prospective-plan.mjs'
+      - 'tools/lab/spike/test-prospective-receipt.mjs'
+      - 'tools/lab/spike/evidence/phase0-prospective-v1-*'
+      - 'docs/lab/evidence/phase0-linear27-sim9-20261129.json'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/SimClock.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  all-preregistered-courses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 10
+      - name: Verify exact source commit
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Verify ruleset and source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Validate preregistration and archival receipt arithmetic
+        run: node --test tools/lab/spike/test-prospective-plan.mjs tools/lab/spike/test-prospective-receipt.mjs
+      - name: Install real Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Independently rerun all 120 real Matter frozen-policy episodes
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node tools/lab/spike/prospective-frozen-generalization.mjs --verify-receipt tools/lab/spike/evidence/phase0-prospective-v1-results.json

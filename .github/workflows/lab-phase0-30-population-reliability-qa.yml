@@ -1,0 +1,85 @@
+name: Lab Phase 0 independent population reliability QA
+on:
+  pull_request:
+    paths:
+      - 'tools/lab/spike/linear27-reliability-*'
+      - '.github/workflows/lab-phase0-30-population-reliability-qa.yml'
+      - 'docs/lab/phase0-30-population-reliability.md'
+      - 'docs/lab/evidence/phase0-populations-sim9-20261129.json.gz'
+      - 'tests/lab/phase0-30-population-evidence.test.js'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/lab/spike/linear27-reliability-*'
+      - '.github/workflows/lab-phase0-30-population-reliability-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-populations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check exact invoking commit
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - run: node tools/ruleset/build-ruleset.mjs --check
+      - run: node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Independent initializations, heldout freeze and budget guards
+        run: node --test tools/lab/spike/linear27-reliability-core.test.mjs
+      - name: Verify immutable full 30-population actual-Matter evidence
+        run: npm test -- --runInBand tests/lab/phase0-30-population-evidence.test.js
+      - name: Install Chromium and runner dependencies
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            echo '::warning::APT mirror failed; retrying browser binaries'
+            npx playwright install chromium
+          fi
+      - name: Small real-Matter multi-population integrity smoke
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/linear27-reliability-browser.mjs \
+            --populations 2 --generations 2 --population-size 4 \
+            --training-courses 2 --heldout-courses 4 --ticks 600 \
+            --seed phase0-ci-population-smoke-20261129 \
+            --out "$RUNNER_TEMP/reliability-smoke.json"
+      - name: Honest report integrity (not a learning-success gate)
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync(process.argv[1],"utf8"));
+            assert.equal(r.sourceHead,process.env.EXPECTED);
+            assert.equal(r.sourceDirty,false);
+            assert.equal(r.simRevision,9);
+            assert.equal(r.cost.trainingEpisodes,32);
+            assert.equal(r.cost.heldoutEpisodes,24);
+            assert.equal(r.summary.testedPopulations,2);
+            assert.equal(r.summary.initializationsUnique,true);
+            assert.equal(r.ruleDateUTC,"2026-11-29");
+            assert.equal(r.guarantees.phase0OwnerAcceptanceProven,false);
+            assert.deepEqual(r.errors,[]);
+            console.log("PHASE0_RELIABILITY_INTEGRITY_PASS");
+            console.log("::warning::Integrity success does NOT prove 30-population learning");
+          ' "$RUNNER_TEMP/reliability-smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-independent-population-smoke
+          path: ${{ runner.temp }}/reliability-smoke.json
+          retention-days: 14
+          if-no-files-found: ignore

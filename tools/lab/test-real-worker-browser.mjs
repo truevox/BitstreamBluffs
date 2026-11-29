@@ -149,6 +149,114 @@ try{
  assert.ok(report.launched>=1+2+4+4+1);
  assert.deepEqual(errors,[],'browser errors');
  console.log('PASS_COMPILED_REAL_MODULE_WORKER_EPISODES',JSON.stringify({...report,errors}));
+ // #453: two physically separate SAME-ORIGIN browser tabs must not each
+ // launch their own full QA slot even if each locally says activeWorkers=0.
+ // An actual unresponsive module Worker keeps tab B's lease held until abort;
+ // tab A cannot create a Worker until the Web Locks promise is released.
+ const second=await ctx.newPage();
+ second.on('pageerror',e=>errors.push(e.message));
+ await second.goto(origin+'/tools/lab/worker-qa.html',{waitUntil:'domcontentloaded'});
+ await second.waitForFunction(()=>!!window.__labWorkerQa,{timeout:15000});
+ const activeSecond=second.evaluate(async()=>{
+  if(typeof navigator.locks?.request!=='function'||!isSecureContext)
+   throw Error('Secure Chromium Web Locks unavailable on loopback origin');
+  const gated=window.__labWorkerQa.runGovernedBrowserWorkerBatch;
+  window.__crossTabAbort=new AbortController();
+  window.__crossTabStarted=0;window.__crossTabTerminated=0;
+  const url=URL.createObjectURL(new Blob(['self.onmessage=()=>{}'],{type:'text/javascript'}));
+  const fakeVisible={visibilityState:'visible'};
+  const RealWorker=window.Worker;
+  try{
+   return await gated({campaignSeed:'cross-tab-origin-batch',count:10000,
+    authorizedSlots:1,requestedSlots:1,activeWorkers:0,rideActive:false,
+    signal:window.__crossTabAbort.signal,
+    documentRef:fakeVisible,
+    navigatorRef:{hardwareConcurrency:8,deviceMemory:16},timeoutMs:12000,
+    workerFactory:()=>{
+     window.__crossTabStarted++;
+     const w=new RealWorker(url,{type:'module'});
+     const terminate=w.terminate.bind(w);
+     w.terminate=()=>{window.__crossTabTerminated++;return terminate();};
+     return w;
+    }});
+  }finally{URL.revokeObjectURL(url);}
+ });
+ await second.waitForFunction(()=>window.__crossTabStarted===1,{timeout:14000});
+ await page.bringToFront();
+ const held=await page.evaluate(async()=>{
+  const state=await navigator.locks.query();
+  return state.held.some(l=>l.name==='bsb:lab:governed-worker-batch:v1'&&l.mode==='exclusive');
+ });
+ assert.equal(held,true,'separate-tab actual browser Worker never acquired Web Lock');
+ const blocked=await page.evaluate(async()=>{
+  let attempted=0;
+  const request={campaignSeed:'cross-tab-denied',count:1,authorizedSlots:1,
+   requestedSlots:1,activeWorkers:0,rideActive:false,
+   documentRef:{visibilityState:'visible'},
+   navigatorRef:{hardwareConcurrency:8,deviceMemory:16},
+   workerFactory:()=>{attempted++;throw Error('created without origin lease');}};
+  const heldByOther=await window.__labWorkerQa.runGovernedBrowserWorkerBatch(request);
+  const unavailable=await window.__labWorkerQa.runGovernedBrowserWorkerBatch({
+   ...request,lockManagerRef:null});
+  const broken=await window.__labWorkerQa.runGovernedBrowserWorkerBatch({
+   ...request,lockManagerRef:{request:()=>Promise.reject(Error('Web Lock refused'))}});
+  return {heldByOther,unavailable,broken,attempted};
+ });
+ assert.equal(blocked.attempted,0,'cross-tab or missing-lock path created a Worker');
+ assert.equal(blocked.heldByOther.code,'admission-held');
+ assert.equal(blocked.heldByOther.reason,'other-tab-training');
+ assert.equal(blocked.unavailable.code,'origin-lock-unavailable');
+ assert.equal(blocked.broken.code,'origin-lock-failed');
+ await second.evaluate(()=>window.__crossTabAbort.abort());
+ const stopped=await activeSecond;
+ assert.equal(stopped.code,'aborted');
+ const cleanup=await second.evaluate(()=>({spawned:window.__crossTabStarted,
+  terminated:window.__crossTabTerminated}));
+ assert.deepEqual(cleanup,{spawned:1,terminated:1},
+  'losing Web Lock release leaked or double-terminated real Worker');
+ const recovered=await page.evaluate(async()=>{
+  const gated=window.__labWorkerQa.runGovernedBrowserWorkerBatch;
+  return gated({campaignSeed:'cross-tab-after-release',count:1,
+   authorizedSlots:1,requestedSlots:1,activeWorkers:0,rideActive:false,
+   navigatorRef:{hardwareConcurrency:8,deviceMemory:16},
+   documentRef:{visibilityState:'visible'}});
+ });
+ assert.equal(recovered.ok,true,'aborted tab did not release origin Web Lock');
+ assert.equal(recovered.results.length,1);
+ // The origin-wide Web Lock must also be reclaimed by the BROWSER if a
+ // tab dies without an orderly worker abort/unload handler. No hanging
+ // reservation after a crashed/closed renderer process.
+ const abandoned=await ctx.newPage();
+ abandoned.on('pageerror',e=>errors.push(e.message));
+ await abandoned.goto(origin+'/tools/lab/worker-qa.html',{waitUntil:'domcontentloaded'});
+ const doomed=abandoned.evaluate(async()=>navigator.locks.request(
+  'bsb:lab:governed-worker-batch:v1',{mode:'exclusive'},async()=>{
+   window.__abandonedLeaseAcquired=true;
+   return new Promise(()=>{}); // An intentionally never-completing tab.
+  }));
+ await abandoned.waitForFunction(()=>window.__abandonedLeaseAcquired===true,{timeout:12000});
+ await abandoned.close();
+ await doomed.catch(()=>{}); // Closing a tab destroys its evaluation context.
+ await page.bringToFront();
+ const abandonedReleased=await page.evaluate(async()=>{
+  const state=await navigator.locks.query();
+  return !state.held.some(l=>l.name==='bsb:lab:governed-worker-batch:v1');
+ });
+ assert.equal(abandonedReleased,true,'closing tab leaked browser-owned Web Lock');
+ const afterClose=await page.evaluate(()=>window.__labWorkerQa.runGovernedBrowserWorkerBatch({
+  campaignSeed:'cross-tab-after-tab-close',count:1,
+  authorizedSlots:1,requestedSlots:1,activeWorkers:0,rideActive:false,
+  navigatorRef:{hardwareConcurrency:8,deviceMemory:16},
+  documentRef:{visibilityState:'visible'}}));
+ assert.equal(afterClose.ok,true,'abandoned tab prevented recovery');
+ assert.deepEqual(errors,[],'cross-tab Chromium page errors');
+ console.log('PASS_CHROMIUM_CROSS_TAB_ORIGIN_WORKER_LOCK',JSON.stringify({
+  realWorkerCreatedAndTerminated:cleanup,otherTabDenied:blocked.heldByOther.code,
+  missingLockDenied:blocked.unavailable.code,brokenLockDenied:blocked.broken.code,
+  workerStartsWhileDenied:blocked.attempted,recoveredAfterAbort:recovered.ok,
+  abandonedTabLeaseReleased:abandonedReleased,recoveredAfterTabClose:afterClose.ok,
+  scope:'developer-only QA coarse origin-exclusive lease, not cross-device entitlements'}));
+ await second.close();
  await ctx.close();
 }finally{
  await browser?.close();

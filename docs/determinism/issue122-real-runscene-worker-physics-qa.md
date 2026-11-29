@@ -50,3 +50,19 @@ attach to player-facing Lab controls. Worker input/output are QA diagnostics,
 not training proof, score/Verified attribution, entitlement or a trust token.
 Until all remaining #122/#134/#24 acceptance gates are satisfied, neither
 player progression nor learning must consume these QA records.
+
+## 2026-11-29 UTC-day regression fix
+
+The first #491 QA witnesses were collected on 2026-11-28 UTC, when the
+RunScene fallback non-Daily rule was `heavyPackets` (+25% gravity). On
+2026-11-29 UTC the rule becomes `featherweight` (-20% gravity): the unpinned
+Node golden began reporting new fingerprints and completely different crash
+outcomes even though no physics source changed. This is expected gameplay
+behavior, but it is **invalid for an invariant QA golden**. The QA-only
+`qa-real-physics-clock.mjs` now temporarily supplies the exact 2026-11-28
+Daily rule to the production RunScene **only during scene.create()**, then
+restores the original `DailyPatch.getDailyInfo` method. Explicit date calls
+are preserved and all production code remains unmodified. Browser main thread
+and Worker use the same pin; the independent Jest harness uses the same
+scoped adapter. Never regenerate goldens to hide UTC-day changes. Phase 0
+spikes separately pin their observed UTC day in their evidence.

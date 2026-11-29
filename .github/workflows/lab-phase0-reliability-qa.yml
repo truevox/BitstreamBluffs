@@ -1,0 +1,56 @@
+name: Phase 0 real Matter independent-training-starts smoke QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-reliability-qa.yml'
+      - 'tools/lab/spike/phase0-robustness*'
+      - 'tools/lab/spike/linear27-*'
+      - 'tests/lab/phase0-robustness*'
+      - 'docs/lab/phase0-independent-training-starts.md'
+      - 'docs/lab/evidence/phase0-30starts*'
+      - 'src/scenes/RunScene.js'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-initializations-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact triggering commit
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Source identity, 30-start seed independence and invariant tests
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/lab/phase0-robustness.test.js tests/lab/phase0-robustness-evidence.test.js
+          node tools/lab/spike/verify-robustness-evidence.mjs docs/lab/evidence/phase0-30starts-sim9-20261129.json
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Bounded real Matter multi-start smoke, no invented learning pass
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-robustness.mjs --starts 2 --generations 1 --population 3 --train 2 --holdout 2 --out /tmp/phase0-smoke.json
+          node tools/lab/spike/verify-robustness-evidence.mjs /tmp/phase0-smoke.json
+          node --input-type=module -e '
+            import {readFile} from "node:fs/promises";
+            const r=JSON.parse(await readFile("/tmp/phase0-smoke.json","utf8"));
+            if(r.sourceDirty||r.trainingStarts.length!==2||r.actualMatterEpisodes!==18||
+              r.fullyFrozenBeforeHoldout!==true||r.qaRuleDateUTC!=="2026-11-29")
+              throw Error("Real-physics independent starts smoke contract failed");
+            console.log("PASS_BOUNDED_REAL_MATTER_STARTS",r.summary.successes,"of 2; NOT commercial validation");
+          '

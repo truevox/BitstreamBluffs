@@ -1,0 +1,48 @@
+name: Disposable Lab Phase-0 real-Matter policy probe QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-disposable-spike-qa.yml'
+      - 'tools/lab/spike/**'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'tools/lab/qa-real-physics-clock*'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/TerrainGenerator.js'
+      - 'src/entities/**'
+      - 'src/data/**'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experimental-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact triggering revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Preserve simulation identity and physics QA witnesses
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/replay/real-runscene-worker-golden.test.js
+          node --test tools/lab/spike/contract.test.mjs tools/lab/qa-real-physics-clock.test.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Probe real Matter policy and render-on/off causal parity
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/quick-probe.mjs
