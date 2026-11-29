@@ -49,6 +49,12 @@ test('same initial population twice is NOT independent evidence',()=>{
  fail(a=>{a[1].history[0].candidates[1].weights=a[0].history[0].candidates[1].weights;},
   'repeated-initial-population-not-independent');
  fail(a=>{a[0].options.diversifyInit=false;},'nonindependent-initial-population');
+ fail(a=>{a[0].history[0].candidates[1].weights=historical.history[0].candidates[1].weights;},
+  'no-seeded-init-mutation');
+ const three=[makeFixture(0),makeFixture(1),makeFixture(2)];
+ three[2].history[0].candidates[1].weights=three[1].history[0].candidates[1].weights;
+ expect(()=>auditRepeatability(three,{root,options:{...options,runs:3},
+  expectedCommit:historical.sourceCommit})).toThrow('repeated-initial-population-not-independent');
 });
 test('source identity, SIM revision, dirty source and browser errors refuse',()=>{
  fail(a=>{a[0].sourceDirty=true;},'source-dirty-or-unverified');
@@ -56,9 +62,11 @@ test('source identity, SIM revision, dirty source and browser errors refuse',()=
  fail(a=>{a[1].simRevision++;},'mixed-source-or-physics');
  fail(a=>{a[1].errors.push('uncaught browser script exception');},'browser-error');
  fail(a=>{a[0].qaRuleDateUTC='2026-11-30';},'unpinned-daily-rule');
+ fail(a=>{a[0].safety.claimOfTwoMinutePlayerLearning=true;},'falsely-claimed-player-or-safety-evidence');
 });
 test('no unearned winner selection, altered frozen weights or fabricated heldout gain',()=>{
  fail(a=>{a[0].history[1].winnerIndex=0;},'champion-selected-from-hidden-course-or-reported-wrong');
+ fail(a=>{a[1].history[0].generation=4;},'generation-sequence-mismatch');
  fail(a=>{a[0].frozenChampion[0]+=.1;},'post-holdout-champion-rotation');
  fail(a=>{a[0].heldoutChampion.runs[0].distance+=100;},'recomputed-fitness-mismatch');
  fail(a=>{a[1].evaluation.meanDistanceGainM+=10;},'unsupported-heldout-verdict');

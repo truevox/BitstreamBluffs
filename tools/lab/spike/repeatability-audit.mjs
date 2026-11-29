@@ -3,7 +3,7 @@
  * including failures; selective omissions invalidate the suite.
  */
 import {createHash} from 'node:crypto';
-import {fitness,chooseChampion,checkedWeights} from './linear27-controller.mjs';
+import {fitness,chooseChampion,checkedWeights,STARTERS} from './linear27-controller.mjs';
 
 export const REPORT_KIND='DEVELOPER-ONLY-linear27-independent-population-repeatability';
 const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-7*Math.max(1,Math.abs(a),Math.abs(b));
@@ -30,7 +30,8 @@ export function auditPopulation(raw,{root,index,options,expectedCommit=null}={})
  assert(Array.isArray(raw.errors)&&raw.errors.length===0,'browser-error');
  assert(raw.safety?.trainingOnlySelection===true&&raw.safety?.heldoutUntouchedUntilFreeze===true&&
   raw.safety?.noPlayerRewards===true&&raw.safety?.noPublicAI===true&&
-  raw.safety?.noDemonstrationDistillation===true&&raw.safety?.chromebookMeasured===false,
+  raw.safety?.noDemonstrationDistillation===true&&raw.safety?.chromebookMeasured===false&&
+  raw.safety?.claimOfTwoMinutePlayerLearning===false,
   'falsely-claimed-player-or-safety-evidence');
  assert(Array.isArray(raw.trainingSeeds)&&raw.trainingSeeds.length===p.train,'missing-training-seeds');
  assert(Array.isArray(raw.holdoutSeeds)&&raw.holdoutSeeds.length===p.holdout,'missing-holdout-seeds');
@@ -60,7 +61,8 @@ export function auditPopulation(raw,{root,index,options,expectedCommit=null}={})
  };
  auditGroup(raw.baselineTraining,raw.trainingSeeds);
  assert(raw.history?.length===p.generations,'generation-count-mismatch');
- for(const generation of raw.history){
+ for(const [generationIndex,generation] of raw.history.entries()){
+  assert(generation.generation===generationIndex,'generation-sequence-mismatch');
   assert(generation.candidates?.length===p.population,'candidate-count-mismatch');
   for(const candidate of generation.candidates){
    checkedWeights(candidate.weights);
@@ -71,6 +73,15 @@ export function auditPopulation(raw,{root,index,options,expectedCommit=null}={})
   assert(generation.winnerIndex===chosen.i&&near(generation.championTrainingMean,chosen.fit),
    'champion-selected-from-hidden-course-or-reported-wrong');
  }
+ // Require evidence the flag actually changed initial contenders while
+ // preserving the deterministic baseline anchor. This detects accidentally
+ // running the historical identical STARTERS with a cosmetic "diverse" flag.
+ assert(raw.history[0].candidates[0]&&
+  JSON.stringify(raw.history[0].candidates[0].weights)===JSON.stringify(STARTERS[0]),
+  'baseline-anchor-not-stable');
+ assert(raw.history[0].candidates.slice(1,STARTERS.length).some((candidate,i)=>
+  JSON.stringify(candidate.weights)!==JSON.stringify(STARTERS[i+1])),
+  'no-seeded-init-mutation');
  const final=raw.history.at(-1);
  assert(JSON.stringify(checkedWeights(raw.frozenChampion))===
   JSON.stringify(final.candidates[final.winnerIndex].weights),
@@ -116,11 +127,12 @@ export function auditRepeatability(raw,{root,options,expectedCommit=null}={}){
  // one actual competitor must have a distinct seeded initialization in every
  // population. Otherwise running the same fixed STARTERS repeatedly would
  // be falsely advertised as independent training-population evidence.
- const first=raw[0].history[0].candidates.slice(1).map(c=>c.weights);
- for(let i=1;i<raw.length;i++){
-  const other=raw[i].history[0].candidates.slice(1).map(c=>c.weights);
-  assert(other.some((w,j)=>JSON.stringify(w)!==JSON.stringify(first[j])),
-   'repeated-initial-population-not-independent');
+ const seenInitial=new Set();
+ for(const original of raw){
+  const competitors=original.history[0].candidates.slice(1).map(c=>c.weights);
+  const digest=sha(JSON.stringify(competitors));
+  assert(!seenInitial.has(digest),'repeated-initial-population-not-independent');
+  seenInitial.add(digest);
  }
  const n=entries.length,positive=entries.filter(e=>e.verdict==='heldout-gain-observed').length;
  // These are OBSERVED outcomes only, NOT an extrapolated 90% success claim.
