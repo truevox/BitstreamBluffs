@@ -28,8 +28,31 @@ Each start uses exactly **two generations × eight 27-weight candidates × four 
 
 The script must reject dirty source, malformed gameplay reports and failed causal tape recording; capture source SHA, source commit, all weights, selected candidates and fitness measurements, every seed, physical distance, crash, score, actual ticks and final causal checkpoint witness. Its counterpart verifier must recompute all 2,044 episodes, all 30 selected winners, all paired blind deltas, actual physics-step budget, original plan hash and final verdict. A strict CI real Chromium run checks that the methodology still executes, but a passed CI code check **does not** mean the commercial learning milestone passed.
 
-## Result
+## Genuine clean-source result — November 29, 2026
 
-*No result is written here until after the preregistration is committed and all blind courses are evaluated.* Keep #454 and #529 open unless the genuinely player-visible, low-end-Chromebook and repeatability milestones are demonstrated. This experiment alone cannot certify real 20–60-second survival or a player's observed 60–120-second learning moment.
+**FAIL: only 8/30 = 26.7% matched-64-budget training starts pass the precommitted reliability criterion (requires 27/30 = 90%).** The full 30-start, 2,044-episode experiment finished on genuine compiled Chromium / RunScene / Phaser Matter source **`e942c051d393807da13f7a79ef041f27972e67fd`**, `sourceDirty=false`, source-file SHA-256 `6854fec91703edc48ce3ce60371e6d7e3dc87a608a725b77b8f90c083518976d`, original SIM_REVISION 9 and UTC rule date 2026-11-29. **ALL 30 champions were frozen before opening any blind course.** Four previously unused blind seeds were then evaluated with the same scripted neutral QA controls and each of the 30 frozen policy winners. The experiment took **219.32 seconds on this development workstation**, excluding any claim about real low-end Chromebook or player-wall-time performance.
+
+The physical training cost was **2,110,070 actual executed physics ticks**, compared with **2,304,000 maximum scheduled** (some candidates crashed early). Heldout consumed an additional **139,333 real ticks**. Every candidate's 27 weights, four true Matter outcomes, selection, seed, distance, crash, score, source witness and ticks are archived. [Compressed complete raw evidence](evidence/phase0-matched64-20261129.json.gz) is **213 KiB**, with raw JSON SHA-256 `a2f83dcbb4b101d971cbab2c973f6ede873f39e6d1a0d45272942dfd90cb4202` and gzip SHA-256 `73f9edaecebb8cf657537daacecfe47ff466f7e8fcfee2e8b53a3db3bec7ffd5`. `phase0-matched64-audit.mjs` independently recomputes the *original source commit's* SHA, all 2,044 real physical episode records and candidate selections, all 30 separate crash/distance verdicts and the exact actual-tick accounting. It refuses edited outcomes or winners; the original SHA remains valid if future `main` files change.
+
+| Metric | Measured |
+|---|---:|
+| Preregistered full passes (gain ≥10m, ≥3/4 course wins, no more fatal crashes) | **8 / 30 (26.7%) — FAIL** |
+| Any positive mean heldout distance gain versus scripted QA controls | 26 / 30 |
+| Mean signed distance gain | +31.578 m |
+| Median signed distance gain | **+28.301 m** |
+| 10th / 90th percentile gain | −6.215 / +67.693 m |
+| Starts passing distance ≥10m | 19 / 30 |
+| Starts with ≥3 of 4 courses improving | 20 / 30 |
+| Starts satisfying BOTH distance and course-consistency criteria | 18 / 30 |
+| Of those 18, starts introducing additional fatal crashes | **10 / 18** |
+| Starts with no additional fatal crashes | 9 / 30 |
+
+### Interpretation and next move
+
+**More training episodes did NOT rescue the proposed 90%-reliable learning gate.** The result is more nuanced than no skill: a majority of genomes went farther (26/30), but the majority also violated fatal crash safety on the blind courses. This isolates a high-priority potential problem in the learner: its current **distance-minus-crash objective and/or candidate selection does not robustly prioritize survival/generalization**. Some spectacular distance gains (+122m in one start) still failed because they caused extra crashes; positive training outcomes must not be sold to players as guaranteed safety.
+
+Compared with independently preregistered [#523](https://github.com/truevox/BitstreamBluffs/pull/523), **9/30** success at 20 training episodes/start, this preregistered 64-episode budget yields **8/30** on DIFFERENT fresh courses and different seeded initial populations. The cohort and initialization protocols differ, so a difference of one must **NOT** be interpreted as a reliable causal estimate of the effect of training budget. The narrower supported conclusion is: **a 64-episode budget alone is insufficient in the tested setting**. [#527](https://github.com/truevox/BitstreamBluffs/pull/527)'s 36-episode independent Gen2-vs-Gen1 study also failed, with a distinct 7/30 metric; these are not statistically poolable measurements.
+
+**Phase 0 remains RED.** Keep #529, #454 and #24 open for actual generalizable learning, proper strong-human/heuristic comparators and a player-watched 60–120-second milestone. Recommended next experiment: change ONLY the training crash/survival objective or selection rubric, preregister a fresh cohort, use identical actual physics-step budgets and hard 20–60s survival tracks; compare the learning reliability against this frozen baseline without cheating by inspecting new blind courses. Neither this data nor a green CI test authorizes model ABI lock, Lab productization or progression rewards.
 
 **Provenance:** Gal Friday's proposed controlled research method, November 29, 2026. Owner-directed priority is critical/financial success through **genuine visible learning first**; these experimental thresholds and interventions are not a new Marvin model decision. [skip netlify]

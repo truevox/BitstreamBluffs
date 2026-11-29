@@ -49,7 +49,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/spike/phase0-matched64-run.mjs \
-            --starts 2 --out "$RUNNER_TEMP/phase0-matched64-smoke.json"
+            --starts 2 --out /tmp/phase0-matched64-smoke.json
       - name: Report integrity separate from product-learning acceptance
         run: |
           node --input-type=module -e '
@@ -62,11 +62,11 @@ jobs:
             assert.equal(r.summary.acceptanceMet,false);
             console.log("MATCHED64_2_POP_INTEGRITY_PASS");
             console.log("::warning::A green CI suite is experiment integrity, NOT 30-start reliable learning");
-          ' "$RUNNER_TEMP/phase0-matched64-smoke.json"
+          ' /tmp/phase0-matched64-smoke.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: phase0-matched64-two-population-qa
-          path: ${{ runner.temp }}/phase0-matched64-smoke.json
+          path: /tmp/phase0-matched64-smoke.json
           retention-days: 14
           if-no-files-found: ignore
