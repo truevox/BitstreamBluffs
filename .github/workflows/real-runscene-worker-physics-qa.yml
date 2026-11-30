@@ -11,6 +11,8 @@ on:
       - 'docs/determinism/issue122-main-vs-worker-throughput.md'
       - 'tests/replay/real-physics-throughput-main.test.js'
       - 'tests/replay/real-runscene-worker-golden.test.js'
+      - 'tests/replay/simworld-authoritative.test.js'
+      - 'src/systems/lab/SimWorld.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
       - 'src/entities/**'
@@ -31,6 +33,8 @@ on:
       - 'docs/determinism/issue122-main-vs-worker-throughput.md'
       - 'tests/replay/real-physics-throughput-main.test.js'
       - 'tests/replay/real-runscene-worker-golden.test.js'
+      - 'tests/replay/simworld-authoritative.test.js'
+      - 'src/systems/lab/SimWorld.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
       - 'src/entities/**'
@@ -72,6 +76,7 @@ jobs:
           npm test -- --runInBand
           tests/replay/real-runscene-worker-golden.test.js
           tests/replay/real-physics-throughput-main.test.js
+          tests/replay/simworld-authoritative.test.js
       - name: Install Chromium browser and OS dependencies
         run: npx playwright install --with-deps chromium
       - name: Compare compiled Chromium native physics golden and measure real 1/2/4 Worker throughput
