@@ -30,10 +30,12 @@ const CASES=Object.freeze([
   target:Object.freeze({id:'glitchChasm',chunk:3,x:7745,clearancePx:200}),ticks:7200}),
  Object.freeze({id:'fair15-crystal-blind-successor',seed:'fair15',biomeMask:16,
   target:Object.freeze({id:'packetSpike',chunk:29,x:57548,clearancePx:140}),ticks:12000}),
+ Object.freeze({id:'human127-first-glitch-chasm',seed:'human127-00258',biomeMask:0,
+  target:Object.freeze({id:'glitchChasm',chunk:4,x:7406,clearancePx:200}),ticks:2400}),
 ]);
 const POLICIES=Object.freeze(['stock-push','oracle-hop-320','oracle-hop-200','oracle-hop-120',
  'warn-response-250','warn-response-450','go-response-150','go-response-250']);
-const usage='--out /tmp/filename.json [--cases early|all] [--policies comma-list] [--repeats 1|2]';
+const usage='--out /tmp/filename.json [--cases early|all|human] [--policies comma-list] [--repeats 1|2]';
 function parse(argv){
  if(argv.length%2)throw Error(usage);
  const seen=new Set(),a={cases:'early',policies:POLICIES.slice(0,4),repeats:2,out:null};
@@ -43,7 +45,7 @@ function parse(argv){
    !v||v.startsWith('--'))throw Error(usage);
   seen.add(k);a[k.slice(2)]=v;
  }
- if(!['all','early'].includes(a.cases))throw Error('Bad cases');
+ if(!['all','early','human'].includes(a.cases))throw Error('Bad cases');
  if(typeof a.policies==='string')a.policies=a.policies.split(',');
  if(!Array.isArray(a.policies)||a.policies.length<1||a.policies.length>POLICIES.length||
   a.policies.some(p=>!POLICIES.includes(p))||new Set(a.policies).size!==a.policies.length)
@@ -92,6 +94,8 @@ async function main(){
   'tools/qa/issue127-matter-reachability-client.mjs',
   'tools/qa/issue127-matter-reachability-run.mjs',
   'tools/qa/issue127-matter-reachability.html',
+  'tools/qa/issue127-human-playtest.html',
+  'tests/qa/issue127-human-candidate.test.mjs',
   'tools/lab/qa-real-physics-runner.mjs',
   'tools/lab/qa-real-physics-clock.mjs',
   'tools/lab/qa-real-physics-fake-phaser.mjs',
@@ -105,7 +109,8 @@ async function main(){
  for(const f of required){const b=await readFile(join(root,f));digest.update(f+'\n').update(b);}
  const sourceSha256=digest.digest('hex');
  const defs=loadStatic();
- const cases=pinCases(defs,opt.cases==='all'?CASES:CASES.slice(0,3));
+ const selected=opt.cases==='all'?CASES:opt.cases==='human'?CASES.filter(c=>c.id==='human127-first-glitch-chasm'):CASES.slice(0,3);
+ const cases=pinCases(defs,selected);
  const folder=await mkdtemp(join(tmpdir(),'bsb127-matter-'));let server,browser;
  const browserErrors=[],entries=[],started=performance.now();
  try{
