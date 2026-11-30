@@ -338,3 +338,23 @@ test('three independent worker connections cannot over-assign the same target be
  assert.equal(new Set(rows.map(x=>x.verifier_tag)).size,2);
  assert.equal(h.status(target).publication,'NONE');
 });
+
+test('identical causal bytes across Human and TAS boards quarantine both without reclassifying either',t=>{
+ const h=harness(t);
+ const human=h.submit('alice',0,{board:'human',assistance:'human'});
+ assert.equal(human.started.ok,true,JSON.stringify(human.started));
+ assert.deepEqual(h.pass(human),{ok:true,status:'UNVERIFIED'});
+ const tas=h.submit('tas-operator',1,{board:'tas',assistance:'ai',manualTasChallenge:true});
+ assert.equal(tas.started.ok,true,JSON.stringify(tas.started));
+ assert.notEqual(tas.digest,human.digest,'informational metadata differs');
+ assert.deepEqual(h.pass(tas),{ok:true,status:'UNVERIFIED'});
+ const humanStatus=h.status(human),tasStatus=h.status(tas);
+ assert.equal(humanStatus.board,'human');
+ assert.equal(tasStatus.board,'tas');
+ assert.equal(humanStatus.publication,'UNVERIFIED');
+ assert.equal(tasStatus.publication,'UNVERIFIED');
+ assert.equal(humanStatus.peerConsensus,false);
+ assert.equal(tasStatus.peerConsensus,false);
+ assert.equal(humanStatus.disputed,true);
+ assert.equal(tasStatus.disputed,true);
+});
