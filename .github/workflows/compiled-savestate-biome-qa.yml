@@ -66,6 +66,15 @@ jobs:
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3
+      - name: Physical stock Suspend preserves active Matter contacts through offline one-use Resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Pause at an ACTIVE real sled/terrain contact; not an artificial
+          # collision and not an airborne save. Compare full live pair cache,
+          # pose and velocities at resume's exact source tick, then prove 120
+          # subsequent physical ticks with the original recorder alive.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --contact-matter
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --contact-matter
       - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"

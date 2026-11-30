@@ -13,9 +13,12 @@ const denyArg=process.argv.find(x=>x.startsWith('--deny='));
 const deny=denyArg?.split('=')[1]||'';
 const preexistingReady=process.argv.includes('--preexisting-ready');
 const occupiedStock=process.argv.includes('--occupied-stock');
+const contactMatter=process.argv.includes('--contact-matter');
 assert(!deny||['upgrade','magnet','kodiak'].includes(deny),'unsupported denial scenario');
 assert(!occupiedStock||preexistingReady&&!deny,'occupied stock requires a preexisting READY slot and no denial');
 assert(!preexistingReady||occupiedStock||deny,'preexisting READY must be exercised against an existing-mode denial');
+assert(!contactMatter||!preexistingReady&&!occupiedStock&&!deny,
+ 'contact Matter check requires an independent, eligible stock run');
 const maskArg=process.argv.find(x=>x.startsWith('--mask='));
 const mask=maskArg?Number(maskArg.split('=')[1]):3;
 assert(Number.isSafeInteger(mask)&&mask>0&&mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -69,6 +72,29 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+ // Independent read-only Matter witness on BOTH PWA pages. It observes the
+ // actual active contact cache; no manual simulation step, snapshot edit or
+ // synthetic collision is allowed. Resume event is sampled at its source tick
+ // before the new scene gets its next physical update.
+ if(contactMatter)await context.addInitScript(()=>{
+  window.__suspendContactProbe=()=>{
+   const run=window.__bbGame?.scene?.getScene('RunScene');
+   if(!run?.sled?.body||!run.matter?.world?.engine?.pairs)return null;
+   const sled=run.sled.body;
+   const all=run.matter.world.engine.pairs.list;
+   const active=all.filter(p=>p.isActive&&p.contactCount>0&&!p.isSensor);
+   const contacts=active.filter(p=>p.collision?.parentA===sled||p.collision?.parentB===sled);
+   const pairStamp=p=>({id:p.id,contacts:p.contactCount,
+    depth:p.collision?.depth??null,separation:p.separation,
+    normal:[p.collision?.normal?.x??null,p.collision?.normal?.y??null]});
+   return {tick:run.simClock?.tick,runId:run.runId,crashed:run.crashed,
+    terrainActive:run.mesh?.chunks?.size??null,activePairCount:active.length,
+    sledContactCount:contacts.length,
+    sledContacts:contacts.map(pairStamp).sort((a,b)=>a.id.localeCompare(b.id)),
+    sled:{x:sled.position.x,y:sled.position.y,angle:sled.angle,
+     vx:sled.velocity.x,vy:sled.velocity.y,angularVelocity:sled.angularVelocity}};
+  };
+ });
  await context.route('**/*',route=>{
   const url=route.request().url();
   if(url.startsWith(origin+'/'))return route.continue();
@@ -126,7 +152,21 @@ try{
  },{mask,deny});
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('RunScene')&&
   window.__bbGame.scene.getScene('RunScene').simClock?.tick>=180,null,{timeout:80000});
- await p.evaluate(()=>window.__bbGame.scene.getScene('RunScene').pauseRun());
+ let contactSource=null;
+ if(contactMatter){
+  await p.waitForFunction(()=>{
+   const run=window.__bbGame?.scene?.getScene('RunScene');
+   if(!run||run.simClock.tick<180||run.crashed)return false;
+   const witness=window.__suspendContactProbe?.();
+   if(!witness?.sledContactCount)return false;
+   window.__sourceContactAtPause=witness;
+   run.pauseRun();
+   return true;
+  },null,{timeout:80000,polling:'raf'});
+  contactSource=await p.evaluate(()=>window.__sourceContactAtPause);
+  assert(contactSource?.sledContactCount>0&&contactSource.activePairCount>0&&
+   !contactSource.crashed&&contactSource.tick>=180,'real contact-positive stock source missing');
+ } else await p.evaluate(()=>window.__bbGame.scene.getScene('RunScene').pauseRun());
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('PauseScene'),null,{timeout:20000});
  if(deny){
   const evidence=await p.evaluate(()=>{
@@ -251,15 +291,17 @@ try{
   navigator.serviceWorker.controller&&window.__bbGame.scene.getScene('TitleScene')._suspendReady,
  null,{timeout:30000});
  actions.push('cold-offline-title');
- await cold.evaluate(()=>{
+ await cold.evaluate((contactMatter)=>{
   window.__offlineResumeEvents=[];
   window.__bbGame.events.on('bb:runStart',payload=>{
    if(payload?.resumed){
     const r=window.__bbGame.scene.getScene('RunScene');
-    window.__offlineResumeEvents.push({runId:payload.runId,tick:r.simClock.tick});
+    window.__offlineResumeEvents.push({runId:payload.runId,tick:r.simClock.tick,
+     ...(contactMatter?{contact:window.__suspendContactProbe()}:{}),
+    });
    }
   });
- });
+ },contactMatter);
  const resumePoint=await cold.evaluate(()=>{
   const g=window.__bbGame,b=g.scene.getScene('TitleScene').suspendButton,
    m=b.getWorldTransformMatrix(),pt=m.transformPoint(b.w/2,b.h/2),
@@ -280,6 +322,31 @@ try{
   controller:!!navigator.serviceWorker.controller,
  }));
  const finalSlot=await slotRead(cold);
+ let postResume=null;
+ if(contactMatter){
+  assert.equal(contactSource.tick,before.tick,'contact witness tick changed before physical Suspend');
+  assert.deepEqual(resumed.events[0]?.contact,contactSource,
+   'real contact/pose/velocity cache changed during offline native one-use restore');
+  // The restored Matter cache also has to survive real physics advancement;
+  // an exact stationary snapshot is insufficient to claim a useful Resume.
+  await cold.waitForFunction(sourceTick=>{
+   const run=window.__bbGame?.scene?.getScene('RunScene');
+   return run?.crashed||run?.simClock?.tick>=sourceTick+120;
+  },before.tick,{timeout:20000});
+  postResume=await cold.evaluate(()=>{
+   const r=window.__bbGame.scene.getScene('RunScene');
+   return {runId:r.runId,tick:r.simClock.tick,crashed:r.crashed,
+    recorderTick:r.ghostRecorder?.lastTick??null,
+    recorderErrors:r.ghostRecorder?.fingerprintErrorCount??null,
+    x:r.sled?.body?.position?.x??null,y:r.sled?.body?.position?.y??null,
+    activeScene:window.__bbGame.scene.isActive('RunScene')};
+  });
+  assert(postResume.activeScene&&!postResume.crashed&&
+   postResume.runId===before.runId&&postResume.tick>=before.tick+120&&
+   postResume.recorderTick===postResume.tick&&
+   postResume.recorderErrors===0&&Number.isFinite(postResume.x)&&Number.isFinite(postResume.y),
+   'contact-positive saved run failed to advance 120 real Matter ticks '+JSON.stringify(postResume));
+ }
  assert(resumed.runId===before.runId&&resumed.tick>=before.tick&&
   resumed.events.length===1&&resumed.events[0].runId===before.runId&&
   resumed.events[0].tick===before.tick&&resumed.biomeMask===before.biomeMask&&resumed.controller&&finalSlot===null,
@@ -295,6 +362,7 @@ try{
  console.log('PASS_COMPILED_PWA_OFFLINE_BIOME_MASK_RESUME',JSON.stringify({
   installed,before:{runId:before.runId,tick:before.tick,biomeMask:before.biomeMask},saved,
   offlineColdOpen:true,resumed,slotEmpty:true,actions,errors,outbound,
+  ...(contactMatter?{contactSource,contactEqual:true,postResume}:{}),
  }));
  await context.close();
  }
