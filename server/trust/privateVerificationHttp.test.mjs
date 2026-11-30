@@ -151,7 +151,8 @@ test('auth-protected end-to-end local creator and two blind peer HTTP transactio
  assert.deepEqual(done.body,{ok:true,status:'UNVERIFIED'});
  const status=await s.post('/v1/private/status',{submissionId:a.submissionId});
  assert.equal(status.body.publication,'UNVERIFIED');
- assert.equal(status.body.peerConsensus,true);
+ assert.equal(status.body.peerConsensus,false,'cross-account identical replay cannot earn private peer consensus');
+ assert.equal(status.body.disputed,true);
  assert.equal((await s.post('/v1/private/publish',{...payload,consentAuthorized:true})).body.reason,'malformed-request');
  const publicResult=await s.post('/v1/private/publish',payload);
  assert.equal(publicResult.body.ok,true,JSON.stringify(publicResult.body));
@@ -160,11 +161,25 @@ test('auth-protected end-to-end local creator and two blind peer HTTP transactio
  assert.equal(publicResult.body.publicRewardEligible,false);
  const view=s.provisional.publicView(publicResult.body.submissionId);
  assert.equal(view.status,'UNVERIFIED');
+ // A second real authenticated owner who submitted byte-identical causal
+ // evidence can still obtain their own consented provisional UNVERIFIED entry.
+ // A provenance collision is not proof either user stole the replay.
+ assert.deepEqual((await s.post('/v1/private/local',{
+  submissionId:tickets.bob.submissionId,reportB64:b64(report)},'token-bob')).body,
+  {ok:true,status:'UNVERIFIED'});
+ const bobRequest={...pubRequest,runId:'server-issued-bob-2',challengeId:tickets.bob.challengeId};
+ const bobPublish=await s.post('/v1/private/publish',{
+  requestB64:b64(canonicalBytes(bobRequest))},'token-bob');
+ assert.equal(bobPublish.body.ok,true,JSON.stringify(bobPublish.body));
+ assert.equal(bobPublish.body.status,'UNVERIFIED');
+ assert.equal(bobPublish.body.verifiedRankEligible,false);
+ assert.equal(bobPublish.body.publicRewardEligible,false);
+ assert.equal(s.provisional.publicView(bobPublish.body.submissionId).status,'UNVERIFIED');
  const db=new DatabaseSync(s.databasePath,{readOnly:true});
  try{
   assert.equal(db.prepare('SELECT count(*) AS n FROM admissions').get().n,0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM public_rewards').get().n,0);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM public_provisional_submissions').get().n,1);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM public_provisional_submissions').get().n,2);
  }finally{db.close();}
  assert.equal((await s.post('/v1/private/publish',payload)).body.reason,'already-published');
 });
