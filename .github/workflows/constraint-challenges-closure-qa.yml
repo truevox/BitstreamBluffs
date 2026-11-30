@@ -1,0 +1,59 @@
+name: P1 #71 Complete three local unranked constraint challenges
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/constraint-challenges-closure-qa.yml'
+      - 'tools/sim/constraint-challenges.v1.json'
+      - 'tools/sim/constraint-challenge-verdicts.mjs'
+      - 'tools/sim/verify-completed-constraints-browser.mjs'
+      - 'tests/src/constraint-challenge-verdicts.test.js'
+      - 'src/systems/ghost/GhostTape.js'
+      - 'src/systems/ghost/GhostLibrary.js'
+      - 'tools/sim/input-constraints.js'
+      - 'tools/sim/verify-input-constraints.mjs'
+      - 'tools/sim/hands-off-pilot.js'
+      - 'tools/sim/benchmark-replay.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/constraint-challenges-closure-qa.yml'
+      - 'tools/sim/constraint-challenges.v1.json'
+      - 'tools/sim/constraint-challenge-verdicts.mjs'
+      - 'tools/sim/verify-completed-constraints-browser.mjs'
+      - 'tests/src/constraint-challenge-verdicts.test.js'
+      - 'src/systems/ghost/GhostTape.js'
+      - 'tools/sim/input-constraints.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  complete-three-real-unranked-challenges:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify tested exact triggering commit
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned dependency install
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Actual native source/ruleset identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Pure replay/constraint/forgery tests
+        run: npm test -- --runInBand tests/src/constraint-challenge-verdicts.test.js tests/src/input-constraints.test.js
+      - name: Install native Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Capture an ORIGINAL RunScene/Matter natural fatal run and independently replay THREE times, assert no ranked writes
+        run: node tools/sim/verify-completed-constraints-browser.mjs

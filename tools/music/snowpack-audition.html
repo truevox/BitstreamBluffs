@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="referrer" content="no-referrer">
+	<meta name="color-scheme" content="dark">
+	<title>Bitstream Bluffs — Private Snowpack Audition</title>
+	<style>
+		:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #101722; color: #edf5ff; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 0, #243a50, #101722 65%); }
+		main { width: min(760px, calc(100% - 32px)); margin: 40px auto; }
+		h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.8rem); }
+		p { color: #c1d1e2; }
+		.panel { margin: 22px 0; padding: 24px; border: 1px solid #526a80; border-radius: 18px; background: #182638e8; }
+		label { display: block; margin: 16px 0 8px; font-weight: 650; }
+		input, select, button { font: inherit; }
+		input[type=file] { display: block; width: 100%; margin-top: 8px; }
+		input[type=range] { width: 100%; accent-color: #9cd8ff; }
+		select, button { color: #f3f7ff; background: #2d4560; border: 1px solid #7795b2; border-radius: 9px; padding: 10px 14px; }
+		button { min-height: 42px; cursor: pointer; }
+		button:disabled { opacity: .45; cursor: not-allowed; }
+		button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b9e4ff; outline-offset: 3px; }
+		.controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+		#status { min-height: 1.5em; color: #b9e4ff; }
+		.small { font-size: .9rem; color: #a9bdcf; }
+		.privacy { padding: 12px 14px; border-left: 3px solid #8fc9e8; background: #132235; }
+		output { color: #c9ebff; font-weight: 700; }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>❄️ Snowpack — private audition</h1>
+		<p>Hear the production Snowpack processor on an original instrumental stem you choose. No replacement notes, re-recording, or altered song clock.</p>
+		<section class="panel" aria-label="Snowpack audio controls">
+			<label for="file">Choose a local audio file (WAV, OGG, MP3, FLAC, etc.)</label>
+			<input id="file" type="file" accept="audio/*,.ogg,.opus,.wav,.mp3,.m4a,.flac">
+			<p class="small">The file is decoded in this browser tab only. Nothing is uploaded, saved, or bundled with the game. Maximum input size: 64 MiB.</p>
+			<div class="controls">
+				<button id="play" disabled>▶ Play</button>
+				<button id="ab" disabled aria-pressed="false">A/B: processed</button>
+				<button id="jump" disabled>🏂 Trick / jump — leave powder</button>
+				<button id="soft" disabled>🛬 Soft land</button>
+				<button id="hard" disabled>💥 Hard land</button>
+			</div>
+			<label for="preset">Ground preset</label>
+			<select id="preset">
+				<option value="0.72">Powdery — 72%</option>
+				<option value="0.95">Deep snow — 95%</option>
+				<option value="0">Original dry — 0%</option>
+			</select>
+			<label for="depth">Ground snow depth: <output id="depth-value">72%</output></label>
+			<input id="depth" type="range" min="0" max="1" step="0.01" value="0.72">
+			<p id="status" role="status" aria-live="polite">Choose a local recording to begin.</p>
+		</section>
+		<p class="privacy"><strong>Private by design:</strong> this is a developer-only Vite page. It has no sample audio, remote links, upload endpoint, or persistence. The jump/landing buttons are manual audition triggers, not a physics simulation; the landing pulse uses the same bounded impact conversion as the game.</p>
+	</main>
+	<script type="module" src="./snowpack-audition.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+name: P0 real-Ride Steam clean crop capsule draft audit (unapproved)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/steam-capsule-clean-drafts-qa.yml'
+      - 'docs/store/steam/capsules/clean-drafts/**'
+      - 'docs/store/steam/capsules/clean-manifest.json'
+      - 'docs/store/steam/capsules/CLEAN-REAL-PLAY-REVIEW.md'
+      - 'tools/store/render-steam-capsule-clean-drafts.mjs'
+      - 'tools/store/check-steam-capsule-clean-drafts.mjs'
+      - 'tests/store/steam-capsule-clean-drafts.test.mjs'
+      - 'docs/store/steam/natural-play-manifest.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/steam-capsule-clean-drafts-qa.yml'
+      - 'docs/store/steam/capsules/clean-drafts/**'
+      - 'docs/store/steam/capsules/clean-manifest.json'
+      - 'tools/store/render-steam-capsule-clean-drafts.mjs'
+      - 'tools/store/check-steam-capsule-clean-drafts.mjs'
+      - 'tests/store/steam-capsule-clean-drafts.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  honest-real-crop-exact-head-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact head, untouched release source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Original real Ride replay-source, both old draft/candidates, safe ROI validation and 36 negative tests
+        run: |
+          node --check tools/store/render-steam-capsule-clean-drafts.mjs
+          node --check tools/store/check-steam-capsule-clean-drafts.mjs
+          node tools/store/check-steam-natural-play.mjs
+          node tools/store/check-steam-candidates.mjs
+          node tools/store/check-steam-capsule-drafts.mjs
+          node tools/store/check-steam-capsule-clean-drafts.mjs
+          node --test tests/store/steam-capsule-clean-drafts.test.mjs tests/store/steam-capsule-drafts.test.mjs
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity

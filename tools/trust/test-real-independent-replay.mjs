@@ -17,11 +17,20 @@ import {prepareReplayEvidence,compareReplayObservation} from '../../server/trust
 const current=JSON.parse(readFileSync(new URL('../../tools/ruleset/current.json',import.meta.url),'utf8'));
 const ruleset=JSON.parse(readFileSync(new URL('../../'+current.archivePath,import.meta.url),'utf8'));
 const resolver=id=>id===current.rulesetId?ruleset:null;
-export async function replay(bytes){
+export async function replay(bytes,{localOnly=false,expectedBuildId=null}={}){
  const p=prepareReplayEvidence(bytes,{rulesetId:current.rulesetId,ruleset});if(!p.ok)return p;
- const V=await freshPage();
+ const V=await freshPage({localOnly});
  try{
-  const actual=await V.page.evaluate(({tape,expected})=>{
+  // Imported player bytes are not a license to replay against a different
+  // compiled binary or archived SIM. Both source identity and compiled build
+  // must match *before* the raw inputs reach RunScene.
+  const loaded=await V.page.evaluate(()=>({
+   rulesetId:window.__bbGame.registry.get('currentRuleset')?.rulesetId,
+   buildId:window.__bbGame.registry.get('currentBuildId'),
+  }));
+  if(loaded.rulesetId!==current.rulesetId || (expectedBuildId&&loaded.buildId!==expectedBuildId))
+   return {ok:false,reason:'compiled-build-mismatch'};
+  const actual=await V.page.evaluate(async ({tape,expected})=>{
    const tk=window.__tk;
    tk.startRun(tape.seed);tk.R=tk.run().ghostRecorder.constructor;
    tk.g.scene.stop('RunScene');tk.g.registry.set('ghostReplay',tape);
@@ -39,11 +48,23 @@ export async function replay(bytes){
    // fatal tick is endTick+1; reproduce it, not an arbitrary recording cutoff.
    const seek=r.seekTo(expected.endTick+1,{maxTicks:Infinity,stopOnCrash:true});
    const snap=r.score.getSnapshot();
+   // An imported report is diagnostic data only. The replay must not persist
+   // a score, run, ghost, evidence, progression or trained-brain side effect.
+   const store=tk.g.registry.get('saveStore'),ghosts=tk.g.registry.get('ghostLibrary');
+   const noWrites=!tk.g.registry.get('lastRecord') && !tk.g.registry.get('lastGhostTape') &&
+     !tk.g.registry.get('lastEvidenceStatus') && !tk.g.registry.get('lastAwards') &&
+     (await store.getRecentRuns(1)).length===0 && ghosts.courses.size===0 && ghosts.tapes.size===0;
    return {start,points,seek,score:Math.max(0,Math.round(snap.total)),distanceM:Math.floor(snap.distanceM),
-      checked:r.tapePlayer.checked};
+      checked:r.tapePlayer.checked,noWrites};
   },{tape:p.tape,expected:p.expected});
   assert.deepEqual(V.errors,[]);
-  return compareReplayObservation(p.expected,actual);
+  // TRUST PROTOCOL STABILITY: noWrites is PRIVATE diagnostic evidence for
+  // the #78 import CLI, NOT a field of the existing canonical peer verdict.
+  // Peer coordinator validates a strict observation schema and must receive
+  // exactly the original keys. Keep #135/peer wire bytes unchanged.
+  const {noWrites,...originalObservation}=actual;
+  const compared=compareReplayObservation(p.expected,originalObservation);
+  return localOnly?{...compared,noWrites:noWrites===true}:compared;
  }finally{await V.close();}
 }
 

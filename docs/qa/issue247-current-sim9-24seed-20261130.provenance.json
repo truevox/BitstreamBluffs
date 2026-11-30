@@ -1,0 +1,67 @@
+{
+  "kind": "issue247-approved-airbrake-current-sim9-closure-evidence",
+  "sourceCommit": "2c2e2347f2a0cc42ceb99944dde101af207f3326",
+  "simRevision": 9,
+  "airBrakeDecel": 0.6,
+  "liftBudgetFraction": 0.4,
+  "noContinuousFloat": true,
+  "ownerApproved": true,
+  "ownerApprovalSource": "2026-11-23 direct Marvin: I absolutely authorize that. It was a huge improvement over the original.",
+  "archiveGzipSha256": "befb7bcbfb2ef57966093aea6bb3911ed3e6143fbdc6c3053ae0ece4561f14ff",
+  "rawJsonSha256": "eb263de09759b49008fd1bd8b3bd2d48dde2a15b58b49a5d982ccb9c037be6c6",
+  "sourceDigests": {
+    "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
+    "src/systems/PhysicsTuner.js": "5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
+    "src/entities/Sled.js": "1281d12b3f132efc7dc3ab240a3c2d3e77b3449d4922b088f0f654f575098b9c",
+    "src/systems/replay/ruleset.js": "d4ad8a905acc0aac501c811af2f6b476e7a4d53dd88218fed32f3f9ede813ef6",
+    "tools/exploits/run-exploits.mjs": "f8f253f1a4c26fed7279305a04e8664758a9afe0b41ac2d195e0543085eaa184",
+    "tools/sim/run.mjs": "5c3c2d5cb84ae5fbdc470ed764083934fb23fa430939ca67120028049655b2ce"
+  },
+  "summaries": {
+    "handsOff": {
+      "runs": 24,
+      "medianScore": 332.5,
+      "medianMaxAirtimeMs": 919.0,
+      "rightCensored90s": 0,
+      "airBrakeActiveFrames": 0,
+      "parachuteActiveFrames": 0,
+      "fatalCrashes": 24,
+      "medianMinBsodGapPx": 4373.96663368644
+    },
+    "flip": {
+      "runs": 24,
+      "medianScore": 1091.0,
+      "medianMaxAirtimeMs": 1058.5,
+      "rightCensored90s": 0,
+      "airBrakeActiveFrames": 0,
+      "parachuteActiveFrames": 0,
+      "fatalCrashes": 24,
+      "medianMinBsodGapPx": 4373.96663368644
+    },
+    "canopyHop": {
+      "runs": 24,
+      "medianScore": 4586.0,
+      "medianMaxAirtimeMs": 2450.0,
+      "rightCensored90s": 21,
+      "airBrakeActiveFrames": 32838,
+      "parachuteActiveFrames": 22703,
+      "fatalCrashes": 3,
+      "medianMinBsodGapPx": 1708.9609923948774
+    },
+    "canopyFlip": {
+      "runs": 24,
+      "medianScore": 6389.5,
+      "medianMaxAirtimeMs": 2452.0,
+      "rightCensored90s": 14,
+      "airBrakeActiveFrames": 21854,
+      "parachuteActiveFrames": 15894,
+      "fatalCrashes": 10,
+      "medianMinBsodGapPx": 2986.2592238400357
+    }
+  },
+  "limits": [
+    "Scripted sim with daily rule/audio neutralized",
+    "90s limit is right-censored",
+    "Score dominance remains; #157 and #128 are separate"
+  ]
+}

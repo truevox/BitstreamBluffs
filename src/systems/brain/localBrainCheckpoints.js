@@ -10,7 +10,9 @@ import {assessBrainRevision} from './brainRevisionPolicy.js';
 
 export const LAB_CHECKPOINT_DB='bb-lab-checkpoint-v1';
 export const LAB_CHECKPOINT_STORE='checkpoints';
-export const LAB_CHECKPOINT_ABI=1;
+export const LAB_CHECKPOINT_ABI=1; // historical storage-only snapshot: no campaign identity
+export const LAB_CAMPAIGN_CHECKPOINT_ABI=2; // bounded campaign identity; still storage-only
+const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v);
 const ACTIVE='active',QUARANTINE='quarantine';
 export const LAB_CHECKPOINT_ADVISORY_MARKER='bb.lab.checkpoint.v1.ever-saved';
 const fail=code=>({ok:false,code});
@@ -23,17 +25,20 @@ export function inspectLabCheckpoint(input){
  const parsed=preflightBrainJson(input);
  if(!parsed.ok)return parsed;
  const t=parsed.tree;
- if(t.format!=='bb-lab-checkpoint'||t.version!==LAB_CHECKPOINT_ABI||
+ if(t.format!=='bb-lab-checkpoint'||![LAB_CHECKPOINT_ABI,LAB_CAMPAIGN_CHECKPOINT_ABI].includes(t.version)||
+  (t.version===LAB_CAMPAIGN_CHECKPOINT_ABI&&!validCampaignId(t.campaignId))||
+  (t.version===LAB_CHECKPOINT_ABI&&Object.hasOwn(t,'campaignId'))||
   !Number.isSafeInteger(t.simRevision)||t.simRevision<1||
   typeof t.modelAbi!=='string'||!/^[a-zA-Z0-9._-]{1,128}$/.test(t.modelAbi)||
   !Number.isSafeInteger(t.generation)||t.generation<0||
   !isObject(t.brain)||!isObject(t.optimizer)||!Array.isArray(t.queue)||!isObject(t.rng)||
   Object.keys(t).some(k=>!['format','version','simRevision','modelAbi','generation',
-   'brain','optimizer','queue','rng'].includes(k)))return fail('checkpoint-layout');
+   'brain','optimizer','queue','rng',...(t.version===LAB_CAMPAIGN_CHECKPOINT_ABI?['campaignId']:[])].includes(k)))return fail('checkpoint-layout');
  const canonical=new TextEncoder().encode(JSON.stringify(t));
  if(!canonical.length||canonical.length>BRAIN_PREFLIGHT_LIMITS.maxBytes)return fail('file-too-large');
  return {ok:true,admission:'storage-only',bytes:canonical,
-  simRevision:t.simRevision,modelAbi:t.modelAbi,generation:t.generation};
+  version:t.version,simRevision:t.simRevision,modelAbi:t.modelAbi,generation:t.generation,
+  campaignId:t.version===LAB_CAMPAIGN_CHECKPOINT_ABI?t.campaignId:null};
 }
 
 async function digest(bytes,cryptoRef){
@@ -100,7 +105,14 @@ export class LocalBrainCheckpoints{
     try{
      const prev=req.result;
      // No silent AI downgrade, cross-model replacement or revision migration.
-     if(row.id===ACTIVE&&prev&&prev.modelAbi!==row.modelAbi)
+     // A legacy, unbound checkpoint can be exported but cannot be claimed
+     // by a new campaign, even with a valid checksum token. Different
+     // versioned campaign envelopes never silently replace one another.
+     if(row.id===ACTIVE&&prev&&(
+      (prev.version??LAB_CHECKPOINT_ABI)!==row.version||
+      (prev.campaignId??null)!==(row.campaignId??null)))
+      verdict=fail('campaign-mismatch');
+     else if(row.id===ACTIVE&&prev&&prev.modelAbi!==row.modelAbi)
       verdict=fail('model-abi-mismatch');
      else if(row.id===ACTIVE&&prev&&prev.simRevision!==row.simRevision)
       verdict=fail('sim-revision-mismatch');
@@ -152,6 +164,7 @@ export class LocalBrainCheckpoints{
   try{checksum=await digest(stable,this.cryptoRef);}catch{return {ok:false,code:'checksum-unavailable',durability:'memory-only',canExport:true};}
   const persistence=await this._persistence();
   const result=await this._write({id:ACTIVE,bytes:Uint8Array.from(stable),sha256:checksum,
+   version:inspected.version,campaignId:inspected.campaignId,
    simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,generation:inspected.generation},expectedSha256);
   if(!result.ok)return {...result,durability:'memory-only',canExport:true,
    warning:'CHECKPOINT NOT SAVED — EXPORT YOUR BRAIN NOW'};
@@ -186,12 +199,15 @@ export class LocalBrainCheckpoints{
    const bytes=Uint8Array.from(row.bytes);
    if((await digest(bytes,this.cryptoRef))!==row.sha256)return fail('integrity-mismatch');
    const inspected=inspectLabCheckpoint(bytes);
-   if(!inspected.ok||row.simRevision!==inspected.simRevision||
+   if(!inspected.ok||(row.version??LAB_CHECKPOINT_ABI)!==inspected.version||
+    (row.campaignId??null)!==inspected.campaignId||
+    row.simRevision!==inspected.simRevision||
     row.modelAbi!==inspected.modelAbi||row.generation!==inspected.generation)
     return fail('checkpoint-mismatch');
    return {ok:true,admission:id===QUARANTINE?'quarantine-only':'storage-only',
     bytes,sha256:row.sha256,simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,
-    generation:inspected.generation};
+    generation:inspected.generation,version:inspected.version,
+    campaignId:inspected.campaignId};
   }catch(e){return fail(failure(e));}
   finally{db?.close?.();}
  }
@@ -212,17 +228,25 @@ export class LocalBrainCheckpoints{
   * Even matching revisions require a separately certified evaluation, so
   * forced `hasTrustedEvaluation:false` cannot be bypassed by local metadata.
   */
- async inspectCompatibility({currentSimRevision,currentModelAbi}={}){
+ async inspectCompatibility({currentSimRevision,currentModelAbi,expectedCampaignId=null}={}){
+  // Trusted callers must supply the installed campaign ID. Without it this
+  // remains a legacy *informational* freshness check, not a model admission.
+  if(expectedCampaignId!==null&&!validCampaignId(expectedCampaignId))
+   return Object.freeze({ok:false,code:'invalid-campaign-id',admission:'none',
+    idle:'baseline',stats:'stale',warning:null});
   const saved=await this.read();
   if(!saved.ok)return Object.freeze({ok:false,code:saved.code,
    admission:'none',idle:'baseline',stats:'stale',warning:saved.warning??null});
+  if(expectedCampaignId!==null&&saved.campaignId!==expectedCampaignId)
+   return Object.freeze({ok:false,code:saved.campaignId===null?'legacy-unbound-campaign':'campaign-mismatch',
+    admission:'none',idle:'baseline',stats:'stale',warning:null});
   const verdict=assessBrainRevision({storedSimRevision:saved.simRevision,
    storedModelAbi:saved.modelAbi,currentSimRevision,currentModelAbi,
    hasTrustedEvaluation:false});
   return Object.freeze({ok:true,admission:'storage-only',checkpointPresent:true,
    simRevision:saved.simRevision,modelAbi:saved.modelAbi,
-   generation:saved.generation,compatibility:verdict,
-   idle:'baseline',stats:'stale'});
+   generation:saved.generation,campaignBound:expectedCampaignId!==null,
+   compatibility:verdict,idle:'baseline',stats:'stale'});
  }
  /** Export returns a DETACHED snapshot, including after a failed disk write.
   * The caller must perform actual download on a separate user gesture.
@@ -246,7 +270,8 @@ export class LocalBrainCheckpoints{
   try{checksum=await digest(inspected.bytes,this.cryptoRef);}catch{return fail('checksum-unavailable');}
   const result=await this._write({id:QUARANTINE,bytes:Uint8Array.from(inspected.bytes),
    sha256:checksum,simRevision:inspected.simRevision,
-   modelAbi:inspected.modelAbi,generation:inspected.generation});
+   modelAbi:inspected.modelAbi,generation:inspected.generation,
+   version:inspected.version,campaignId:inspected.campaignId});
   return result.ok?{ok:true,admission:'quarantine-only',saved:true,
    warning:'FILE STORED FOR REVIEW — NOT A RUNNABLE BRAIN'}:result;
  }

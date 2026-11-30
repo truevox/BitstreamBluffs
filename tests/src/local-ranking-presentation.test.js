@@ -1,5 +1,5 @@
 import { SaveStore } from '../../src/systems/SaveStore.js';
-import { presentLocalRunRankings } from '../../src/systems/local-ranking-presentation.js';
+import { presentLocalRunRankings,localMetricDistribution } from '../../src/systems/local-ranking-presentation.js';
 import { calculateLocalRankings, localRankingSelectionForRecord } from '../../src/systems/local-rankings.js';
 
 function run(id, changes={}) {
@@ -74,4 +74,39 @@ test('ordinary runs with NO initials are visible locally but remain excluded fro
   // Missing initials do not bypass proof or provenance rules.
   expect(presentLocalRunRankings([{...everyday,score:99999}],everyday).status).toBe('not-saved');
   expect(presentLocalRunRankings([{...everyday,imported:true}],everyday).status).toBe('not-saved');
+});
+
+
+test('five-bin local distribution uses only hash-valid exact-cohort values and highlights own run',()=>{
+  const own=run('a',{score:10,distanceM:10}),middle=run('b',{score:50,distanceM:50}),
+    top=run('c',{score:100,distanceM:100}),other=run('other',{seed:'OTHER',score:999});
+  const history=[own,middle,top,other,{...run('tamper'),score:999999}];
+  const before=JSON.stringify(history);
+  const data=presentLocalRunRankings(history,middle);
+  expect(data.sampleSize).toBe(3);
+  const dist=data.distributions[1];
+  expect(dist).toEqual({counts:[1,0,1,0,1],ownBand:2,sampleSize:3});
+  expect(data.distributions[0]).toEqual({counts:[1,0,1,0,1],ownBand:2,sampleSize:3});
+  expect(data.distributions).toHaveLength(7);
+  expect(Object.isFrozen(dist.counts)).toBe(true);
+  expect(Object.isFrozen(dist)).toBe(true);
+  expect(JSON.stringify(history)).toBe(before);
+});
+
+test('equal-value ties stay in a single honest distribution band; single cohort has no fake histogram',()=>{
+  const own=run('a'),tie=run('b'),top=run('c',{score:200});
+  const d=presentLocalRunRankings([own,tie,top],own);
+  expect(d.distributions[0]).toEqual({counts:[0,0,3,0,0],ownBand:2,sampleSize:3});
+  expect(d.distributions[1]).toEqual({counts:[2,0,0,0,1],ownBand:0,sampleSize:3});
+  expect(presentLocalRunRankings([own],own).distributions.every(v=>v===null)).toBe(true);
+});
+
+test('not-a-number and overflow cannot fabricate a chart; inaccessible and missing run IDs cannot highlight it',()=>{
+  const rows=[{id:'own',values:{v:0}}, {id:'other',values:{v:Number.MAX_VALUE}},
+    {id:'broken',values:{v:Number.NaN}}];
+  expect(localMetricDistribution(rows,'v','own')).toEqual({counts:[1,0,0,0,1],ownBand:0,sampleSize:2});
+  expect(localMetricDistribution(rows,'v','not-here')).toEqual({counts:[1,0,0,0,1],ownBand:null,sampleSize:2});
+  expect(localMetricDistribution([{id:'a',values:{v:-Number.MAX_VALUE}},rows[1]],'v','a')).toBeNull();
+  expect(localMetricDistribution([], 'v','a')).toBeNull();
+  expect(localMetricDistribution(new Array(1001).fill(rows[0]),'v','a')).toBeNull();
 });

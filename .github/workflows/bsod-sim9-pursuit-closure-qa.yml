@@ -1,0 +1,75 @@
+name: P1 BSOD current-SIM9 long-horizon pursuit closure
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/bsod-sim9-pursuit-closure-qa.yml'
+      - 'tools/sim/verify-bsod-sim9-closure.mjs'
+      - 'tests/sim/bsod-sim9-pursuit-closure.test.mjs'
+      - 'docs/qa/issue128-current-sim9-*'
+      - 'docs/qa/issue247-current-sim9-*'
+      - 'src/systems/BsodPursuit.js'
+      - 'src/systems/BsodAerodynamics.js'
+      - 'src/constants.js'
+      - 'src/systems/PhysicsTuner.js'
+      - 'src/systems/replay/ruleset.js'
+      - 'src/scenes/RunScene.js'
+      - 'tools/exploits/**'
+      - 'tools/sim/browser.js'
+      - 'tools/sim/run.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bsod-sim9-pursuit-closure-qa.yml'
+      - 'tools/sim/verify-bsod-sim9-closure.mjs'
+      - 'tests/sim/bsod-sim9-pursuit-closure.test.mjs'
+      - 'docs/qa/issue128-current-sim9-*'
+      - 'src/systems/BsodPursuit.js'
+      - 'src/systems/replay/ruleset.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-matter-pursuit-recapture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact tested Git HEAD
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Verify owner-approved SIM9 source/ruleset identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Audit full 96 plus 32 actual measured physics records, hashes, paired outcomes and 9 negative tests
+        run: |
+          node tools/sim/verify-bsod-sim9-closure.mjs
+          node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
+      - name: Install actual Chromium engine
+        run: npx playwright install --with-deps chromium
+      - name: Independently reproduce six critical actual native-Matter pursuit episodes (240 s ceiling, strict exact source)
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifactdir="$(mktemp -d)"
+          OUT_DIR="$artifactdir" REPORT_MD="$artifactdir/report.md" \
+            node tools/exploits/run-exploits.mjs \
+              --seeds sim-02,sim-04 \
+              --policies flip,canopyHop,canopyFlip \
+              --baseline flip --maxM 100000 --maxSec 240 \
+              --workers 2 --biomeMask 0 >"$artifactdir/stdout.md"
+          mapfile -t records < <(find "$artifactdir" -maxdepth 1 -name 'run-*.json' -type f)
+          test "${#records[@]}" -eq 1
+          node tools/sim/verify-bsod-sim9-closure.mjs --compare-recapture "${records[0]}"

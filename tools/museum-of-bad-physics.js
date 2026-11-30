@@ -1,20 +1,24 @@
-/** Issue #85: browser-local, bounded viewing of validated GhostTape v1 recorded poses. */
+/** Issue #85: source-pinned historical diagnostics plus bounded local GhostTape v1 imports. */
 import {
   MAX_GALLERY_FILES, MAX_GALLERY_BYTES, MAX_GALLERY_FILE_BYTES, openMuseumEntry,
 } from '../src/systems/museum-of-bad-physics.js';
+import {loadHistoricalArchive} from './museum/historical-archive.js';
 
 const fileInput = document.getElementById('file-input');
 const dropZone = document.getElementById('drop-zone');
 const gallery = document.getElementById('gallery');
 const status = document.getElementById('status');
 const clearAll = document.getElementById('clear-all');
+const historicalGallery = document.getElementById('historical-gallery');
+const historicalStatus = document.getElementById('historical-status');
 
-if (!fileInput || !dropZone || !gallery || !status || !clearAll) {
+if (!fileInput || !dropZone || !gallery || !status || !clearAll || !historicalGallery || !historicalStatus) {
   throw new Error('Museum HTML is missing a required gallery control');
 }
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const items = [];
+const historicalUrls = [];
 let generation = 0;
 let busy = false;
 
@@ -36,13 +40,61 @@ function metaLine(label, value) {
   return row;
 }
 
+function addHistoricalCard(entry) {
+  const card = element('article', 'gallery-card historical-card');
+  card.dataset.provenance = 'source-pinned';
+  card.dataset.fixtureId = entry.provenance.fixtureId;
+  card.dataset.simRevision = String(entry.simRevision);
+  card.dataset.scoreVisible = 'false';
+  const heading = element('h2', 'card-title', entry.title);
+  const badge = element('p', 'badge', `HISTORICAL / REPO-PINNED · SIM${entry.simRevision}`);
+  const image = element('img');
+  image.alt = `Static historical SIM${entry.simRevision} diagnostic pose trace for ${entry.title}; no old physics replay`;
+  image.loading = 'lazy';
+  const url = URL.createObjectURL(new Blob([entry.svg], {type:'image/svg+xml'}));
+  image.src = url;
+  historicalUrls.push(url);
+  const figure = element('figure', 'frame');
+  figure.append(image, element('figcaption', '', 'Static recorded pose path only · no historical physics execution'));
+  const body = element('div', 'card-body');
+  body.append(heading,badge,figure,element('p','card-meta',entry.commentary));
+  const metrics = element('div','museum-metrics');
+  metrics.append(
+    metaLine('Capture type','Synthetic conformance diagnostic — not a player run'),
+    metaLine('Recorded game',`v${entry.provenance.gameVersion}`),
+    metaLine('SIM revision',entry.provenance.simRevision),
+    metaLine('Ruleset',entry.provenance.rulesetId),
+    metaLine('Build ID',entry.provenance.buildId),
+    metaLine('Source commit',entry.provenance.sourceGitSha),
+    metaLine('Recorded at',entry.provenance.recordedAt),
+    metaLine('Recorded source replay check',entry.provenance.freshReplayPassed?'PASS':'NOT VERIFIED'),
+    metaLine('Tape SHA-256',entry.provenance.tapeSha256),
+    metaLine('Score handling','Not displayed or converted'),
+  );
+  body.append(metrics);
+  card.append(body);
+  historicalGallery.append(card);
+}
+
+async function loadBuiltInHistoricalArchive() {
+  try {
+    const entries = await loadHistoricalArchive();
+    for (const entry of entries) addHistoricalCard(entry);
+    historicalStatus.dataset.tone = 'ok';
+    historicalStatus.textContent = `${entries.length} source-pinned historical SIM6 diagnostic captures verified. Current simulator SIM9. No scores are displayed or converted.`;
+  } catch (error) {
+    historicalStatus.dataset.tone = 'error';
+    historicalStatus.textContent = `Historical archive unavailable: source verification failed. No historical claims were displayed. ${String(error?.message || error)}`;
+  }
+}
+
 function destroyItem(item) {
   const index = items.indexOf(item);
   if (index === -1) return;
   items.splice(index, 1);
   URL.revokeObjectURL(item.url);
   item.card.remove();
-  if (!busy) announce(`${items.length} local exhibit${items.length === 1 ? '' : 's'} loaded.`);
+  if (!busy) announce(`${items.length} local import${items.length === 1 ? '' : 's'} loaded.`);
 }
 
 function clearGallery() {
@@ -53,7 +105,7 @@ function clearGallery() {
     item.card.remove();
   }
   fileInput.value = '';
-  announce('Gallery cleared. Nothing was uploaded or saved.');
+  announce('Local imports cleared. The source-pinned historical archive remains.');
 }
 
 function addCard(entry) {
@@ -125,7 +177,6 @@ async function handleFiles(files) {
   }
   for (const { file, label } of allowed) {
     if (token !== generation) return;
-    // Recheck against actual accepted entries, not reservations for files that may fail validation.
     if (items.length >= MAX_GALLERY_FILES) { errors.push(`${label}: eight-file gallery limit reached`); continue; }
     if (items.reduce((sum, item) => sum + item.byteLength, 0) + file.size > MAX_GALLERY_BYTES) {
       errors.push(`${label}: 8 MiB gallery total exceeded`); continue;
@@ -177,5 +228,7 @@ clearAll.addEventListener('click', clearGallery);
 window.addEventListener('pagehide', () => {
   ++generation;
   for (const item of items.splice(0)) URL.revokeObjectURL(item.url);
+  for (const url of historicalUrls.splice(0)) URL.revokeObjectURL(url);
 });
 announce('Choose or drop GhostTape v1 JSON files. Nothing leaves this browser.');
+void loadBuiltInHistoricalArchive();

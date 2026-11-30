@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.26.0 — P1 #85 source-pinned historical Museum archive (2026-11-30)
+
+### ✨ Added
+- Add nine repository-pinned SIM6 (v2.19.21) synthetic conformance diagnostic pose traces to the Museum of Bad Physics. They are visibly separate from the current SIM9 simulator and visitor-selected **LOCAL / UNVERIFIED** imports. Each exhibit verifies the pinned provenance manifest, archived SIM6 ruleset and exact tape hash before display; verification failure displays no historical claims.
+- Preserve old captures as static pose traces only. Do not execute historical physics, claim human/player provenance, display or convert old scores, upload files, persist visitor selections, read account storage or make third-party requests. Original tape bytes remain unchanged.
+- Add source-commit/ruleset/tape provenance verification and compiled Chromium acceptance for the public root and `/BitstreamBluffs/` offline PWA. Preserve the existing 8 MiB offline-shell cap. [skip netlify]
+
 ## v2.25.34 — #424 explain why a paused run cannot Suspend (2026-11-27)
 
 - When a player pauses an unsupported run, show a short, specific **SUSPEND OFF: ...** explanation in Pascal's Ledger instead of silently omitting the Suspend button. Purchased upgrades, magnet/Kodiak effects, active boosts, official Daily, BSOD Gym, replay/practice, mods, and invalid captures remain ineligible; the original paused run and other menu actions stay intact.

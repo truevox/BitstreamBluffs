@@ -1,10 +1,12 @@
 /**
  * #84: a bounded local-only search over existing canonical course archives.
  * Searchable facts are the actual seed, biome mask and favorite references.
- * No generated hazard/jump/trick traits are assumed without replay evidence;
- * those require a separate reproducible physics-analysis follow-up.
+ * Optional traits come ONLY from original current-SIM TerrainGenerator
+ * geometry, never replay outcome or human fairness. The index is passed in
+ * only after a complete user-requested scan; no persistence or upload.
  */
 import { courseKey } from './GhostTape.js';
+import { isTerrainTraitQuery } from './CourseTerrainTraits.js';
 
 export const MAX_ARCHIVE_QUERY_LENGTH = 48;
 export function normalizeArchiveSearch(value) {
@@ -12,12 +14,13 @@ export function normalizeArchiveSearch(value) {
 }
 
 /** @param {object[]} archives records from GhostLibrary.listArchiveCourses() */
-export function searchArchiveCourses(archives, rawQuery = '') {
+export function searchArchiveCourses(archives, rawQuery = '', {terrainTraits=null} = {}) {
   if (!Array.isArray(archives)) return [];
   const query = normalizeArchiveSearch(rawQuery).toLowerCase();
   const favoriteQuery = query === '#favorites' || query === '#fav';
   const maskQuery = /^@([0-9]{1,10})$/.exec(query);
   const searchMask = maskQuery ? Number(maskQuery[1]) : null;
+  const traitQuery=isTerrainTraitQuery(query);
   const seen = new Set();
   const matches = [];
   for (const entry of archives) {
@@ -27,9 +30,11 @@ export function searchArchiveCourses(archives, rawQuery = '') {
     const identity = courseKey(entry.seed,entry.biomeMask);
     if (entry.key !== identity || seen.has(identity)) continue;
     seen.add(identity);
-    const eligible = !query || favoriteQuery && Array.isArray(entry.favorites) && entry.favorites.some(Boolean) ||
+    const eligible = traitQuery
+      ?terrainTraits instanceof Map&&terrainTraits.get(identity)?.tags?.includes(query)
+      :!query || favoriteQuery && Array.isArray(entry.favorites) && entry.favorites.some(Boolean) ||
       maskQuery && searchMask <= 0xffffffff && entry.biomeMask === searchMask ||
-      !favoriteQuery && !maskQuery && entry.seed.toLowerCase().includes(query);
+      !favoriteQuery && !maskQuery && !query.startsWith('#') && entry.seed.toLowerCase().includes(query);
     if (eligible) matches.push(entry);
   }
   return matches;

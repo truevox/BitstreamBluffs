@@ -247,6 +247,16 @@ export class MenuList extends Phaser.GameObjects.Container {
       const row = this.rows[i];
       const sel = i === this.selected && !item.disabled;
       const c = pal[item.color || this.colorKey];
+      // Title's START RUN has an always-visible lime rail, even when focus
+      // moves to Daily/Profile. The decorative rail is not another hit zone.
+      if (item.primary && !item.disabled) {
+        const { col, rowInCol } = this._cell(i);
+        const x = col * this.colW, y = rowInCol * this.rowH;
+        g.fillStyle(c, 0.11);
+        g.fillRect(x, y, this.colW, this.rowH - 1);
+        g.fillStyle(c, 0.85);
+        g.fillRect(x + 2, y + 2, 2, this.rowH - 5);
+      }
       if (row.badgeBox) {
         const box = row.badgeBox;
         const badgeColor = pal[item.badgeColor || 'magenta'];
@@ -271,7 +281,7 @@ export class MenuList extends Phaser.GameObjects.Container {
         row.label.setColorKey(item.color || 'text');
         row.label.setAlpha(1);
       } else {
-        row.label.setColorKey(item.disabled ? 'text' : sel ? (item.color || 'text') : (item.tint || 'text'));
+        row.label.setColorKey(item.disabled ? 'text' : sel || item.primary ? (item.color || 'text') : (item.tint || 'text'));
         row.label.setAlpha(item.disabled ? 0.35 : sel ? 1 : 0.85);
       }
       if (item.kind === 'choice') {

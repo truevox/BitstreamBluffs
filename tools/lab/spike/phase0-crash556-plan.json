@@ -1,0 +1,40 @@
+{
+  "kind": "PHASE0_556_60S_CRASH_CAUSE_AND_HAZARD_OBSERVABILITY_V1",
+  "date": "2026-11-30",
+  "issue": 556,
+  "parent": 24,
+  "origin": "Gal Friday diagnostic, not a Marvin-approved learning algorithm",
+  "original554Receipt": "docs/lab/evidence/phase0-horizon554-20261129.json.gz",
+  "original554ReceiptSha256": "d67b2833b74a69b6abb75a91d73db9bfc1301b9525c7f3f80bc4e47e5cf2414c",
+  "original543Receipt": "docs/lab/evidence/phase0-risk543-20261129.json.gz",
+  "original543ReceiptSha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "original554FrozenSource": "1875590fc3c78c310b55b34497d39a64575168a6",
+  "original543TrainSource": "7551a2c77d070c8aeb0fc55ab5ce9c8c854227d1",
+  "simRevision": 9,
+  "utcDailyRule": "2026-11-29",
+  "horizonTicks": 7200,
+  "populations": 30,
+  "coursesPerPopulation": 4,
+  "arms": [
+    "reference",
+    "stock",
+    "risk"
+  ],
+  "expectedEpisodes": 360,
+  "originalSourceReplayed": "all 120 already opened 60s courses from original #554, no new independent holdout or training episodes",
+  "predeclaredMetrics": [
+    "authoritative crash cause from scene.crashInfo; classify hazard vs BSOD, badLanding, terrain, chasm, other; never infer crash cause from a nearby hazard",
+    "fatal crash hazard ID and placement based only on scene._crashHazard for cause hazard; unknown/missing explicitly counted",
+    "first target hazard within physical forward 1000px, first hazard-specific ground ETA within 850ms, existing telegraph timestamp, action counts over final 120 and 360 ticks, grounded hop requests and hop cooldown at last input",
+    "air hazard omission from the 9 original observation features is established from source, whether air hazards actually cause fatal crashes must be measured",
+    "compare full episode seed/tick/distance/score/crashed/terminal causal fingerprint to original #554 real-physics receipt; zero observable perturbation mandatory",
+    "group by arm and true crash cause; physically legitimate missing hazard telemetry not imputed",
+    "actual executed physics ticks, 30 starts and 120 original courses reused; no new independent trial"
+  ],
+  "safety": [
+    "no changes to production RunScene, rewards, physics, training, model ABI, saves, game version",
+    "no full new benchmark or newly claimed generalization",
+    "no identifying inference about whether a crash was avoidable from near-miss proximity",
+    "research only: previously opened #554 courses, original independent acceptance remains failed"
+  ]
+}

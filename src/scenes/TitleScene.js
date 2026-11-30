@@ -26,6 +26,7 @@ import packageInfo from '../../package.json';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
 import { rankableOnly } from '../systems/Ranking.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -38,7 +39,7 @@ import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
 import { buildTitleMissionList } from '../ui/MissionsUi.js';
-import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, titleMenuLayout, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
 import { artImage, hasArt, mixColor } from '../ui/MenuArt.js';
@@ -54,17 +55,24 @@ import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
 import { showTakeoverNotice } from '../ui/TakeoverNotice.js';
 import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
 import {consumePostcardLink} from '../systems/replay/PostcardLink.js';
+import { POSTCARD_AUTO_SHARE_KEY } from '../systems/replay/PostcardAutoShare.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
+import attractDemoTape from '../data/attractDemoTape.json';
+import { buildAttractDemoDescriptor, canLaunchAttractDemo } from '../systems/replay/AttractDemo.js';
 
-/** Spare narrow chip in the center column, above Museum/Postcard/Help.
- * The main six-row cabinet menu stays unchanged. Readonly peek NEVER
+/** Safe save actions now sit beside START RUN in the left cabinet column,
+ * rather than blocking the animated rider in the centre. Readonly peek NEVER
  * claims a save or exposes stored bytes.
  */
-const RESUME_CHIP=Object.freeze({x:226,y:186,w:80,h:14});
-const BACKUP_CHIP=Object.freeze({x:226,y:168,w:80,h:14});
+const RESUME_CHIP=TITLE_SAVE_ACTIONS.resume;
+const BACKUP_CHIP=TITLE_SAVE_ACTIONS.backup;
+const hasPendingAttractIntent = (registry) => Boolean(
+	registry?.get?.(REG.GUEST_PRACTICE) || registry?.get?.(REG.GHOST_REPLAY) ||
+	registry?.get?.(REG.TAKEOVER) || registry?.get?.(POSTCARD_AUTO_SHARE_KEY)
+);
 
 /** Idle time before attract mode. */
 export const ATTRACT_MS = 20000;
@@ -273,9 +281,9 @@ export class TitleScene extends Phaser.Scene {
     // through the control hint. ACHIEVEMENTS and the SHARD SHOP therefore live in PROFILE, and the controls
     // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
-      { kind: 'action', label: 'START RUN', color: 'lime', onSelect: () => this.startRun(randomSeed()) },
-      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(this.daily.rule ? this.daily.rule.name.toUpperCase() : '', 76), onSelect: () => this._openDailyModes() },
-      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'SEED / GHOST LINK', onSelect: () => this._openSeed() },
+      { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
+      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
+      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: () => this._openSeed() },
       {
         kind: 'action',
         label: 'PROFILE',
@@ -298,6 +306,10 @@ export class TitleScene extends Phaser.Scene {
     // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the
     // whole Title screen at boot.
     const geo = titleMenuLayout(items.length);
+    const copy = titleMenuTextLayout(items);
+    if (copy.some(r => r.sub && overlaps(r.label, r.sub, 5))) {
+      throw new Error('Title menu label overlaps its sub-label');
+    }
     if (!geo.fits) {
       // Fail visibly in development rather than shipping a row under the hint: the menu is full.
       console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}, band ends at ${TITLE_BANDS.menu.y + TITLE_BANDS.menu.h}`);
@@ -473,6 +485,10 @@ export class TitleScene extends Phaser.Scene {
   _applyDaily() {
     const rule = this.daily.rule || { name: '-', description: '', id: '' };
     const name = rule.name.toUpperCase();
+    // Personal goals are an additive presentation only: today's original
+    // rule, biome mask, seed and competitive lanes NEVER change.
+    const event = dailyEventForDateKey(this.daily.dateKey);
+    if (this.dailyHeadText) this.dailyHeadText.setText(event ? 'DAILY EVENT' : 'DAILY PATCH');
     if (this.dailyDateText) {
       // MM-DD: the year is noise on a daily card, and the full key is on the DAILY RUN screen
       this.dailyDateText.setText(`${String(this.daily.dateKey).slice(5)} UTC`);
@@ -484,10 +500,10 @@ export class TitleScene extends Phaser.Scene {
       this.dailyRuleText.setScale(big ? 2 : 1);
       this.dailyRuleText.y = TITLE_CARD.sections.ruleName + (big ? 0 : 4);
     }
-    this.dailyDesc = rule.description || idToLabel(rule.id);
+    this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
     if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TITLE_CARD_INNER_W, 2));
     const row = this.menu && this.menu.rows[1];
-    if (row && row.sub) row.sub.setText(ellipsize(name, 76));
+    if (row && row.sub) row.sub.setText(ellipsize(event ? event.name : name, 76));
     if (this.cardG) this._paintCard(this.theme.pal);
   }
 
@@ -770,6 +786,7 @@ export class TitleScene extends Phaser.Scene {
 
   _onAction(action) {
     if (this.starting) return;
+    if (this.attract && (action === 'confirm' || action === 'hop')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
     if (this._wakeGate()) return;
     if (this.view) {
       this.view.handleAction(action);
@@ -783,13 +800,12 @@ export class TitleScene extends Phaser.Scene {
     this.menu.handleAction(action);
   }
 
-  /**
-   * Inputs MenuInput does not deliver but that must still count as "someone is here": any key (H opens HOW TO
-   * PLAY), pointer moves and taps, and every router action (pad buttons, touch). Each wakes attract mode.
-   */
+  /** Keyboard/gamepad confirm launches the explicit attract demo; other inputs only wake and are swallowed. */
   _bindIdleInputs() {
     this._onAnyKey = (ev) => {
       const e = ev && (ev.originalEvent || ev);
+      if (this.starting) return;
+      if (this.attract && e && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
       if (this._wakeGate()) return;
       if (e && (e.key === 'h' || e.key === 'H') && !e.repeat && !this.view && !this.starting) this._openHelp();
       if (e && (e.key === 'o' || e.key === 'O') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting) this._openPostcard();
@@ -798,20 +814,29 @@ export class TitleScene extends Phaser.Scene {
       if (e && (e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && this._suspendStatus==='incompatible') void this._handleSuspendBackup();
       if (e && (e.key === 'd' || e.key === 'D') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && ['corrupt','incompatible'].includes(this._suspendStatus)) void this._handleSuspendChip();
     };
-    this._onPointer = () => { this._wakeGate(); };
-    this._onRouter = (p) => { if (p && p.pressed) this._wakeGate(); };
+    this._onPointerDown = (pointer) => {
+      if (this.attract && this._isAttractDemoButtonPointer(pointer)) return;
+      this._wakeGate();
+    };
+    // Do not wake on pointer movement while attract is showing a real clickable PLAY DEMO target.
+    this._onPointerMove = () => { if (!this.attract) this._wakeGate(); };
+    this._onRouter = (p) => {
+      if (!p || !p.pressed) return;
+      // Phaser's pointer hit-test decides whether a touch was on PLAY DEMO or the catcher; do not race it here.
+      if (this.attract && p.action === 'anyKey') return;
+      if (this.attract && (p.action === 'confirm' || p.action === 'hop')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
+      this._wakeGate();
+    };
     if (this.input.keyboard) this.input.keyboard.on('keydown', this._onAnyKey);
-    this.input.on('pointerdown', this._onPointer);
-    this.input.on('pointermove', this._onPointer);
+    this.input.on('pointerdown', this._onPointerDown);
+    this.input.on('pointermove', this._onPointerMove);
     this.game.events.on(EVT.INPUT_ACTION, this._onRouter);
   }
 
   _unbindIdleInputs() {
     if (this.input && this.input.keyboard && this._onAnyKey) this.input.keyboard.off('keydown', this._onAnyKey);
-    if (this.input && this._onPointer) {
-      this.input.off('pointerdown', this._onPointer);
-      this.input.off('pointermove', this._onPointer);
-    }
+    if (this.input && this._onPointerDown) this.input.off('pointerdown', this._onPointerDown);
+    if (this.input && this._onPointerMove) this.input.off('pointermove', this._onPointerMove);
     if (this.game && this._onRouter) this.game.events.off(EVT.INPUT_ACTION, this._onRouter);
   }
 
@@ -831,6 +856,39 @@ export class TitleScene extends Phaser.Scene {
     return [this.menuPanel, this.cardPanel, this.jukebox && this.jukebox.panel, this.hint, this.helpButton, this.postcardButton, this.museumButton, this.suspendButton, this.suspendBackupButton, this.sub].filter((o) => o && o.scene);
   }
 
+  _isAttractDemoButtonPointer(pointer) {
+    if (!this.attract || !this.attractDemoButton || !pointer) return false;
+    const bounds = this.attractDemoButton.getBounds?.();
+    if (!bounds || typeof bounds.contains !== 'function') return false;
+    const x = Number.isFinite(pointer.worldX) ? pointer.worldX : pointer.x;
+    const y = Number.isFinite(pointer.worldY) ? pointer.worldY : pointer.y;
+    return Number.isFinite(x) && Number.isFinite(y) && bounds.contains(x, y);
+  }
+
+  _launchAttractDemo(fromButton = false) {
+    const pendingOneShot = hasPendingAttractIntent(this.registry);
+    if (!this.attract || !canLaunchAttractDemo({
+      suspendStatus: this._suspendStatus,
+      suspendReady: this._suspendReady,
+      suspendClaimCheckable: this._suspendClaimCheckable,
+      modalOpen: !!this.view,
+      starting: this.starting,
+      pendingOneShot,
+    })) return false;
+    const built = buildAttractDemoDescriptor(attractDemoTape);
+    if (!built.ok) {
+      this.attractDemoButton?.setDisabled(true);
+      this.attractDemoButton?.setLabel('UNAVAILABLE');
+      this.hint?.setText('DEMO UNAVAILABLE — RULESET OR TAPE VERIFICATION FAILED');
+      return false;
+    }
+    this.starting = true;
+    if (!fromButton) uiSfx(this, 'uiSelect');
+    this._exitAttract();
+    launchTakeover(this, built.descriptor);
+    return true;
+  }
+
   _enterAttract() {
     if (this.attract || this.view || this.starting) return;
     this.attract = true;
@@ -838,20 +896,43 @@ export class TitleScene extends Phaser.Scene {
     const targets = this._attractTargets();
     this.attractBase = targets.map((o) => o.alpha);
     this._fadeTargets(targets, this.attractBase.map((a) => a * 0.22), reduced ? 0 : 600);
-    // A full-screen catcher above the menu and the jukebox: a tap only wakes the cabinet, it never also
-    // lands on a menu row or a transport key.
+    // A full-screen catcher above the menu and jukebox: taps outside PLAY DEMO only wake the cabinet;
+    // the explicit demo target is layered above it and can never activate a menu row underneath.
     this.attractCatcher = this.add.zone(0, 0, GAME_WIDTH, GAME_HEIGHT).setOrigin(0, 0).setDepth(450).setInteractive();
-    this.attractCatcher.on('pointerdown', () => this._wakeGate());
+    this.attractCatcher.on('pointerdown', (pointer) => {
+      if (this._isAttractDemoButtonPointer(pointer)) return;
+      this._wakeGate();
+    });
     const A = TITLE_BANDS.attract;
     this.attractPrompt = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y, 'PRESS START', {
       color: 'text', anchor: 'center', scale: 2, outline: 'dark',
     }).setDepth(30);
-    this.attractSub = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y + 21, 'INSERT COIN', {
-      color: 'amber', anchor: 'center', outline: 'dark',
-    }).setDepth(30);
+    const pendingOneShot = hasPendingAttractIntent(this.registry);
+    const demoAllowed = canLaunchAttractDemo({
+      suspendStatus: this._suspendStatus,
+      suspendReady: this._suspendReady,
+      suspendClaimCheckable: this._suspendClaimCheckable,
+      modalOpen: !!this.view,
+      starting: this.starting,
+      pendingOneShot,
+    });
+    const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
+    if (demo.ok) {
+      this.attractDemoButton = new Button(this, this.theme, {
+        x: 200, y: A.y + 16, w: 80, h: 14, label: 'PLAY DEMO', color: 'cyan',
+        onClick: () => { if (!this._launchAttractDemo(true)) this._wakeGate(); },
+      }).setDepth(460);
+      this.attractSub = null;
+    } else {
+      const savePresent = this._suspendReady || this._suspendClaimCheckable ||
+        ['ready', 'claimed', 'incompatible', 'corrupt'].includes(this._suspendStatus);
+      this.attractSub = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y + 21,
+        savePresent ? 'RESUME SAVE FIRST' : pendingOneShot ? 'FINISH CURRENT ACTION FIRST' : 'DEMO UNAVAILABLE', {
+          color: 'amber', anchor: 'center', outline: 'dark',
+        }).setDepth(30);
+    }
     this.nextTrickAt = 0;
-    // Physically sampled rider pose, rendered cosmetically while the menu idles.
-    // The title never executes RunScene or writes ranked/AI/demo progress.
+    // Title uses only the tiny static pose reel. The real RunScene/Matter demo starts only after explicit PLAY DEMO.
     this.backdrop.startPhysicsAttractReel?.(physicsAttractReel,this.time.now);
   }
 
@@ -864,7 +945,7 @@ export class TitleScene extends Phaser.Scene {
     const targets = this._attractTargets();
     const base = targets.map((o, i) => (this.attractBase && this.attractBase[i] !== undefined ? this.attractBase[i] : 1));
     this._fadeTargets(targets, base, isReducedMotion(this) ? 0 : 180);
-    for (const k of ['attractCatcher', 'attractPrompt', 'attractSub']) {
+    for (const k of ['attractCatcher', 'attractPrompt', 'attractSub', 'attractDemoButton']) {
       if (this[k] && this[k].scene) this[k].destroy();
       this[k] = null;
     }
@@ -885,13 +966,13 @@ export class TitleScene extends Phaser.Scene {
       else if (t - this.lastInputAt > ATTRACT_MS) this._enterAttract();
       return;
     }
-    // PRESS START blinks (steady when reduced); the sub line alternates INSERT COIN / FREE PLAY
+    // PRESS START blinks (steady when reduced); PLAY DEMO remains a stable, explicit action.
     if (this.attractPrompt) {
       const on = reduced || Math.floor(t / 530) % 2 === 0;
       this.attractPrompt.setVisible(on);
       // reduced: nothing flashes or swaps, the prompt just sits there
       this.attractPrompt.setColorKey(!reduced && Math.floor(t / 1060) % 2 ? 'magenta' : 'text');
-      this.attractSub.setText(!reduced && Math.floor(t / 2120) % 2 ? 'FREE PLAY' : 'INSERT COIN');
+      // Guard/status text is static so a resumable save is never obscured by an unrelated attract prompt.
     }
     if (!reduced && !this.backdrop?.hasPhysicsAttractReel?.() && t >= this.nextTrickAt) {
       this.backdrop.trick({ height: 30, flips: 2 });
@@ -910,6 +991,9 @@ export class TitleScene extends Phaser.Scene {
    */
   _openDailyModes(){
     const openChoices=()=>this._openView(new DailyModesView(this,this.theme,{
+      // Re-read UTC when opening the modal, not from the stale Title card.
+      // Daily launch itself still recomputes date/seed/mask at the gesture.
+      event:dailyEventForDate(new Date()),
       onClose:()=>this._closeView(),
       onClassic:()=>this._startDaily('classic'),
       onDraft:()=>this._startDaily('draft'),

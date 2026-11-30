@@ -1,5 +1,4 @@
-// Write-only collector; no credentials, no fingerprints. Random IDs and optional coarse geography.
-import { startPlaytestGeo } from './PlaytestGeo.js';
+// Write-only collector; no credentials, fingerprints or IP-derived geography.
 export const DRIVE_COLLECTOR = 'https://script.google.com/macros/s/AKfycbzjTVdaWFYiZcxKU9n3YgynZp4qTARbtBkfqY1tECQU0NUgq_1JbSQj0dJwhfcxKhOJag/exec';
 export const QUEUE_KEY = 'bb.playtest.upload.v1';
 export const PLAYER_KEY = 'bb.playtest.player.v1';
@@ -19,20 +18,33 @@ function browserPlayer(win) {
   } catch { return null; }
 }
 
-export function createPlaytestUpload(win, version, endpoint = DRIVE_COLLECTOR, { geoLookup = false } = {}) {
+export function createPlaytestUpload(win, version, endpoint = DRIVE_COLLECTOR) {
   const session = win.crypto.randomUUID();
   const player = browserPlayer(win);
-  let geo = null;
-  const stopGeo = geoLookup ? startPlaytestGeo(win, value => { geo = value; }) : () => {};
   let batch = 0, staged = [], stagedSize = 0, queue = [], busy = false, stopped = false, dropped = 0;
+  // Older sessions could have queued coarse geography. Redact it before
+  // re-uploading without altering the session/batch deduplication IDs.
+  let scrubbedOldQueue = false;
+  const withoutGeo = body => {
+    try {
+      const value = JSON.parse(body);
+      if (value && !Array.isArray(value) && typeof value === 'object' && Object.hasOwn(value, 'geo')) {
+        delete value.geo;
+        scrubbedOldQueue = true;
+        return JSON.stringify(value);
+      }
+    } catch { /* preserve other legacy queue behavior */ }
+    return body;
+  };
   try {
     const saved = JSON.parse(win.sessionStorage.getItem(QUEUE_KEY) || '[]');
-    if (Array.isArray(saved)) queue = saved.filter(x => typeof x === 'string' && x.length <= 48000).slice(-20);
+    if (Array.isArray(saved)) queue = saved.filter(x => typeof x === 'string' && x.length <= 48000).slice(-20).map(withoutGeo);
   } catch {}
   const save = () => { try { win.sessionStorage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch {} };
+  if (scrubbedOldQueue) save();
   function seal() {
     if (!staged.length) return;
-    const body = JSON.stringify({schema:1, version, session, ...(player ? {player} : {}), ...(geo ? {geo} : {}), batch:batch++, events:staged, dropped});
+    const body = JSON.stringify({schema:1, version, session, ...(player ? {player} : {}), batch:batch++, events:staged, dropped});
     staged = []; stagedSize = 0;
     if (queue.length >= 20) { queue.shift(); dropped++; }
     queue.push(body);
@@ -66,7 +78,7 @@ export function createPlaytestUpload(win, version, endpoint = DRIVE_COLLECTOR, {
     finally { busy = false; }
   }
   return {add, flush, stop() {
-    stopped = true; stopGeo(); staged = []; stagedSize = 0; queue = [];
+    stopped = true; staged = []; stagedSize = 0; queue = [];
     try { win.sessionStorage.removeItem(QUEUE_KEY); } catch {}
   }, status() { return {queued:queue.length, staged:staged.length, droppedBatches:dropped}; }};
 }

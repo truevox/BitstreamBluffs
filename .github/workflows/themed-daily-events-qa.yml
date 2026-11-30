@@ -1,0 +1,55 @@
+name: Themed Daily Events deterministic and real-browser QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/themed-daily-events-qa.yml'
+      - 'src/systems/DailyEvents.js'
+      - 'src/scenes/TitleScene.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'src/ui/Views.js'
+      - 'tests/src/daily-themed-events.test.js'
+      - 'tools/daily-themed-events-browser-smoke.mjs'
+      - 'docs/daily/themed-daily-events-pilot.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  daily-event-official-trust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check exact triggering revision
+        env:
+          EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXACT_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install source dependencies without dynamic scripts
+        run: npm ci --no-audit --no-fund --ignore-scripts
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Check immutable ruleset identity and official Daily regressions
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/src/daily-themed-events.test.js tests/src/daily-official.test.js tests/src/daily.test.js tests/src/daily-hud-label.test.js
+      - name: Produce real browser build
+        run: npm run build
+      - name: Install Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Test Title, Daily modes, actual official Run, real Game Over and historical fallback
+        env:
+          CI: 'true'
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/daily-themed-events-browser-smoke.mjs

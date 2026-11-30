@@ -1,0 +1,39 @@
+{
+  "kind": "PHASE0_543_COURSE_CONSISTENT_PROGRESS_PREREG_V1",
+  "createdUTC": "2026-11-29",
+  "ownerDecision": "No: research protocol and risk-selector are Gal Friday engineering proposals, not owner-approved game algorithms",
+  "salt": "ddc1144591e84bdad73a90499578ce24",
+  "simRevision": 9,
+  "utcDailyRule": "2026-11-29",
+  "arms": [
+    "stock",
+    "risk"
+  ],
+  "starts": 30,
+  "pilotStarts": 2,
+  "generations": 2,
+  "populationSize": 8,
+  "trainingCoursesPerGen": 4,
+  "blindCourses": 4,
+  "ticksPerEpisode": 1200,
+  "weights": 27,
+  "initialization": "new independent salted start mutation, identical initial 8 genomes and same course seeds in paired stock and risk arms, genotype branches allowed after gen1 selection",
+  "selectorStock": "unchanged linear27-controller.chooseChampion average original fitness",
+  "selectorRisk": "qualify each candidate if mean distance >= max(30m, 0.8 * maximum candidate mean distance), AND minimum-course distance >= max(30m, 0.5 * maximum candidate minimum distance); among qualified prefer fewest crashed training courses, highest minimum-course distance, highest average stock fitness, then lowest index. If no qualifier, fall back to original stock and log fallback. Selection only: no extra rollout or physics change.",
+  "pilot": "2 independent starts with real RunScene/Matter training episodes only; record all weights, runs, causal witness and all selection disagreements. NO fresh blind evaluation in pilot.",
+  "pilotStop": "STOP before expensive full study if risk selects any nonqualifying/low-progress genome, if there is no changed generation-0 winner across two starts, or if risk Gen0 has more crashed training courses than stock. Pilot outcome is NOT heldout evidence.",
+  "fullStudy": "Only after pilot go: build independent receipt auditor and causal replay before allowing full run; freeze all 60 arms and Gen1 before blind; 30 paired starts; 3840 training + 600 blind =4440 actual physics episodes, record actual executed ticks, source hash and new disjoint blind cohort. Do not run yet.",
+  "gate": {
+    "minimumStartsPassing": 27,
+    "meanGainM": 10,
+    "minimumPositiveCourses": 3,
+    "maximumAdditionalCrashes": 0
+  },
+  "fullEpisodes": 4440,
+  "notes": [
+    "Explicit 1200-tick/120Hz = 10s horizon cannot prove 20-60s survivability or human two-minute learning",
+    "No independent physical Chromebook evidence",
+    "No player game/physics/save/rewards/ABI/version changes; no AI/TAS demonstration training",
+    "Prior #535 and draft #537 negative results motivate this proposal; do not recycle their blind courses or pool their unpaired cohorts"
+  ]
+}

@@ -41,6 +41,7 @@ try {
   await page.addInitScript({ path: path.join(here, 'shots-probe-profile.js') });
   await page.addInitScript({ path: path.join(here, 'shots-biomes.js') });
   await page.addInitScript({ path: path.join(here, 'shots-bridge.js') });
+  await page.addInitScript({ path: path.join(here, 'shots-steam-natural.js') });
   const shots = [];
   await page.exposeFunction('__shot', async (name, meta) => {
     const file = path.join(outDir, `${name}.png`);
@@ -78,9 +79,11 @@ try {
     result.biomes = await page.evaluate((o) => window.__shotsBiomes.run(o), opts);
   } else if (mode === 'bridge') {
     result.bridge = await page.evaluate((o) => window.__shotsBridge.run(o), opts);
+  } else if (mode === 'steamNatural') {
+    result.steamNatural=await page.evaluate(o=>window.__shotsSteamNatural.run(o),opts);
   } else if (mode === 'missions') {
     result.missions = await page.evaluate((o) => window.__shotsMissions.run(o), opts);
-  } else throw new Error('mode: hints | zoom | hud | progression | missions');
+  } else throw new Error('mode: hints | zoom | hud | progression | missions | steamNatural');
   writeFileSync(path.join(outDir, `${mode}.json`), JSON.stringify(result, null, 1));
   console.log('done', shots.length, 'shots');
 } finally {

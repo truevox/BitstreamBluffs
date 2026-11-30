@@ -15,13 +15,21 @@ export class LocalRankingsView extends View {
     this.scope = text(14,24,'READING DEVICE HISTORY...','cyan');
     this.summary = text(14,36,'SAME BOARD, COURSE, RULE AND EQUIPMENT.','amber');
     this.hint = text(14,48,'LOCAL HASH IS NOT PLAYER VERIFICATION.');
-    text(14,60,'METRIC');text(265,60,'VALUE','text','right');
+    text(14,60,'METRIC');text(160,60,'5-BIN SHAPE');text(265,60,'VALUE','text','right');
     text(344,60,'LOCAL %ILE','text','right');text(413,60,'N','text','right');
     this.cells = Array.from({length:7},(_,i)=>{
       const y=74+i*16;
       return {label:text(14,y,'...','cyan'),value:text(265,y,'...','lime','right'),
         percentile:text(344,y,'--','amber','right'),count:text(413,y,'--','text','right')};
     });
+    // Seven compact read-only five-bin distributions, from the same exact
+    // hash-valid cohort as percentiles. Own run's bin glows lime. Zero bars
+    // are faint, and N<2 draws no claim. Kept left of the VALUE column.
+    this.bars = Array.from({length:7},()=>{
+      const g=scene.add.graphics();this.panel.add(g);return g;
+    });
+    this.distributions=[];
+    this._unbindBars=theme.bind?.(()=>this._paintDistributions());
     this.frontier = text(14,190,'PARETO: READING...','amber');
     text(14,207,'SAME DEVICE ONLY. DOES NOT CHANGE SCOREBOARDS.');
   }
@@ -34,7 +42,8 @@ export class LocalRankingsView extends View {
     if (data.status !== 'ready') { this.showFailure(data.message);return; }
     this.scope.setText(ellipsize(`BOARD: ${data.board.toUpperCase()}   SEED: ${data.seed.toUpperCase()}   MASK: ${data.mask}`,395));
     this.summary.setText(`${data.sampleSize} MATCHING HASH-CHECKED LOCAL RUN${data.sampleSize===1?'':'S'}`);
-    this.hint.setText('LOCAL MIDRANK; NOT A GLOBAL PERCENTILE.');
+    this.hint.setText('5-BIN LOCAL DISTRIBUTION; NOT GLOBAL RANK.');
+    this.distributions=data.distributions;this._paintDistributions();
     for (let i=0;i<this.cells.length;i++) {
       const c=this.cells[i],m=data.metrics[i];
       c.label.setText(m.label);c.value.setText(`${m.value} ${m.unit}`);
@@ -53,7 +62,29 @@ export class LocalRankingsView extends View {
     for (const c of this.cells) {
       c.label.setText('');c.value.setText('');c.percentile.setText('');c.count.setText('');
     }
+    this.distributions=[];this._paintDistributions();
     this.frontier.setText('PARETO: UNAVAILABLE');
+  }
+
+  _paintDistributions() {
+    for(let row=0;row<(this.bars?.length||0);row++){
+      const g=this.bars[row];g.clear();
+      const dist=this.distributions[row];
+      if(!dist||dist.sampleSize<2)continue;
+      const peak=Math.max(...dist.counts);
+      if(!peak)continue;
+      for(let i=0;i<5;i++){
+        const count=dist.counts[i];
+        const h=count?Math.max(1,Math.round(count/peak*10)):1;
+        g.fillStyle(this.theme.color(i===dist.ownBand?'lime':'cyan'),count?1:0.17);
+        g.fillRect(163+i*9,74+row*16+11-h,6,h);
+      }
+    }
+  }
+
+  destroy(){
+    this._unbindBars?.();this._unbindBars=null;
+    super.destroy();
   }
 
   handleAction(action) {
