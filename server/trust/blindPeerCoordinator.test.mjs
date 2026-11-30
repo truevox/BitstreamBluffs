@@ -65,7 +65,7 @@ function harness(t,{peerTarget=2,maxConcurrent=1,chooseIndex=n=>0}={}){
  return {submit,pass,fail,claim,complete,status,inspect,reopen,advance:n=>{now+=n;},api:()=>peers,options,databasePath};
 }
 
-test('creator local check gates provisional publication; peers can check concurrently without awarding Verified',t=>{
+test('creator local check gates provisional publication; copied causal receipts remain disputed despite two peers',t=>{
  const h=harness(t),a=h.submit('alice',0),b=h.submit('bob',1),c=h.submit('carol',2);
  assert.equal(a.started.ok,true);assert.equal(b.started.ok,true);assert.equal(c.started.ok,true);
  assert.deepEqual(h.status(a),{ok:true,board:'human',local:'running',publication:'NONE',peerConsensus:false,disputed:false});
@@ -82,8 +82,8 @@ test('creator local check gates provisional publication; peers can check concurr
  assert.deepEqual(h.pass(a),{ok:true,status:'UNVERIFIED'});
  const view=h.status(a);
  assert.equal(view.publication,'UNVERIFIED');
- assert.equal(view.peerConsensus,true);
- assert.equal(view.disputed,false);
+ assert.equal(view.peerConsensus,false,'peer matches cannot establish original authorship across duplicate accounts');
+ assert.equal(view.disputed,true,'shared causal bytes are quarantined as an origin conflict');
  assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM admissions').get().n),0);
  assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM public_rewards').get().n),0);
 });
@@ -211,7 +211,7 @@ test('the coordinator refuses mere client votes and observations not bound to th
  assert.equal(h.complete('bob',j.job).ok,true);
  assert.equal(h.status(a).publication,'NONE');
 });
-test('configurable three-verifier exact-run quorum never grants a Verified rank',t=>{
+test('three-verifier exact-run quorum remains disputed when multiple accounts submit identical causal bytes',t=>{
  const h=harness(t,{peerTarget:3}),a=h.submit('alice',0),b=h.submit('bob',1),c=h.submit('carol',2),d=h.submit('dave',3);
  const jobs=[h.claim('bob'),h.claim('carol'),h.claim('dave')];
  assert.ok(jobs.every(x=>x.ok));
@@ -221,7 +221,8 @@ test('configurable three-verifier exact-run quorum never grants a Verified rank'
  h.pass(a);
  assert.equal(h.status(a).peerConsensus,false);
  assert.equal(h.complete('dave',jobs[2].job).ok,true);
- assert.equal(h.status(a).peerConsensus,true);
+ assert.equal(h.status(a).peerConsensus,false);
+ assert.equal(h.status(a).disputed,true);
  assert.equal(h.status(a).publication,'UNVERIFIED');
  assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM admissions').get().n),0);
 });
@@ -255,6 +256,51 @@ test('same account cannot re-submit same causal run by changing informational ma
  const another=h.submit('bob',2);
  assert.equal(another.started.ok,true);
  assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM private_verification').get().n),2);
+});
+
+test('P0 #135: copied causal replay across accounts quarantines any earlier peer consensus, while preserving local UNVERIFIED',t=>{
+ const h=harness(t);
+ const alice=h.submit('alice',0);
+ assert.equal(alice.started.ok,true);
+ assert.deepEqual(h.pass(alice),{ok:true,status:'UNVERIFIED'});
+ // Represent a row already promoted by older code before a duplicate arrives.
+ // A second owner must retroactively quarantine this still-private peer result.
+ const database=new DatabaseSync(h.databasePath);
+ try{database.prepare("UPDATE private_verification SET publication='consensus-candidate' WHERE id=?")
+  .run(alice.started.submissionId);}finally{database.close();}
+ assert.equal(h.status(alice).peerConsensus,true);
+ const copy=h.submit('bob',1);
+ assert.equal(copy.started.ok,true,JSON.stringify(copy.started));
+ assert.notEqual(copy.digest,alice.digest,'informational envelope may differ');
+ assert.equal(h.inspect(db=>db.prepare('SELECT COUNT(DISTINCT causal_digest) AS n FROM private_verification').get().n),1,
+  'same causal replay is shared despite informational metadata differences');
+ assert.equal(h.status(alice).publication,'UNVERIFIED');
+ assert.equal(h.status(alice).peerConsensus,false,'old consensus must be revoked');
+ assert.equal(h.status(alice).disputed,true);
+ assert.deepEqual(h.pass(copy),{ok:true,status:'UNVERIFIED'});
+ assert.equal(h.status(copy).publication,'UNVERIFIED');
+ assert.equal(h.status(copy).peerConsensus,false);
+ assert.equal(h.status(copy).disputed,true);
+ // A stale pre-patch consensus projection read after a crash/restart must
+ // still be refused even if the row was not migrated. Do not rely only on
+ // a one-time UPDATE performed when the second account submitted.
+ const stale=new DatabaseSync(h.databasePath);
+ try{stale.prepare("UPDATE private_verification SET publication='consensus-candidate' WHERE id=?")
+  .run(alice.started.submissionId);}finally{stale.close();}
+ assert.equal(h.status(alice).peerConsensus,false,'read-side collision check refuses old stored consensus');
+ assert.equal(h.status(alice).disputed,true);
+ // Force progress after a peer match; duplicate provenance must keep quarantine.
+ const verifier=h.submit('carol',2);
+ const job=h.claim('carol');
+ if(job.ok)assert.equal(h.complete('carol',job.job).ok,true);
+ assert.equal(h.status(alice).peerConsensus,false);
+ assert.equal(h.status(copy).peerConsensus,false);
+ h.reopen();
+ assert.equal(h.status(alice).disputed,true);
+ assert.equal(h.status(copy).disputed,true);
+ assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM private_verification').get().n),3);
+ assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM admissions').get().n),0);
+ assert.equal(h.inspect(db=>db.prepare('SELECT count(*) AS n FROM public_rewards').get().n),0);
 });
 
 test('three independent worker connections cannot over-assign the same target beyond its two-peer budget',{timeout:20000},async t=>{
@@ -291,4 +337,24 @@ test('three independent worker connections cannot over-assign the same target be
  assert.equal(rows.length,2);
  assert.equal(new Set(rows.map(x=>x.verifier_tag)).size,2);
  assert.equal(h.status(target).publication,'NONE');
+});
+
+test('identical causal bytes across Human and TAS boards quarantine both without reclassifying either',t=>{
+ const h=harness(t);
+ const human=h.submit('alice',0,{board:'human',assistance:'human'});
+ assert.equal(human.started.ok,true,JSON.stringify(human.started));
+ assert.deepEqual(h.pass(human),{ok:true,status:'UNVERIFIED'});
+ const tas=h.submit('tas-operator',1,{board:'tas',assistance:'ai',manualTasChallenge:true});
+ assert.equal(tas.started.ok,true,JSON.stringify(tas.started));
+ assert.notEqual(tas.digest,human.digest,'informational metadata differs');
+ assert.deepEqual(h.pass(tas),{ok:true,status:'UNVERIFIED'});
+ const humanStatus=h.status(human),tasStatus=h.status(tas);
+ assert.equal(humanStatus.board,'human');
+ assert.equal(tasStatus.board,'tas');
+ assert.equal(humanStatus.publication,'UNVERIFIED');
+ assert.equal(tasStatus.publication,'UNVERIFIED');
+ assert.equal(humanStatus.peerConsensus,false);
+ assert.equal(tasStatus.peerConsensus,false);
+ assert.equal(humanStatus.disputed,true);
+ assert.equal(tasStatus.disputed,true);
 });

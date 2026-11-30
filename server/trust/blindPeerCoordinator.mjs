@@ -79,6 +79,7 @@ export function openBlindPeerCoordinator({
  ) STRICT;
  CREATE INDEX IF NOT EXISTS idx_peer_eligible ON private_verification(local_state,created);
  CREATE INDEX IF NOT EXISTS idx_peer_assigned ON private_peer_assignment(submission,state);
+ CREATE INDEX IF NOT EXISTS idx_peer_causal_owner ON private_verification(causal_digest,owner);
  `);
  const time=()=>{const n=clock();if(!ms(n))throw Error('invalid server clock');return n;};
  const tx=f=>{
@@ -121,11 +122,17 @@ export function openBlindPeerCoordinator({
  }
  // Internal classification is NEVER exposed as public Verified.
  function progress(submission,now){
-  const s=db.prepare('SELECT local_state,publication FROM private_verification WHERE id=?').get(submission);
+  const s=db.prepare('SELECT owner,causal_digest,local_state,publication FROM private_verification WHERE id=?').get(submission);
   if(!s||s.local_state!=='passed')return;
   const matches=db.prepare("SELECT count(*) AS n FROM private_peer_assignment WHERE submission=? AND state='complete' AND outcome='match'").get(submission).n;
   const bad=db.prepare("SELECT count(*) AS n FROM private_peer_assignment WHERE submission=? AND state='complete' AND outcome='mismatch'").get(submission).n;
-  const next=bad?'disputed':matches>=peerTarget?'consensus-candidate':'unverified';
+  // Replaying the SAME causal bytes under two authenticated accounts is not
+  // a second independent proof of authorship. Legitimate deterministic twins
+  // also collide, so preserve their UNVERIFIED records, but never treat either
+  // as a consensus candidate without future authenticated PRE-RUN provenance.
+  const originConflict=db.prepare('SELECT 1 FROM private_verification WHERE causal_digest=? AND owner<>? LIMIT 1')
+   .get(s.causal_digest,s.owner);
+  const next=(bad||originConflict)?'disputed':matches>=peerTarget?'consensus-candidate':'unverified';
   if(s.publication!==next)db.prepare('UPDATE private_verification SET publication=?,updated=? WHERE id=?').run(next,now,submission);
  }
  function begin(account,challengeId,evidenceBytes,{board='human',optedIn=false}={}){
@@ -154,6 +161,13 @@ export function openBlindPeerCoordinator({
    db.prepare("INSERT INTO private_verification VALUES (?,?,?,?,?,?,?,'running','private',1,?,?)")
     .run(submissionId,challengeId,account,board,Buffer.from(evidenceBytes),
       prepared.identity.bundleDigest,prepared.identity.causalDigest,now,now);
+   // BEGIN IMMEDIATE serializes competing accounts. A copied causal trace
+   // invalidates even a previously completed private peer consensus; no old
+   // candidate may survive just because the other account submitted later.
+   // Do NOT reject or expose the other account here; legitimate copies stay
+   // local and can publish as provisional UNVERIFIED under existing consent.
+   db.prepare("UPDATE private_verification SET publication='disputed',updated=? WHERE causal_digest=? AND owner<>? AND local_state='passed'")
+    .run(now,prepared.identity.causalDigest,account);
    return {ok:true,submissionId,status:'checking-locally',board};
   });
  }
@@ -243,12 +257,16 @@ export function openBlindPeerCoordinator({
  }
  function ownStatus(account,submissionId){
   if(!id(account)||!id(submissionId))return no('not-owned');
-  const s=db.prepare('SELECT owner,board,local_state,publication FROM private_verification WHERE id=?').get(submissionId);
+  const s=db.prepare('SELECT owner,board,causal_digest,local_state,publication FROM private_verification WHERE id=?').get(submissionId);
   if(!s||s.owner!==account)return no('not-owned');
+  // Defense against pre-upgrade/legacy stored consensus: no stale peerStatus
+  // read is allowed to promote a second account's byte-identical replay.
+  const conflict=Boolean(db.prepare('SELECT 1 FROM private_verification WHERE causal_digest=? AND owner<>? LIMIT 1')
+   .get(s.causal_digest,s.owner));
   return {ok:true,board:s.board,local:s.local_state,
     publication:s.publication==='private'||s.publication==='failed-local'?'NONE':'UNVERIFIED',
-    peerConsensus:s.publication==='consensus-candidate',
-    disputed:s.publication==='disputed'};
+    peerConsensus:s.publication==='consensus-candidate'&&!conflict,
+    disputed:s.publication==='disputed'||(s.local_state==='passed'&&conflict)};
  }
  // Deliberately NO public-Verified or reward mutation. Peer reports remain
  // untrusted until separately audited by a trusted host execution.
