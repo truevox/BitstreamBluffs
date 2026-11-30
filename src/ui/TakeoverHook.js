@@ -30,6 +30,16 @@ export function takeoverHintVisible(scene) {
 }
 
 /**
+ * #74: share only AFTER the async qualified-ranked-initials decision.
+ * Until the leaderboard promise settles, an H launch marks Game Over as
+ * leaving and would make _loadBoard() skip the rightful initials prompt.
+ * This gate applies to BOTH the physical button and keyboard H from frame 0.
+ */
+export function highlightShareAllowed(scene) {
+  return scene?._reportBoardPending === false && scene.alive !== false && takeoverKeyAllowed(scene);
+}
+
+/**
  * What the picker's launch does. If GameOver's asynchronous board load created the initials entry AFTER the picker opened,
  * launching would leave a qualifying ranked run's initials prompt unseen: go back to the entry instead. The eligibility is
  * re-checked against THIS tape right before the descriptor (a fresh, frozen copy) is built.
@@ -53,7 +63,7 @@ export function installTakeoverHook(scene, theme) {
   const syncHint = () => {
     try{if(hint.scene)hint.setVisible(takeoverHintVisible(scene));}catch(e){/* cosmetic */}
     try{
-      const btn=scene.highlightBtn,disabled=!takeoverKeyAllowed(scene);
+      const btn=scene.highlightBtn,disabled=!highlightShareAllowed(scene);
       if(btn&&btn.disabled!==disabled)btn.setDisabled(disabled);
     }catch(e){/* cosmetic */}
   };
@@ -94,7 +104,7 @@ export function installTakeoverHook(scene, theme) {
   };
   const share = () => {
     const tape=lastTape();
-    if(!tape||!takeoverKeyAllowed(scene)||scene.alive===false)return;
+    if(!tape||!highlightShareAllowed(scene))return;
     const moment=suggestHighlightMoments(tape)[0];
     if(!moment)return; // no evidence-backed eligible moment, no fake challenge
     const decision=decideTakeoverLaunch(scene,tape,moment.tick);
@@ -115,6 +125,7 @@ export function installTakeoverHook(scene, theme) {
   // or upload. Positioned in the free band beside MONTAGE, not atop a panel.
   scene.highlightBtn=new Button(scene,theme,{x:96,y:36,w:76,h:14,
     label:'H POSTCARD',color:'lime',onClick:share});
+  syncHint(); // NEW button must start disabled while the initial ranked board check is still pending
   const onKey = () => open();
   const onShareKey=e=>{if(!e?.repeat&&!e?.ctrlKey&&!e?.metaKey&&!e?.altKey)share();};
   scene.input.keyboard.on('keydown-T', onKey);

@@ -105,3 +105,7 @@ unranked takeover, plus malicious-link refusal and same-tab hash navigation.
 The original manual T→P sender path is separately regression-tested. No
 physics, SIM_REVISION, reward, Replay ABI, version or unapproved cloud service
 changes were needed.
+
+## Independent review: earned ranked initials must not be skipped (2026-11-30)
+
+`GameOverScene._reportBoardPending` is true while its asynchronous leaderboard qualification decides whether the original run should show an initials prompt. A one-click highlight launch must **not** set `scene.leaving=true` until that decision resolves: `_loadBoard()` deliberately stops when leaving, which would otherwise suppress an earned ranked initials entry. Both keyboard H and the visible H POSTCARD Button are disabled/ignored while pending (including the first rendered frame), and while an initials entry or another modal is open. Once the player submits/skips their initials and the board is settled, the existing source-authoritative unranked postcard path is enabled. The compiled Chromium acceptance deliberately emulates a slow still-pending board, verifies **both physical click and keyboard H are inert**, then lets the same recorded run open its genuine playable postcard with exactly one positive click. This is a local UI guard, **not a new rule for rankability**; regular original run scoring/initials remain unchanged.

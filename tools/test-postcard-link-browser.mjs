@@ -25,14 +25,67 @@ try {
     // The sender is the existing audited real-RunScene browser harness.
     const {P:sender,info}=await recordRun();
     if(process.env.BSB_HIGHLIGHT_AUTOSHARE==='1'){
+      // The first Game Over frame can precede the asynchronous original
+      // leaderboard/initials qualification. Do NOT fake an instantaneous
+      // decision in this positive path: wait for the actual awaited answer.
+      await sender.page.waitForFunction(()=>{
+        const g=window.__tk?.g;
+        return !!g&&g.scene.isActive('GameOverScene')&&
+          g.scene.getScene('GameOverScene')._reportBoardPending===false;
+      },null,{timeout:20000});
       const state=await sender.page.evaluate(()=>{
         const g=window.__tk.g,go=g.scene.getScene('GameOverScene');
         go.skipReveal();if(go.entry)go.skipEntry();
+        window.__tk.step(2);
         return {button:!!go.highlightBtn,enabled:!go.highlightBtn?.disabled,
           hasTape:!!g.registry.get('lastGhostTape'),entry:!!go.entry,active:g.scene.isActive('GameOverScene')};
       });
       pass('Game Over exposes a one-action H POSTCARD for this finished run',
         state.button&&state.enabled&&state.hasTape&&!state.entry&&state.active);
+      // NEGATIVE CONTROL: emulate a slow asynchronous leaderboard resolution.
+      // H must not set scene.leaving before _loadBoard has decided whether to
+      // offer earned ranked initials. This is an actual physical/keyboard
+      // refusal gate, not a test of faked score entitlement.
+      const pending=await sender.page.evaluate(()=>{
+        const tk=window.__tk,go=tk.g.scene.getScene('GameOverScene');
+        go._reportBoardPending=true;
+        tk.step(2); // force the real button's update sync
+        return {disabled:go.highlightBtn.disabled,leaving:go.leaving,entry:!!go.entry};
+      });
+      pass('H SHARE starts disabled while ranked initials decision is pending',
+        pending.disabled&&!pending.leaving&&!pending.entry);
+      await key(sender.page,'KeyH','h');
+      await sender.page.evaluate(()=>window.__tk.step(2));
+      const noEarly=await sender.page.evaluate(()=>{
+        const tk=window.__tk,g=tk.g,go=g.scene.getScene('GameOverScene');
+        return {leaving:go.leaving,pending:go._reportBoardPending,
+          active:g.scene.isActive('GameOverScene'),
+          intent:g.registry.get('postcardAutoShareIntent')||null};
+      });
+      pass('keyboard H cannot preempt delayed ranked initials or create takeover intent',
+        !noEarly.leaving&&noEarly.pending&&noEarly.active&&noEarly.intent===null,noEarly);
+      const deniedCoord=await sender.page.evaluate(()=>{
+        const g=window.__tk.g,z=g.scene.getScene('GameOverScene').highlightBtn.zone;
+        const pt=z.getWorldTransformMatrix().transformPoint(z.width/2,z.height/2);
+        const rect=g.canvas.getBoundingClientRect();
+        return {x:rect.left+pt.x/g.scale.gameSize.width*rect.width,
+          y:rect.top+pt.y/g.scale.gameSize.height*rect.height};
+      });
+      await sender.page.mouse.click(deniedCoord.x,deniedCoord.y);
+      await sender.page.evaluate(()=>window.__tk.step(2));
+      const noPointer=await sender.page.evaluate(()=>{
+        const tk=window.__tk,g=tk.g,go=g.scene.getScene('GameOverScene');
+        return {leaving:go.leaving,pending:go._reportBoardPending,
+          disabled:go.highlightBtn.disabled,active:g.scene.isActive('GameOverScene'),
+          intent:g.registry.get('postcardAutoShareIntent')||null};
+      });
+      pass('physical H tap is equally inert while a ranked initials decision is pending',
+        !noPointer.leaving&&noPointer.pending&&noPointer.disabled&&
+        noPointer.active&&noPointer.intent===null,noPointer);
+      await sender.page.evaluate(()=>{
+        const tk=window.__tk,go=tk.g.scene.getScene('GameOverScene');
+        go._reportBoardPending=false;tk.step(2);
+      });
       // Physical pointer hit on the rendered button, not direct method invocation.
       const click=await sender.page.evaluate(()=>{
         const g=window.__tk.g,z=g.scene.getScene('GameOverScene').highlightBtn.zone;
