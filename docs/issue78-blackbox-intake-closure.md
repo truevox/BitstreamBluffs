@@ -92,7 +92,7 @@ consent boundary, not an unfinished reporting backend.
   incorrect source, false proof flags and forged per-run observations.
 - Current source tripwire/build identity and original crash-brief grammar.
 - Real compiled Chromium natural normal run generates canonical evidence into
-  IndexedDB. The same authenticated-by-hash bytes enter the external CLI,
+  IndexedDB. Actual physical Game Over REPORT and EXPORT clicks download the same content-addressed file; **those exact downloaded bytes** enter the external CLI,
   reproduce the fatal outcome twice, yield fixed redacted stdout, and never
   write runs, ghost/evidence, or use outbound network.
 - Exact same file with mutated bytes, a different Git checkout claim, an
@@ -110,3 +110,24 @@ export fields is at (12,97), native text scale 1, extending vertically to
 104 and leaving 5 pixels before the dynamic status line at y=109. Its
 measured width must remain at most 328 pixels (the panel's interior). This
 adds no touch target and preserves existing pointer/keyboard/gamepad routes.
+
+### Independent-review forced-wall control (PR #584 superseded)
+
+A second Friday independently checked that a player can obtain **genuine,
+digest-valid downloaded bytes** after a test forcibly moves the BSOD wall
+at tick ~140. That intervention was never represented in the original pad
+tape, so the actual fatal collision is **not reproducible** from the file.
+The negative is now an explicit exact-head CI gate: the existing compiled
+Game Over physical REPORT/EXPORT test optionally retains ONLY the literal
+downloaded file in an isolated test temp dir. The developer intake checks
+the file is canonical and SHA-matched, then MUST refuse with
+`replay-diverged`, empty stdout, and no implied proof. It cannot infer a
+Verified death just because the checksum passes. The source test uses no
+player credentials, telemetry, network upload or simulation modification
+outside its disposable test context.
+
+The positive acceptance likewise now feeds the **literal click-downloaded**
+file from a naturally fatal recorded run into two fresh native Matter replays.
+The original earlier test used equivalent IndexedDB bytes; that was a valid
+integrity check, but not a complete demonstration of the player's actual
+REPORT→EXPORT→developer intake handoff. This final version does both.

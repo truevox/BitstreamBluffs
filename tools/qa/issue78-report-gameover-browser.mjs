@@ -1,9 +1,9 @@
 /** #78: Real Game Over exposes a local-only report without upload or silent export. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {createServer,preview} from 'vite';
-import {resolve} from 'node:path';
+import {resolve,join} from 'node:path';
 import {chromium} from 'playwright';
 
 // Prefer actual production-minified build for release QA. A local dev
@@ -147,6 +147,12 @@ try{
   const actualSha=createHash('sha256').update(bytes).digest('hex');
   assert.equal('sha256:'+actualSha,expectedDigest,'download bytes must match FINISHED RUN digest');
   assert.equal(downloaded.suggestedFilename(),actualSha+'.bbreplay');
+  // Opt-in QA-only, not player telemetry: capture the literal physical
+  // click-downloaded file from the forced-wall negative fixture so that the
+  // independent developer CLI MUST refuse its unreplayable fatal outcome.
+  if(process.env.BSB_ISSUE78_FORCED_OUT_DIR){
+    await writeFile(join(process.env.BSB_ISSUE78_FORCED_OUT_DIR,downloaded.suggestedFilename()),bytes,{flag:'wx'});
+  }
   assert.equal(downloads.length,1);
   assertPrivateNetwork(before.recordId,actualSha);
   const afterExport=await page.evaluate(()=>{

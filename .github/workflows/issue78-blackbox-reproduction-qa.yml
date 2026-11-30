@@ -6,6 +6,7 @@ on:
       - 'tools/qa/issue78-import-reproduce.mjs'
       - 'tools/qa/issue78-report-intake.js'
       - 'tools/qa/issue78-import-reproduce-browser.mjs'
+      - 'tools/qa/issue78-forced-wall-negative.mjs'
       - 'tools/test-takeover-browser.mjs'
       - 'src/ui/ReplayEvidenceView.js'
       - 'tools/qa/issue78-report-gameover-browser.mjs'
@@ -54,6 +55,12 @@ jobs:
         run: |
           CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
             node tools/qa/issue78-report-gameover-browser.mjs
+      - name: Forced-wall player-clicked canonical file MUST refuse independent replay
+        env:
+          BSB_TAKEOVER_DIST: dist
+        run: |
+          CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
+            node tools/qa/issue78-forced-wall-negative.mjs
       - name: Actual player evidence file -> two fresh replayed fatal crashes, tamper/privacy controls
         env:
           BSB_TAKEOVER_DIST: dist
