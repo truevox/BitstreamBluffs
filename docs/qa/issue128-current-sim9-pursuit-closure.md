@@ -24,20 +24,29 @@ actual Phaser/Matter episodes**, recorded on source
 `2c2e2347f2a0cc42ceb99944dde101af207f3326`. That study's
 SHA-pinned gzip is left UNMODIFIED and checked again here.
 
-New current-source clean worktree `315a11be648e80e969ecb0696f8fadf1d579aef0`
+The original current-source clean worktree `315a11be648e80e969ecb0696f8fadf1d579aef0`
 ran **the same first 8 seeds × 4 real scripted strategies** under the
 existing Exploit Factory for up to **240 simulated seconds** and up to
-100,000 m: **32 additional actual Phaser/Matter episodes**. Work was
-completed before provenance/checker files were added. Both samples contain
-full per-seed raw end reasons, minimum and final real active wall gaps,
-actual durations, airtime maxima, score and control activity in independent
-archives:
+100,000 m: **32 actual Phaser/Matter episodes**. After P1 #155 added
+presentation-only camera logic to `RunScene.js`, that exact same 32-run
+matrix was freshly re-executed against the Pulp source commit
+`4d8783ffff9504320325a08da560dab112dea724`; this was a source-provenance
+recapture, not a new policy search. The original archive is preserved in Git
+history at `7e1b2884`. The current archive contains the same per-seed raw end
+reasons, minimum and final real active wall gaps, actual durations, airtime
+maxima, score and control activity:
 
 - `issue247-current-sim9-24seed-20261130.json.gz` (96 earlier 90s runs).
-- `issue128-current-sim9-240s-20261130.json.gz` (32 new 240s runs).
+- `issue128-current-sim9-240s-20261130.json.gz` (32 source-recaptured 240s runs).
 - `issue128-current-sim9-pursuit-20261130.provenance.json` pins exact gzip
-  SHA-256, original clean Git source, nine relevant source SHA-256 digests,
-  owner-approved wall constants and all independently computed summaries.
+  SHA-256, Pulp source commit `4d8783ffff9504320325a08da560dab112dea724`,
+  nine relevant source SHA-256 digests, owner-approved wall constants and
+  all independently recomputed summaries. The long archive SHA-256 is
+  `e7eba2bafb2234e418951335cbae17d1d96cfef655f01cab46682f4d268c05ea`;
+  raw JSON SHA-256 is
+  `f741e0233ffb934eb51efb5f0227687f12f6e1f20db6ba65bff0fd5f4cb3cb51`.
+  The 90s baseline remains the separately pinned #247 archive and its
+  original source commit; its bytes were not changed.
 
 Reproduce the longer study (in clean checkout with pinned engine):
 

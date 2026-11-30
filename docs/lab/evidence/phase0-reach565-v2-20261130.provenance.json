@@ -1,8 +1,8 @@
 {
   "kind": "P0_565_REAL_MATTER_EARLY_TAKEOFF_V2_SOURCE_ATTESTATION",
-  "sourceCommit": "01c8747152d915488b681168f20b934ba6786939",
-  "sourceSha256": "4e35f40d0282402c335a871b71bd8236fb23e66c39bc6fc04f8f9fb7bea87b6c",
-  "archiveSha256": "c08ed18be8f72528d1d46884bd7edfab76f8dfdad7b7c12202fc0824ff43feeb",
+  "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
+  "sourceSha256": "3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97",
+  "archiveSha256": "0ff7dc01c645e23539f381bfdaa67aad127b11245983f5fdd80ada9eaa79fc78",
   "originalV1Sha256": "5c929574b248e279b34e913fb316e0b686bc1e72d9d425255eb144d0103b1c1d",
   "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
   "original563Sha256": "e19d8e4bc88d6c2568c778fac803131986c439aefabc2672034ce95927796488",
@@ -39,5 +39,13 @@
   "conclusion": "Bounded postpilot source-locked real Matter physical hazard clearance exists at two previously exposed TRAIN targets, but no 60s survivor among 36; frozen risk and unchanged fixed-push never clear; oracle is not fair human or learnable model",
   "noBlindUnsealed": true,
   "playerRewardsOrRankingsChanged": false,
-  "noGameWrites": true
+  "noGameWrites": true,
+  "recapture": {
+    "reason": "Pulp #155 adds presentation-only RunScene source; original source-locked receipt remains in Git history at 7e1b2884. The same 36 preregistered training-only episodes were freshly re-executed on the final exact Pulp source commit.",
+    "recordedAt": "2026-11-30",
+    "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
+    "sourceSha256": "3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97",
+    "episodes": 36,
+    "executedTicks": 72402
+  }
 }

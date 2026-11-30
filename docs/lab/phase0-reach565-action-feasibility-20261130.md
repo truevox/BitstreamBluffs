@@ -30,8 +30,13 @@ Only **after** the first pilot, the adaptively designed
 [`phase0-reach565-plan-v2.json`](../../tools/lab/spike/phase0-reach565-plan-v2.json)
 was separately committed in `b2bf416f`, together with the intact v1 archive.
 This **is not** an independently held-out or preregistered-before-v1 search.
-The v2 original code and source digest were committed and pushed as
-`01c8747152d915488b681168f20b934ba6786939` before *any* v2 episodes.
+The original v2 code and source digest were committed and pushed as
+`01c8747152d915488b681168f20b934ba6786939` before *any* original v2 episodes.
+After P1 #155 added presentation-only camera code to `RunScene.js`, the exact
+same frozen 36-episode plan was freshly re-executed on the Pulp PR source
+`4d8783ffff9504320325a08da560dab112dea724`. This was a provenance recapture,
+not a new search or new blind cohort; the original v2 receipt is preserved in
+Git history at `7e1b2884`.
 
 On exactly two previously opened #543 **TRAIN** seeds, both from frozen
 initialization 1 (courses 1 and 3), existing frozen 27-weight risk policy
@@ -99,10 +104,14 @@ learning bar remain OPEN.
 ## Evidence, independent verification, and privacy firewall
 
 - The complete v2 raw 36-episode archive is
-  `evidence/phase0-reach565-v2-20261130.json.gz`, immutable SHA256
-  `c08ed18be8f72528d1d46884bd7edfab76f8dfdad7b7c12202fc0824ff43feeb`.
-  Its `.provenance.json` separately pins original Git source, 13 compiled
-  sources, the old v1 and #543/#563 archives, summary and author scope.
+  `evidence/phase0-reach565-v2-20261130.json.gz`, SHA256
+  `0ff7dc01c645e23539f381bfdaa67aad127b11245983f5fdd80ada9eaa79fc78`.
+  The current `.provenance.json` pins the Pulp source commit
+  `4d8783ffff9504320325a08da560dab112dea724` and source digest
+  `3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97`,
+  plus the original v1 and #543/#563 archives, unchanged plan, recomputed
+  summary and author scope. The earlier `c08ed18...` receipt remains in Git
+  history and was not silently relabelled.
 - `node tools/lab/spike/phase0-reach565-v2-audit.mjs` cross-checks every
   claimed action, original fatal course, conditional first grounded touchdown,
   original source bytes, complete 36-run arm matrix and all commitments.
