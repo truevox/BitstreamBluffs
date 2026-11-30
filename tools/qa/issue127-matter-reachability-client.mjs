@@ -109,7 +109,11 @@ function test({seed,biomeMask,target,ticks,policy,includeTape=false}){
   (sceneRef.registry.get(REG.LAST_GHOST_TAPE)||
    nativeRecorder?.finish({runId:'issue127:private-qa',
     score:raw.score,distanceM:raw.distance})):null;
- if(includeTape&&(!nativeTape||nativeTape.endTick!==raw.tick||
+ // Fatal crash finalizes the live game's GhostTape INSIDE the fatal sim tick,
+ // BEFORE recorder.afterTick; the real tape therefore ends one tick before
+ // RunScene.simClock.tick. Do not rewrite that causal source as fake proof.
+ if(includeTape&&(!nativeTape||
+  nativeTape.endTick!==(raw.crashed?raw.tick-1:raw.tick)||
   !Array.isArray(nativeTape.inputs)||!nativeTape.inputs.length))
   throw Error('ISSUE127_REAL_GHOST_RECORDER_MISSING '+JSON.stringify({
    recorderAtFirstPad:!!nativeRecorder,recorderAtEnd:!!sceneRef.ghostRecorder,
@@ -170,5 +174,6 @@ window.__issue127NativeTapeTrial=arg=>{
   source:'production-RunScene-PhaserMatter-120Hz',
   noPlayerRewards:true,noHumanFairnessClaim:true,
   checked:player.checked,inputEdges:tape.inputs.length,
+  fatalFinalizationOneTickBeforeClock:recorded.crashed&&tape.endTick===recorded.tick-1,
   original,reproduced,tape};
 };
