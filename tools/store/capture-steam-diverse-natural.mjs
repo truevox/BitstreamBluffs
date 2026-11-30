@@ -130,7 +130,9 @@ try{
   return {mode:'natural-biome',biomeMask:mask,enabledBiomeIds:defs.filter(d=>(mask&d.bit)!==0).map(d=>d.id),...run};
  },{mask,options});
  if(errors.length)throw Error('Browser errors: '+errors.join('\n'));
- const captures=result.records.flatMap(r=>r.captures);
+ const captures=result.mode==='bsod'
+  ? (result.capture?[result.capture]:[])
+  : result.records.flatMap(r=>r.captures);
  if(captures.length!==shots.length)throw Error('Screenshot/capture metadata count mismatch');
  writeFileSync(path.join(outDir,'steamNatural.json'),JSON.stringify({
   result,shots,errors
