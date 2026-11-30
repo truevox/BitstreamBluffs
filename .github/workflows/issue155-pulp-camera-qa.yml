@@ -98,6 +98,8 @@ jobs:
         run: npm run build
       - name: Stamp device benchmark with exact source SHA
         run: npm run qa:pulp-device-page
+      - name: Browser-test raw device benchmark instrumentation
+        run: node tools/qa/issue155-pulp-device-benchmark-browser.mjs
       - name: Verify current-source Pulp screenshot provenance without touching marketing assets
         run: |
           node tools/store/check-steam-natural-play-pulp155.mjs
