@@ -100,6 +100,15 @@ jobs:
         run: npm run qa:pulp-device-page
       - name: Browser-test raw device benchmark instrumentation
         run: node tools/qa/issue155-pulp-device-benchmark-browser.mjs
+      - name: Resolve original source-pinned Pulp producing commit (squash merges are not ancestry)
+        shell: bash
+        run: |
+          SOURCE_SHA="$(node -p "require('./docs/store/steam/pulp155-recapture/natural-play-manifest.json').sourceGitHead")"
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$SOURCE_SHA"
+          fi
+          git cat-file -e "$SOURCE_SHA^{commit}"
       - name: Verify current-source Pulp screenshot provenance without touching marketing assets
         run: |
           node tools/store/check-steam-natural-play-pulp155.mjs
