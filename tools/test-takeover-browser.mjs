@@ -163,8 +163,25 @@ async function boot() {
     args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
 }
 
-async function freshPage({ kit = false } = {}) {
+async function freshPage({ kit = false, localOnly = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, serviceWorkers: 'block' });
+  if(localOnly){
+    // Developer import #78: never let a private replay escape over fetch,
+    // media, redirects or WebSocket. Only the exact loopback preview can load.
+    const expectedOrigin=new URL(origin).origin;
+    await ctx.route('**/*',async route=>{
+      try{
+        const request=route.request(),u=new URL(request.url());
+        if(u.origin!==expectedOrigin||!['GET','HEAD'].includes(request.method())){
+          await route.abort();return;
+        }
+        const response=await route.fetch({maxRedirects:0});
+        if(response.status()>=300&&response.status()<400){await route.abort();return;}
+        await route.fulfill({response});
+      }catch{await route.abort().catch(()=>{});}
+    });
+    await ctx.routeWebSocket('**/*',socket=>{socket.close().catch(()=>{});});
+  }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));

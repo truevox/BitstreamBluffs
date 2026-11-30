@@ -1,16 +1,22 @@
 /** #78: Real Game Over exposes a local-only report without upload or silent export. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
-import {createServer} from 'vite';
+import {readFile,writeFile} from 'node:fs/promises';
+import {createServer,preview} from 'vite';
+import {resolve,join} from 'node:path';
 import {chromium} from 'playwright';
 
-const vite=await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
+// Prefer actual production-minified build for release QA. A local dev
+// server is retained as the explicit fallback for ad hoc development only.
+const compiled=process.env.BSB_TAKEOVER_DIST;
+const vite=compiled
+  ? await preview({build:{outDir:resolve(compiled)},preview:{host:'127.0.0.1',port:0,strictPort:true}})
+  : await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
 let browser;
 try{
-  await vite.listen();
+  if(!compiled)await vite.listen();
   const port=vite.httpServer.address().port;
-  browser=await chromium.launch({headless:true,args:[
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:[
     '--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl',
   ]});
   const page=await browser.newPage({viewport:{width:1100,height:720},acceptDownloads:true});
@@ -96,6 +102,14 @@ try{
   assert.equal(opened.sameRun,true);
   assert.equal(opened.exportButton,'EXPORT');
   assert.equal(opened.title,'LOCAL REPLAY EVIDENCE');
+  const consent=await page.evaluate(()=>{
+    const v=window.__bbGame.scene.getScene('GameOverScene').ghostView;
+    const label=v.panel.list.find(o=>o.main?.text==='FILE HAS SEED, INPUTS AND GEAR. SHARE BY CHOICE.');
+    return {present:!!label,x:label?.x,y:label?.y,
+      downloadedBeforeExport:v.status?.main?.text?.includes('LOCAL FILE EXPORT REQUESTED')};
+  });
+  assert.deepEqual(consent,{present:true,x:12,y:97,downloadedBeforeExport:false},
+    'Player must see privacy-relevant field names before explicit EXPORT');
   assert.deepEqual(downloads,[],'opening report must not auto-download evidence');
   assertPrivateNetwork(before.recordId,null);
   await page.waitForFunction(()=>{
@@ -133,6 +147,12 @@ try{
   const actualSha=createHash('sha256').update(bytes).digest('hex');
   assert.equal('sha256:'+actualSha,expectedDigest,'download bytes must match FINISHED RUN digest');
   assert.equal(downloaded.suggestedFilename(),actualSha+'.bbreplay');
+  // Opt-in QA-only, not player telemetry: capture the literal physical
+  // click-downloaded file from the forced-wall negative fixture so that the
+  // independent developer CLI MUST refuse its unreplayable fatal outcome.
+  if(process.env.BSB_ISSUE78_FORCED_OUT_DIR){
+    await writeFile(join(process.env.BSB_ISSUE78_FORCED_OUT_DIR,downloaded.suggestedFilename()),bytes,{flag:'wx'});
+  }
   assert.equal(downloads.length,1);
   assertPrivateNetwork(before.recordId,actualSha);
   const afterExport=await page.evaluate(()=>{

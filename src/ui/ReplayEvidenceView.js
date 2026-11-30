@@ -57,6 +57,10 @@ export class ReplayEvidenceView extends View {
       this.panel.add(button);
       return button;
     });
+    // #78: informed sharing decision, not an invisible telemetry export.
+    // Native 1x 352x194 panel: the row fits y97..104, strictly between
+    // action buttons ending at y93 and dynamic status starting at y109.
+    text(12,97,'FILE HAS SEED, INPUTS AND GEAR. SHARE BY CHOICE.','amber');
     this.status=new NeonText(scene,theme,12,109,'READING LOCAL EVIDENCE...', {color:'lime',outline:'none'});
     this.detail=new NeonText(scene,theme,12,124,'', {color:'text',outline:'none'});
     this.panel.add(this.status);this.panel.add(this.detail);
