@@ -36,7 +36,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: Validate honest interpretation and current game identity
         run: |
-          node --test tools/qa/issue127-matter-reachability-core.test.mjs tools/qa/issue127-route-layer-graph.test.mjs tests/qa/issue127-human-candidate.test.mjs
+          node --test tools/qa/issue127-matter-reachability-core.test.mjs tools/qa/issue127-route-layer-graph.test.mjs tests/qa/issue127-human-candidate.test.mjs tests/qa/issue127-human-candidate-evidence.test.mjs
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
           if test -f docs/evidence/issue127-matter-reachability-20261129.json.gz; then
