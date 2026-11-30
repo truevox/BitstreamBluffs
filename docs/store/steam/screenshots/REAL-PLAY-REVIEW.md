@@ -1,3 +1,5 @@
+> **2026-11-30 update:** The original five natural-play candidates below remain Debutmont-only. A separate six-image all-biome + genuine BSOD review set now supplements them; see [DIVERSE-REAL-PLAY-REVIEW.md](DIVERSE-REAL-PLAY-REVIEW.md). That set is also scripted QA (not human play), local Vite/dev (not Steam build), and not owner/right-approved. P0 #447 remains open.
+
 # #447 — independent real-gameplay Steam screenshot review set
 
 **Candidate-only, prepared 2026-11-29. NOT approved for Steam upload.**
