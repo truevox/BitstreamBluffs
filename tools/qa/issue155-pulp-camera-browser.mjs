@@ -1,13 +1,17 @@
 /** Real browser: settings persistence, Reduce Motion lock, tick-indexed Phaser drone. */
 import assert from 'node:assert/strict';
-import {createServer} from 'vite';
+import {access} from 'node:fs/promises';
+import path from 'node:path';
+import {preview} from 'vite';
 import {chromium} from 'playwright';
 
-const vite=await createServer({server:{host:'127.0.0.1',port:8453,strictPort:true}});
+const root=process.cwd();
+const dist=path.resolve(root,process.env.BSB_PULP_DIST||'dist');
+await access(path.join(dist,'index.html'));
+const server=await preview({root,base:'/',build:{outDir:dist},preview:{host:'127.0.0.1',port:0,strictPort:true,open:false}});
 let browser;
 try{
-  await vite.listen();
-  const port=vite.httpServer.address().port;
+  const port=server.httpServer.address().port;
   browser=await chromium.launch({headless:true,args:[
     '--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl',
   ]});
@@ -43,6 +47,16 @@ try{
   assert.equal(setting.stored,'drone');
   assert.equal(setting.label,'drone');
   console.log('PULP_REAL_SETTINGS_SELECT_PASS',setting);
+  const footerLayout=await page.evaluate(()=>{
+    const v=window.__bbGame.scene.getScene('TitleScene').view;
+    // Compare panel-local geometry: getBounds() is world-space and includes the panel's scene offset.
+    return {hintBottom:v.pulpHint.y+v.pulpHint.main.height,dividerY:v.h-21,
+      swatchesY:v.h-20,panelHeight:v.h};
+  });
+  assert.ok(footerLayout.hintBottom<=footerLayout.dividerY,
+    `Pulp explanation overlaps palette divider: ${JSON.stringify(footerLayout)}`);
+  assert.equal(footerLayout.swatchesY,footerLayout.dividerY+1);
+  console.log('PULP_EXPLANATION_FOOTER_LAYOUT_PASS',footerLayout);
   // Non-reduced mode has only three selectable options; pressing Right
   // from 100% Pulp must WRAP to 99% Less, not stall on a ghost LOCKED item.
   await page.evaluate(()=>{
@@ -70,6 +84,10 @@ try{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     return v.menu.items.find(x=>x.label==='PULP')?.get()==='locked';
   },null,{timeout:5000});
+  // The state getter and painted footer are separate UI observations; wait for the
+  // explanatory copy itself so the accessibility contract cannot pass on a label alone.
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint?.main?.text===
+    'REDUCE MOTION OVERRIDES PULP',null,{timeout:5000});
   await page.evaluate(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     v.menu.setSelected(v.menu.items.findIndex(x=>x.label==='PULP'));
@@ -79,9 +97,11 @@ try{
     const g=window.__bbGame,v=g.scene.getScene('TitleScene').view;
     return {display:v.menu.items.find(x=>x.label==='PULP').get(),
       saved:g.registry.get('settings')?.pulp,
-      reduce:g.registry.get('settings')?.reduceMotion};
+      reduce:g.registry.get('settings')?.reduceMotion,
+      explanation:v.pulpHint?.main?.text||null};
   });
-  assert.deepEqual(lock,{display:'locked',saved:'drone',reduce:'on'});
+  assert.deepEqual(lock,{display:'locked',saved:'drone',reduce:'on',
+    explanation:'REDUCE MOTION OVERRIDES PULP'});
   console.log('REDUCE_MOTION_PULP_LOCK_PASS',lock);
   await page.evaluate(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
@@ -89,6 +109,8 @@ try{
   });
   await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // ON -> OFF
   await page.waitForFunction(()=>window.__bbGame.registry.get('settings')?.reduceMotion==='off');
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint.main.text===
+    'CAMERA STYLE ONLY - NO GAMEPLAY EFFECT');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   const persisted=await page.evaluate(()=>window.__bbGame.registry.get('settings'));
@@ -108,13 +130,15 @@ try{
   await page.waitForFunction(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
-    return v.menu.rows[i].value?.main?.text?.includes('LOCKED');
+    return v.menu.rows[i].value?.main?.text?.includes('LOCKED') &&
+      v.pulpHint?.main?.text==='REDUCE MOTION OVERRIDES PULP';
   },null,{timeout:5000});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForFunction(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
-    return v.menu.rows[i].value?.main?.text?.includes('100% PULP');
+    return v.menu.rows[i].value?.main?.text?.includes('100% PULP') &&
+      v.pulpHint?.main?.text==='CAMERA STYLE ONLY - NO GAMEPLAY EFFECT';
   },null,{timeout:5000});
   console.log('PULP_OS_MOTION_LIVE_LABEL_PASS');
 
@@ -134,8 +158,53 @@ try{
   assert.ok(real.worldLookAhead>=250);
   assert.ok(real.zoom>=.45&&real.zoom<=1.04);
   console.log('PULP_REAL_RUNSCENE_CAMERA_PASS',real);
+
+  // Low-end Chromium proxy: throttle JS 4x, then measure the camera-only per-frame work
+  // at one fixed simulation state. This does NOT replace a physical Chromebook run.
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+  const perf=await page.evaluate(()=>{
+    const g=window.__bbGame,run=g.scene.getScene('RunScene'),settings=g.registry.get('settings');
+    const old={pulp:settings.pulp,reduceMotion:settings.reduceMotion};
+    settings.reduceMotion='off';run.settings=settings;
+    const Recorder=run.ghostRecorder?.constructor;
+    if(!Recorder?.prototype?._fingerprint)throw Error('No native causal fingerprint recorder');
+    const fingerprint=()=>{const r={fingerprints:[],fingerprintErrorCount:0,fingerprintErrors:[]};
+      Recorder.prototype._fingerprint.call(r,run.simClock.tick,run);
+      if(r.fingerprintErrorCount||r.fingerprints.length!==1)throw Error('camera benchmark fingerprint failed');
+      return r.fingerprints[0];};
+    const before=fingerprint(),tick=run.simClock.tick;
+    const summarize=values=>{const a=values.slice().sort((x,y)=>x-y),at=p=>a[Math.min(a.length-1,Math.floor((a.length-1)*p))];
+      return {count:a.length,mean:a.reduce((x,y)=>x+y,0)/a.length,p50:at(.5),p95:at(.95),p99:at(.99),max:a[a.length-1]};};
+    const samples={};
+    for(const mode of ['original','drone']){
+      settings.pulp=mode;run.settings=settings;
+      for(let i=0;i<500;i++)run.updateCamera(run.simClock.tickMs);
+      const batches=[];
+      for(let b=0;b<40;b++){
+        const start=performance.now();
+        for(let i=0;i<100;i++)run.updateCamera(run.simClock.tickMs);
+        batches.push((performance.now()-start)/100);
+      }
+      samples[mode]=summarize(batches);
+      const after=fingerprint();
+      if(JSON.stringify(after)!==JSON.stringify(before))throw Error('Pulp camera mutated causal fingerprint in '+mode);
+    }
+    const afterTick=run.simClock.tick;
+    settings.pulp=old.pulp;settings.reduceMotion=old.reduceMotion;run.settings=settings;
+    run.updateCamera(run.simClock.tickMs);
+    const delta=samples.drone.p95-samples.original.p95;
+    return {cpuThrottleRate:4,iterationsPerMode:4500,tickBefore:tick,tickAfter:afterTick,
+      original:samples.original,drone:samples.drone,p95DeltaMs:delta};
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
+  await cdp.detach();
+  assert.equal(perf.tickBefore,perf.tickAfter,'camera benchmark must not advance simulation');
+  assert.ok(perf.drone.p95<=1.0,`Pulp camera p95 ${perf.drone.p95.toFixed(3)}ms exceeds 1ms under 4x CPU throttle`);
+  assert.ok(perf.p95DeltaMs<=0.25,`Pulp camera adds ${perf.p95DeltaMs.toFixed(3)}ms p95 under 4x CPU throttle`);
+  console.log('PULP_CAMERA_CPU_THROTTLE_PROXY_PASS',perf);
   assert.deepEqual(errors,[],'no browser errors');
 }finally{
   await browser?.close();
-  await vite.close();
+  if(server?.httpServer)await new Promise(resolve=>server.httpServer.close(resolve));
 }

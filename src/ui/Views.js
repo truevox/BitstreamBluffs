@@ -181,6 +181,8 @@ export class SettingsView extends View {
     this.howView=null;
     const game=scene.game;
     const settings=()=>game.registry.get(REG.SETTINGS)||{};
+    const refreshPulpHint=()=>this.pulpHint?.setText(isReducedMotion(scene)
+      ?'REDUCE MOTION OVERRIDES PULP':'CAMERA STYLE ONLY - NO GAMEPLAY EFFECT');
     const items=[
       { kind:'choice',label:'PALETTE',options:[
         {value:'default',label:'NEON'},{value:'colorblind',label:'COLOR-BLIND'}],
@@ -191,7 +193,7 @@ export class SettingsView extends View {
       // Next to SCREEN SHAKE: both are motion-comfort switches. AUTO follows the OS reduced-motion setting.
       { kind:'choice',label:'REDUCE MOTION',options:[
         {value:'auto',label:'AUTO'},{value:'on',label:'ON'},{value:'off',label:'OFF'}],
-        get:()=>settings().reduceMotion||'auto',set:v=>updateSetting(game,'reduceMotion',v) },
+        get:()=>settings().reduceMotion||'auto',set:v=>{updateSetting(game,'reduceMotion',v);refreshPulpHint();} },
       // Pulp is strictly presentation. Reduce Motion ALWAYS wins and the
       // current choice visibly explains its locked override (not a hidden noop).
       { kind:'choice',label:'PULP',get options(){
@@ -249,12 +251,17 @@ export class SettingsView extends View {
     ];
     this.menu=new MenuList(scene,theme,{x:10,y:22,w:340,rowH:SETTINGS_ROW_H,
       items,color:'amber',parent:this.panel});
+    // The adjacent LOCKED: LESS value tells the player what wins; this footer says WHY.
+    // It sits in the existing gap above the palette swatches, so the 18-row panel stays unchanged.
+    this.pulpHint=new NeonText(scene,theme,12,this.h-30,'',{color:'amber',outline:'none',alpha:0.7});
+    this.panel.add(this.pulpHint);
+    refreshPulpHint();
     // AUTO follows OS motion preferences live; refresh the painted Pulp
     // lock immediately when the desktop/browser preference changes.
     try{
       const media=typeof window!=='undefined'&&window.matchMedia?.(REDUCE_MOTION_QUERY);
       if(media){
-        const onMotionChange=()=>this.menu?.refresh();
+        const onMotionChange=()=>{this.menu?.refresh();refreshPulpHint();};
         if(media.addEventListener){
           media.addEventListener('change',onMotionChange);
           this._removePulpMotionListener=()=>media.removeEventListener('change',onMotionChange);
@@ -273,7 +280,9 @@ export class SettingsView extends View {
     this.unbindSwatch=theme.bind(pal=>{
       const g=this.swatch;
       g.clear();
-      paintRule(g,10,this.w-10,this.h-27,pal.amber,0.6);
+      // Leave the complete 5x7 Pulp explanation line above this divider; the old h-27
+      // position crossed the hint glyphs after the 18th settings row was added.
+      paintRule(g,10,this.w-10,this.h-21,pal.amber,0.6);
       ['cyan','magenta','lime','amber'].forEach((k,i)=>{
         glowRectPx(g,10+i*22,this.h-20,18,12,pal[k],1);
         g.fillStyle(pal[k],1);g.fillRect(10+i*22,this.h-20,18,12);

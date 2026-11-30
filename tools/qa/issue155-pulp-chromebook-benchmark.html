@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitstream Bluffs — Pulp camera device check</title>
+<style>
+  :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#10121b;color:#eef0ff}
+  body{max-width:1000px;margin:24px auto;padding:0 16px}
+  h1{font-size:1.45rem;margin:0 0 8px}
+  p{line-height:1.45;color:#c4c8dc}
+  button{font:inherit;padding:10px 16px;border:1px solid #8188b6;border-radius:8px;background:#272d48;color:white;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait}
+  #status{margin:14px 0;color:#c8d4ff;min-height:1.5em}
+  #game{width:100%;min-height:200px;background:#05060a;border:1px solid #424967;border-radius:8px;overflow:hidden}
+  iframe{display:block;width:100%;height:min(60vw,540px);min-height:300px;border:0}
+  table{border-collapse:collapse;width:100%;margin:16px 0;font-variant-numeric:tabular-nums}
+  th,td{border-bottom:1px solid #343950;padding:8px;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#191d2b;padding:12px;border-radius:8px}
+  .small{font-size:.9rem;color:#9ea6c3}
+</style>
+</head>
+<body>
+<h1>Bitstream Bluffs — Pulp camera device check</h1>
+<p>This runs the same no-input seed for up to 12 seconds (or until game over) in <b>Original</b> and <b>100% Pulp / Drone</b>, on this device's real browser/game loop. It measures actual RunScene frame intervals, RunScene update work, and camera-only work. Reduce Motion is forced OFF for this test. Benchmark results stay in this browser; no measurements are uploaded.</p>
+<p><b>For a useful result:</b> keep this tab in the foreground, close other heavy tabs/apps, use the normal game viewport, and don't interact with the game while each sample runs.</p>
+<button id="run">Run 2-mode benchmark</button>
+<button id="copy" disabled>Copy results</button>
+<div id="status">Ready. Total time is about 25 seconds.</div>
+<div id="game" aria-label="Game benchmark viewport"></div>
+<div id="results"></div>
+<pre id="json" hidden></pre>
+<script>
+(() => {
+  const SEED = 'PULP-CAMERA-DEVICE-BASELINE-20261130';
+  const DURATION_MS = 12000;
+  const modes = ['original','drone'];
+  const $ = (id) => document.getElementById(id);
+  const round = (n) => Math.round(n * 1000) / 1000;
+  const stats = (values) => {
+    const a = values.filter(Number.isFinite).sort((x,y)=>x-y);
+    if (!a.length) return {count:0,mean:0,p50:0,p95:0,p99:0,max:0};
+    const at = p => a[Math.min(a.length-1,Math.floor((a.length-1)*p))];
+    return {count:a.length,mean:round(a.reduce((x,y)=>x+y,0)/a.length),
+      p50:round(at(.5)),p95:round(at(.95)),p99:round(at(.99)),max:round(a[a.length-1])};
+  };
+  const waitFor = async (fn, timeoutMs, label) => {
+    const start = Date.now();
+    while (Date.now()-start < timeoutMs) {
+      try { const v = fn(); if (v) return v; } catch {}
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    throw new Error('Timed out waiting for '+label);
+  };
+  async function sample(mode) {
+    $('status').textContent = 'Loading a fresh game for '+mode.toUpperCase()+'…';
+    const frame = document.createElement('iframe');
+    frame.title = 'Bitstream Bluffs '+mode+' benchmark';
+    frame.src = '/?pulpDeviceBenchmark='+mode+'&fresh='+Date.now();
+    $('game').replaceChildren(frame);
+    try {
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error('Game page did not load')),25000);
+        frame.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});
+        frame.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Game iframe failed to load'));},{once:true});
+      });
+      const w=frame.contentWindow;
+      const g=await waitFor(()=>w.__bbGame?.scene?.getScene('TitleScene')?.sys?.isActive() ? w.__bbGame : null,25000,'TitleScene');
+      const settings=g.registry.get('settings');
+      if(!settings)throw new Error('Settings registry missing');
+      settings.reduceMotion='off';
+      settings.pulp=mode;
+      const title=g.scene.getScene('TitleScene');
+      // Match the deterministic canary harness: instrument the configured scene instance
+      // BEFORE startRun. Phaser's SceneSystems may cache the update callback when the scene starts.
+      const run=g.scene.getScene('RunScene');
+      if(!run||typeof run.update!=='function'||typeof run.updateCamera!=='function')
+        throw new Error('RunScene update/camera methods unavailable');
+      const perf=w.performance;
+      const frameWork=[],frameDelta=[],cameraWork=[];
+      const baseUpdate=run.update;
+      const baseCamera=run.updateCamera;
+      run.updateCamera=function(dt){
+        const t=perf.now();
+        const out=baseCamera.call(this,dt);
+        cameraWork.push(perf.now()-t);
+        return out;
+      };
+      run.update=function(time,delta){
+        const t=perf.now();
+        const out=baseUpdate.call(this,time,delta);
+        frameWork.push(perf.now()-t);
+        if(Number.isFinite(delta)&&delta>0)frameDelta.push(delta);
+        return out;
+      };
+      title.startRun(SEED,0);
+      await waitFor(()=>run.sled&&run.simClock?.tick>=2,25000,'RunScene first simulation ticks');
+      $('status').textContent='Measuring '+mode.toUpperCase()+' for 12 seconds. Keep this tab foreground…';
+      await new Promise(resolve=>setTimeout(resolve,DURATION_MS));
+      run.update=baseUpdate;
+      run.updateCamera=baseCamera;
+      if(frameDelta.length<120)throw new Error(`${mode}: only ${frameDelta.length} RunScene frames were measured`);
+      const activeRunDurationMs=round(frameDelta.reduce((sum,value)=>sum+value,0));
+      const report={mode,seed:SEED,requestedDurationMs:DURATION_MS,activeRunDurationMs,
+        device:{userAgent:w.navigator.userAgent,hardwareConcurrency:w.navigator.hardwareConcurrency||null,
+          deviceMemory:w.navigator.deviceMemory||null,devicePixelRatio:w.devicePixelRatio,
+          viewport:{width:w.innerWidth,height:w.innerHeight}},
+        frames:frameDelta.length,tick:run.simClock?.tick??null,crashed:!!run.crashed,
+        frameIntervalMs:stats(frameDelta),runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork)};
+      frame.remove();
+      await new Promise(resolve=>setTimeout(resolve,250));
+      return report;
+    } catch(error) {
+      frame.remove();
+      throw error;
+    }
+  }
+  function render(reports) {
+    const rows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()}</td><td>${r.frames}</td><td>${r.tick}</td><td>${r.crashed?'YES':'NO'}</td><td>${r.activeRunDurationMs}</td><td>${r.frameIntervalMs.p95}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td><td>${r.cameraWorkMs.p99}</td></tr>`).join('');
+    $('results').innerHTML=`<h2>Measured results</h2><table><thead><tr><th>Mode</th><th>Frames</th><th>End tick</th><th>Game over</th><th>Active run (ms)</th><th>Frame interval p95 (ms)</th><th>RunScene update p95 (ms)</th><th>Camera p95 (ms)</th><th>Camera p99 (ms)</th></tr></thead><tbody>${rows}</tbody></table><p class="small">Compare Original and Drone on the same device. Active run duration ends at game over or the 12-second sample limit. Frame interval includes the browser/game loop; RunScene update includes simulation and rendering work; camera work isolates updateCamera. This report is device evidence, not a universal pass/fail score.</p>`;
+    $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),reports},null,2);
+    $('json').hidden=false;
+    $('copy').disabled=false;
+  }
+  $('run').addEventListener('click',async()=>{
+    $('run').disabled=true;$('copy').disabled=true;$('results').replaceChildren();$('json').hidden=true;
+    const reports=[];
+    try{
+      for(const mode of modes)reports.push(await sample(mode));
+      render(reports);
+      $('status').textContent='Complete. Copy the report and send it with the Chromebook model / ChromeOS version.';
+    }catch(error){
+      $('status').textContent='Benchmark failed: '+String(error?.message||error);
+      console.error(error);
+    }finally{$('run').disabled=false;}
+  });
+  $('copy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText($('json').textContent);$('status').textContent='Results copied.';}
+    catch{$('status').textContent='Clipboard unavailable. Select and copy the JSON report below.';}
+  });
+})();
+</script>
+</body>
+</html>

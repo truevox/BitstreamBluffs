@@ -29,6 +29,7 @@ import { chromium } from 'playwright';
 import { SIM_TICK_HZ, SIM_TICK_MS } from '../../src/systems/SimClock.js';
 import { checkStallAdvance } from './lib/stall.cjs';
 import { RUN_RANDOM_VERSION } from '../../src/systems/RunRandom.js';
+import { PULP_LEVELS, PULP_SAFE, sanitizePulpLevel } from '../../src/systems/PulpCameraIntent.js';
 import {
   GHOST_TAPE_FORMAT, GHOST_TAPE_VERSION, GHOST_PHYSICS_VERSION,
 } from '../../src/systems/ghost/GhostTape.js';
@@ -42,6 +43,9 @@ const OUT_DIR = path.resolve(ROOT, process.env.OUT_DIR || 'tools/canaries/out');
 const GOLDEN_DIR = path.resolve(ROOT, 'tools/canaries/golden');
 const RECORD_GOLDEN = process.env.RECORD_GOLDEN === '1' || process.argv.includes('--record-golden');
 const ONLY = new Set((process.env.ONLY || '').split(',').map((s) => s.trim()).filter(Boolean));
+const PULP_MODE = process.env.PULP_MODE || null;
+assert(PULP_MODE === null || (PULP_LEVELS.includes(PULP_MODE) && sanitizePulpLevel(PULP_MODE) === PULP_MODE),
+  `PULP_MODE must be one of ${PULP_LEVELS.join(', ')}, got ${PULP_MODE}`);
 
 /**
  * The wall-clock date the game believes it is running on, as `YYYY-MM-DD` (noon UTC).
@@ -170,22 +174,67 @@ async function runInPage(spec) {
   const g = window.__bbGame;
   const run = g.scene.getScene('RunScene');
   const title = g.scene.getScene('TitleScene');
+  const cameraFrames = [];
+  let cameraTickFilter = null;
+  let cueEvents = [];
+  const round6 = (n) => Math.round(n * 1e6) / 1e6;
   if (!run.__realUpdate) run.__realUpdate = run.update;
   let hold = true;
   run.update = function (t, d) { if (!hold) return run.__realUpdate.call(this, t, d); };
 
-  // Fixed, physics-neutral settings: OS reduced motion (the context also asks for it) and no shake are cosmetic
-  // only; controlLayout drives the layout-derived pad fields a tape may name.
+  // Pulp instrumentation observes the real camera/update methods; it never writes a game or simulation field.
+  if (spec.pulpMode) {
+    const baseUpdateCamera = run.updateCamera;
+    run.updateCamera = function (dt) {
+      const out = baseUpdateCamera.call(this, dt);
+      const intent = this._cameraIntent;
+      if (spec.pulpMode === 'drone' && this.sled && this.simClock && intent?.mode === 'drone' &&
+          (!cameraTickFilter || cameraTickFilter.has(this.simClock.tick))) {
+        const cam = this.cameras.main;
+        const width = g.scale.gameSize.width || 480, height = g.scale.gameSize.height || 270;
+        const zoom = cam.zoom || 1, roll = cam.rotation || 0;
+        const left = cam.scrollX + width / 2 - width / (2 * zoom);
+        const top = cam.scrollY + height / 2 - height / (2 * zoom);
+        const rawX = (this.sled.x - left) * zoom, rawY = (this.sled.y - top) * zoom;
+        const dx = rawX - width / 2, dy = rawY - height / 2;
+        const screenX = width / 2 + dx * Math.cos(roll) - dy * Math.sin(roll);
+        const screenY = height / 2 + dx * Math.sin(roll) + dy * Math.cos(roll);
+        if (this.simClock.tick > 0) cameraFrames.push({ tick: this.simClock.tick,
+          screenX: round6(screenX), screenY: round6(screenY), lookAhead: round6(intent.lookAhead),
+          riderScreenX: round6(intent.riderScreenX), riderScreenY: round6(intent.riderScreenY),
+          roll: round6(roll), zoom: round6(zoom) });
+      }
+      return out;
+    };
+  }
+
+  // Fixed, physics-neutral settings: normal canary runs retain the historical Reduce Motion setup;
+  // Pulp QA opts out of OS/reduced-motion so each requested camera mode is genuinely exercised.
   const settings = g.registry.get('settings');
   if (settings) {
-    settings.reduceMotion = 'on';
+    settings.reduceMotion = spec.pulpMode ? 'off' : 'on';
     settings.screenShake = false;
+    if (spec.pulpMode) settings.pulp = spec.pulpMode;
     if (spec.controlLayout) settings.controlLayout = spec.controlLayout;
   }
 
   title.startRun(spec.seed, spec.biomeMask);
   await new Promise((res) => { const w = () => (run.sys.isActive() && run.sled ? res() : requestAnimationFrame(w)); w(); });
   g.loop.sleep();
+  const recorder = run.ghostRecorder;
+  const wrapTelegraph = () => {
+    const tracker = run.teleTracker;
+    if (!spec.pulpMode || !tracker || tracker.__pulpQaWrapped) return;
+    const base = tracker.update;
+    tracker.update = function (now, marks) {
+      const events = base.call(this, now, marks);
+      for (const event of events) cueEvents.push({ tick: run.simClock.tick, nowMs: round6(now),
+        type: event.type, kind: event.kind, hazardId: event.ref?.hid || null, sound: !!event.sound });
+      return events;
+    };
+    tracker.__pulpQaWrapped = true;
+  };
+  wrapTelegraph();
   if (spec.startX != null) {
     run.streamTerrain(spec.startX);
     run.sled.setPose(spec.startX, run.terrain.heightAt(spec.startX) - 15, run.slopeAt(spec.startX), 320, 0);
@@ -368,13 +417,14 @@ async function runInPage(spec) {
   };
   const events = (spec.input.events || []).map((e) => ({ ...e, done: false }));
   const dtNormal = 1000 / spec.hz;
+  const frameDeltas = [];
   let t = 0;
   let frames = 0;
   let stalledThisFrame = false;
   let stallPending = false;
   hold = false;
 
-  const stepScene = (delta) => { t += delta; frames++; g.step(t, delta); };
+  const stepScene = (delta) => { frameDeltas.push(delta); t += delta; frames++; g.step(t, delta); };
 
   // Flush queued SceneManager operations (pause/resume go through the scene plugin queue) without advancing
   // simulation: a delta of 0 advances 0 ticks of the fixed clock.
@@ -458,6 +508,94 @@ async function runInPage(spec) {
   };
   if (expectCrash) result.expectedCrash = true;
 
+  let pulp = null;
+  if (spec.pulpMode) {
+    if (!recorder) throw new Error(`${spec.id}: Pulp QA did not get a live GhostRecorder`);
+    const originalFingerprints = recorder.fingerprints.map((f) => JSON.parse(JSON.stringify(f)));
+    const originalTelegraph = run.snapshotTelegraph();
+    const originalCueEvents = cueEvents.map((e) => ({ ...e }));
+    const originalCameraFrames = cameraFrames.map((f) => ({ ...f }));
+    const originalCameraPath = [...new Map(originalCameraFrames.map((f) => [f.tick, f])).values()]
+      .sort((a, b) => a.tick - b.tick);
+    const targetTick = run.simClock.tick;
+    const tape = recorder.finish({ runId: run.runId, distanceM: result.distance, score: result.score,
+      cause: result.cause || 'crash', endedAt: spec.canaryDateMs + targetTick * run.simClock.tickMs });
+
+    // Replay the exact recorder-produced input tape in the same build. The camera path is sampled at
+    // the original live-frame ticks, so this is a direct same-tape/same-tick comparison, not an FPS guess.
+    run.simTick = realSimTick;
+    run.onPad = realOnPad;
+    run.inputRouter.poll = () => neutral();
+    g.loop.sleep();
+    for (const active of g.scene.getScenes(true)) {
+      try { g.scene.stop(active.sys.settings.key); } catch { /* scene already stopped */ }
+    }
+    g.registry.set('ghostReplay', tape);
+    g.scene.start('RunScene');
+    g.headlessStep(0, 0);
+    const replay = g.scene.getScene('RunScene');
+    if (!replay?.tapePlayer) throw new Error(`${spec.id}: RunScene did not enter tape-replay mode`);
+    // Some #117 fixtures deliberately teleport the *test harness* to a distant generated chunk.
+    // That setup is not a player input or GhostTape field; reapply the identical fixture precondition
+    // before replay rather than pretending the tape encoded an intervention it never recorded.
+    if (spec.startX != null) {
+      replay.streamTerrain(spec.startX);
+      replay.sled.setPose(spec.startX, replay.terrain.heightAt(spec.startX) - 15, replay.slopeAt(spec.startX), 320, 0);
+    }
+    cueEvents = [];
+    wrapTelegraph();
+    cameraFrames.length = 0;
+    cameraTickFilter = new Set(originalCameraPath.map((f) => f.tick));
+    replay.inputRouter.poll = () => neutral();
+    const replayFingerprints = [];
+    let replayMaxX = -Infinity, replayTime = 0;
+    const baseReplayStep = replay._stepTick;
+    replay._stepTick = function (tickPad, verify = true) {
+      const out = baseReplayStep.call(this, tickPad, verify);
+      if (this.sled && this.sled.x > replayMaxX) replayMaxX = this.sled.x;
+      const tick = this.simClock.tick;
+      if (tick % 120 === 0 && !this.crashed) {
+        const receiver = { fingerprints: [], fingerprintErrorCount: 0, fingerprintErrors: [] };
+        recorder.constructor.prototype._fingerprint.call(receiver, tick, this);
+        if (receiver.fingerprintErrorCount || receiver.fingerprints.length !== 1)
+          throw new Error(`${spec.id}: replay fingerprint capture failed at tick ${tick}`);
+        replayFingerprints.push(receiver.fingerprints[0]);
+      }
+      return out;
+    };
+    // Reuse the exact original display-frame schedule (including stalls) so the real replay path
+    // samples the camera at the same sim ticks and renders the terminal crash frame as the live run did.
+    for (const delta of frameDeltas) {
+      if (replay.crashed) break;
+      replayTime += delta;
+      g.step(replayTime, delta);
+    }
+    const replayCameraFrames = cameraFrames.map((f) => ({ ...f }));
+    const replayCameraPath = [...new Map(replayCameraFrames.map((f) => [f.tick, f])).values()]
+      .sort((a, b) => a.tick - b.tick);
+    const replayCause = replay.crashed ? (g.registry.get('lastCrash')?.cause || null) : null;
+    const replayScore = Math.round((replay.score?.getTotal?.() ?? 0) - (scoreBaseline ?? 0));
+    const replayDistance = Number.isFinite(replayMaxX) ? Math.round(Math.max(0, (replayMaxX - originX) / ppm)) : 0;
+    pulp = {
+      mode: spec.pulpMode,
+      safe: spec.pulpSafe,
+      cameraFrames: originalCameraFrames,
+      cameraPath: originalCameraPath,
+      cueEvents: originalCueEvents,
+      telegraph: originalTelegraph,
+      subsystemFingerprints: originalFingerprints,
+      replay: {
+        tick: replay.simClock.tick, frames: frameDeltas.length, crashed: !!replay.crashed, cause: replayCause,
+        score: replayScore, distance: replayDistance,
+        tapePlayer: { checked: replay.tapePlayer?.checked ?? 0, desync: replay.tapePlayer?.desync ?? null },
+        cueEvents: cueEvents.map((e) => ({ ...e })),
+        telegraph: replay.snapshotTelegraph(),
+        subsystemFingerprints: replayFingerprints,
+        cameraPath: replayCameraPath,
+      },
+    };
+  }
+
   return {
     id: spec.id,
     simVersion: spec.simVersion,
@@ -477,6 +615,7 @@ async function runInPage(spec) {
     result,
     stats,
     origin: { x: Math.round(originX * 100) / 100, y: Math.round(originY * 100) / 100, ppm },
+    ...(pulp ? { pulp } : {}),
     verification: {
       xReached: Number.isFinite(maxX) ? Math.round(maxX) : null,
       xMinTick: Number.isFinite(minTickX) ? Math.round(minTickX) : null,
@@ -524,7 +663,7 @@ async function main() {
       const started = Date.now();
       const context = await browser.newContext({
         viewport: { width: 960, height: 540 },
-        reducedMotion: 'reduce',
+        reducedMotion: PULP_MODE ? 'no-preference' : 'reduce',
         deviceScaleFactor: 1,
         locale: 'en-US',
         timezoneId: 'UTC',
@@ -549,7 +688,10 @@ async function main() {
           input: canary.input,
           simVersion: SIM_VERSION,
           canaryDate: CANARY_DATE,
+          canaryDateMs: CANARY_DATE_MS,
           stallFrameMs: STALL_FRAME_MS,
+          pulpMode: PULP_MODE,
+          pulpSafe: PULP_MODE ? PULP_SAFE : null,
         };
         const rec = await page.evaluate(runInPage, spec);
         assert(pageErrors.length === 0, `${canary.id}: page errors: ${pageErrors.slice(0, 3).join(' | ')}`);
