@@ -57,30 +57,44 @@ try{
   const outcome=await page.evaluate(async()=>{
     const qa=window.__realPhysicsRecorderQa;
     const masks=[0,1,2,4,8,16,32,64,128,256,512,1024,2047];
-    const candidates=Array.from({length:13},(_,i)=>({
-      seed:'BB-300S-AGGREGATE-'+i,
-      biomeMask:masks[i],
-      level:12,
-      policy:i%2?'tricks':'neutral',
-      ticks:1200,
-      stubRender:true,
-    }));
+    const targetTicks=36000;
     const selected=[];
     const scanned=[];
-    for(const spec of candidates){
+    let actualTicks=0;
+    let episodes=0;
+    while(actualTicks<targetTicks){
+      if(episodes>=1000)throw Error('crash-recorder cohort safety cap reached');
+      const biomeMask=masks[episodes%masks.length];
+      const policy=episodes%2?'tricks':'neutral';
+      const spec={
+        seed:'BB-300S-AGGREGATE-'+episodes,
+        biomeMask,
+        level:12,
+        policy,
+        ticks:Math.min(1200,targetTicks-actualTicks),
+        stubRender:true,
+      };
       const main=qa.run(spec);
+      if(!Number.isSafeInteger(main.tick)||main.tick<1||main.tick>spec.ticks)
+        throw Error('invalid real-physics cohort progress at episode '+episodes);
       scanned.push({seed:spec.seed,tick:main.tick,crashed:main.crashed,cause:main.crashWitness?.cause||null});
-      if(main.crashed&&main.terminalReceipt?.tape){
+      if(main.crashed){
+        if(!main.terminalReceipt?.tape)
+          throw Error('a crash-ending run had no production terminal recorder receipt: '+spec.seed);
         selected.push({spec,main});
-        if(selected.length===3)break;
+      }else if(main.terminalReceipt){
+        throw Error('surviving run unexpectedly emitted a crash terminal receipt: '+spec.seed);
       }
+      actualTicks+=main.tick;
+      episodes++;
     }
-    if(selected.length!==3)
-      throw Error('expected at least three real crash-ending recorder receipts; observed '+selected.length+
-        ' in '+JSON.stringify(scanned));
+    if(actualTicks!==targetTicks)
+      throw Error('crash-recorder cohort did not reach exactly 300 simulated seconds');
+    if(episodes!==43||selected.length!==28)
+      throw Error('pinned 300-second cohort changed: episodes='+episodes+' crashes='+selected.length);
     const selectedCauses=new Set(selected.map(row=>row.main.crashWitness?.cause));
     if(!selectedCauses.has('hazard')||!selectedCauses.has('terrain'))
-      throw Error('crash cohort must include both a real hazard and terrain death: '+JSON.stringify(scanned));
+      throw Error('full crash cohort must include both real hazard and terrain deaths: '+JSON.stringify(scanned));
 
     const workerCall=(spec,kind,tape,id)=>{
       const worker=qa.spawn();
@@ -182,13 +196,15 @@ try{
         mainAndWorkerTapeReplay:true,
       });
     }
-    return {scanned,summary};
+    return {actualTicks,episodes,scanned,summary};
   });
 
-  assert.equal(outcome.summary.length,3);
+  assert.equal(outcome.actualTicks,36000);
+  assert.equal(outcome.episodes,43);
+  assert.equal(outcome.summary.length,28);
   assert.deepEqual(errors,[],'browser errors');
   console.log('PASS_REAL_RUNSCENE_CRASH_RECORDER_MAIN_WORKER_REPLAY',JSON.stringify({
-    sourceSha,episodes:outcome.summary.length,scanned:outcome.scanned,receipts:outcome.summary,
+    sourceSha,actualTicks:outcome.actualTicks,episodes:outcome.episodes,crashes:outcome.summary.length,scanned:outcome.scanned,receipts:outcome.summary,
   }));
 }finally{
   await browser?.close();
