@@ -11,7 +11,7 @@ test('independent all-original-source and all-360-episode real physics diagnosti
  assert.equal(a.originalCourses,120);
 });
 for(const [name,mutate] of [
- ['forged physical crash cause',x=>{x.results[0].crash.cause='hazard';}],
+ ['forged physical crash cause',x=>{const q=x.results.find(z=>z.crash.cause!=='hazard');q.crash.cause='hazard';}],
  ['forged real distance',x=>{x.results[10].physics.distance+=22;}],
  ['forged physics tick',x=>{x.results[10].physics.tick++;}],
  ['forged causal fingerprint',x=>{x.results[10].physics.witness='forged';}],
