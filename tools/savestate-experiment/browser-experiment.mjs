@@ -318,21 +318,28 @@ async function runCase(browser, fxName, level, skip = []) {
         });
         prefixControls = await B.page.evaluate(cases => {
           const run=window.__ss.run, kit=window.__ssGameKit;
+          const operational=window.__ssProductionKit;
           const before=JSON.stringify(kit.digests(run));
           const beforeRecorder=JSON.stringify(window.__ssRecorderKit.captureRecorderPrefix(run));
           const results=[];
           for(const {name,bad,expectedError} of cases){
             let error=null;
-            try{kit.restore(run,bad,'full');}catch(e){error=String(e.message);}
+            try{
+              if(operational)operational.restore(run,bad);
+              else kit.restore(run,bad,'full');
+            }catch(e){error=String(e.message);}
             const unchanged=before===JSON.stringify(kit.digests(run)) &&
               beforeRecorder===JSON.stringify(window.__ssRecorderKit.captureRecorderPrefix(run));
             results.push({name,error,unchanged});
-            if(error!==expectedError||!unchanged)throw new Error('negative control failed: '+name+': '+error);
+            const wanted=operational&&name==='missing'
+              ?'production restore refused: only intact complete snapshot into fresh normal run'
+              :expectedError;
+            if(error!==wanted||!unchanged)throw new Error('negative control failed: '+name+': '+error);
           }
           return results;
         },cases);
         matterControls = await B.page.evaluate(json=>{
-          const run=window.__ss.run,kit=window.__ssGameKit;
+          const run=window.__ss.run,kit=window.__ssGameKit,operational=window.__ssProductionKit;
           const before=JSON.stringify(kit.digests(run));
           const beforeRecorder=JSON.stringify(window.__ssRecorderKit.captureRecorderPrefix(run));
           const corruptions={
@@ -389,7 +396,7 @@ async function runCase(browser, fxName, level, skip = []) {
           return Object.entries(corruptions).map(([name,mutate])=>{
             const bad=JSON.parse(json);mutate(bad);
             let error=null;
-            try{kit.restore(run,bad,'full');}catch(e){error=String(e.message);}
+            try{if(operational)operational.restore(run,bad);else kit.restore(run,bad,'full');}catch(e){error=String(e.message);}
             const unchanged=before===JSON.stringify(kit.digests(run))&&
               beforeRecorder===JSON.stringify(window.__ssRecorderKit.captureRecorderPrefix(run));
             if(error!=='Matter preflight: '+expected[name]||!unchanged)
@@ -498,6 +505,7 @@ async function runCase(browser, fxName, level, skip = []) {
       firstDivergentTick: first, ticksAfterRestore: first === null ? null : first - K, subsystemsAtFirst: firstDiff,
       firstSledDivergentTick: firstSled, firstLeaves, firstDivergenceBySubsystem: firstBy, maxSledPosErrPx: +maxPos.toFixed(4), endSledPosErrPx: +endPos.toFixed(4),
       crashTickA: crashA, crashTickB: crashB, restoreLog: restoreLog.slice(0, 12), restoreLogCount: restoreLog.length,
+      negativeControlAPI:PRODUCTION_RUNTIME?'production':'diagnostic',
       prefixControls, matterControls, stagedControl, recorderParity, audit, classes: classes && Object.fromEntries(Object.entries(classes).map(([k, v]) => [k, v.length])), unclassified: classes?.unclassified, pageErrors: errors,
     };
   } finally {
@@ -773,12 +781,17 @@ if(NATURAL||PROBE){
   const failed = results.length !== 2 || results.some(r =>
     r.restoreError || r.harnessError || r.ticksCompared !== r.N-r.K ||
     r.firstDivergentTick !== null || r.firstSledDivergentTick !== null ||
-    r.prefixControls?.length !== 5 || !r.prefixControls.every(c=>c.unchanged&&c.error?.startsWith('recorder prefix:')) ||
+    r.prefixControls?.length !== 5 || !r.prefixControls.every(c=>c.unchanged&&(
+      PRODUCTION_RUNTIME&&c.name==='missing'
+        ?c.error==='production restore refused: only intact complete snapshot into fresh normal run'
+        :c.error?.startsWith('recorder prefix:'))) ||
     r.matterControls?.length !== 18 || !r.matterControls.every(c=>c.unchanged&&c.error?.startsWith('Matter preflight:')) ||
     !r.stagedControl?.discarded || !r.stagedControl.sourceUnchanged || !r.stagedControl.destinationUnchanged ||
     !r.recorderParity?.finalValidation || !r.recorderParity.prefix || !r.recorderParity.finishedTape || r.recorderParity.endTick !== r.N ||
-    r.pageErrors?.length !== 0 || r.audit?.length !== 0 || r.unclassified?.length !== 0 ||
+    r.pageErrors?.length !== 0 || r.negativeControlAPI!==(PRODUCTION_RUNTIME?'production':'diagnostic') ||
+    r.audit?.length !== 0 || r.unclassified?.length !== 0 ||
     (r.fixture === 'contact' ? !(r.fixtureStats?.activePairs > 0) : !(r.fixtureStats?.hazardsHit > 0)));
-  console.log(failed ? 'FAIL_STRICT_DIAGNOSTIC_SUFFIX' : 'PASS_STRICT_DIAGNOSTIC_SUFFIX');
+  console.log(failed ? (PRODUCTION_RUNTIME?'FAIL_STRICT_PRODUCTION_RUNTIME_SUFFIX':'FAIL_STRICT_DIAGNOSTIC_SUFFIX')
+    : (PRODUCTION_RUNTIME?'PASS_STRICT_PRODUCTION_RUNTIME_SUFFIX':'PASS_STRICT_DIAGNOSTIC_SUFFIX'));
   if (failed) process.exitCode=1;
 }
