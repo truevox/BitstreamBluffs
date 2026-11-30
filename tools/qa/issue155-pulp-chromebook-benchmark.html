@@ -19,6 +19,9 @@
   th:first-child,td:first-child{text-align:left}
   pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#191d2b;padding:12px;border-radius:8px}
   .small{font-size:.9rem;color:#9ea6c3}
+  .device-fields{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+  .device-fields label{display:grid;gap:4px;min-width:220px;font-size:.9rem;color:#c4c8dc}
+  .device-fields input{font:inherit;padding:8px;border:1px solid #555e80;border-radius:6px;background:#191d2b;color:#eef0ff}
 </style>
 </head>
 <body>
@@ -27,6 +30,7 @@
 <p><b>For a useful result:</b> keep this tab in the foreground, close other heavy tabs/apps, use the normal game viewport, and don't interact with the game while each sample runs.</p>
 <button id="run">Run 2-mode benchmark</button>
 <button id="copy" disabled>Copy results</button>
+<div class="device-fields"><label>Chromebook model (if not auto-detected)<input id="deviceModel" autocomplete="off" placeholder="e.g. Lenovo 500e Gen 4"></label><label>ChromeOS version (if not auto-detected)<input id="chromeOsVersion" autocomplete="off" placeholder="e.g. 16000.0.0"></label></div>
 <div id="status">Ready. Total time is about 25 seconds.</div>
 <div id="game" aria-label="Game benchmark viewport"></div>
 <div id="results"></div>
@@ -36,6 +40,7 @@
   const SEED = 'PULP-CAMERA-DEVICE-BASELINE-20261130';
   const DURATION_MS = 12000;
   const modes = ['original','drone'];
+  const SOURCE_SHA = '__BB_PULP_SOURCE_SHA__';
   const $ = (id) => document.getElementById(id);
   const round = (n) => Math.round(n * 1000) / 1000;
   const stats = (values) => {
@@ -78,8 +83,9 @@
       if(!run||typeof run.update!=='function'||typeof run.updateCamera!=='function')
         throw new Error('RunScene update/camera methods unavailable');
       const perf=w.performance;
-      const frameWork=[],frameDelta=[],cameraWork=[];
+      const frameWork=[],frameInterval=[],phaserSmoothedDelta=[],cameraWork=[];
       const baseUpdate=run.update;
+      let previousUpdateAt=null;
       const baseCamera=run.updateCamera;
       run.updateCamera=function(dt){
         const t=perf.now();
@@ -88,26 +94,49 @@
         return out;
       };
       run.update=function(time,delta){
-        const t=perf.now();
+        // Measure wall-clock spacing between actual RunScene callbacks. Phaser's
+        // `delta` is intentionally kept separate: its TimeStep smoothing can
+        // hide transient frame stalls and is not a raw frame interval.
+        const startedAt=perf.now();
+        if(previousUpdateAt!==null)frameInterval.push(startedAt-previousUpdateAt);
+        previousUpdateAt=startedAt;
         const out=baseUpdate.call(this,time,delta);
-        frameWork.push(perf.now()-t);
-        if(Number.isFinite(delta)&&delta>0)frameDelta.push(delta);
+        frameWork.push(perf.now()-startedAt);
+        if(Number.isFinite(delta)&&delta>0)phaserSmoothedDelta.push(delta);
         return out;
       };
       title.startRun(SEED,0);
       await waitFor(()=>run.sled&&run.simClock?.tick>=2,25000,'RunScene first simulation ticks');
-      $('status').textContent='Measuring '+mode.toUpperCase()+' for 12 seconds. Keep this tab foreground…';
-      await new Promise(resolve=>setTimeout(resolve,DURATION_MS));
+      $('status').textContent='Measuring '+mode.toUpperCase()+' until game over or 12 seconds. Keep this tab foreground…';
+      const sampleStartedAt=perf.now();
+      await new Promise(resolve=>{
+        const poll=()=>{
+          if(run.crashed||perf.now()-sampleStartedAt>=DURATION_MS){clearInterval(timer);resolve();}
+        };
+        const timer=setInterval(poll,25);
+        poll();
+      });
       run.update=baseUpdate;
       run.updateCamera=baseCamera;
-      if(frameDelta.length<120)throw new Error(`${mode}: only ${frameDelta.length} RunScene frames were measured`);
-      const activeRunDurationMs=round(frameDelta.reduce((sum,value)=>sum+value,0));
-      const report={mode,seed:SEED,requestedDurationMs:DURATION_MS,activeRunDurationMs,
-        device:{userAgent:w.navigator.userAgent,hardwareConcurrency:w.navigator.hardwareConcurrency||null,
+      if(frameInterval.length<120)throw new Error(`${mode}: only ${frameInterval.length} raw RunScene frame intervals were measured`);
+      const measuredWallDurationMs=round(frameInterval.reduce((sum,value)=>sum+value,0));
+      let uaHighEntropy={};
+      try{if(w.navigator.userAgentData?.getHighEntropyValues)uaHighEntropy=await w.navigator.userAgentData.getHighEntropyValues(['architecture','model','platformVersion']);}catch{}
+      const userAgent=w.navigator.userAgent;
+      const platform=uaHighEntropy.platform||w.navigator.userAgentData?.platform||w.navigator.platform||null;
+      const chromeOsDetected=/CrOS/i.test(userAgent)||/Chrome OS/i.test(String(platform||''));
+      const report={sourceSha:SOURCE_SHA,mode,seed:SEED,requestedDurationMs:DURATION_MS,
+        stopReason:run.crashed?'game_over':'duration_limit',measuredWallDurationMs,
+        gameOverSimulatedMs:run.crashed?round((run.simClock?.tick??0)*(run.simClock?.tickMs??1000/120)):null,
+        device:{userAgent,platform,architecture:uaHighEntropy.architecture||null,
+          model:$('deviceModel').value.trim()||uaHighEntropy.model||null,
+          chromeOsVersion:$('chromeOsVersion').value.trim()||uaHighEntropy.platformVersion||null,
+          chromeOsDetected,hardwareConcurrency:w.navigator.hardwareConcurrency||null,
           deviceMemory:w.navigator.deviceMemory||null,devicePixelRatio:w.devicePixelRatio,
           viewport:{width:w.innerWidth,height:w.innerHeight}},
-        frames:frameDelta.length,tick:run.simClock?.tick??null,crashed:!!run.crashed,
-        frameIntervalMs:stats(frameDelta),runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork)};
+        frames:frameInterval.length,updateCalls:frameWork.length,tick:run.simClock?.tick??null,gameOver:!!run.crashed,
+        frameIntervalMs:stats(frameInterval),phaserSmoothedDeltaMs:stats(phaserSmoothedDelta),
+        runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork)};
       frame.remove();
       await new Promise(resolve=>setTimeout(resolve,250));
       return report;
@@ -117,9 +146,9 @@
     }
   }
   function render(reports) {
-    const rows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()}</td><td>${r.frames}</td><td>${r.tick}</td><td>${r.crashed?'YES':'NO'}</td><td>${r.activeRunDurationMs}</td><td>${r.frameIntervalMs.p95}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td><td>${r.cameraWorkMs.p99}</td></tr>`).join('');
-    $('results').innerHTML=`<h2>Measured results</h2><table><thead><tr><th>Mode</th><th>Frames</th><th>End tick</th><th>Game over</th><th>Active run (ms)</th><th>Frame interval p95 (ms)</th><th>RunScene update p95 (ms)</th><th>Camera p95 (ms)</th><th>Camera p99 (ms)</th></tr></thead><tbody>${rows}</tbody></table><p class="small">Compare Original and Drone on the same device. Active run duration ends at game over or the 12-second sample limit. Frame interval includes the browser/game loop; RunScene update includes simulation and rendering work; camera work isolates updateCamera. This report is device evidence, not a universal pass/fail score.</p>`;
-    $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),reports},null,2);
+    const rows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()}</td><td>${r.frames}</td><td>${r.tick}</td><td>${r.gameOver?'YES':'NO'}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p95}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td><td>${r.cameraWorkMs.p99}</td></tr>`).join('');
+    $('results').innerHTML=`<h2>Measured results</h2><table><thead><tr><th>Mode</th><th>Frames</th><th>End tick</th><th>Game over</th><th>Measured wall time (ms)</th><th>Frame interval p95 (ms)</th><th>RunScene update p95 (ms)</th><th>Camera p95 (ms)</th><th>Camera p99 (ms)</th></tr></thead><tbody>${rows}</tbody></table><p class="small">Compare Original and Drone on the same device. Sampling stops at game over or the 12-second limit. Frame intervals use wall-clock performance.now() timestamps between actual RunScene updates; Phaser's smoothed delta is reported separately. RunScene update includes simulation and rendering work; camera work isolates updateCamera. The source SHA and device/platform details travel with the report. This report is device evidence, not a universal pass/fail score.</p>`;
+    $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),sourceSha:SOURCE_SHA,reports},null,2);
     $('json').hidden=false;
     $('copy').disabled=false;
   }
