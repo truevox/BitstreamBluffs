@@ -1,0 +1,73 @@
+name: Issue 127 real-Matter biome reachability advisory QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue127-biome-matter-reachability-qa.yml'
+      - 'tools/qa/issue127-matter-reachability-*'
+      - 'tests/qa/issue127-*'
+      - 'docs/issue-127-real-matter-reachability.md'
+      - 'docs/evidence/issue127-*.json.gz'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-real-physics-advisory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Source lock
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit --ignore-scripts
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Validate honest interpretation and current game identity
+        run: |
+          node --test tools/qa/issue127-matter-reachability-core.test.mjs
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          if test -f docs/evidence/issue127-matter-reachability-20261129.json.gz; then
+            npm test -- --runInBand tests/qa/issue127-matter-reachability-evidence.test.js
+          fi
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Execute actual Matter with two identical replays for each candidate
+        env:
+          EVIDENCE_OUT: ${{ runner.temp }}/issue127-reachability-ci.json
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/qa/issue127-matter-reachability-run.mjs \
+            --cases early --policies stock-push,oracle-hop-200 \
+            --repeats 2 --out "$EVIDENCE_OUT"
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync(process.env.EVIDENCE_OUT,"utf8"));
+            assert.equal(r.kind,"ISSUE127_DEV_ONLY_REAL_MATTER_REACHABILITY_ADVISORY");
+            assert.equal(r.sourceDirty,false);
+            assert.equal(r.entries.length,6);
+            assert(r.entries.every(e=>e.repeatEqual===true&&e.repeatCount===2));
+            assert.deepEqual(r.browserErrors,[]);
+            assert.equal(r.safety.noImpossibilityClaim,true);
+            assert.equal(r.safety.noHumanReactionProof,true);
+            console.log("ISSUE127_REAL_MATTER_REACHABILITY_PROTOCOL_PASS",r.summary);
+            console.log("::warning::Observing scripted passage or crashes does NOT prove human fairness or unreachable terrain");
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue127-real-matter-advisory
+          path: ${{ runner.temp }}/issue127-reachability-ci.json
+          retention-days: 14
+          if-no-files-found: ignore
