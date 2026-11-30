@@ -57,18 +57,21 @@ jobs:
         env:
           EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED"
-      # A squash-merged original capture commit is not a mainline ancestor.
-      # Fetch the exact original producer SHA so historical evidence remains
-      # auditable without pretending it was captured by the Pulp source.
-      - name: Fetch original six-capture producing source commit
+      # Source commits for original five-capture and diverse six-capture
+      # witnesses can both become unreachable from main after squash-merges.
+      # Fetch the exact manifest-bound commits, never rewrite the evidence or
+      # silently relax its historical hash-verification gate.
+      - name: Fetch source-pinned historical capture commits
         shell: bash
         run: |
-          SOURCE_SHA="$(node -p "require('./docs/store/steam/diverse-natural-play-manifest.json').sourceGitHead")"
-          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags origin "$SOURCE_SHA"
-          fi
-          git cat-file -e "$SOURCE_SHA^{commit}"
+          for MANIFEST in docs/store/steam/natural-play-manifest.json docs/store/steam/diverse-natural-play-manifest.json docs/store/steam/pulp155-recapture/natural-play-manifest.json; do
+            SOURCE_SHA="$(node -p "require('./$MANIFEST').sourceGitHead")"
+            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "$SOURCE_SHA"
+            fi
+            git cat-file -e "$SOURCE_SHA^{commit}"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

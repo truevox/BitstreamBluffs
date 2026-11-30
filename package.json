@@ -1,11 +1,13 @@
 {
   "name": "bitstream-bluffs",
-  "version": "2.26.0",
+  "version": "2.27.0",
   "type": "module",
   "description": "2D side-scrolling infinite sledder game",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node tools/verify-no-production-sourcemaps.mjs dist",
+    "build:itch": "node tools/platform/build-itch-html5.mjs",
+    "test:itch": "node tools/platform/test-itch-html5-browser.mjs dist-itch",
     "preview": "vite preview",
     "sim": "node tools/sim/run.mjs",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
