@@ -26,7 +26,7 @@ The paid Steam Early Access storefront needs time to build wishlists. The playab
 | Short and long copy | English draft `STORE-COPY-EN.md`, checked against current `README.md` |
 | Screenshots | Actual current Phaser/Matter renderer candidates in `screenshots/candidates/`; **five are required** at 1920×1080 minimum, 16:9; all still subject to owner visual approval and full shipping-build verification |
 | Gameplay trailer | **Not done**; real running game capture, no fake trained AI or planned-mode footage, clearly show the BSOD pressure and actual controls |
-| Steam capsule art | **Not done**; design brief below, with existing original art at `public/assets/menu/` |
+| Steam capsule art | **Four unapproved source-verified draft compositions are prepared** in [`capsules/README.md`](./capsules/README.md), with a 120×45 preview and authenticity gate; **final visual/rights approval, clean source art and upload remain NOT DONE** |
 | Windows/Linux/Electron executable | **Not done**; #442 secure packaging and #443 atomic saves/Cloud are separate P0s |
 | Steamworks partner / App ID | **Not verified**; owner-only fee, tax/bank and publisher identity; no account credentials in repo |
 | Content rights | **Not cleared in this packet**; #448 for art, fonts, sound, libraries and AI disclosures; don't equate ownership claim with complete licensing audit |
@@ -38,10 +38,10 @@ The paid Steam Early Access storefront needs time to build wishlists. The playab
 
 | Asset | Pixels | Current state |
 |---|---:|---|
-| Store header capsule | 920 × 430 | Needs original approved art |
-| Store small capsule | 462 × 174 | Needs readable title/logo even at auto-scaled 120 × 45 |
-| Store main capsule | 1232 × 706 | Needs key art + logo |
-| Store vertical capsule | 748 × 896 | Needs vertical key art + logo |
+| Store header capsule | 920 × 430 | Original-art **draft** under `capsules/drafts/`; not approved |
+| Store small capsule | 462 × 174 | Original-art **draft** plus tested 120×45 downscale; pending owner approval |
+| Store main capsule | 1232 × 706 | Original-art **draft**; owner/art approval pending |
+| Store vertical capsule | 748 × 896 | Original-art **draft**; owner/art approval pending |
 | Library capsule | 600 × 900 | Needs matching logo/art |
 | Library header | 920 × 430 | Needs matching logo/art |
 | Library hero | 3840 × 1240 | Art ONLY, NO TEXT; center safe area 860 × 380 |
