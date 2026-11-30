@@ -26,7 +26,7 @@
 </head>
 <body>
 <h1>Bitstream Bluffs — Pulp camera device check</h1>
-<p>This runs the same no-input seed for up to 12 seconds (or until game over) in <b>Original</b> and <b>100% Pulp / Drone</b>, on this device's real browser/game loop. It measures actual RunScene frame intervals, RunScene update work, and camera-only work. Reduce Motion is forced OFF for this test. Benchmark results stay in this browser; no measurements are uploaded.</p>
+<p>This runs the same no-input seed for up to 12 seconds (or until game over) in <b>Original</b> and <b>100% Pulp / Drone</b>, on this device's real browser/game loop. It measures actual RunScene frame intervals, RunScene update work, and camera-only work. Reduce Motion is forced OFF for this test. Every trial uses a fresh memory-only game save store: no run history, ghosts, tutorial progress, settings, or progression are written into your normal game profile. Benchmark results stay in this browser; no measurements are uploaded.</p>
 <p><b>For a useful result:</b> keep this tab in the foreground, close other heavy tabs/apps, use the normal game viewport, and don't interact with the game while each sample runs.</p>
 <button id="run">Run 4-trial benchmark</button>
 <button id="copy" disabled>Copy results</button>
@@ -44,6 +44,65 @@
   const trialModes = Object.freeze(['original','drone','drone','original']);
   const SOURCE_SHA = '__BB_PULP_SOURCE_SHA__';
   const $ = (id) => document.getElementById(id);
+  // The real production game initializes its normal SaveStore, GhostLibrary
+  // and tutorial localStorage. Never launch it in a shared-origin iframe with
+  // unmodified storage! Inject a pre-boot, per-frame memory-only storage shim
+  // into a copy of the ACTUAL compiled game's index.html. Every fresh srcdoc
+  // gets its own realm/Map; no persistent writes can bleed into other trials
+  // or touch the viewer's existing local browser data.
+  const memoryOnlyBootstrap = `
+    (() => {
+      const store = () => {
+        const entries = new Map();
+        return {
+          __bbMemoryOnly: true,
+          get length(){ return entries.size; },
+          key(i){ return [...entries.keys()][i] ?? null; },
+          getItem(k){ return entries.has(String(k)) ? entries.get(String(k)) : null; },
+          setItem(k,v){ entries.set(String(k),String(v)); },
+          removeItem(k){ entries.delete(String(k)); },
+          clear(){ entries.clear(); },
+        };
+      };
+      const set = (obj,key,value) => Object.defineProperty(obj,key,{
+        configurable:false,enumerable:true,get:()=>value,
+      });
+      set(window,'localStorage',store());
+      set(window,'sessionStorage',store());
+      set(window,'indexedDB',undefined);
+      set(window,'caches',undefined);
+      set(navigator,'serviceWorker',undefined);
+      const cookie = Object.getOwnPropertyDescriptor(Document.prototype,'cookie');
+      if(cookie?.configurable){
+        Object.defineProperty(Document.prototype,'cookie',{
+          configurable:false,
+          get:()=>'',
+          set:()=>{throw Error('Benchmark cookie persistence is forbidden');},
+        });
+      }else if(cookie)throw Error('Benchmark could not isolate cookie storage');
+      window.__bbPulpMemoryOnly = true;
+    })();
+  `;
+  let gameDocumentPromise;
+  function isolatedGameDocument(){
+    if(!gameDocumentPromise)gameDocumentPromise=(async()=>{
+      // Use the current production index and compiled assets, not a toy
+      // simulation or a benchmark-only reimplementation.
+      const response=await fetch('/',{cache:'no-store'});
+      if(!response.ok)throw Error('Cannot fetch compiled game entrypoint');
+      const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+      if(!parsed.querySelector('script[type="module"]'))
+        throw Error('No production module script found in game entrypoint');
+      const base=parsed.createElement('base');
+      base.href=new URL('/',location.href).href;
+      const isolation=parsed.createElement('script');
+      isolation.textContent=memoryOnlyBootstrap;
+      parsed.head.prepend(isolation);
+      parsed.head.prepend(base);
+      return '<!doctype html>'+parsed.documentElement.outerHTML;
+    })();
+    return gameDocumentPromise;
+  }
   const round = (n) => Math.round(n * 1000) / 1000;
   const stats = (values) => {
     const a = values.filter(Number.isFinite).sort((x,y)=>x-y);
@@ -64,7 +123,9 @@
     $('status').textContent = 'Loading trial '+(trialIndex+1)+'/4: '+mode.toUpperCase()+'…';
     const frame = document.createElement('iframe');
     frame.title = 'Bitstream Bluffs '+mode+' benchmark';
-    frame.src = '/?pulpDeviceBenchmark='+mode+'&fresh='+Date.now();
+    // srcdoc inherits the benchmark origin and can import the real production
+    // modules, but runs the isolation shim BEFORE any game script executes.
+    frame.srcdoc = await isolatedGameDocument();
     $('game').replaceChildren(frame);
     try {
       await new Promise((resolve,reject)=>{
@@ -73,6 +134,12 @@
         frame.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Game iframe failed to load'));},{once:true});
       });
       const w=frame.contentWindow;
+      if(w.__bbPulpMemoryOnly!==true||w.localStorage?.__bbMemoryOnly!==true||
+        w.sessionStorage?.__bbMemoryOnly!==true||w.indexedDB!==undefined||
+        w.caches!==undefined||w.navigator.serviceWorker!==undefined)
+        throw Error('Game frame does not have verified memory-only storage');
+      if(w.localStorage.getItem('__bbPreviousTrialMarker')!==null)
+        throw Error('Storage from an earlier benchmark trial leaked into this game frame');
       const g=await waitFor(()=>w.__bbGame?.scene?.getScene('TitleScene')?.sys?.isActive() ? w.__bbGame : null,25000,'TitleScene');
       const settings=g.registry.get('settings');
       if(!settings)throw new Error('Settings registry missing');
@@ -136,10 +203,12 @@
           chromeOsDetected,hardwareConcurrency:w.navigator.hardwareConcurrency||null,
           deviceMemory:w.navigator.deviceMemory||null,devicePixelRatio:w.devicePixelRatio,
           viewport:{width:w.innerWidth,height:w.innerHeight}},
-        frames:frameInterval.length,updateCalls:frameWork.length,tick:run.simClock?.tick??null,gameOver:!!run.crashed,
+        storageIsolation:'per-trial-memory-only',frames:frameInterval.length,
+        updateCalls:frameWork.length,tick:run.simClock?.tick??null,gameOver:!!run.crashed,
         frameIntervalMs:stats(frameInterval),phaserSmoothedDeltaMs:stats(phaserSmoothedDelta),
         runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork),
         _measurements:{frameInterval,phaserSmoothedDelta,frameWork,cameraWork}};
+      w.localStorage.setItem('__bbPreviousTrialMarker',String(trialIndex));
       frame.remove();
       await new Promise(resolve=>setTimeout(resolve,250));
       return report;
@@ -164,7 +233,7 @@
     const aggregates=summarize(reports);
     const aggregateRows=aggregates.map(r=>`<tr><td><b>${r.mode.toUpperCase()} · ALL TRIALS</b></td><td>${r.trials}</td><td>${r.frames}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p50}</td><td>${r.frameIntervalMs.p95}</td><td>${r.frameIntervalMs.p99}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td></tr>`).join('');
     const trialRows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()} · ${r.trial}/4</td><td>1</td><td>${r.frames}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p50}</td><td>${r.frameIntervalMs.p95}</td><td>${r.frameIntervalMs.p99}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td></tr>`).join('');
-    $('results').innerHTML=`<h2>Measured results</h2><p><b>Aggregate by mode</b></p><table><thead><tr><th>Mode</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${aggregateRows}</tbody></table><p><b>Individual trials (ABBA order)</b></p><table><thead><tr><th>Trial</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${trialRows}</tbody></table><p class="small">Four fresh-game trials run in counterbalanced Original→Drone→Drone→Original order. Each uses the same deterministic seed and runs until game over or 12 seconds. Aggregate percentiles are calculated from the pooled raw samples for each mode, not averaged from per-trial percentiles. Frame intervals use wall-clock performance.now() timestamps between actual RunScene updates; Phaser's smoothed delta is reported separately. RunScene update includes simulation and rendering work; camera work isolates updateCamera. The source SHA and device/platform details travel with every trial. This report is comparative device evidence, not a universal pass/fail score.</p>`;
+    $('results').innerHTML=`<h2>Measured results</h2><p><b>Aggregate by mode</b></p><table><thead><tr><th>Mode</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${aggregateRows}</tbody></table><p><b>Individual trials (ABBA order)</b></p><table><thead><tr><th>Trial</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${trialRows}</tbody></table><p class="small">Four fresh-game trials run in counterbalanced Original→Drone→Drone→Original order. Each uses the same deterministic seed and runs until game over or 12 seconds. Aggregate percentiles are calculated from the pooled raw samples for each mode, not averaged from per-trial percentiles. All frames use per-trial memory-only storage, so gameplay saves and achievements are never written to the viewer's real browser profile. Frame intervals use wall-clock performance.now() timestamps between actual RunScene updates; Phaser's smoothed delta is reported separately. RunScene update includes simulation and rendering work; camera work isolates updateCamera. The source SHA and device/platform details travel with every trial. This report is comparative device evidence, not a universal pass/fail score.</p>`;
     const serialReports=reports.map(({_measurements,...report})=>report);
     $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),sourceSha:SOURCE_SHA,
       protocol:{order:trialModes,seed:SEED,trialsPerMode:2,durationMsPerTrial:DURATION_MS},

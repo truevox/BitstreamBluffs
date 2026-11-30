@@ -13,7 +13,9 @@ const root=resolve(import.meta.dirname,'../..');
 const dir=join(root,'docs/store/steam/pulp155-recapture');
 const manifest=JSON.parse(readFileSync(join(dir,'natural-play-manifest.json')));
 const recipe=JSON.parse(readFileSync(join(dir,'natural-play-recipe.json')));
-const verdict=verifySteamNaturalReview(manifest,dir);
+// Original #155 QA screenshot source is pinned to its recorded producer SHA;
+// the latest compiled camera must independently reproduce the same run state.
+const verdict=verifySteamNaturalReview(manifest,dir,{sourceMode:'pinned-commit'});
 assert.equal(verdict.ok,true,'P1 #155 source-locked recapture inventory changed');
 const temp=mkdtempSync(join(tmpdir(),'bsb-pulp155-steam-replay-'));
 try{

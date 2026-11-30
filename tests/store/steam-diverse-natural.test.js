@@ -11,9 +11,15 @@ const clone=()=>JSON.parse(JSON.stringify(source));
 
 describe('#447 diverse Steam screenshot evidence is honest and source-pinned',()=>{
  test('all six real-gameplay candidates and source hashes validate',()=>{
-  expect(verifySteamDiverseNaturalManifest(source,root)).toMatchObject({
+  expect(verifySteamDiverseNaturalManifest(source,root,{sourceMode:'pinned-commit'})).toMatchObject({
    ok:true,errors:[],screenshotCount:6,biomeCount:5
   });
+ });
+ test('does not silently relabel source from the pre-Pulp camera as current',()=>{
+  const fresh=verifySteamDiverseNaturalManifest(source,root);
+  expect(fresh.ok).toBe(false);
+  expect(fresh.errors).toContain('source-drift:src/scenes/RunScene.js');
+  expect(verifySteamDiverseNaturalManifest(source,root,{sourceMode:'pinned-commit'}).ok).toBe(true);
  });
  test('rejects any implied human-play, upload, or rights approval',()=>{
   for(const mutate of [
@@ -23,21 +29,21 @@ describe('#447 diverse Steam screenshot evidence is honest and source-pinned',()
    m=>{m.rightsCleared=true;},
   ]){
    const m=clone();mutate(m);
-   expect(verifySteamDiverseNaturalManifest(m,root).ok).toBe(false);
+   expect(verifySteamDiverseNaturalManifest(m,root,{sourceMode:'pinned-commit'}).ok).toBe(false);
   }
  });
  test('rejects missing biome evidence, weak BSOD witness, and fake crash-free state',()=>{
   const missing=clone();missing.screenshots[1].meta.biome='debutmont';
-  expect(verifySteamDiverseNaturalManifest(missing,root).errors).toContain('missing-biome:space-mountain');
+  expect(verifySteamDiverseNaturalManifest(missing,root,{sourceMode:'pinned-commit'}).errors).toContain('missing-biome:space-mountain');
   const bsod=clone();bsod.screenshots[0].meta.bsodProximity=0;
-  expect(verifySteamDiverseNaturalManifest(bsod,root).errors).toContain('invalid-bsod-chase-witness:01-bsod-chase.png');
+  expect(verifySteamDiverseNaturalManifest(bsod,root,{sourceMode:'pinned-commit'}).errors).toContain('invalid-bsod-chase-witness:01-bsod-chase.png');
   const crashed=clone();crashed.screenshots[2].meta.crashed=true;
-  expect(verifySteamDiverseNaturalManifest(crashed,root).errors).toContain('invalid-native-gameplay-witness:03-sky-jellyfish-mountain.png');
+  expect(verifySteamDiverseNaturalManifest(crashed,root,{sourceMode:'pinned-commit'}).errors).toContain('invalid-native-gameplay-witness:03-sky-jellyfish-mountain.png');
  });
  test('rejects modified pixels and stale source files',()=>{
   const pixels=clone();pixels.screenshots[0].sha256='0'.repeat(64);
-  expect(verifySteamDiverseNaturalManifest(pixels,root).errors).toContain('screenshot-hash-mismatch:01-bsod-chase.png');
+  expect(verifySteamDiverseNaturalManifest(pixels,root,{sourceMode:'pinned-commit'}).errors).toContain('screenshot-hash-mismatch:01-bsod-chase.png');
   const code=clone();code.captureSourceDigests['src/scenes/RunScene.js']='0'.repeat(64);
-  expect(verifySteamDiverseNaturalManifest(code,root).errors).toContain('source-drift:src/scenes/RunScene.js');
+  expect(verifySteamDiverseNaturalManifest(code,root,{sourceMode:'pinned-commit'}).errors).toContain('source-drift:src/scenes/RunScene.js');
  });
 });

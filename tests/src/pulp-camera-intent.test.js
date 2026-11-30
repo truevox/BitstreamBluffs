@@ -51,6 +51,20 @@ describe('#155 pure presentation-only Pulp camera intent',()=>{
     expect(droneCameraIntent({...sample,seed:'different'})).not.toEqual(first);
   });
 
+  test('a speed step at long absolute ticks cannot jump drone camera phase',()=>{
+    const scene={seed:'steam-real-a',x:10000,y:1100,vy:0,grounded:true,
+      bsodProximity:0,hazardAheadPx:Infinity};
+    for(const tick of [0,28800,72000,360000]){
+      const before=droneCameraIntent({...scene,tick,speed:600});
+      const after=droneCameraIntent({...scene,tick:tick+1,speed:610});
+      expect(Math.abs(after.riderScreenX-before.riderScreenX)).toBeLessThan(2);
+      expect(Math.abs(after.roll-before.roll)).toBeLessThan(0.002);
+      expect(after.lookAhead).toBeGreaterThanOrEqual(PULP_SAFE.minDownhillLookAheadPx);
+      expect(after.riderScreenX).toBeGreaterThanOrEqual(PULP_SAFE.minScreenX);
+      expect(after.riderScreenX).toBeLessThanOrEqual(PULP_SAFE.maxScreenX);
+    }
+  });
+
   test('danger increases downhill visibility and damps roll',()=>{
     const base={seed:'z',tick:888,x:24000,y:2500,speed:1000,grounded:false};
     const calm=droneCameraIntent({...base,bsodProximity:0});

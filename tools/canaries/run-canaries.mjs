@@ -199,8 +199,14 @@ async function runInPage(spec) {
         const dx = rawX - width / 2, dy = rawY - height / 2;
         const screenX = width / 2 + dx * Math.cos(roll) - dy * Math.sin(roll);
         const screenY = height / 2 + dx * Math.sin(roll) + dy * Math.cos(roll);
-        if (this.simClock.tick > 0) cameraFrames.push({ tick: this.simClock.tick,
-          screenX: round6(screenX), screenY: round6(screenY), lookAhead: round6(intent.lookAhead),
+        // Tick 0 is the first scene-boot frame. The HUD/rendered viewport
+        // can have a different visible horizon than the pure intent after
+        // rotation, rounded scroll and world-edge clamping; test BOTH.
+        const projectedLookAhead=(width-screenX-Math.abs(Math.sin(roll))*height)/zoom;
+        cameraFrames.push({ tick: this.simClock.tick,
+          screenX: round6(screenX), screenY: round6(screenY),
+          lookAhead: round6(intent.lookAhead),
+          projectedLookAhead:round6(projectedLookAhead),
           riderScreenX: round6(intent.riderScreenX), riderScreenY: round6(intent.riderScreenY),
           roll: round6(roll), zoom: round6(zoom) });
       }
@@ -530,6 +536,11 @@ async function runInPage(spec) {
     for (const active of g.scene.getScenes(true)) {
       try { g.scene.stop(active.sys.settings.key); } catch { /* scene already stopped */ }
     }
+    // Clear live camera samples BEFORE scene restart, not after: the
+    // production camera now correctly runs at boot tick 0, so preserve its
+    // first frame in the replay comparison as well as all later frames.
+    cameraFrames.length = 0;
+    cameraTickFilter = new Set(originalCameraPath.map((f) => f.tick));
     g.registry.set('ghostReplay', tape);
     g.scene.start('RunScene');
     g.headlessStep(0, 0);
@@ -544,8 +555,6 @@ async function runInPage(spec) {
     }
     cueEvents = [];
     wrapTelegraph();
-    cameraFrames.length = 0;
-    cameraTickFilter = new Set(originalCameraPath.map((f) => f.tick));
     replay.inputRouter.poll = () => neutral();
     const replayFingerprints = [];
     let replayMaxX = -Infinity, replayTime = 0;

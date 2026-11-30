@@ -36,13 +36,17 @@ test('exact screenshot image hashes, source files and capture recipe are protect
  expect(verifySteamNaturalReview(r,root).errors).toContain('capture-recipe-sha256-changed');
 });
 
-test('P1 #155 has separate current-source recapture evidence; original marketing candidates stay byte-pinned',()=>{
- const audit=verifySteamNaturalReview(pulp,pulpDir,{sourceMode:'working-tree'});
+test('P1 #155 prior source recaptures stay honestly pinned; current camera source is different',()=>{
+ const audit=verifySteamNaturalReview(pulp,pulpDir,{sourceMode:'pinned-commit'});
  expect(audit).toMatchObject({ok:true,errors:[],candidates:5,airborne:3,
-  representedBiomes:['debutmont'],storeUploadReady:false,ownerApprovalRequired:true,sourceMode:'working-tree'});
+  representedBiomes:['debutmont'],storeUploadReady:false,ownerApprovalRequired:true,sourceMode:'pinned-commit'});
  expect(pulp.sourceGitHead).toBe(pulp.recapture.sourceCommit);
  expect(actual.sourceGitHead).not.toBe(pulp.sourceGitHead);
- expect(verifySteamNaturalReview(pulp,pulpDir,{sourceMode:'pinned-commit'}).ok).toBe(true);
+ // Exact-source history is unchanged; the later cosmetic camera and tick-zero
+ // improvements DO NOT magically become the producing source of old images.
+ const current=verifySteamNaturalReview(pulp,pulpDir,{sourceMode:'working-tree'});
+ expect(current.ok).toBe(false);
+ expect(current.errors).toContain('game-source-drift-recapture-required:src/scenes/RunScene.js');
 });
 test('reject forged biome, physical state, invalid seed, frame and missing candidate',()=>{
  for(const edit of [x=>x.screenshots[0].meta.crashed=true,

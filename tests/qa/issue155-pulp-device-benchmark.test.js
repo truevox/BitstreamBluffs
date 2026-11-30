@@ -32,3 +32,20 @@ test('uses counterbalanced ABBA trials and pools raw samples for per-mode aggreg
   expect(template).toContain('trialsPerMode:2');
   expect(template).toContain('pooled raw samples for each mode');
 });
+
+test('every camera benchmark game runs with isolated memory-only storage',async()=>{
+  const template=await readFile(new URL('../../tools/qa/issue155-pulp-chromebook-benchmark.html',import.meta.url),'utf8');
+  expect(template).toContain('frame.srcdoc = await isolatedGameDocument()');
+  expect(template).toContain("set(window,'localStorage',store())");
+  expect(template).toContain("set(window,'indexedDB',undefined)");
+  expect(template).toContain("set(navigator,'serviceWorker',undefined)");
+  expect(template).toContain("w.localStorage.getItem('__bbPreviousTrialMarker')!==null");
+  expect(template).not.toContain("frame.src = '/?pulpDeviceBenchmark=");
+});
+
+test('a source SHA stamp never trusts preexisting compiled game assets',async()=>{
+  const builder=await readFile(new URL('../../tools/qa/build-issue155-pulp-device-benchmark.mjs',import.meta.url),'utf8');
+  expect(builder).toContain("execFileSync('npm', ['run', 'build']");
+  expect(builder).toContain('sourceAfterBuild !== sourceSha');
+  expect(builder).toContain("resolve(repoRoot, 'dist/index.html')");
+});

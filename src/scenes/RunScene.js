@@ -3272,6 +3272,11 @@ export class RunScene extends Phaser.Scene {
     this.applyZoomCompensation(1);
     cam.scrollX = Math.round(this._camX);
     cam.scrollY = Math.round(this._camY);
+    // Scene boot and in-place respawns are visible before the first physics
+    // tick. Apply the same deterministic drone projection at tick ZERO so
+    // the first displayed frame never flashes the default camera framing.
+    if(effectivePulpLevel(this.settings?.pulp,isReducedMotion(this))==='drone')
+      this.updateCamera(0);
   }
 
   /** Screen-space layers (background, flash) live at scroll factor 0; counter-scale them so camera zoom does not shrink them. */

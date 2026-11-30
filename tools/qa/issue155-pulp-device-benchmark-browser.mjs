@@ -31,6 +31,32 @@ try{
   page.on('pageerror',error=>pageErrors.push(String(error)));
   await page.goto(`http://127.0.0.1:${port}/pulp-camera-benchmark.html`,
     {waitUntil:'domcontentloaded'});
+  // A real returning player's data must not be altered by measuring the
+  // camera. Seed all three web-storage surfaces and a real IndexedDB row
+  // BEFORE running the four normal production gameplay instances.
+  const pristine=await page.evaluate(async()=>{
+    localStorage.setItem('__bbPulpQaExistingSave','keep-local');
+    sessionStorage.setItem('__bbPulpQaExistingSession','keep-session');
+    document.cookie='bbPulpQaExistingCookie=keep-cookie; path=/';
+    const db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('__bbPulpQaExistingIndexedDb',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('data');
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('data','readwrite');
+      tx.objectStore('data').put('keep-indexeddb','proof');
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+    const all=storage=>Array.from({length:storage.length},(_,i)=>{
+      const key=storage.key(i);return [key,storage.getItem(key)];
+    }).sort((a,b)=>a[0].localeCompare(b[0]));
+    const databases=await indexedDB.databases();
+    return {local:all(localStorage),session:all(sessionStorage),cookies:document.cookie,
+      databases:databases.map(x=>[x.name,x.version]).sort((a,b)=>a[0].localeCompare(b[0]))};
+  });
   await page.locator('#run').click();
   await page.waitForFunction(()=>{
     const status=document.getElementById('status')?.textContent||'';
@@ -64,6 +90,30 @@ try{
     assert.ok('model' in sample.device);
     assert.ok('chromeOsVersion' in sample.device);
   }
+  for(const sample of report.reports)
+    assert.equal(sample.storageIsolation,'per-trial-memory-only','unisolated game trial');
+  const after=await page.evaluate(async()=>{
+    const all=storage=>Array.from({length:storage.length},(_,i)=>{
+      const key=storage.key(i);return [key,storage.getItem(key)];
+    }).sort((a,b)=>a[0].localeCompare(b[0]));
+    const databases=await indexedDB.databases();
+    const db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('__bbPulpQaExistingIndexedDb',1);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    const idb=await new Promise((resolve,reject)=>{
+      const req=db.transaction('data','readonly').objectStore('data').get('proof');
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    db.close();
+    return {local:all(localStorage),session:all(sessionStorage),cookies:document.cookie,
+      databases:databases.map(x=>[x.name,x.version]).sort((a,b)=>a[0].localeCompare(b[0])),
+      indexedDbValue:idb};
+  });
+  assert.deepEqual({...after,indexedDbValue:undefined},
+    {...pristine,indexedDbValue:undefined},"benchmark modified the viewer's existing web storage");
+  assert.equal(after.indexedDbValue,'keep-indexeddb','benchmark changed existing IndexedDB content');
   assert.deepEqual(pageErrors,[],'device benchmark emitted browser errors');
   console.log('PASS_PULP_DEVICE_BENCHMARK_BROWSER',JSON.stringify({sourceSha,
     reports:report.reports.map(x=>({mode:x.mode,trial:x.trial,frames:x.frames,
@@ -71,7 +121,7 @@ try{
       runUpdateP95Ms:x.runUpdateWorkMs.p95,cameraP95Ms:x.cameraWorkMs.p95,
       measuredWallDurationMs:x.measuredWallDurationMs,stopReason:x.stopReason})),
     aggregates:report.aggregates.map(x=>({mode:x.mode,trials:x.trials,frames:x.frames,rawFrameP95Ms:x.frameIntervalMs.p95,rawFrameP99Ms:x.frameIntervalMs.p99})),
-    note:'instrumentation smoke test only; physical Chromebook acceptance remains outstanding'}));
+    note:'instrumentation smoke test only; physical Chromebook evidence waived by owner for this iteration; storage fully isolated'}));
 }finally{
   if(browser)await browser.close();
   await server.close();

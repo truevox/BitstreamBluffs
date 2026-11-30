@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 
 const SCREENSHOT_DIR='docs/store/steam/screenshots/diverse-natural-play-candidates';
 const REQUIRED_BIOMES=[
@@ -9,8 +10,14 @@ const REQUIRED_BIOMES=[
 ];
 const sha256=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 
-export function verifySteamDiverseNaturalManifest(manifest,root=process.cwd()){
+export function verifySteamDiverseNaturalManifest(manifest,root=process.cwd(),
+ {sourceMode='working-tree'}={}){
+ // Source-locked screenshot evidence may be reverified against the exact
+ // historical producing commit. This never claims the old capture came from
+ // the new camera: current-source recaptures are a different fixture.
+
  const errors=[];
+ if(!['working-tree','pinned-commit'].includes(sourceMode))errors.push('invalid-source-mode');
  const add=(condition,code)=>{if(!condition)errors.push(code);};
  add(manifest?.schemaVersion===1,'bad-schema-version');
  add(/^[0-9a-f]{40}$/.test(manifest?.sourceGitHead||''),'bad-source-git-head');
@@ -32,10 +39,16 @@ export function verifySteamDiverseNaturalManifest(manifest,root=process.cwd()){
  add(!!sources&&Object.keys(sources).length>=20,'incomplete-source-digests');
  for(const [name,want] of Object.entries(sources||{})){
   if(!/^[0-9a-f]{64}$/.test(want)){errors.push('bad-source-digest:'+name);continue;}
+  if(typeof name!=='string'||!(/^(src|tools|package-lock\.json)(\/|$)/.test(name))||
+   name.includes('..')||name.startsWith('/')||name.includes('\\')){
+   errors.push('unsafe-source-path:'+name);continue;
+  }
   try{
-   const bytes=fs.readFileSync(path.resolve(root,name));
+   const bytes=sourceMode==='pinned-commit'
+    ?execFileSync('git',['show',manifest.sourceGitHead+':'+name],{cwd:root,maxBuffer:16*1024*1024})
+    :fs.readFileSync(path.resolve(root,name));
    if(sha256(bytes)!==want)errors.push('source-drift:'+name);
-  }catch{errors.push('missing-source:'+name);}
+  }catch{errors.push(sourceMode==='pinned-commit'?'missing-pinned-source:'+name:'missing-source:'+name);}
  }
  const names=new Set(),biomes=new Set();let bsodCount=0;
  for(const item of manifest?.screenshots||[]){

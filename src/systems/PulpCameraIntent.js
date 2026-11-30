@@ -53,11 +53,16 @@ export function droneCameraIntent(state){
   const hazardRisk=Number.isFinite(hazard)?1-smooth(hazard/210):0;
   const danger=Math.max(clamp(finite(state.bsodProximity),0,1),hazardRisk);
   const phase=seededPhase(state.seed);
-  const driftPeriod=.57+.19*energy;
-  const primary=Math.sin(t*driftPeriod+phase);
-  // A secondary subharmonic gives gentler, non-metronomic reversals with a
-  // subtle overshoot, while still depending on one absolute simulation tick.
-  const secondary=.13*Math.sin(t*driftPeriod*1.9+phase*.71);
+  // Phase frequency must NOT multiply current speed-derived energy by
+  // accumulated absolute time. A 10 px/s speed change after several minutes
+  // would otherwise jump the camera dozens of screen pixels in one tick.
+  // Keep the phase clocks fixed, and modulate amplitude with energy instead.
+  const baseRate=.62;
+  const primary=Math.sin(t*baseRate+phase);
+  // The faster second harmonic grows gently with speed, making big air feel
+  // more animated without introducing a speed-dependent phase discontinuity.
+  const secondary=.13*Math.sin(t*baseRate*1.9+phase*.71)
+    +.09*energy*Math.sin(t*1.42+phase*.37);
   const airborne=state.grounded===false?1.18:1;
   const baseAmplitude=(22+17*energy)*airborne;
   const amplitude=baseAmplitude*(1-.72*danger);

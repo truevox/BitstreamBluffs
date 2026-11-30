@@ -119,9 +119,8 @@ try {
     assert.deepEqual(drone.pulp.safe, PULP_SAFE, `${id}: safe-zone contract changed`);
     assert.ok(drone.pulp.cameraFrames.length > 0, `${id}: Drone camera did not run on any rendered frame`);
     const firstRenderedTick = drone.pulp.cameraPath[0]?.tick;
-    assert.ok(Number.isInteger(firstRenderedTick) && firstRenderedTick >= 1 &&
-      firstRenderedTick <= Math.ceil(120 / drone.hz),
-      `${id}: Drone did not start on the first rendered frame (first tick ${firstRenderedTick}, ${drone.hz}Hz)`);
+    assert.equal(firstRenderedTick,0,
+      `${id}: Drone camera must initialize before the first physics tick, not after the first display frame`);
     assert.equal(drone.pulp.cameraPath.at(-1)?.tick, drone.result.endTick,
       `${id}: Drone camera did not continue through the terminal/game-over frame`);
     for (const frame of drone.pulp.cameraFrames) {
@@ -130,7 +129,9 @@ try {
       assert.ok(frame.screenY >= PULP_SAFE.minScreenY && frame.screenY <= PULP_SAFE.maxScreenY,
         `${id}: rider escaped vertical safe zone at tick ${frame.tick}: ${frame.screenY}`);
       assert.ok(frame.lookAhead >= PULP_SAFE.minDownhillLookAheadPx,
-        `${id}: downhill lookahead below minimum at tick ${frame.tick}: ${frame.lookAhead}`);
+        `${id}: downhill intent lookahead below minimum at tick ${frame.tick}: ${frame.lookAhead}`);
+      assert.ok(frame.projectedLookAhead >= PULP_SAFE.minDownhillLookAheadPx,
+        `${id}: actual rotated rendered downhill lookahead below minimum at tick ${frame.tick}: ${frame.projectedLookAhead}`);
       assert.ok(Math.abs(frame.roll) <= PULP_SAFE.maxRollRad + 1e-6,
         `${id}: roll exceeded bound at tick ${frame.tick}: ${frame.roll}`);
       checkedFrames++;

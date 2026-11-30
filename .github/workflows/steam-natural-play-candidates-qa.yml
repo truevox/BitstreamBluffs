@@ -57,6 +57,18 @@ jobs:
         env:
           EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      # A squash-merged original capture commit is not a mainline ancestor.
+      # Fetch the exact original producer SHA so historical evidence remains
+      # auditable without pretending it was captured by the Pulp source.
+      - name: Fetch original six-capture producing source commit
+        shell: bash
+        run: |
+          SOURCE_SHA="$(node -p "require('./docs/store/steam/diverse-natural-play-manifest.json').sourceGitHead")"
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$SOURCE_SHA"
+          fi
+          git cat-file -e "$SOURCE_SHA^{commit}"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -73,10 +85,10 @@ jobs:
         run: |
           npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js tests/store/steam-diverse-natural.test.js
           node tools/store/check-steam-natural-play.mjs --historical
-          node tools/store/check-steam-diverse-natural.mjs
+          node tools/store/check-steam-diverse-natural.mjs --historical
       - name: Install actual Chromium
         run: npx playwright install --with-deps chromium
       - name: Independently replay the original five source-pinned historical RunScene/Matter witnesses
         run: node tools/store/verify-steam-natural-browser.mjs --historical
-      - name: Independently replay six current-source diverse-biome and BSOD RunScene/Matter witnesses
-        run: node tools/store/verify-steam-diverse-natural-browser.mjs
+      - name: Independently replay six historically source-pinned diverse-biome and BSOD RunScene/Matter witnesses
+        run: node tools/store/verify-steam-diverse-natural-browser.mjs --historical

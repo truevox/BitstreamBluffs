@@ -19,6 +19,22 @@ export async function buildPulpDeviceBenchmark({ repoRoot = root } = {}) {
   const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' }).trim();
   if (dirty) throw new Error('Refusing to stamp a device benchmark from a dirty worktree');
   const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+  // A clean B checkout can otherwise stamp source B over an old dist from A.
+  // This entry point ALWAYS rebuilds the actual production game from the
+  // clean source SHA before writing the benchmark page. Never stamp an
+  // arbitrary preexisting dist directory.
+  execFileSync('npm', ['run', 'build'], {
+    cwd: repoRoot, timeout: 5 * 60 * 1000, stdio: 'inherit',
+  });
+  const sourceAfterBuild = execFileSync('git', ['rev-parse', 'HEAD'],
+    { cwd: repoRoot, encoding: 'utf8' }).trim();
+  const dirtyAfterBuild = execFileSync('git', ['status', '--porcelain'],
+    { cwd: repoRoot, encoding: 'utf8' }).trim();
+  if (sourceAfterBuild !== sourceSha || dirtyAfterBuild)
+    throw new Error('Source changed during production build; refusing misleading benchmark stamp');
+  const gameIndex = await readFile(resolve(repoRoot, 'dist/index.html'), 'utf8');
+  if (!/<script[^>]+type="module"[^>]+src="[^"]+"/.test(gameIndex))
+    throw new Error('Freshly built production game entrypoint has no module asset');
   const source = await readFile(resolve(repoRoot, 'tools/qa/issue155-pulp-chromebook-benchmark.html'), 'utf8');
   const output = stampPulpDeviceBenchmark(source, sourceSha);
   const destination = resolve(repoRoot, 'dist/pulp-camera-benchmark.html');
