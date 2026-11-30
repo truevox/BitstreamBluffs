@@ -1,0 +1,69 @@
+name: Lab Phase0 #543 risk-constrained real-Matter paired A/B
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-risk543-qa.yml'
+      - 'tools/lab/spike/phase0-risk543-*'
+      - 'docs/lab/evidence/phase0-risk543-*'
+      - 'docs/lab/phase0-risk543-*'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-risk543-qa.yml'
+      - 'tools/lab/spike/phase0-risk543-*'
+      - 'docs/lab/evidence/phase0-risk543-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-verified-physics-and-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact head and immutable original preregistration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          test "$(git show b77167bdfe979a75ab728c6ba63557b956f2cf5e:tools/lab/spike/phase0-risk543-plan.json | sha256sum | cut -d' ' -f1)" = "$(sha256sum tools/lab/spike/phase0-risk543-plan.json | cut -d' ' -f1)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exact pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Independent prereg/pilot/full-episode audits and falsification tests
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node --test tools/lab/spike/phase0-risk543-core.test.mjs tools/lab/spike/phase0-risk543-pilot-audit.test.mjs tools/lab/spike/phase0-risk543-audit.test.mjs
+          node tools/lab/spike/phase0-risk543-pilot-audit.mjs docs/lab/evidence/phase0-risk543-pilot-20261129.json.gz
+          node tools/lab/spike/phase0-risk543-audit.mjs docs/lab/evidence/phase0-risk543-20261129.json.gz
+      - name: Install genuine Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Fresh independent real physics causal replay and TRAIN ONLY smoke
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-risk543-browser-replay.mjs
+          node tools/lab/spike/phase0-risk543-run.mjs --smoke-train true --out /tmp/risk543-ci-smoke.json
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            const p=JSON.parse(readFileSync("/tmp/risk543-ci-smoke.json","utf8"));
+            assert.equal(p.kind,"RISK543_TRAIN_ONLY_NO_BLIND");
+            assert.equal(p.episodes,128);
+            assert.equal(p.neverReadBlind,true);
+            assert.deepEqual(p.errors,[]);
+            console.log("RISK543_REAL_CHROMIUM_TRAIN_ONLY_SOURCE_PASS",p.source);
+          '
