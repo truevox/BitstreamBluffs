@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/issue127-biome-matter-reachability-qa.yml'
       - 'tools/qa/issue127-matter-reachability-*'
+      - 'tools/qa/issue127-route-layer-graph*'
       - 'tests/qa/issue127-*'
       - 'docs/issue-127-real-matter-reachability.md'
       - 'docs/evidence/issue127-*.json.gz'
@@ -34,7 +35,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: Validate honest interpretation and current game identity
         run: |
-          node --test tools/qa/issue127-matter-reachability-core.test.mjs
+          node --test tools/qa/issue127-matter-reachability-core.test.mjs tools/qa/issue127-route-layer-graph.test.mjs
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
           if test -f docs/evidence/issue127-matter-reachability-20261129.json.gz; then
@@ -49,7 +50,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/qa/issue127-matter-reachability-run.mjs \
-            --cases early --policies stock-push,oracle-hop-200 \
+            --cases early --policies stock-push,oracle-hop-200,warn-response-250,warn-response-450 \
             --repeats 2 --out "$EVIDENCE_OUT"
           node --input-type=module -e '
             import {readFileSync} from "node:fs";
@@ -57,7 +58,11 @@ jobs:
             const r=JSON.parse(readFileSync(process.env.EVIDENCE_OUT,"utf8"));
             assert.equal(r.kind,"ISSUE127_DEV_ONLY_REAL_MATTER_REACHABILITY_ADVISORY");
             assert.equal(r.sourceDirty,false);
-            assert.equal(r.entries.length,6);
+            assert.equal(r.entries.length,12);
+            for(const e of r.entries.filter(e=>e.policy.startsWith("warn-response-"))) {
+              assert.equal(e.run.reactionEvidence.idealOracleDisabled,true);
+              assert.equal(e.run.reactionEvidence.signalDerivedFromActualTracker,true);
+            }
             assert(r.entries.every(e=>e.repeatEqual===true&&e.repeatCount===2));
             assert.deepEqual(r.browserErrors,[]);
             assert.equal(r.safety.noImpossibilityClaim,true);

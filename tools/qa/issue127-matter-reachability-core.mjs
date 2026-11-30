@@ -20,6 +20,36 @@ export function classifyReachabilityTrial(trial){
   !Number.isFinite(trial.endX)||!Number.isFinite(trial.maxX)||
   typeof trial.crashed!=='boolean')
   throw new TypeError('INVALID_REAL_MATTER_CAUSAL_TRIAL');
+ if(/^warn-response-(250|450)$/.test(trial.policy||'')){
+  const reaction=trial.reactionEvidence,ms=Number(trial.policy.slice(14));
+  if(!reaction||reaction.signalDerivedFromActualTracker!==true||
+   reaction.idealOracleDisabled!==true||
+   !Array.isArray(trial.hops)||trial.hops.length>1||
+   typeof reaction.responseUnableToHop!=='boolean')
+   throw TypeError('ISSUE127_FAKE_REACTION_SIGNAL');
+  const warn=reaction.warningSeenTick,scheduled=reaction.responseScheduledTick,
+   go=reaction.goCueSeenTick;
+  if(warn===null){
+   if(scheduled!==null||reaction.firstWarningMs!==null||trial.hops.length)
+    throw TypeError('ISSUE127_HOP_WITHOUT_WARNING');
+  }else{
+   if(!Number.isSafeInteger(warn)||warn<1||warn>trial.tick||
+    !Number.isFinite(reaction.firstWarningMs)||
+    reaction.firstWarningMs<0||
+    scheduled!==warn+Math.ceil(ms*120/1000)||
+    (go!==null&&(!Number.isSafeInteger(go)||go<warn||go>trial.tick)))
+    throw TypeError('ISSUE127_BAD_WARNING_TIMELINE');
+  }
+  for(const hop of trial.hops){
+   if(warn===null||hop.tick!==scheduled||hop.tick>trial.tick||
+    hop.signal!=='ground-telegraph-warn'||hop.reactionMs!==ms||
+    hop.grounded!==true||reaction.responseUnableToHop)
+    throw TypeError('ISSUE127_ORACLE_DISGUISED_AS_REACTION');
+  }
+  if(scheduled!==null&&scheduled<=trial.tick&&trial.hops.length===0&&
+   !reaction.responseUnableToHop)
+   throw TypeError('ISSUE127_MISSING_RESPONSE_OUTCOME');
+ }
  const targetSpotted=Boolean(trial.observedTarget&&
   trial.observedTarget.id===trial.target.id&&
   trial.observedTarget.chunk===trial.target.chunk&&

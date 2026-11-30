@@ -31,11 +31,12 @@ const CASES=Object.freeze([
  Object.freeze({id:'fair15-crystal-blind-successor',seed:'fair15',biomeMask:16,
   target:Object.freeze({id:'packetSpike',chunk:29,x:57548,clearancePx:140}),ticks:12000}),
 ]);
-const POLICIES=Object.freeze(['stock-push','oracle-hop-320','oracle-hop-200','oracle-hop-120']);
+const POLICIES=Object.freeze(['stock-push','oracle-hop-320','oracle-hop-200','oracle-hop-120',
+ 'warn-response-250','warn-response-450']);
 const usage='--out /tmp/filename.json [--cases early|all] [--policies comma-list] [--repeats 1|2]';
 function parse(argv){
  if(argv.length%2)throw Error(usage);
- const seen=new Set(),a={cases:'early',policies:POLICIES,repeats:2,out:null};
+ const seen=new Set(),a={cases:'early',policies:POLICIES.slice(0,4),repeats:2,out:null};
  for(let i=0;i<argv.length;i+=2){
   const k=argv[i],v=argv[i+1];
   if(!['--cases','--policies','--repeats','--out'].includes(k)||seen.has(k)||
@@ -44,7 +45,7 @@ function parse(argv){
  }
  if(!['all','early'].includes(a.cases))throw Error('Bad cases');
  if(typeof a.policies==='string')a.policies=a.policies.split(',');
- if(!Array.isArray(a.policies)||a.policies.length<1||a.policies.length>4||
+ if(!Array.isArray(a.policies)||a.policies.length<1||a.policies.length>POLICIES.length||
   a.policies.some(p=>!POLICIES.includes(p))||new Set(a.policies).size!==a.policies.length)
   throw Error('Bad policies');
  a.repeats=Number(a.repeats);

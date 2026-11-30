@@ -52,3 +52,26 @@ test('only grounded observation status labels are permitted, never fairness or i
  assert.throws(()=>verifyReachabilityLabel({run,interpretation:{...entry.interpretation,
   status:'passed-target-unprotected'}}),/DOES_NOT_MATCH/);
 });
+
+test('warning-response reports fail closed on pre-cue oracle hops and changed response timing',()=>{
+ const base={...fixture(),policy:'warn-response-250',tick:400,
+  reactionEvidence:{warningSeenTick:260,firstWarningMs:2160,
+   goCueSeenTick:284,responseScheduledTick:290,responseUnableToHop:false,
+   signalDerivedFromActualTracker:true,idealOracleDisabled:true},
+  hops:[{tick:290,atX:6800,signal:'ground-telegraph-warn',reactionMs:250,grounded:true}]};
+ assert.equal(status(base),'unknown-incomplete');
+ assert.throws(()=>status({...base,hops:[{...base.hops[0],tick:270}]}),/ORACLE_DISGUISED/);
+ assert.throws(()=>status({...base,reactionEvidence:{...base.reactionEvidence,
+  responseScheduledTick:285}}),/BAD_WARNING/);
+ assert.throws(()=>status({...base,reactionEvidence:{...base.reactionEvidence,
+  warningSeenTick:null,firstWarningMs:null,responseScheduledTick:null}}),/HOP_WITHOUT_WARNING/);
+ assert.throws(()=>status({...base,hops:[]}),/MISSING_RESPONSE/);
+ const denied={...base,hops:[],reactionEvidence:{...base.reactionEvidence,
+  responseUnableToHop:true}};
+ assert.equal(status(denied),'unknown-incomplete');
+ const none={...base,hops:[],reactionEvidence:{
+  warningSeenTick:null,firstWarningMs:null,goCueSeenTick:null,
+  responseScheduledTick:null,responseUnableToHop:false,
+  signalDerivedFromActualTracker:true,idealOracleDisabled:true}};
+ assert.equal(status(none),'unknown-incomplete');
+});
