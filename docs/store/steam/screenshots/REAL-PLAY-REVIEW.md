@@ -93,8 +93,3 @@ node tools/store/verify-steam-natural-browser.mjs
 
 Provenance and claims are Gal Friday QA documentation. **No owner approval
 was inferred or recorded.** [skip netlify]
-
-
-## Pulp #155 source recapture (2026-11-30)
-
-The five local review candidates were regenerated from the exact Pulp PR source commit `4d8783ffff9504320325a08da560dab112dea724`, using the same pinned recipe, real RunScene/Matter, fixed-date Daily Rule and nonteleported scripted controls. The source manifest and PNG hashes were updated together. These remain **scripted QA candidates, not human play**, represent only Debutmont, and are still **not owner-approved or Steam-upload-ready**. Original unmodified-source candidate PNGs and manifest are preserved in Git history at `7e1b2884`.
