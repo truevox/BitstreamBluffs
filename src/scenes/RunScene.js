@@ -3359,9 +3359,12 @@ export class RunScene extends Phaser.Scene {
       this.applyPulpOverlayCoverage(intent.zoom,intent.roll);
       return;
     }
-    // No residual camera roll or zoom from a prior 100% Pulp frame.
-    if(cam.rotation&&cam.setRotation){
-      cam.setRotation(0);
+    // No residual camera roll or zoom from a prior 100% Pulp frame. The
+    // previous intent, not cam.rotation alone, marks a Drone exit: the last
+    // Drone tick can have exactly zero roll while its 2% overlay overscan is
+    // still applied. Restore those screen-space quads even in that case.
+    if(this._cameraIntent||cam.rotation){
+      if(cam.setRotation)cam.setRotation(0);
       this.applyZoomCompensation(cam.zoom); // remove drone overlay overscan
     }
     this._cameraIntent=null;

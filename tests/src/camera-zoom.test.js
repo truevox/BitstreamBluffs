@@ -217,6 +217,25 @@ describe('#155 RunScene Pulp camera integration remains visual-only',()=>{
     }
   });
 
+  test('leaving Drone restores screen overlays even when the last camera roll is exactly zero',()=>{
+    const s=makeScene('drone');
+    const rect=()=>({scale:1,x:0,y:0,setScale(v){this.scale=v;return this;},
+      setPosition(x,y){this.x=x;this.y=y;return this;}});
+    s.flashRect=rect();s.blindRect=rect();
+    s.updateCamera(16);
+    const droneZoom=s.cameras.main.zoom;
+    expect(s.flashRect.scale).toBeGreaterThan(1/droneZoom);
+    expect(s._cameraIntent).not.toBeNull();
+    // A zero-roll tick still carries the Drone overlay overscan. Rotation
+    // alone therefore cannot identify the mode transition.
+    s.cameras.main.rotation=0;
+    s.settings.pulp='original';
+    s.updateCamera(16);
+    expect(s._cameraIntent).toBeNull();
+    expect(s.flashRect.scale).toBeCloseTo(1/s.cameras.main.zoom,12);
+    expect(s.blindRect.scale).toBeCloseTo(1/s.cameras.main.zoom,12);
+  });
+
   test('Drone consumes pending cosmetic impact shake and zoom kick before Original can resume',()=>{
     const s=makeScene('drone');
     s.shakeAmp=23;s._zoomKick=.25;
