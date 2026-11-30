@@ -127,3 +127,28 @@ test('SimWorld invalidates a scene on thrown native physics update',()=>{
  scene.update=original;
  expect(()=>sim.step({push:true})).toThrow('SimWorld invalidated');
 });
+
+
+test('SimWorld cannot advance a Phaser-paused scene',()=>{
+ const scene=fresh('SIMWORLD-PAUSE',0,true),sim=createSimWorld(scene);
+ scene.sys.isActive=()=>false;
+ expect(()=>sim.step({push:true})).toThrow('SimWorld refuses nonexclusive');
+ expect(scene.simClock.tick).toBe(0);
+ scene.sys.isActive=()=>true;
+ scene.sys.isPaused=()=>true;
+ expect(()=>sim.step({push:true})).toThrow('SimWorld refuses nonexclusive');
+ expect(scene.simClock.tick).toBe(0);
+ scene.sys.isPaused=()=>false;
+ expect(sim.step({push:true}).tick).toBe(1);
+});
+
+test('SimWorld old wrapper loses ownership on genuine RunScene restart',()=>{
+ const scene=fresh('SIMWORLD-RESTART',0,true),old=createSimWorld(scene);
+ expect(old.step({push:true}).tick).toBe(1);
+ withQaDailyRule(GOLDEN_QA_UTC_DAY,()=>scene.create());
+ expect(scene.simClock.tick).toBe(0);
+ const freshWorld=createSimWorld(scene);
+ expect(()=>old.step({push:true})).toThrow('SimWorld refuses nonexclusive');
+ expect(freshWorld.step({push:true}).tick).toBe(1);
+ expect(()=>createSimWorld(scene)).toThrow('unowned');
+});

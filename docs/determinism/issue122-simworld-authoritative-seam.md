@@ -25,7 +25,9 @@ divebomb and layout-derived booleans. No derived-only fields are accepted.
 The input poll override is restored even on error. `run` advances at most 1200 fixed ticks per call, with guarded
 reentrancy and immediate honest stop on a native crash. A terminal `step` returns `advanced:false` and does not restart the scene
 or award anything. Exclusive scene ownership disallows a second wrapper,
-preexisting queued input, replay/TapePlayer, Gym, or takeover prelude. Each
+preexisting queued input, a Phaser-paused scene, replay/TapePlayer, Gym,
+or takeover prelude. A restarted RunScene obtains a new SimClock and may be
+claimed by a new SimWorld; the obsolete façade cannot advance it. Each
 batch commits a prefix of successful ticks; a thrown callback or native
 `update` invalidates the entire instance until the host constructs a fresh
 scene. No rollback/atomic-batch claim is made.

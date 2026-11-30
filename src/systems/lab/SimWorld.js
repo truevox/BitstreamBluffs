@@ -58,16 +58,18 @@ function assertAdmissible(scene,clock,owner){
   !Number.isSafeInteger(clock.tick)||scene.tapePlayer||scene.coachSim||
   (scene.takeover&&scene.takeover.phase!=='live')||scene.bsodGym||
   scene.gymReadyMs>0||scene.gymBeatWaitMs>0||
+  scene.sys?.isActive?.()!==true||scene.sys?.isPaused?.()===true||
   clock._edges!==null||clock._timeline!==null||scene._leaving)
   throw new Error('SimWorld refuses nonexclusive/stale/queued/live-mode scene');
 }
 export function createSimWorld(scene){
  if(!scene||typeof scene.update!=='function'||!scene.simClock||
   !Number.isFinite(scene.simClock.tickMs)||!Number.isSafeInteger(scene.simClock.tick)||
-  !scene.score||!scene.sled||typeof scene.score.getTotal!=='function'||sceneOwners.has(scene))
+  !scene.score||!scene.sled||typeof scene.score.getTotal!=='function'||
+  sceneOwners.get(scene)?.clock===scene.simClock)
   throw new TypeError('SimWorld requires unowned initialized authoritative RunScene');
  const clock=scene.simClock;
- const owner={busy:false,poisoned:false};
+ const owner={busy:false,poisoned:false,clock};
  sceneOwners.set(scene,owner);
  const status=()=>Object.freeze({
   tick:scene.simClock.tick,crashed:scene.crashed===true,
