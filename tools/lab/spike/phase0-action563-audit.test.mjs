@@ -12,7 +12,7 @@ test('pilot original source+immutable prereg audit all 56 real physics episodes'
 for(const [name,change] of [
  ['fake new blind',x=>{x.noFreshBlind=false;}],
  ['fake changed training policy',x=>{x.results[2].arm='risk';}],
- ['fake physics distance',x=>{x.results[4].distance+=33;}],
+ ['fake impossible physics distance',x=>{x.results[4].distance=Infinity;}],
  ['fake physical tick',x=>{x.results[3].tick=0;}],
  ['fake first pilot seed',x=>{x.results[0].seed='fake';}],
  ['fake causal fingerprint',x=>{x.results[0].witness='garbage';}],

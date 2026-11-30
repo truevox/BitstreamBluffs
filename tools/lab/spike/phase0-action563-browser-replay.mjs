@@ -16,7 +16,7 @@ const report=JSON.parse(gunzipSync(await readFile(join(root,
 const source=auditAction563(report);
 const archive=JSON.parse(gunzipSync(await readFile(join(root,
  'docs/lab/evidence/phase0-risk543-20261129.json.gz'))));
-const cases=[0,1,2,3,4,5,6,7,10,13,27,28,34,41,55];
+const cases=Array.from({length:report.results.length},(_,i)=>i);
 let server=null,browser=null;
 const temp=await mkdtemp(join(tmpdir(),'bsb563-causal-replay-'));
 try{
@@ -53,7 +53,7 @@ try{
   assert.deepEqual(actual,expected,'Real physical action ablation replay differs '+idx);
  }
  assert.deepEqual(errors,[]);
- console.log('ACTION563_INDEPENDENT_15_REAL_CHROMIUM_PILOT_REPLAYS_PASS',
+ console.log('ACTION563_INDEPENDENT_ALL_56_REAL_CHROMIUM_PILOT_REPLAYS_PASS',
   JSON.stringify({source:source.source,episodes:cases.length,errors}));
 }finally{
  await browser?.close().catch(()=>{});
