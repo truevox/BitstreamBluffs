@@ -1,0 +1,43 @@
+{
+  "kind": "P0_565_REAL_MATTER_EARLY_TAKEOFF_V2_SOURCE_ATTESTATION",
+  "sourceCommit": "01c8747152d915488b681168f20b934ba6786939",
+  "sourceSha256": "4e35f40d0282402c335a871b71bd8236fb23e66c39bc6fc04f8f9fb7bea87b6c",
+  "archiveSha256": "c08ed18be8f72528d1d46884bd7edfab76f8dfdad7b7c12202fc0824ff43feeb",
+  "originalV1Sha256": "5c929574b248e279b34e913fb316e0b686bc1e72d9d425255eb144d0103b1c1d",
+  "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "original563Sha256": "e19d8e4bc88d6c2568c778fac803131986c439aefabc2672034ce95927796488",
+  "simRevision": 9,
+  "planKind": "P0_565_REAL_MATTER_EARLIER_TAKEOFF_V2_POSTPILOT",
+  "humanOnlyDemonstrationTrainingPolicy": "Machine/TAS search episodes ARE NOT HUMAN demonstrations. Never load into player demonstration datasets or learn from these trajectories.",
+  "summaries": {
+    "1-1": {
+      "episodes": 18,
+      "forcedHopTrials": 15,
+      "firstSafeTouchdowns": 10,
+      "uniqueSafeCausalTrajectories": 4,
+      "complete60sSurvivors": 0,
+      "maxDistanceM": 721.1871840124597,
+      "fatalCauses": {
+        "hazard": 15,
+        "badLanding": 3
+      }
+    },
+    "1-3": {
+      "episodes": 18,
+      "forcedHopTrials": 15,
+      "firstSafeTouchdowns": 10,
+      "uniqueSafeCausalTrajectories": 10,
+      "complete60sSurvivors": 0,
+      "maxDistanceM": 862.0442784078228,
+      "fatalCauses": {
+        "hazard": 15,
+        "terrain": 2,
+        "badLanding": 1
+      }
+    }
+  },
+  "conclusion": "Bounded postpilot source-locked real Matter physical hazard clearance exists at two previously exposed TRAIN targets, but no 60s survivor among 36; frozen risk and unchanged fixed-push never clear; oracle is not fair human or learnable model",
+  "noBlindUnsealed": true,
+  "playerRewardsOrRankingsChanged": false,
+  "noGameWrites": true
+}
