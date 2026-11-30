@@ -24,7 +24,7 @@ The one-click page was also smoke-tested on headless Chromium: it produced real 
 - Strict Heavy capture/restore diagnostic: PASS. `_cameraIntent` is explicitly diagnostic presentation state; it is not serialized or promoted into causal state.
 - Production Vite build: PASS.
 - Production Chromium Settings/gameplay gate: PASS. It verifies the visible Reduce Motion explanation (`REDUCE MOTION OVERRIDES PULP`), preference preservation, three-option wrap, persistence after reload, live OS preference changes, and actual Phaser Drone camera roll/look-ahead with no browser errors.
-- 4× CPU-throttled Chromium camera-only proxy: 4,500 `updateCamera` calls per mode; simulation tick remained **163 → 163** and the causal fingerprint was unchanged. Final measured run: Original p95 **0.007 ms**; Drone p95 **0.008 ms**; delta **0.001 ms**. This is a software-throttling proxy, not a physical Chromebook result.
+- 4× CPU-throttled Chromium camera-only proxy: 4,500 `updateCamera` calls per mode; simulation tick remained **163 → 163** and the causal fingerprint was unchanged. Repeated p95 deltas varied from **0.001–0.027 ms** (latest run: Original **0.001 ms**, Drone **0.028 ms**). This sub-frame CPU proxy is noisy and not a physical Chromebook result.
 - Full #117 canary/replay matrix: **7/7 tapes × 3 modes** passed. It checked **2,937** Drone safe-zone frames, **138** live/replay subsystem-fingerprint matches, **15** warning/hop cue events, and **2,937** replay camera samples. Every tape matched simulation outcomes, score, distance, telegraph snapshots, cue timing, and live/replay camera path. Drone's first rendered frame and terminal/game-over frame are both explicitly gated.
 
 ## Source-pinned evidence recapture
