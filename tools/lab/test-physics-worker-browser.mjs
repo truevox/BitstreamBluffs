@@ -12,8 +12,23 @@ import {join,resolve,extname,sep} from 'node:path';
 import {build} from 'vite';
 import {chromium} from 'playwright';
 import {PHYSICS_QA_CASES} from './qa-real-physics-policy.mjs';
-const root=resolve(import.meta.dirname,'../..'),dist=await mkdtemp(join(tmpdir(),'bsb122-realphysics-'));
+const root=resolve(import.meta.dirname,'../..');
 const sourceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const uncommitted=execFileSync('git',['status','--porcelain=v1','--untracked-files=all'],{
+ cwd:root,encoding:'utf8'
+}).trim();
+if(uncommitted)throw Error('Refusing to source-stamp a dirty QA build at '+sourceSha+
+ ': '+uncommitted.split('\n').slice(0,6).join('; '));
+// A browser main-thread evaluate can block before the per-Worker 60s timer
+// exists. This standalone-process deadline still fires in the Node host.
+// Workflow timeout is 12min; kill the actual QA process after 9min instead of
+// hanging forever or emitting a misleading partially complete PASS.
+const qaWatchdog=setTimeout(()=>{
+ console.error('FAIL_REAL_RUNSCENE_WORKER_QA_WATCHDOG: exceeded 9min at '+sourceSha);
+ process.exit(124);
+},9*60*1000);
+qaWatchdog.unref();
+const dist=await mkdtemp(join(tmpdir(),'bsb122-realphysics-'));
 let server,browser;
 try{
  await build({configFile:false,root,publicDir:false,
@@ -131,6 +146,7 @@ try{
    });
   };
   let actualTicks=0,episodes=0,crashes=0,checkpointCount=0,recorderCheckpoints=0;
+  let crashRecorderUnobserved=0,recorderVerifiedEpisodes=0;
   const observedMasks=new Set(),observedPolicies=new Set(),samples=[];
   while(actualTicks<targetTicks){
    if(episodes>=1000)throw Error('long-haul episode safety cap reached');
@@ -145,14 +161,24 @@ try{
    if(JSON.stringify(worker)!==JSON.stringify(main))
     throw Error('300s main/Worker causal or terminal mismatch at episode '+episodes+
      ' (seed '+spec.seed+', mask '+biomeMask+', policy '+policy+')');
-   if(main.recorderFailures!==0)throw Error('GhostRecorder failure at episode '+episodes);
+   // Existing source-pinned QA runner clears the recorder at Game Over.
+   // Its default recorderFailures:0 is not evidence if its recorder is gone.
+   // Compare available native receipts, never pretend a missing receipt passed.
+   const hasRecorder=Array.isArray(main.recorderFingerprints);
+   if(!main.crashed&&!hasRecorder)
+    throw Error('live GhostRecorder absent on surviving episode '+episodes);
+   if(hasRecorder){
+    recorderVerifiedEpisodes++;
+    if(main.recorderFailures!==0)throw Error('GhostRecorder failure at episode '+episodes);
+   }else if(main.crashed)crashRecorderUnobserved++;
    actualTicks+=main.tick;episodes++;observedMasks.add(biomeMask);observedPolicies.add(policy);
    checkpointCount+=main.checkpoints.length;
-   recorderCheckpoints+=main.recorderFingerprints?.length||0;
+   recorderCheckpoints+=hasRecorder?main.recorderFingerprints.length:0;
    if(main.crashed)crashes++;
    samples.push({seed:main.seed,biomeMask,policy,ticks:main.tick,crashed:main.crashed,
     score:main.score,distance:main.distance,checkpoints:main.checkpoints.length,
-    recorderCheckpoints:main.recorderFingerprints?.length||0});
+    recorderObserved:hasRecorder,
+    recorderCheckpoints:hasRecorder?main.recorderFingerprints.length:0});
   }
   if(actualTicks!==targetTicks)throw Error('long-haul actual tick total mismatch');
   if(JSON.stringify([...observedMasks].sort((a,b)=>a-b))!==JSON.stringify([...masks].sort((a,b)=>a-b)))
@@ -160,8 +186,12 @@ try{
   if(observedPolicies.size!==2)throw Error('long-haul did not exercise both fixed input policies');
   if(checkpointCount<100||recorderCheckpoints<100)
    throw Error('long-haul causal/recorder checkpoint coverage unexpectedly low');
+  if(recorderVerifiedEpisodes+crashRecorderUnobserved!==episodes)
+   throw Error('incomplete GhostRecorder observation accounting');
   return {actualTicks,simulatedSeconds:actualTicks/120,episodes,crashes,
-   causalCheckpoints:checkpointCount,recorderCheckpoints,biomeMasks:[...observedMasks].sort((a,b)=>a-b),
+   causalCheckpoints:checkpointCount,recorderCheckpoints,
+   recorderVerifiedEpisodes,crashRecorderUnobserved,
+   biomeMasks:[...observedMasks].sort((a,b)=>a-b),
    policies:[...observedPolicies].sort(),samples};
  },{targetTicks:36000,masks:[0,1,2,4,8,16,32,64,128,256,512,1024,2047]});
  assert.equal(longHaul.actualTicks,36000);
@@ -169,6 +199,8 @@ try{
  assert.equal(longHaul.biomeMasks.length,13);
  assert.deepEqual(longHaul.policies,['neutral','tricks']);
  assert(longHaul.episodes>=13&&longHaul.causalCheckpoints>=100);
+ assert.equal(longHaul.recorderVerifiedEpisodes+longHaul.crashRecorderUnobserved,longHaul.episodes);
+ assert.ok(longHaul.crashRecorderUnobserved<=longHaul.crashes);
  assert.deepEqual(errors,[],'browser errors');
  console.log('PASS_REAL_RUNSCENE_WORKER_300S_AGGREGATE_PARITY',JSON.stringify({sourceSha,...longHaul}));
  console.log('PASS_REAL_RUNSCENE_WORKER_THROUGHPUT_QA',JSON.stringify({

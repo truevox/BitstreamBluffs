@@ -59,11 +59,16 @@ inside genuine module Workers**, paired episode-by-episode against the browser
 main-thread reference. Across fresh deterministic scenes it completed exactly
 **36,000 advancing 120 Hz ticks (300 simulated seconds) in 43 episodes**, with
 28 natural crash terminations/restarts, **292 causal subsystem checkpoints**
-and 141 GhostRecorder checkpoints. It exercised base, each of the 11 known
+and 141 **observable** GhostRecorder checkpoints on surviving episodes. It exercised base, each of the 11 known
 biome bits independently, and the all-known-bits mask (`0x7ff`), alternating
 both existing neutral and trick input policies. Every Worker report matched
 its main-thread counterpart byte-for-byte, including every checkpoint
-subsystem fingerprint, final tick/crash/score/distance, and recorder evidence.
+subsystem fingerprint and final tick/crash/score/distance. GhostRecorder
+receipts are checked **only when observable**; the source-locked QA runner
+clears its recorder on Game Over. Crash-ending episodes' terminal recorder
+fingerprints are **unobserved**, not verified as zero-error. The report exposes
+crashRecorderUnobserved, recorderVerifiedEpisodes and per-episode
+recorderObserved instead of silently counting missing receipts as PASS.
 The original three pinned golden witnesses and 1/2/4 Worker throughput test
 still run in the same browser gate.
 
@@ -75,6 +80,14 @@ background-tab responsiveness, per-worker memory or thermal measurement.
 No crash is hidden, no episode is counted after death, and no AI/TAS/player
 training attribution is created. The source SHA is printed with the result;
 CI checks out and verifies the exact triggering PR head before running it.
+The standalone CLI also rejects an uncommitted/untracked working tree before
+building (a dirty tree cannot be honestly represented by git rev-parse HEAD).
+Its Node-level 9-minute watchdog exits 124 if the synchronous browser main
+evaluation hangs before the per-Worker timeout is armed. Neither is a physics
+or recorder fix. Future complete crash-recorder proof must either capture the
+original recorder before Game Over with reviewed source updates and audited
+re-captures of any source-pinned Phase 0 evidence, or use an independently
+reviewed non-mutating diagnostic adapter. This milestone does **not** close #122.
 
 ## 2026-11-29 UTC-day regression fix
 
