@@ -1,0 +1,65 @@
+name: P1 78 Local Black Box report reproduction
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/blackbox-local-reproduction-qa.yml'
+      - 'tools/qa/issue78-*'
+      - 'server/trust/replayEvidence.mjs'
+      - 'src/systems/replay/**'
+      - 'docs/qa/issue78-*'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/blackbox-local-reproduction-qa.yml'
+      - 'tools/qa/issue78-*'
+      - 'server/trust/replayEvidence.mjs'
+      - 'src/systems/replay/**'
+      - 'docs/qa/issue78-*'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-player-export-and-independent-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head, not synthesized PR merge
+        env:
+          EXACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXACT_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Verify unchanged replay identity and native regression suites
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/src/black-box-crash-brief.test.js tests/src/replay-airtime.test.js tests/src/benchmark-replay.test.js tests/src/ghost-tapes.test.js tests/src/sim-clock.test.js
+      - name: Build production game
+        run: npm run build
+      - name: Install real Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Real naturally fatal run, actual REPORT and EXPORT pointer, independent same-ruleset Matter replay and tamper controls
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          BSB_TAKEOVER_DIST=dist node tools/qa/issue78-real-handoff-browser.mjs
+      - name: Player export with non-recorded wall teleport MUST fail reproduction
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          BSB_78_QA_DIST=1 BSB_78_QA_EVIDENCE_OUT="$TMP_DIR" node tools/qa/issue78-report-gameover-browser.mjs
+          node tools/qa/issue78-forced-crash-negative.mjs "$TMP_DIR"

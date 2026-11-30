@@ -1,14 +1,19 @@
 /** #78: Real Game Over exposes a local-only report without upload or silent export. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
-import {createServer} from 'vite';
+import {readFile,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {createServer,preview} from 'vite';
 import {chromium} from 'playwright';
 
-const vite=await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
+// Existing dev-server check remains default; the #78 handoff gate runs the compiled game.
+const compiled=process.env.BSB_78_QA_DIST==='1';
+const vite=compiled
+  ?await preview({root:process.cwd(),base:'/',build:{outDir:'dist'},preview:{host:'127.0.0.1',port:0,strictPort:true}})
+  :await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
 let browser;
 try{
-  await vite.listen();
+  if(!compiled)await vite.listen();
   const port=vite.httpServer.address().port;
   browser=await chromium.launch({headless:true,args:[
     '--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl',
@@ -133,6 +138,10 @@ try{
   const actualSha=createHash('sha256').update(bytes).digest('hex');
   assert.equal('sha256:'+actualSha,expectedDigest,'download bytes must match FINISHED RUN digest');
   assert.equal(downloaded.suggestedFilename(),actualSha+'.bbreplay');
+  // Opt-in QA-only handoff: these are the ACTUAL downloaded bytes, never a
+  // synthetic tape/manifest. The standalone CLI must reproduce this file.
+  if(process.env.BSB_78_QA_EVIDENCE_OUT)
+    await writeFile(join(process.env.BSB_78_QA_EVIDENCE_OUT,downloaded.suggestedFilename()),bytes,{flag:'wx'});
   assert.equal(downloads.length,1);
   assertPrivateNetwork(before.recordId,actualSha);
   const afterExport=await page.evaluate(()=>{
@@ -246,5 +255,6 @@ try{
   console.log('REAL_GAME_OVER_LOCAL_REPORT_EXPORT_PASS',before,opened,afterExport);
 }finally{
   await browser?.close();
-  await vite.close();
+  if(typeof vite.close==='function')await vite.close();
+  else await new Promise((resolve,reject)=>vite.httpServer.close(e=>e?reject(e):resolve()));
 }
