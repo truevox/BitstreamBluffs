@@ -62,24 +62,54 @@ try {
 	page.on('request', request => requests.push({ url: request.url(), method: request.method() }));
 	page.on('websocket', socket => sockets.push(socket.url()));
 	page.on('pageerror', error => pageErrors.push(String(error)));
+	await page.addInitScript(() => {
+		const nativeDecode = AudioContext.prototype.decodeAudioData;
+		let calls = 0;
+		window.__snowpackDecodeCalls = 0;
+		AudioContext.prototype.decodeAudioData = function (...args) {
+			const decoded = nativeDecode.apply(this, args);
+			window.__snowpackDecodeCalls = ++calls;
+			return calls === 1
+				? decoded.then(buffer => new Promise(resolve => setTimeout(() => resolve(buffer), 250)))
+				: decoded;
+		};
+	});
 	await page.goto(`${origin}/tools/music/snowpack-audition.html`, { waitUntil: 'networkidle' });
 	assert.match(await page.title(), /Private Snowpack Audition/);
+	await page.locator('#file').setInputFiles({
+		name: 'superseded-local-only.wav',
+		mimeType: 'audio/wav',
+		buffer: makeWav({ seconds: 0.75 }),
+	});
+	await page.waitForFunction(() => window.__snowpackDecodeCalls === 1, null, { timeout: 8000 });
 	await page.locator('#file').setInputFiles({
 		name: 'synthetic-local-only.wav',
 		mimeType: 'audio/wav',
 		buffer: makeWav(),
 	});
-	await page.waitForFunction(() => window.__snowpackAudition?.state.loaded === true, null, { timeout: 8000 });
+	await page.waitForFunction(() => {
+		const state = window.__snowpackAudition?.state;
+		return state?.loaded === true && state.duration > 1.2 && state.duration < 1.3;
+	}, null, { timeout: 8000 });
+	await page.waitForTimeout(300);
 	const loaded = await page.evaluate(() => window.__snowpackAudition.state);
 	assert.equal(loaded.loaded, true);
 	assert.equal(loaded.effectReady, true, 'the real production Snowpack processor must be present');
 	assert.ok(loaded.duration > 1.2 && loaded.duration < 1.3);
 
+	// A rapid double-click must not create an untracked second source that
+	// continues playing after the visible Stop control has stopped playback.
+	await page.evaluate(() => {
+		const play = document.querySelector('#play');
+		play.click();
+		play.click();
+	});
+	await page.waitForFunction(() => window.__snowpackAudition.state.playing === true, null, { timeout: 5000 });
 	await page.locator('#play').click();
-	await page.waitForFunction(() => {
-		const s = window.__snowpackAudition?.state;
-		return s?.playing === true && s.contextState === 'running';
-	}, null, { timeout: 8000 });
+	await page.waitForFunction(() => window.__snowpackAudition.rms() < 0.001, null, { timeout: 5000 });
+	await page.locator('#play').click();
+
+	await page.waitForFunction(() => window.__snowpackAudition.state.playing === true, null, { timeout: 5000 });
 	await page.waitForFunction(() => window.__snowpackAudition.rms() > 0.005, null, { timeout: 5000 });
 	const rms = await page.evaluate(() => window.__snowpackAudition.rms());
 	assert.ok(rms > 0.005, `expected audible Web Audio output, got RMS ${rms}`);
@@ -110,6 +140,17 @@ try {
 	assert.ok(state.lastImpact > softImpact);
 	const hardImpact = state.lastImpact;
 
+	// Stop and restart in one browser task so the old source's queued
+	// `ended` event cannot accidentally stop the newly-created source.
+	await page.evaluate(() => {
+		const play = document.querySelector('#play');
+		play.click();
+		play.click();
+	});
+	await page.waitForFunction(() => window.__snowpackAudition.state.playing === true, null, { timeout: 5000 });
+	await page.waitForTimeout(100);
+	state = await page.evaluate(() => window.__snowpackAudition.state);
+	assert.equal(state.playing, true, 'a stale ended event from the previous source must not stop a new playback');
 	await page.locator('#play').click();
 	state = await page.evaluate(() => window.__snowpackAudition.state);
 	assert.equal(state.playing, false);

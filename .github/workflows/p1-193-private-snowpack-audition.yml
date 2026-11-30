@@ -83,7 +83,7 @@ jobs:
             tests/src/bsod-music-corruption.test.js
       - name: Install Chromium for actual Web Audio local-file audition
         run: npx playwright install --with-deps chromium
-      - name: Real Chromium local-file decode, A/B, jump, landing, privacy and no-storage test
+      - name: Real Chromium local-file decode, latest-selection, single-source playback, A/B, privacy and no-storage test
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
           node tools/music/smoke-snowpack-local-audition.mjs

@@ -6,6 +6,7 @@ const EFFECT_ID = 'snowpack-local-audition';
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 let context = null;
 let buffer = null;
+let fileLoadRequestId = 0;
 let source = null;
 let chain = null;
 let dryGain = null;
@@ -13,6 +14,8 @@ let wetGain = null;
 let master = null;
 let analyser = null;
 let playing = false;
+let startingPlayback = false;
+let playbackRequestId = 0;
 let airborne = false;
 let processed = true;
 let groundDepth = 0.72;
@@ -23,8 +26,8 @@ const status = message => { $('status').textContent = message; };
 const effect = () => chain?.find(EFFECT_ID) || null;
 
 function syncControls() {
-	$('play').disabled = !buffer;
-	$('play').textContent = playing ? '■ Stop' : '▶ Play';
+	$('play').disabled = !buffer || startingPlayback;
+	$('play').textContent = startingPlayback ? '◌ Starting…' : playing ? '■ Stop' : '▶ Play';
 	$('ab').disabled = !buffer;
 	$('ab').textContent = processed ? 'A/B: processed' : 'A/B: original';
 	$('ab').setAttribute('aria-pressed', String(!processed));
@@ -70,6 +73,8 @@ function setDepth(value) {
 }
 
 function stopPlayback() {
+	playbackRequestId++;
+	startingPlayback = false;
 	if (source) {
 		try { source.stop(); } catch {}
 		try { source.disconnect(); } catch {}
@@ -84,6 +89,7 @@ function stopPlayback() {
 }
 
 async function loadLocalFile(file) {
+	const requestId = ++fileLoadRequestId;
 	stopPlayback();
 	buffer = null;
 	syncControls();
@@ -99,10 +105,13 @@ async function loadLocalFile(file) {
 	try {
 		await ensureGraph();
 		const bytes = await file.arrayBuffer();
-		buffer = await context.decodeAudioData(bytes.slice(0));
+		const decoded = await context.decodeAudioData(bytes.slice(0));
+		if (requestId !== fileLoadRequestId) return;
+		buffer = decoded;
 		status(`${file.name} • ${buffer.duration.toFixed(1)} seconds • ready. The source remains local to this tab.`);
 		syncControls();
 	} catch (error) {
+		if (requestId !== fileLoadRequestId) return;
 		buffer = null;
 		status(`Could not decode this local recording: ${String(error?.message || error).slice(0, 180)}`);
 		syncControls();
@@ -110,25 +119,41 @@ async function loadLocalFile(file) {
 }
 
 async function togglePlayback() {
+	if (startingPlayback) return;
 	if (playing) {
 		stopPlayback();
 		status('Stopped. Press Play to restart from the beginning.');
 		return;
 	}
 	if (!buffer) return;
-	await ensureGraph();
-	source = context.createBufferSource();
-	source.buffer = buffer;
-	source.loop = true;
-	source.connect(dryGain);
-	source.connect(chain.input);
-	source.onended = () => {
-		if (source) stopPlayback();
-	};
-	source.start();
-	playing = true;
+	const requestId = ++playbackRequestId;
+	const playbackBuffer = buffer;
+	startingPlayback = true;
 	syncControls();
-	status('Looping the chosen original recording. A/B compares the same source without restarting it.');
+	try {
+		await ensureGraph();
+		if (requestId !== playbackRequestId || buffer !== playbackBuffer) return;
+		const playbackSource = context.createBufferSource();
+		source = playbackSource;
+		playbackSource.buffer = playbackBuffer;
+		playbackSource.loop = true;
+		playbackSource.connect(dryGain);
+		playbackSource.connect(chain.input);
+		playbackSource.onended = () => {
+			if (source === playbackSource) stopPlayback();
+		};
+		playbackSource.start();
+		playing = true;
+		status('Looping the chosen original recording. A/B compares the same source without restarting it.');
+	} catch (error) {
+		if (requestId === playbackRequestId)
+			status(`Could not start playback: ${String(error?.message || error).slice(0, 180)}`);
+	} finally {
+		if (requestId === playbackRequestId) {
+			startingPlayback = false;
+			syncControls();
+		}
+	}
 }
 
 function jump() {
