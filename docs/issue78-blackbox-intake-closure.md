@@ -46,7 +46,7 @@ bounds accepted bytes to 16 MiB (reading one overflow byte to detect concurrent 
 v1 bundle/manifest/tape digest, the locally archived current ruleset and the
 source checkout identity (rejecting tracked uncommitted edits). It reuses the existing `prepareReplayEvidence`
 allowlist and refuses legacy/unsupported, incomplete, mismatched and
-non-normal evidence; it never reinterprets bytes as a raw GhostTape JSON file.
+non-normal evidence; it never reinterprets bytes as a raw GhostTape JSON file. A second privacy-only check refuses otherwise-valid extensible manifests carrying unexpected info/extension fields, even when every checksum was recomputed.
 The exact checked-out build identity must also match the **loaded compiled
 browser game**. It then runs two **fresh, disposable** Chromium browser
 contexts on a loopback Vite preview, with only same-origin GET/HEAD allowed:

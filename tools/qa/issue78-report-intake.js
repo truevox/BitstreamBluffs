@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {digestFromLocalReplayFilename} from '../../src/systems/replay/archiveUiPolicy.js';
 import {prepareReplayEvidence} from '../../server/trust/replayEvidence.mjs';
+import {parseCanonical} from '../../src/systems/replay/canonicalJson.js';
 import {crashBriefReport} from '../sim/replay-crash-brief.js';
 
 export const MAX_BUG_REPORT_BYTES=16*1024*1024;
@@ -14,6 +15,30 @@ export class BugReportRefusal extends Error{
 }
 const refuse=code=>{throw new BugReportRefusal(code);};
 const DIGEST=/^sha256:[0-9a-f]{64}$/;
+const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+/** The replay contract supports extensible harmless fields; a private bug
+ * report does NOT. Only actual live GhostRecorder metadata is admissible,
+ * even if a third party recomputes a valid bundle and filename digest.
+ */
+export function bugReportMetadataAllowed(m){
+ if(!plain(m)||!plain(m.info)||!plain(m.ext)||Object.keys(m.ext).length||
+    !Array.isArray(m.critical)||m.critical.length)return false;
+ const info=m.info;
+ const fields={
+  gameVersion:null,provenance:null,
+  lane:['mode','dailyOfficial','dailyMode'],
+  inputCapture:['edgeAssignment'],capture:['errorCount'],
+  rngVisual:['visualSled','visualFx','visualCamera'],
+ };
+ for(const k of Object.keys(info)){
+  if(!Object.hasOwn(fields,k))return false;
+  const allowed=fields[k];
+  if(allowed!==null){
+   if(!plain(info[k])||Object.keys(info[k]).some(n=>!allowed.includes(n)))return false;
+  }
+ }
+ return info.provenance==='live-recording'&&info.lane?.mode==='normal';
+}
 
 /** Admission requires original sha256.bbreplay filename *and* identical bytes. */
 export function admitBugReport(filename,bytes,{rulesetId,ruleset}={}){
@@ -27,6 +52,11 @@ export function admitBugReport(filename,bytes,{rulesetId,ruleset}={}){
  try{result=prepareReplayEvidence(bytes,{rulesetId,ruleset});}
  catch{refuse('ruleset-unavailable');}
  if(!result?.ok)refuse(result?.reason==='unsupported-evidence'?'unsupported-run':'invalid-or-stale-evidence');
+ // prepareReplayEvidence validates all canonical bytes and causal fields,
+ // but allows future noncritical metadata. Private v1 intake must NOT.
+ let parsed;
+ try{parsed=parseCanonical(bytes);}catch{refuse('invalid-or-stale-evidence');}
+ if(!bugReportMetadataAllowed(parsed?.manifest))refuse('unexpected-metadata');
  return result;
 }
 

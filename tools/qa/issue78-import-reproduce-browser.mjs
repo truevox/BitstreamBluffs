@@ -12,6 +12,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {canonicalBytes} from '../../src/systems/replay/canonicalJson.js';
 import {validateEvidenceBundle} from '../../src/systems/replay/manifest.js';
+import {digestOf} from '../../src/systems/replay/canonicalSha256.js';
 import {boot,recordRun,closeHarness} from '../test-takeover-browser.mjs';
 
 const exec=promisify(execFile);
@@ -103,8 +104,19 @@ try{
  const forgedFile=join(directory,forgedDigest+'.bbreplay');writeFileSync(forgedFile,forged);
  const falseClaim=await run(['--file',forgedFile,'--source-commit',head,'--dist',resolve(dist)]);
  assertRefusal(falseClaim,'replay-diverged');
+ // The v1 replay manifest intentionally permits noncritical extensions,
+ // so a separately rehashed metadata-bearing file must be refused by this
+ // privacy-specific BUG REPORT intake, not silently accepted.
+ const polluted=structuredClone(inspected.bundle);
+ polluted.manifest.info.accountId='private-account-secret';
+ polluted.manifestDigest=digestOf(polluted.manifest);
+ const pollutedBytes=canonicalBytes(polluted);
+ const pollutedFile=join(directory,createHash('sha256').update(pollutedBytes).digest('hex')+'.bbreplay');
+ writeFileSync(pollutedFile,pollutedBytes);
+ const privacyFailure=await run(['--file',pollutedFile,'--source-commit',head,'--dist',resolve(dist)]);
+ assertRefusal(privacyFailure,'unexpected-metadata');
  const oversized=join(directory,'a'.repeat(64)+'.bbreplay');writeFileSync(oversized,Buffer.alloc(16*1024*1024+1));
  const big=await run(['--file',oversized,'--source-commit',head,'--dist',resolve(dist)]);
  assertRefusal(big,'file-size');
- console.log('PASS authentic format, digest, source pin, score forgery and oversized-file fail-closed negatives');
+ console.log('PASS authentic format, digest, source pin, score forgery, private-metadata smuggling and oversized-file fail-closed negatives');
 }finally{rmSync(directory,{recursive:true,force:true});}

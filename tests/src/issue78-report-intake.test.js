@@ -4,7 +4,7 @@ import {digestOf} from '../../src/systems/replay/canonicalSha256.js';
 import {mkdtempSync,rmSync,writeFileSync,symlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {admitBugReport,briefFromVerifiedReplays,MAX_BUG_REPORT_BYTES} from '../../tools/qa/issue78-report-intake.js';
+import {admitBugReport,briefFromVerifiedReplays,bugReportMetadataAllowed,MAX_BUG_REPORT_BYTES} from '../../tools/qa/issue78-report-intake.js';
 import {boundedFile} from '../../tools/qa/issue78-import-reproduce.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const raw=Uint8Array.from(Buffer.from('not even a replay'));
@@ -70,4 +70,25 @@ test('no match/no side-effect proof/no actual fatal/no source-bound tick prevent
  expect(()=>briefFromVerifiedReplays(verdict(),verdict(),null)).toThrow('incomplete-evidence');
  const bad=verdict();bad.actual.seek.cause='secret-injected';
  expect(()=>briefFromVerifiedReplays(bad,bad,expected)).toThrow('unsupported-crash');
+});
+
+
+test('a canonical replay envelope still forbids noncritical hidden account/profile metadata in developer reports',()=>{
+ const live={critical:[],ext:{},info:{
+  provenance:'live-recording',gameVersion:'2.25.38',
+  lane:{mode:'normal',dailyOfficial:false,dailyMode:'classic'},
+  inputCapture:{edgeAssignment:'frame-first-tick'},capture:{errorCount:0},
+  rngVisual:{visualSled:1,visualFx:2,visualCamera:3},
+ }};
+ expect(bugReportMetadataAllowed(live)).toBe(true);
+ const changes=[
+  m=>{m.ext.accountId='secret';},m=>{m.critical.push('secret');},
+  m=>{m.info.email='secret@example.com';},m=>{m.info.profile={wallet:40};},
+  m=>{m.info.lane.accountId='private';},m=>{m.info.inputCapture.token='private';},
+  m=>{m.info.capture.userId='private';},m=>{m.info.rngVisual.private=99;},
+  m=>{m.info.provenance='synthetic';},m=>{m.info.lane.mode='daily';},
+ ];
+ for(const change of changes){const next=JSON.parse(JSON.stringify(live));change(next);
+  expect(bugReportMetadataAllowed(next)).toBe(false);
+ }
 });
