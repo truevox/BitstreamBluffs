@@ -15,14 +15,14 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const assets=Object.freeze({
  first:'public/assets/menu/logo-bitstream-fill.svg',
  second:'public/assets/menu/logo-bluffs-fill.svg',
- opening:'docs/store/steam/screenshots/natural-play-candidates/01-real-backflip.png',
- pickup:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',
- late:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',
+ opening:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',
+ pickup:'docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png',
+ late:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',
 });
 const expected=Object.freeze({
- header:{width:920,height:430,source:'late',roi:[230,0,1340,626],scene:[0,0,920,430],logo:[462,60,428]},
- small:{width:462,height:174,source:'pickup',roi:[230,215,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
- main:{width:1232,height:706,source:'late',roi:[230,0,1190,682],scene:[0,0,1232,706],logo:[635,118,545]},
+ header:{width:920,height:430,source:'late',roi:[230,70,1340,556],scene:[0,0,920,430],logo:[462,60,428]},
+ small:{width:462,height:174,source:'pickup',roi:[230,100,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
+ main:{width:1232,height:706,source:'late',roi:[230,70,1190,612],scene:[0,0,1232,706],logo:[635,118,545]},
  vertical:{width:748,height:896,source:'opening',roi:[260,240,680,450],scene:[0,260,748,492],logo:[92,42,564]},
 });
 const rejectRegions=Object.freeze([
@@ -68,7 +68,7 @@ export function verifyCleanCapsules(m,root=repo){
   if(id==='first'||id==='second'){
    if(!data.toString('utf8').includes('<svg'))errors.push('not-the-original-svg-logo:'+id);
   }else{
-   const names={opening:'01-real-backflip.png',pickup:'02-real-candy-cane.png',late:'05-real-crystal-cavern.png'};
+   const names={opening:'05-real-crystal-cavern.png',pickup:'03-real-sky-jellyfish.png',late:'02-real-candy-cane.png'};
    const match=game?.screenshots?.find(s=>s.file===names[id]);
    if(match?.sha256!==row.sha256||match?.uploadApproved!==false||
      match?.meta?.crashed!==false||match?.meta?.sceneBiomeMask!==match?.biomeMask||

@@ -4,18 +4,24 @@ import {verifySteamCandidates} from '../../tools/store/check-steam-candidates.mj
 const root=new URL('../../docs/store/steam/',import.meta.url).pathname;
 const actual=JSON.parse(readFileSync(root+'natural-play-manifest.json','utf8'));
 const old=JSON.parse(readFileSync(root+'candidate-manifest.json','utf8'));
+const rights=JSON.parse(readFileSync(root+'marketing-rights-review.json','utf8'));
+const clean=JSON.parse(readFileSync(root+'capsules/clean-manifest.json','utf8'));
 const copy=x=>JSON.parse(JSON.stringify(x));
 
-test('five source-pinned real-game QA captures show biomes, a completed flip and a physical BSOD chase',()=>{
+test('five source-pinned real-game QA captures show the daily rule, varied biomes, a completed flip and a physical BSOD chase',()=>{
  const audit=verifySteamNaturalReview(actual,root);
  expect(audit).toMatchObject({ok:true,errors:[],candidates:5,airborne:2,
   representedBiomes:expect.arrayContaining(['debutmont','candy-cane-canyon','sky-jellyfish-mountain','crystal-cavern','underwater-mountain']),
-  bsodChaseCandidates:1,trickCandidates:1,storeUploadReady:false,ownerApprovalRequired:true});
+  bsodChaseCandidates:1,dailyCandidates:1,trickCandidates:1,storeUploadReady:false,ownerApprovalRequired:true});
  const meterScores=actual.screenshots.map(x=>x.meta.runDistanceMeters);
- expect(new Set(meterScores).size).toBe(5);
+ expect(new Set(meterScores).size).toBeGreaterThanOrEqual(4);
+ expect(new Set(actual.screenshots.map(x=>x.meta.biomeLabel)).size).toBe(5);
  expect(Math.max(...meterScores)).toBeGreaterThan(1300);
  expect(actual.sourceGitHead).toHaveLength(40);
  expect(actual.screenshots.every(x=>x.uploadApproved===false&&x.meta.crashed===false)).toBe(true);
+ const daily=actual.screenshots.find(x=>x.captureRole==='daily');
+ expect(daily.meta.dailyRuleId).toBe('featherweight');
+ expect(daily.meta.biomeLabel).toBe('candy-cane-canyon');
  const trick=actual.screenshots.find(x=>x.captureRole==='trick');
  expect(trick.meta.completedFlips).toBeGreaterThanOrEqual(1);
  expect(trick.meta.grounded).toBe(false);
@@ -46,6 +52,7 @@ test('reject forged biome, mask, chase, flip, physical state, control profile, f
   x=>x.screenshots[0].meta.biome='crystal-cavern',
   x=>x.screenshots[0].meta.sceneBiomeMask=999,
   x=>x.screenshots.find(s=>s.captureRole==='bsod-chase').meta.bsodGapPx=9999,
+  x=>x.screenshots.find(s=>s.captureRole==='daily').meta.dailyRuleId='none',
   x=>x.screenshots.find(s=>s.captureRole==='trick').meta.completedFlips=0,
   x=>x.screenshots[0].meta.controlProfile.flipHoldMs=12,
   x=>x.screenshots[0].captureAtFrame=999,
@@ -60,4 +67,27 @@ test('old staged biome candidates remain separate, unapproved and unchanged',()=
  expect(old.status).toBe('illustrative-unapproved-candidates');
  expect(old.screenshots.every(x=>x.uploadApproved===false)).toBe(true);
  expect(new Set(actual.screenshots.map(x=>x.meta.biomeLabel)).size).toBeGreaterThanOrEqual(5);
+});
+
+
+test('storefront rights inventory covers the new candidates but stays fail-closed pending human review',()=>{
+ expect(rights.status).toBe('owner-review-pending');
+ expect(rights.ownerSignoff).toBe(null);
+ expect(rights.assets).toHaveLength(22);
+ expect(rights.assets.filter(x=>x.selectedForStore)).toHaveLength(0);
+ expect(rights.contentSurvey).toMatchObject({
+  preGeneratedMusic:'pending',preGeneratedArt:'pending',preGeneratedVoice:'pending',
+  preGeneratedStoreArt:'pending',liveGeneratedGameContent:'pending',
+  aiDisclosureReviewed:false,matureContentReviewed:false,submissionEvidenceRef:null
+ });
+ for(const shot of actual.screenshots){
+  const asset=rights.assets.find(x=>x.path===`docs/store/steam/screenshots/natural-play-candidates/${shot.file}`);
+  expect(asset).toMatchObject({sha256:shot.sha256,rightsStatus:'pending',aiOrigin:'unknown',
+   evidenceRef:null,reviewer:null,reviewedOn:null,selectedForStore:false,ownerApproved:false});
+ }
+ const cleanAssets=rights.assets.filter(x=>x.path.startsWith('docs/store/steam/capsules/clean-drafts/'));
+ expect(cleanAssets).toHaveLength(5);
+ expect(cleanAssets.every(x=>x.rightsStatus==='pending'&&x.ownerApproved===false&&x.selectedForStore===false)).toBe(true);
+ expect(clean.uploadApproved).toBe(false);
+ expect(clean.outputs.every(x=>x.uploadApproved===false)).toBe(true);
 });

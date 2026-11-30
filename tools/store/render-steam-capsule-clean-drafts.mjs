@@ -21,9 +21,9 @@ if(screenshotManifest.status!=='genuine-scripted-run-nonteleported-candidates-NO
 const assets={
  first:{path:'public/assets/menu/logo-bitstream-fill.svg',mime:'image/svg+xml'},
  second:{path:'public/assets/menu/logo-bluffs-fill.svg',mime:'image/svg+xml'},
- opening:{path:'docs/store/steam/screenshots/natural-play-candidates/01-real-backflip.png',mime:'image/png',manifestIndex:0},
- pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',mime:'image/png',manifestIndex:1},
- late:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',mime:'image/png',manifestIndex:4},
+ opening:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',mime:'image/png',manifestIndex:4},
+ pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png',mime:'image/png',manifestIndex:2},
+ late:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',mime:'image/png',manifestIndex:1},
 };
 const sourceFiles={};
 for(const [key,asset] of Object.entries(assets)){
@@ -49,9 +49,9 @@ export const forbiddenSourceRegions=Object.freeze([
  {name:'bottom-qa-seed-and-controls',x:0,y:950,width:1920,height:130},
 ]);
 export const layouts=Object.freeze({
- header:{width:920,height:430,source:'late',roi:[230,0,1340,626],scene:[0,0,920,430],logo:[462,60,428]},
- small:{width:462,height:174,source:'pickup',roi:[230,215,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
- main:{width:1232,height:706,source:'late',roi:[230,0,1190,682],scene:[0,0,1232,706],logo:[635,118,545]},
+ header:{width:920,height:430,source:'late',roi:[230,70,1340,556],scene:[0,0,920,430],logo:[462,60,428]},
+ small:{width:462,height:174,source:'pickup',roi:[230,100,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
+ main:{width:1232,height:706,source:'late',roi:[230,70,1190,612],scene:[0,0,1232,706],logo:[635,118,545]},
  vertical:{width:748,height:896,source:'opening',roi:[260,240,680,450],scene:[0,260,748,492],logo:[92,42,564]},
 });
 for(const [kind,spec] of Object.entries(layouts)){

@@ -32,8 +32,11 @@ containing **22** currently present visual files and source SHA-256 values:
 - 2 original-game SVG title logos from `public/assets/menu/`.
 - 5 earlier staged/illustrative real Phaser/Matter screenshot candidates
   (not natural complete rides).
-- 5 newer real nonteleported, scripted RunScene/Matter play screenshots (all
-  Debutmont, not the final varied image set).
+- 5 newer real nonteleported, scripted RunScene/Matter QA screenshots across
+  Debutmont, Candy Cane Canyon, Sky Jellyfish Mountain, Underwater Mountain and
+  Crystal Cavern. They show a TrickTracker-confirmed backflip, a live Daily Rule
+  run and a real BSOD pursuit. They are **not human-play evidence**, are not from
+  a packaged Steam build, and remain unselected/unapproved candidates.
 - 4 original-candidate Steam capsule composites and 4 newer HUD-free clean
   cropped capsule drafts, plus **2** tiny 120×45 previews (which **must
   never** themselves be submitted).
@@ -47,9 +50,11 @@ approval fields. The artwork is not declared AI-free: `aiOrigin:'unknown'` is
 accurate until a human checks. Generated marketing composites are NOT genuine
 gameplay screenshots. Media source hashes prove identity, **not ownership**.
 
-A new v2 capsule folder or final live screenshot set requires another
-inventory update. This is desirable: new promotional assets cannot slide
-into a publication package unnoticed.
+The current v2 clean-capsule folder and all five varied screenshot candidates
+are included in this 22-file inventory. Any additional source, replacement
+image or final live screenshot set requires another inventory update. This is
+desirable: new promotional assets cannot slide into a publication package
+unnoticed.
 
 ## Two intentionally different commands
 

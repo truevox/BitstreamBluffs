@@ -1,95 +1,35 @@
-# #447 — independent real-gameplay Steam screenshot review set
+# Real RunScene screenshot candidates — owner review only
 
-**Candidate-only, prepared 2026-11-29. NOT approved for Steam upload.**
-This packet supplements the older five **staged world/biome** shots in
-[`candidate-manifest.json`](../candidate-manifest.json). Do not mix the two
-as if all ten were natural human-play captures. Do not tell Valve these
-screenshots were taken by an actual player. The new five images ARE actual
-native Phaser 3.90 + Matter RunScene gameplay frames, played forward from the
-start of each course with a visible QA scripted hop/push controller. They
-are NOT a staged teleported sled, substitute artwork, generated still, TAS
-training data, AI demonstration, or invented biome scenery.
+**Status: genuine scripted QA captures; NOT approved for Steam upload.**
 
-## Exact, reproducible sources
+These five images come from the actual Phaser `RunScene` + Matter game using the fixed-date `Featherweight` Daily Rule (2026-01-05), real terrain/hazards/scoring/pickups, and the normal camera/render path. The set intentionally covers a completed in-air trick, a Daily Rule run, distinct biome scenery and an active BSOD pursuit.
 
-- **Game and capture source:** committed and pushed as
-  `821d1d799ffe3dfdbaeedc028a38d8d9a2390384` **BEFORE the final capture**;
-  source SHA-256 values for the QA bridge, `RunScene`, constants and
-  `DailyPatch` are recorded in
-  [`natural-play-manifest.json`](../natural-play-manifest.json). If any of those
-  sources change, the checker demands recapture.
-- **Recipe:** [`natural-play-recipe.json`](../natural-play-recipe.json),
-  exact SHA-256 recorded in the manifest. Three seeded natural rides use
-  hazard-aware hops and an occasional low-speed push. They start at the
-  normal run start and advance genuine fixed 120 Hz Matter physics; no
-  `setPose`, forced camera coordinates, invulnerability, bonus score,
-  hand-placed hazards, fake GhostTape, artificial victory screen, image
-  inpainting, filters, or screenshot compositing.
-- **Current Daily Rule is REAL:** the standard older screenshot QA harness
-  suppresses Daily Rule modifiers while the HUD may still show the active
-  Daily Rule. For THESE marketing candidates, a new opt-in
-  `preserveDailyRule:true` boot preserves **actual DailyPatch physics** so
-  the screenshot's `DAILY RULE FEATHERWEIGHT` banner is truthful. The fixed
-  browser test clock is **2026-01-05**, not the actual publication date;
-  all images represent that pinned practice date, with scripted inputs.
-- **Pixels:** genuine Chromium Phaser pixel-art screenshot at
-  `viewport=960×540, deviceScaleFactor=2`: **1920×1080 PNG**, with no
-  postprocessing. Game HUD, powerup, tutorial, visuals and scoreboard are
-  real. No score or unlock is credited to a real player's account.
-- **Provenance and independent check:** `node tools/store/check-steam-natural-play.mjs`
-  validates all five committed pixels/dimensions/SHA-256, exact scenario
-  recipe, native source SHA-256, state metadata, and rejects forged owner
-  approval. `node tools/store/verify-steam-natural-browser.mjs` **reruns all
-  five actual scene captures in fresh Chromium**, comparing the complete
-  source/seed/tick/position/score/biome state witness to the archived metadata.
-  The CI job runs both checks and the legacy screenshot audit. GPU output
-  hashes may vary across machines; independent browser recapture compares
-  **physical metadata and exact 1920×1080 dimensions**, not GPU byte equality.
+They are **not human-play screenshots**. Inputs are deterministic scripted QA controls. They are not screenshots of the packaged Steam build: capture used the local Vite/Chromium development build. No teleport, pose editing, forced death, terrain/hazard manipulation, camera manipulation, or physics/scoring change was used.
 
-## Five natural-play review candidates
+## Five candidates
 
-| File | Seed | Real sim tick | Scored distance | State |
-| --- | --- | ---: | ---: | --- |
-| `01-real-opening-airborne.png` | `steam-real-a` | 484 | 65.12 m | Airborne downhill |
-| `02-real-shard-rush.png` | `steam-real-c` | 724 | 129.25 m | Grounded downhill |
-| `03-real-midrun-airborne.png` | `steam-real-e` | 1204 | 221.80 m | Airborne |
-| `04-real-late-run-pickup.png` | `steam-real-c` | 3006 | 553.62 m | Grounded descent |
-| `05-real-late-run-aerial.png` | `steam-real-e` | 5406 | 995.88 m | Airborne |
+| Candidate | Real scene / event | Capture | What the source proves |
+| --- | --- | --- | --- |
+| `01-real-backflip.png` | Debutmont — airborne backflip | `steam-store-0008-mask16`, mask 16, frame 1080, tick 2164, 18.033 s | One full rotation registered by the game's `TrickTracker`; the rider is still airborne, so the trick is pending landing/banking. |
+| `02-real-candy-cane.png` | Candy Cane Canyon — Daily Rule run | `steam-store-0008`, mask 64, frame 3240, tick 6484, 54.033 s | The actual Featherweight Daily Rule is visible in the HUD, alongside Candy Cane terrain, lollipop hazards, shards and an airborne rider. |
+| `03-real-sky-jellyfish.png` | Sky Jellyfish Mountain | `steam-store-0008`, mask 128, frame 3300, tick 6604, 55.033 s | Real biome and floating jellyfish hazards. |
+| `04-real-bsod-pursuit.png` | Underwater Mountain — active BSOD pursuit | `steam-store-0008`, mask 8, frame 4260, tick 8524, 71.033 s | Moving sled at 174 px/s; captured BSOD wall gap 461 px, proximity 0.864, estimated impact 1,420 ms. The clean frame avoids the later achievement toast. No forced death. |
+| `05-real-crystal-cavern.png` | Crystal Cavern | `steam-store-0008`, mask 16, frame 3300, tick 6604, 55.033 s | Actual Crystal Cavern terrain and shard pickups. |
 
-The `worldXMeters` recorded separately in the manifest is the native 20
-world-pixels/metre coordinate, which differs from the *scored run distance*
-by the native starting offset. It must **not** be misrepresented as a player
-travelling a shorter path. The initial scout had an incorrect 100 px/m
-conversion and was rejected before the source-locked final captures.
+## Replay and provenance
 
-## Why this does NOT finish the five Steam screenshots
+- Capture source commit: `ddedba1ebafffb03c1cf9b41edb98a4f42fe5567` (full source digests in `natural-play-manifest.json`).
+- The manifest pins SHA-256 hashes for the capture runner, page harness, natural-play runner, `RunScene.js`, game constants and `DailyPatch.js`.
+- `natural-play-recipe.json` pins each course, seed, biome mask, policy and exact capture frame.
+- Chromium independently reruns all five courses. Fixed-step gameplay state is compared exactly; the TrickTracker must still confirm the backflip and the daily candidate must retain the expected live rule.
+- **BSOD caveat:** the pursuit wall's visual telemetry is a real-time presentation subsystem and is not bit-identical across browser replays. The captured screenshot records its original measured gap; the replay independently checks that the wall is still inside the visible chase window. This is not represented as deterministic physics evidence.
 
-All five are **Debutmont**, with zero observed BSOD proximity. They lack the
-range the game should show on its store page: an unmistakable BSOD chase,
-trick chain or flip, distinctive Arcade/Garbage/Candy/Crystal terrain, real
-ghost competition and/or player-visible loss/recovery. The five screenshots
-are useful truthful real-play references and a reproducible source for a
-visual reviewer, **not** a compelling final five-image commercial selection.
-A final reviewer should capture a stronger, more visually varied five from
-an actual candidate Steam build, validate correct game content/scene labels,
-review legibility/cropping at Steam's displayed sizes, and explicitly approve
-images and rights/AI-content disclosures before upload.
+## Deliberate limits
 
-Captures currently use the local **Vite development game**, not the signed
-shipping Steam/Electron build. The `#448` marketing-asset rights review is
-still pending; game artists/voice/music generation, private licensing evidence
-and AI disclosures are NOT certified by a SHA-256 or this PR. Steamworks
-account/App ID/fee, final capsule/logo and store publication also require
-separate owner-controlled work. Do not close P0 #447 on these candidates.
+- The set represents Debutmont, Candy Cane Canyon, Sky Jellyfish Mountain, Underwater Mountain and Crystal Cavern. `allBiomesRepresented` remains **false**.
+- The short Arcade bridge was not selected: its sector/milestone/event overlays obscured the gameplay composition in the available captures.
+- Scripted QA controls do not establish human playability, player preference, or store conversion.
+- The local development build is not the Steam production executable.
+- No candidate is approved for upload. Art/marketing rights review, owner selection, and final Steamworks submission remain separate gates.
 
-## Reproduce (clean build)
-
-```bash
-npm ci
-node tools/sim/shots.mjs steamNatural /tmp/steam-real-review '{"seeds":["steam-real-a","steam-real-c","steam-real-e"],"frames":2850,"policy":"hazard-aware-qa-hop-with-rare-push","captureAt":{"steam-real-a":[240],"steam-real-c":[360,1500],"steam-real-e":[600,2700]}}'
-node tools/store/check-steam-natural-play.mjs
-node tools/store/verify-steam-natural-browser.mjs
-```
-
-Provenance and claims are Gal Friday QA documentation. **No owner approval
-was inferred or recorded.** [skip netlify]
+The manifest intentionally records `humanPlayed: false`, `syntheticGameplay: false` (real game rendering, not AI-generated imagery), `storeUploadReady: false`, and `ownerApprovalRequired: true`.

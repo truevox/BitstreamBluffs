@@ -14,7 +14,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const BIOMES=new Set(['debutmont','arcade-bridge','garbage-dump-glacier','pyramid-peak',
  'underwater-mountain','crystal-cavern','candy-cane-canyon','sky-jellyfish-mountain',
  'space-mountain','steampunk-slopes','micro-mountain','vertigo-vents']);
-const ROLES=new Set(['opening','arcade-bridge','biome','trick','bsod-chase']);
+const ROLES=new Set(['opening','arcade-bridge','biome','daily','trick','bsod-chase']);
 const GENERATED_BY='native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x';
 const finiteOrNull=x=>x===null||Number.isFinite(x);
 
@@ -112,6 +112,8 @@ export function verifySteamNaturalReview(manifest,dir=base){
    errors.push('control-profile-not-source-pinned:'+filename);
   if(c.captureRole==='arcade-bridge'&&m?.biomeLabel!=='arcade-bridge')
    errors.push('arcade-bridge-role-mismatch:'+filename);
+  if(c.captureRole==='daily'&&m?.dailyRuleId!==opts.expectedDailyRuleId)
+   errors.push('daily-shot-missing-expected-live-rule:'+filename);
   if(c.captureRole==='trick'&&!(m?.completedFlips>=1&&m?.grounded===false&&
    m?.airtimeMs>0&&m?.controlProfile?.policy==='hop-flip'))
    errors.push('trick-shot-not-physically-completed:'+filename);
@@ -138,16 +140,18 @@ export function verifySteamNaturalReview(manifest,dir=base){
  const representedBiomes=[...new Set(manifest.screenshots.map(x=>x.meta?.biomeLabel))];
  const nonHomeBiomes=representedBiomes.filter(x=>x!=='debutmont').length;
  const bsodChaseCandidates=manifest.screenshots.filter(x=>x.captureRole==='bsod-chase').length;
+ const dailyCandidates=manifest.screenshots.filter(x=>x.captureRole==='daily'&&x.meta?.dailyRuleId===opts.expectedDailyRuleId).length;
  const trickCandidates=manifest.screenshots.filter(x=>x.captureRole==='trick'&&x.meta?.completedFlips>=1).length;
  if(airborne<2)errors.push('no-action-variety-airborne');
  if(representedBiomes.length<4||nonHomeBiomes<3)errors.push('insufficient-real-biome-variety');
  if(bsodChaseCandidates!==1)errors.push('exactly-one-source-verified-bsod-chase-candidate-required');
+ if(dailyCandidates!==1)errors.push('exactly-one-source-verified-daily-run-candidate-required');
  if(trickCandidates!==1)errors.push('exactly-one-source-verified-airborne-trick-required');
- if(!roles.has('biome')||!roles.has('trick')||!roles.has('bsod-chase'))
+ if(!roles.has('biome')||!roles.has('daily')||!roles.has('trick')||!roles.has('bsod-chase'))
   errors.push('missing-required-showcase-scenario');
  return {ok:errors.length===0,errors,candidates:seen.size,airborne,representedBiomes,
-  bsodChaseCandidates,trickCandidates,storeUploadReady:false,ownerApprovalRequired:true,
-  note:'Multiple real generated biome frames, one completed airborne flip and one physical BSOD chase; scripted QA input, fixed-date Daily Rule, local Vite build, not human play or Steam production. Rights and owner approval remain pending.'};
+  bsodChaseCandidates,dailyCandidates,trickCandidates,storeUploadReady:false,ownerApprovalRequired:true,
+  note:'Real generated biome frames, one visible fixed-date Daily Rule run, one completed airborne flip and one physical BSOD chase; scripted QA input, local Vite build, not human play or Steam production. Rights and owner approval remain pending.'};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  const manifest=JSON.parse(readFileSync(resolve(base,'natural-play-manifest.json')));
