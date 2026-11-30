@@ -34,6 +34,13 @@ verifier or generated terrain reconstruction.
    score, game input stream, account, raw source JSON nor links/scripts appear
    in the export. Its shape may still identify a recognizable run: this is
    privacy reduction, **not anonymization**. Local / Unverified remains visible.
+6. **Download Run DNA SVG** below the full-run Run DNA preview exports a
+   second, deterministic 960×620 neon art image (`bitstream-bluffs-run-dna-v1.svg`),
+   independent of the selected strip section. It uses only decoded recorded
+   poses and is always labeled **LOCAL / UNVERIFIED**. This player button
+   disables itself on invalid or replaced source runs; the SVG excludes
+   names, account data, seed, IDs and input-tape payload. A recognizable
+   silhouette can still reveal something about the run.
 
 ## Exact evidence and honest limits
 

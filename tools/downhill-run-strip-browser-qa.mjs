@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
 import { encodePad } from '../src/systems/ghost/GhostTape.js';
+import { renderRunTraceArt } from '../src/systems/run-trace-art.js';
 const root=resolve(import.meta.dirname,'../dist');
 for(const path of ['index.html','tools/museum-of-bad-physics.html','tools/downhill-run-strip.html']){
  const file=resolve(root,path);
@@ -39,6 +40,7 @@ try{
  await page.goto(`${origin}/tools/museum-of-bad-physics.html`,{waitUntil:'domcontentloaded'});
  await page.getByRole('link',{name:'Inspect local saved runs as a downhill run strip'}).click();
  assert(page.url().endsWith('/tools/downhill-run-strip.html'));
+ assert.equal(await page.locator('#art-download').isDisabled(),true);
  const trace=Buffer.from(new Float32Array([
   100,320,0,200,340,0,300,400,0,400,390,0]).buffer).toString('base64');
  const tape={format:'bb-ghost-tape',version:1,simTickHz:120,
@@ -76,6 +78,19 @@ try{
  await page.waitForFunction(()=>document.querySelector('#inspector')?.hidden===false&&
   !!document.querySelector('#strip')?.getAttribute('src'),{timeout:15000});
  assert((await page.locator('#load-status').textContent()).includes('Saved browser run 4 recorded poses'));
+ assert.equal(await page.locator('#art-download').isEnabled(),true);
+ assert.equal(await page.locator('#run-art-frame').isVisible(),true);
+ const expectedArt=renderRunTraceArt(new Float32Array([
+  100,320,0,200,340,0,300,400,0,400,390,0]));
+ const artEvent=page.waitForEvent('download');
+ await page.locator('#art-download').click();
+ const artFile=await artEvent;
+ assert.equal(artFile.suggestedFilename(),'bitstream-bluffs-run-dna-v1.svg');
+ const runDnaSvg=(await readFile(await artFile.path())).toString();
+ assert.equal(runDnaSvg,expectedArt,'Export must be byte-for-byte the pure V1 recorded-pose renderer');
+ assert(runDnaSvg.includes('RUN DNA')&&runDnaSvg.includes('LOCAL / UNVERIFIED'));
+ assert(!/PRIVATE-|999999|<script|<a |href=|foreignObject|onload=/.test(runDnaSvg),
+  'Private tape metadata or active markup leaked into Run DNA SVG');
  const cues=await page.locator('#cues button').allTextContents();
  assert.deepEqual(cues,[
   'HOP INPUT · tick 4','AIRBRAKE INPUT · tick 9',
@@ -97,6 +112,19 @@ try{
  await page.waitForFunction(()=>document.querySelector('#load-status')?.textContent.startsWith('Opened 4 recorded poses'),
   {timeout:15000});
  assert.equal(await page.locator('#inspector').isVisible(),true);
+ assert.equal(await page.locator('#art-download').isEnabled(),true);
+ // A different locally supplied source with the same decoded poses must
+ // export IDENTICAL artwork, never the source run ID or other file metadata.
+ const localArtEvent=page.waitForEvent('download');
+ await page.locator('#art-download').click();
+ const localArt=await localArtEvent;
+ assert.equal((await readFile(await localArt.path())).toString(),runDnaSvg);
+ // Malformed replacement must clear the displayed artwork and disable export.
+ await page.locator('#tape').setInputFiles({name:'invalid-tape.json',
+  mimeType:'application/json',buffer:Buffer.from('{broken-json')});
+ await page.waitForFunction(()=>document.querySelector('#inspector')?.hidden===true &&
+  document.querySelector('#art-download')?.disabled===true,{timeout:15000});
+ assert.equal(await page.locator('#art-download').isDisabled(),true);
  const unchanged=await page.evaluate(async runId=>{
   const db=await new Promise((ok,no)=>{
    const req=indexedDB.open('bitstream-ghosts',1);
@@ -122,8 +150,9 @@ try{
  assert.deepEqual(errors,[]);
  assert.deepEqual(outgoing,[],'Standalone strip must not upload or phone home');
  console.log('RUN_STRIP_BUILT_BROWSER_SAVED_RUN_ZOOM_STATIC_SVG_AND_FILE_FALLBACK_PASS',
-  JSON.stringify({savedCues:cues.length,exportBytes:Buffer.byteLength(svg),pageErrors:0,
-   outgoingRequests:0,originalLibraryUntouched:true}));
+  JSON.stringify({savedCues:cues.length,exportBytes:Buffer.byteLength(svg),
+   runDnaExportBytes:Buffer.byteLength(runDnaSvg),sameArtAcrossSavedAndLocal:true,
+   staleArtworkDisabled:true,pageErrors:0,outgoingRequests:0,originalLibraryUntouched:true}));
 }finally{
  await browser?.close().catch(()=>{});
  await new Promise(ok=>server.close(ok));

@@ -1,9 +1,12 @@
-name: P1 #79 player Run Strip saved-tape, provenance and SVG QA
+name: P1 #79/#87 player Run Strip and Run DNA export QA
 on:
   pull_request:
     paths:
       - '.github/workflows/p1-run-strip-qa.yml'
       - 'src/systems/downhill-run-strip*.js'
+      - 'src/systems/run-trace-art.js'
+      - 'tests/src/run-trace-art.test.js'
+      - 'docs/issue-87-run-trace-art.md'
       - 'tests/src/downhill-run-strip*.test.js'
       - 'tools/downhill-run-strip*'
       - 'tools/museum-of-bad-physics.html'
@@ -14,6 +17,9 @@ on:
     paths:
       - '.github/workflows/p1-run-strip-qa.yml'
       - 'src/systems/downhill-run-strip*.js'
+      - 'src/systems/run-trace-art.js'
+      - 'tests/src/run-trace-art.test.js'
+      - 'docs/issue-87-run-trace-art.md'
       - 'tests/src/downhill-run-strip*.test.js'
       - 'tools/downhill-run-strip*'
       - 'tools/museum-of-bad-physics.html'
@@ -46,7 +52,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
         run: npm ci --no-audit --no-fund
       - name: Existing and new exact trace/cue/privacy/unit tests
-        run: npm test -- --runInBand tests/src/downhill-run-strip.test.js tests/src/downhill-run-strip-player.test.js tests/src/museum-of-bad-physics.test.js
+        run: npm test -- --runInBand tests/src/run-trace-art.test.js tests/src/downhill-run-strip.test.js tests/src/downhill-run-strip-player.test.js tests/src/museum-of-bad-physics.test.js
       - name: Original ruleset and game build identity
         run: |
           node tools/ruleset/build-ruleset.mjs --check
@@ -62,7 +68,7 @@ jobs:
           if ! npx playwright install --with-deps chromium; then
             npx playwright install chromium
           fi
-      - name: Real built Museum to saved browser run, marked cue zoom, safe static SVG, manual-file fallback
+      - name: Real built Museum saved-run to recorded cue strip SVG and Run DNA SVG export, manual-file parity and stale disable
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/downhill-run-strip-browser-qa.mjs
