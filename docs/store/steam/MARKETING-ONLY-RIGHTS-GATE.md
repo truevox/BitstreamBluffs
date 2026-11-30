@@ -27,15 +27,16 @@ in a repository.
 ## What the storefront queue covers TODAY
 
 `docs/store/steam/marketing-rights-review.json` is a distinct small ledger
-containing **17** currently present visual files and source SHA-256 values:
+containing **22** currently present visual files and source SHA-256 values:
 
 - 2 original-game SVG title logos from `public/assets/menu/`.
 - 5 earlier staged/illustrative real Phaser/Matter screenshot candidates
   (not natural complete rides).
 - 5 newer real nonteleported, scripted RunScene/Matter play screenshots (all
   Debutmont, not the final varied image set).
-- 4 original-candidate Steam capsule draft composites and 1 tiny 120×45
-  preview (which **must never** itself be submitted).
+- 4 original-candidate Steam capsule composites and 4 newer HUD-free clean
+  cropped capsule drafts, plus **2** tiny 120×45 previews (which **must
+  never** themselves be submitted).
 
 The checker walks all current candidate PNG/JPEG/WebP/SVG/GIF files under the
 store screenshot/capsule trees; added files make coverage fail until included

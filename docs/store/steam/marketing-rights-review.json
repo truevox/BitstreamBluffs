@@ -5,9 +5,75 @@
   "source": {
     "staged": "docs/store/steam/candidate-manifest.json",
     "realPlay": "docs/store/steam/natural-play-manifest.json",
-    "originalCapsules": "docs/store/steam/capsules/draft-manifest.json"
+    "originalCapsules": "docs/store/steam/capsules/draft-manifest.json",
+    "cleanCapsules": "docs/store/steam/capsules/clean-manifest.json"
   },
   "assets": [
+    {
+      "path": "docs/store/steam/capsules/clean-drafts/header-CLEAN-DRAFT.png",
+      "sha256": "f9f8c29e182fe793d81c2745b574fbbeb73f45725e2484daafa323bb34770b3e",
+      "role": "capsule",
+      "bytes": 197452,
+      "rightsStatus": "pending",
+      "aiOrigin": "unknown",
+      "evidenceRef": null,
+      "reviewer": null,
+      "reviewedOn": null,
+      "selectedForStore": false,
+      "ownerApproved": false
+    },
+    {
+      "path": "docs/store/steam/capsules/clean-drafts/main-CLEAN-DRAFT.png",
+      "sha256": "6a4d0cb11d7a362c9e19ab2baa559901cd592bee5c6aaaeab5835c543d6fdbbe",
+      "role": "capsule",
+      "bytes": 346713,
+      "rightsStatus": "pending",
+      "aiOrigin": "unknown",
+      "evidenceRef": null,
+      "reviewer": null,
+      "reviewedOn": null,
+      "selectedForStore": false,
+      "ownerApproved": false
+    },
+    {
+      "path": "docs/store/steam/capsules/clean-drafts/small-120x45-CLEAN-PREVIEW.png",
+      "sha256": "7ba1498f0a44282b912dba355e9ce9dfce4999e9bf84a27dade54679d85a1d36",
+      "role": "preview",
+      "bytes": 8204,
+      "rightsStatus": "pending",
+      "aiOrigin": "unknown",
+      "evidenceRef": null,
+      "reviewer": null,
+      "reviewedOn": null,
+      "selectedForStore": false,
+      "ownerApproved": false
+    },
+    {
+      "path": "docs/store/steam/capsules/clean-drafts/small-CLEAN-DRAFT.png",
+      "sha256": "a6f70631a11bd196ba4e1f3642dafc2f0de983da8ca817dc3147807ac63cb372",
+      "role": "capsule",
+      "bytes": 63787,
+      "rightsStatus": "pending",
+      "aiOrigin": "unknown",
+      "evidenceRef": null,
+      "reviewer": null,
+      "reviewedOn": null,
+      "selectedForStore": false,
+      "ownerApproved": false
+    },
+    {
+      "path": "docs/store/steam/capsules/clean-drafts/vertical-CLEAN-DRAFT.png",
+      "sha256": "c9a0fee4f5a8873d1362dfff80839b593017578a8ae86c382b25b6fc480cece8",
+      "role": "capsule",
+      "bytes": 121675,
+      "rightsStatus": "pending",
+      "aiOrigin": "unknown",
+      "evidenceRef": null,
+      "reviewer": null,
+      "reviewedOn": null,
+      "selectedForStore": false,
+      "ownerApproved": false
+    },
     {
       "path": "docs/store/steam/capsules/drafts/header-DRAFT.png",
       "sha256": "38bfb7f46f5736b19ee84c7c4b02749f8737b7629a6d49cf030976cdf506123f",

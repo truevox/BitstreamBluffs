@@ -10,12 +10,12 @@ const copy=o=>JSON.parse(JSON.stringify(o));
 const audit=v=>evaluateMarketingMedia(discovered,v);
 const strict=v=>evaluateMarketingMedia(discovered,v,{requireStorefront:true});
 
-test('exact 17 CURRENT original/marketing candidate files are covered without paid-game music',()=>{
- assert.equal(discovered.length,17);
- assert.equal(new Set(discovered.map(x=>x.path)).size,17);
+test('exact 22 CURRENT original/marketing candidate files are covered without paid-game music',()=>{
+ assert.equal(discovered.length,22);
+ assert.equal(new Set(discovered.map(x=>x.path)).size,22);
  assert.equal(discovered.filter(x=>x.role==='logo').length,2);
- assert.equal(discovered.filter(x=>x.role==='preview').length,1);
- assert.equal(discovered.filter(x=>x.role==='capsule').length,4);
+ assert.equal(discovered.filter(x=>x.role==='preview').length,2);
+ assert.equal(discovered.filter(x=>x.role==='capsule').length,8);
  assert.equal(discovered.filter(x=>x.role==='screenshot').length,10);
  assert(discovered.every(x=>x.sha256.length===64));
  assert(discovered.every(x=>!x.path.includes('/music/')&&!x.path.endsWith('.ogg')));
