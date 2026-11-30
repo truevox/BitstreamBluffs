@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.25.36 — Owner-approved provisional original-stem character boost (2026-11-29)
+
+- Apply the owner's immediate `+50%` requested bump to unconfirmed **original-stem-only** Candy, Vertigo, Arcade, Space and Jellyfish character layers; clamp at the existing 200% Web Audio processor ceiling (e.g. Vertigo wah 105% → 157.5%, Candy 160% → capped 200%). Already accepted physical jump/landing events, Pyramid baseline, original recorded media, source-only routing and safety guards remain unchanged.
+- Track commercial priorities independently: **Steam Coming Soon by December 31, 2026**, not a requirement to finish the Lab or Next Fest 2027; tuning and melody correction can continue after wishlist launch.
+- Focused source-level regression tests protect production presets, physical event separation and no replacement MIDI accompaniment. No simulation rules, player saves, source music files or entitlement changes. [skip netlify]
+
 ## v2.25.34 — #424 explain why a paused run cannot Suspend (2026-11-27)
 
 - When a player pauses an unsupported run, show a short, specific **SUSPEND OFF: ...** explanation in Pascal's Ledger instead of silently omitting the Suspend button. Purchased upgrades, magnet/Kodiak effects, active boosts, official Daily, BSOD Gym, replay/practice, mods, and invalid captures remain ineligible; the original paused run and other menu actions stay intact.
