@@ -1,5 +1,11 @@
 # #447 — Steam Coming Soon storefront handoff (P0)
 
+## NOVEMBER 29 OWNER OVERRIDE — PUBLIC WISHLIST PAGE BY DECEMBER 31, 2026
+
+**Direct owner commercial goal:** Have Bitstream Bluffs publicly visible on Steam as **Coming Soon**, with players able to add it to their wishlists **by December 31, 2026** (America/New_York). This goal supersedes the old February-Next-Fest-driven schedule and the assumption that Evolution Lab, signed Steam executable, cloud save, AI reliability, music fine-tuning or a playable demo must be ready first. There is NO commitment to an actual game release date, Next Fest registration, final price or a shipped Lab.
+
+Steamworks onboarding and Steam Direct payment are owner-only actions, so the developer can prepare the storefront packet but cannot claim publication until actual partner approval / App ID and reviewer acceptance. See [the focused owner-action packet](./DEC-2026-WISHLIST-GOAL.md) and [GitHub milestone](https://github.com/truevox/BitstreamBluffs/milestone/1). Prior Next Fest dates elsewhere in this document are contingency research, **not the commercial critical path**.
+
 **Prepared:** November 28, 2026. **Status:** draft workproduct; not a submitted, public or approved Steam store page. **Owner-controlled:** Steamworks onboarding, $100 Steam Direct payment, bank/tax information, searchable subtitle, final price, Steam Next Fest registration, publication and launch date.
 
 ## Why this comes before more speculative engineering
