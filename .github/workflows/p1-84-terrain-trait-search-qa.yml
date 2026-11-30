@@ -1,0 +1,73 @@
+name: P1 #84 Source-derived archived terrain tags and real-browser search gate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p1-84-terrain-trait-search-qa.yml'
+      - 'src/systems/ghost/CourseTerrainTraits.js'
+      - 'src/systems/ghost/CourseArchiveSearch.js'
+      - 'src/ui/Views.js'
+      - 'tests/src/course-terrain-traits.test.js'
+      - 'tests/src/course-archive-search*.test.js'
+      - 'tools/qa/issue84-archive-search-browser.mjs'
+      - 'docs/issue-84-searchable-seed-library.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/p1-84-terrain-trait-search-qa.yml'
+      - 'src/systems/ghost/CourseTerrainTraits.js'
+      - 'src/systems/ghost/CourseArchiveSearch.js'
+      - 'src/ui/Views.js'
+      - 'tests/src/course-terrain-traits.test.js'
+      - 'tests/src/course-archive-search*.test.js'
+      - 'tools/qa/issue84-archive-search-browser.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lock original source identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exact pinned game dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Original terrain golden, archive/ghost identity and new generated traits
+        run: |
+          npm test -- --runInBand \
+            tests/src/course-terrain-traits.test.js \
+            tests/src/course-archive-search.test.js \
+            tests/src/course-archive-search-ui.test.js \
+            tests/src/course-archive-capacity.test.js \
+            tests/src/ghost-course-rows.test.js \
+            tests/src/terrain-golden-mask0.test.js \
+            tests/src/terrain-preflight.test.js
+      - name: Original simulator ruleset and source identity unchanged
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Build actual minified production Phaser app
+        run: npm run build
+      - name: Install Chromium and required runtime libraries
+        run: npx playwright install --with-deps chromium
+      - name: Real compiled game Profile to Archive source-trait search and no-delete copy proof
+        env:
+          BSB84_PRODUCTION: '1'
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node tools/qa/issue84-archive-search-browser.mjs
