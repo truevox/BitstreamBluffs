@@ -1,0 +1,68 @@
+name: P1 #79 player Run Strip saved-tape, provenance and SVG QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p1-run-strip-qa.yml'
+      - 'src/systems/downhill-run-strip*.js'
+      - 'tests/src/downhill-run-strip*.test.js'
+      - 'tools/downhill-run-strip*'
+      - 'tools/museum-of-bad-physics.html'
+      - 'vite.config.js'
+      - 'docs/issue-79-downhill-run-strip.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/p1-run-strip-qa.yml'
+      - 'src/systems/downhill-run-strip*.js'
+      - 'tests/src/downhill-run-strip*.test.js'
+      - 'tools/downhill-run-strip*'
+      - 'tools/museum-of-bad-physics.html'
+      - 'vite.config.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-local-player-ghost-strip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact branch and source hygiene
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Existing and new exact trace/cue/privacy/unit tests
+        run: npm test -- --runInBand tests/src/downhill-run-strip.test.js tests/src/downhill-run-strip-player.test.js tests/src/museum-of-bad-physics.test.js
+      - name: Original ruleset and game build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Build actual production Vite game and both local galleries
+        run: |
+          npm run build
+          test -f dist/index.html
+          test -f dist/tools/museum-of-bad-physics.html
+          test -f dist/tools/downhill-run-strip.html
+      - name: Install Chromium for real built-page test
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Real built Museum to saved browser run, marked cue zoom, safe static SVG, manual-file fallback
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/downhill-run-strip-browser-qa.mjs
