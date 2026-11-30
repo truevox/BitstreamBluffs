@@ -54,7 +54,8 @@ no cross-origin requests, redirects, WebSockets, service workers or uploads.
 Both independent Matter/RunScene replays must match the genuine per-second
 native checkpoints, the combined causal fingerprints, final fatal tick,
 recorded score/distance, **and each other**. They must leave zero run,
-GhostLibrary, awards or evidence writes. An unreadable input, inconsistent
+GhostLibrary, awards or evidence writes, with the no-write diagnostic
+kept OUTSIDE the existing strict peer-observation schema (#135). An unreadable input, inconsistent
 source, incomplete old tape, browser failure or any mismatch exits nonzero
 with a short, fixed error code and **no stdout**.
 

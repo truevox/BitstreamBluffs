@@ -66,13 +66,13 @@ export function admitBugReport(filename,bytes,{rulesetId,ruleset}={}){
 export function briefFromVerifiedReplays(a,b,expected){
  if(!expected||!Number.isSafeInteger(expected.endTick)||
     !Array.isArray(expected.checkpoints)||!expected.checkpoints.length)refuse('incomplete-evidence');
- if(a?.ok!==true||b?.ok!==true||!a.actual||!b.actual)refuse('replay-diverged');
+ if(a?.ok!==true||b?.ok!==true||a.noWrites!==true||b.noWrites!==true||!a.actual||!b.actual)refuse('replay-diverged');
  const one=a.actual,two=b.actual;
  if(!isDeepStrictEqual(one,two)||
     one.seek?.done!==true||one.seek?.crashed!==true||
     one.seek?.tick!==expected.endTick+1||one.checked!==expected.checkpoints.length||
     !Number.isSafeInteger(one.score)||!Number.isSafeInteger(one.distanceM)||
-    one.score!==expected.score||one.distanceM!==expected.distanceM||one.noWrites!==true)
+    one.score!==expected.score||one.distanceM!==expected.distanceM)
   refuse('replay-diverged');
  let brief;
  try{brief=crashBriefReport({cause:one.seek.cause,hazardId:one.seek.hazardId},2,one.checked);}

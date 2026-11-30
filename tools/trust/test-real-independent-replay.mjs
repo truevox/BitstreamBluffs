@@ -58,7 +58,13 @@ export async function replay(bytes,{localOnly=false,expectedBuildId=null}={}){
       checked:r.tapePlayer.checked,noWrites};
   },{tape:p.tape,expected:p.expected});
   assert.deepEqual(V.errors,[]);
-  return compareReplayObservation(p.expected,actual);
+  // TRUST PROTOCOL STABILITY: noWrites is PRIVATE diagnostic evidence for
+  // the #78 import CLI, NOT a field of the existing canonical peer verdict.
+  // Peer coordinator validates a strict observation schema and must receive
+  // exactly the original keys. Keep #135/peer wire bytes unchanged.
+  const {noWrites,...originalObservation}=actual;
+  const compared=compareReplayObservation(p.expected,originalObservation);
+  return localOnly?{...compared,noWrites:noWrites===true}:compared;
  }finally{await V.close();}
 }
 

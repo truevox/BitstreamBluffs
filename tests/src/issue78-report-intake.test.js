@@ -40,8 +40,8 @@ test('single local bounded read refuses symlink, named pipe-style paths and chan
 
 const initial=()=>({start:{pose:['private:123'],rng:42},points:[[120,'private:xy']],
  seek:{done:true,crashed:true,tick:601,cause:'hazard',hazardId:'packetSpike',steps:600},
- score:280,distanceM:250,checked:5,noWrites:true});
-const verdict=()=>({ok:true,actual:initial()});
+ score:280,distanceM:250,checked:5});
+const verdict=()=>({ok:true,noWrites:true,actual:initial()});
 const expected={endTick:600,checkpoints:Array.from({length:5},(_,i)=>[(i+1)*120,'abcdef1234567890']),score:280,distanceM:250};
 
 test('two independently matching native browser replays produce only existing strict redacted crash brief',()=>{
@@ -60,7 +60,7 @@ test('no match/no side-effect proof/no actual fatal/no source-bound tick prevent
  const mutations=[
   r=>r.ok=false,r=>r.actual.start.rng=99,r=>r.actual.points[0][1]='bad',
   r=>r.actual.seek.cause='bsod',r=>r.actual.seek.tick=400,
-  r=>r.actual.noWrites=false,r=>r.actual.seek.done=false,
+  r=>r.noWrites=false,r=>r.actual.seek.done=false,
   r=>r.actual.score=1,r=>r.actual.checked=4,
  ];
  for(const fn of mutations){const second=verdict();fn(second);
