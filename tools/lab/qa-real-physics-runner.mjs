@@ -72,6 +72,9 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
  // Normal production-source parity test cases continue to use the original pad.
  scene.inputRouter={poll:()=>experimentalPad?experimentalPad(scene,scene.simClock.tick+1):
   physicsQaPad(policy,scene.simClock.tick+1),setEnabled(){}};
+ // Fatal RunScene finalization clears scene.ghostRecorder; keep the original
+ // QA-only reference so crash-ending episodes still expose capture failures.
+ const recorder=scene.ghostRecorder;
  const checkpoints=[];
  for(let i=0;i<ticks;i++){
   if(scene.crashed)break;
@@ -84,8 +87,8 @@ export function runPhysicsEpisode({seed,biomeMask=0,level=1,policy='neutral',tic
  }
  const report={seed,biomeMask,policy:experimentalPad?'phase0-spike':policy,tick:scene.simClock.tick,
   crashed:!!scene.crashed,score:scene.score.getTotal(),distance:scene.score.distanceM,
-  checkpoints,recorderFingerprints:scene.ghostRecorder?.fingerprints?.map(
+  checkpoints,recorderFingerprints:recorder?.fingerprints?.map(
    f=>({tick:f.tick,combined:f.combined})),
-  recorderFailures:scene.ghostRecorder?.fingerprintErrorCount??0};
+  recorderFailures:recorder?.fingerprintErrorCount??0};
  return report;
 }

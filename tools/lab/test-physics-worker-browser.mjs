@@ -14,6 +14,11 @@ import {chromium} from 'playwright';
 import {PHYSICS_QA_CASES} from './qa-real-physics-policy.mjs';
 const root=resolve(import.meta.dirname,'../..'),dist=await mkdtemp(join(tmpdir(),'bsb122-realphysics-'));
 const sourceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const sourceDirty=execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim().length>0;
+// A wedged synchronous browser main-thread callback cannot fire its own JS
+// timeout: cap the standalone Node process as well as CI's job deadline.
+const deadline=setTimeout(()=>{console.error('Real physics QA exceeded 9-minute hard deadline');process.exit(124);},540000);
+deadline.unref();
 let server,browser;
 try{
  await build({configFile:false,root,publicDir:false,
@@ -130,7 +135,7 @@ try{
     worker.postMessage({kind:'run-physics-qa',id,spec});
    });
   };
-  let actualTicks=0,episodes=0,crashes=0,checkpointCount=0,recorderCheckpoints=0;
+  let actualTicks=0,episodes=0,crashes=0,checkpointCount=0,recorderCheckpoints=0,crashRecorderCheckpoints=0;
   const observedMasks=new Set(),observedPolicies=new Set(),samples=[];
   while(actualTicks<targetTicks){
    if(episodes>=1000)throw Error('long-haul episode safety cap reached');
@@ -149,7 +154,12 @@ try{
    actualTicks+=main.tick;episodes++;observedMasks.add(biomeMask);observedPolicies.add(policy);
    checkpointCount+=main.checkpoints.length;
    recorderCheckpoints+=main.recorderFingerprints?.length||0;
-   if(main.crashed)crashes++;
+   if(main.crashed){
+    crashes++;
+    if(!Array.isArray(main.recorderFingerprints)||main.recorderFingerprints.length===0)
+     throw Error('crashed episode lost its GhostRecorder evidence at episode '+episodes);
+    crashRecorderCheckpoints+=main.recorderFingerprints.length;
+   }
    samples.push({seed:main.seed,biomeMask,policy,ticks:main.tick,crashed:main.crashed,
     score:main.score,distance:main.distance,checkpoints:main.checkpoints.length,
     recorderCheckpoints:main.recorderFingerprints?.length||0});
@@ -158,10 +168,10 @@ try{
   if(JSON.stringify([...observedMasks].sort((a,b)=>a-b))!==JSON.stringify([...masks].sort((a,b)=>a-b)))
    throw Error('long-haul did not cover every biome-mask configuration');
   if(observedPolicies.size!==2)throw Error('long-haul did not exercise both fixed input policies');
-  if(checkpointCount<100||recorderCheckpoints<100)
+  if(checkpointCount<100||recorderCheckpoints<100||crashRecorderCheckpoints===0)
    throw Error('long-haul causal/recorder checkpoint coverage unexpectedly low');
   return {actualTicks,simulatedSeconds:actualTicks/120,episodes,crashes,
-   causalCheckpoints:checkpointCount,recorderCheckpoints,biomeMasks:[...observedMasks].sort((a,b)=>a-b),
+   causalCheckpoints:checkpointCount,recorderCheckpoints,crashRecorderCheckpoints,biomeMasks:[...observedMasks].sort((a,b)=>a-b),
    policies:[...observedPolicies].sort(),samples};
  },{targetTicks:36000,masks:[0,1,2,4,8,16,32,64,128,256,512,1024,2047]});
  assert.equal(longHaul.actualTicks,36000);
@@ -170,7 +180,7 @@ try{
  assert.deepEqual(longHaul.policies,['neutral','tricks']);
  assert(longHaul.episodes>=13&&longHaul.causalCheckpoints>=100);
  assert.deepEqual(errors,[],'browser errors');
- console.log('PASS_REAL_RUNSCENE_WORKER_300S_AGGREGATE_PARITY',JSON.stringify({sourceSha,...longHaul}));
+ console.log('PASS_REAL_RUNSCENE_WORKER_300S_AGGREGATE_PARITY',JSON.stringify({sourceSha,sourceDirty,...longHaul}));
  console.log('PASS_REAL_RUNSCENE_WORKER_THROUGHPUT_QA',JSON.stringify({
   browserHints:await page.evaluate(()=>({hardwareConcurrency:navigator.hardwareConcurrency??null,
    deviceMemoryGiB:navigator.deviceMemory??null,visibility:document.visibilityState})),
