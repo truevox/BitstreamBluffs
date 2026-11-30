@@ -11,9 +11,9 @@
   "assets": [
     {
       "path": "docs/store/steam/capsules/clean-drafts/header-CLEAN-DRAFT.png",
-      "sha256": "f9f8c29e182fe793d81c2745b574fbbeb73f45725e2484daafa323bb34770b3e",
+      "sha256": "284fddc8cd3be8ed0e2c85c488855879aa1ae8ed6f52ba309022e494fb85ad74",
       "role": "capsule",
-      "bytes": 197452,
+      "bytes": 169487,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -24,9 +24,9 @@
     },
     {
       "path": "docs/store/steam/capsules/clean-drafts/main-CLEAN-DRAFT.png",
-      "sha256": "6a4d0cb11d7a362c9e19ab2baa559901cd592bee5c6aaaeab5835c543d6fdbbe",
+      "sha256": "5475a08d27335353979d3c3a0e98c15eb11cc68a05f35f5dd913e023807c63b4",
       "role": "capsule",
-      "bytes": 346713,
+      "bytes": 295853,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -37,9 +37,9 @@
     },
     {
       "path": "docs/store/steam/capsules/clean-drafts/small-120x45-CLEAN-PREVIEW.png",
-      "sha256": "7ba1498f0a44282b912dba355e9ce9dfce4999e9bf84a27dade54679d85a1d36",
+      "sha256": "a240a4714f998f3f25de798b87b7425ffe87331018180fc74bba9b792540c21b",
       "role": "preview",
-      "bytes": 8204,
+      "bytes": 6597,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -50,9 +50,9 @@
     },
     {
       "path": "docs/store/steam/capsules/clean-drafts/small-CLEAN-DRAFT.png",
-      "sha256": "a6f70631a11bd196ba4e1f3642dafc2f0de983da8ca817dc3147807ac63cb372",
+      "sha256": "383cc9f905ec55ea45398a646d119b4126575a7a23aadee44e48276c94e45690",
       "role": "capsule",
-      "bytes": 63787,
+      "bytes": 54106,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -63,9 +63,9 @@
     },
     {
       "path": "docs/store/steam/capsules/clean-drafts/vertical-CLEAN-DRAFT.png",
-      "sha256": "c9a0fee4f5a8873d1362dfff80839b593017578a8ae86c382b25b6fc480cece8",
+      "sha256": "ea0c3fc3deefa200ac0bf636cd0e088459dc3d86c57cf38e74f5e4d2a1d13a88",
       "role": "capsule",
-      "bytes": 121675,
+      "bytes": 104155,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -283,10 +283,10 @@
       "ownerApproved": false
     },
     {
-      "path": "docs/store/steam/screenshots/natural-play-candidates/01-real-opening-airborne.png",
-      "sha256": "5d4f9942bd6a6be796a13ef335236cee311161856ac79e14adf78c9586652156",
+      "path": "docs/store/steam/screenshots/natural-play-candidates/01-real-backflip.png",
+      "sha256": "c0858d96e12838b93e8758143cf8545f073c36e9c9f6e7c721fc6fa2e5eda5fb",
       "role": "screenshot",
-      "bytes": 111587,
+      "bytes": 114454,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -296,10 +296,10 @@
       "ownerApproved": false
     },
     {
-      "path": "docs/store/steam/screenshots/natural-play-candidates/02-real-shard-rush.png",
-      "sha256": "a78faf35ecac8f7a6b3c3188bcf1ce8cdd81eb191555c23fe889f440b8d4b01b",
+      "path": "docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png",
+      "sha256": "c0057cc0099a0c6764dcf7a108cb5870ce49d56e3a895a04f53d862e6ffa689b",
       "role": "screenshot",
-      "bytes": 100935,
+      "bytes": 92429,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -309,10 +309,10 @@
       "ownerApproved": false
     },
     {
-      "path": "docs/store/steam/screenshots/natural-play-candidates/03-real-midrun-airborne.png",
-      "sha256": "07ccc6dc98813b0ab63fcf271e466706adc5fa8369f5c7c272b47692e22b85f6",
+      "path": "docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png",
+      "sha256": "81b3bff381bcda11a88105d95316b1c1888346e9de5a90852db038656b40f905",
       "role": "screenshot",
-      "bytes": 111325,
+      "bytes": 83286,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -322,10 +322,10 @@
       "ownerApproved": false
     },
     {
-      "path": "docs/store/steam/screenshots/natural-play-candidates/04-real-late-run-pickup.png",
-      "sha256": "467f28f7233e8e426bc2cade0ca1f4810f821124346cee281527a6906185d509",
+      "path": "docs/store/steam/screenshots/natural-play-candidates/04-real-bsod-pursuit.png",
+      "sha256": "aaf145863d42a483e1509876609000f3df67458cb08cfa1c09555f270e38ba49",
       "role": "screenshot",
-      "bytes": 91387,
+      "bytes": 79164,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,
@@ -335,10 +335,10 @@
       "ownerApproved": false
     },
     {
-      "path": "docs/store/steam/screenshots/natural-play-candidates/05-real-late-run-aerial.png",
-      "sha256": "d53668363cf18411214f708bdd2ddf96401276aabbe67b51759e6385acf3f88a",
+      "path": "docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png",
+      "sha256": "2e7d89009a0e27bc4e67cc82d0ee0978cc3837d36da6c5b70f6b2f8fd6af2655",
       "role": "screenshot",
-      "bytes": 98346,
+      "bytes": 85796,
       "rightsStatus": "pending",
       "aiOrigin": "unknown",
       "evidenceRef": null,

@@ -1,6 +1,6 @@
 # Steam Coming Soon — December 31, 2026 wishlist launch packet
 
-**Status at November 29, 2026:** Product copy and **five illustrative, source-pinned screenshots** are prepared in GitHub main by [PR #514](https://github.com/truevox/BitstreamBluffs/pull/514). This is NOT a Steamworks submission, Steamworks application, fee payment, Valve approval, or published Coming Soon page. The following is an owner-facing action list, not proof tasks have happened.
+**Status at November 30, 2026:** Product copy and **five varied source-pinned native RunScene/Matter scripted-QA screenshots, six independent supplemental real-physics screenshots** and four clean-cropped capsule draft compositions are prepared locally for review. The original storefront packet and owner-action checklist remain merged in [PR #514](https://github.com/truevox/BitstreamBluffs/pull/514) and [PR #542](https://github.com/truevox/BitstreamBluffs/pull/542). These are repository review candidates, not yet owner-approved, rights-cleared or captured from a packaged Steam build. This is NOT a Steamworks submission, application, fee payment, Valve approval, or published Coming Soon page.
 
 ## What counts as success
 
@@ -14,20 +14,22 @@ By **December 31, 2026 (America/New_York)**, a publicly accessible Steam store p
 | Steam Direct app fee / application | **Marvin** controls $100 fee and agreements, app creation | Real Steam App ID / active Steamworks application |
 | Choose public display name / searchable subtitle | **Marvin** controls branding decision | Explicit approved title, optionally no subtitle for initial page |
 | Short and full store copy | Development team; owner publication review | Truthful Ride-first text from [STORE-COPY-EN.md](./STORE-COPY-EN.md), no fabricated Lab/Cloud/Multiplayer claims |
-| 5 **actual gameplay** screenshots | Art/release team, from source-bound build; owner review | At least 5 compelling 1920×1080 real-play images (sled, incoming BSOD, airborne trick, ghost/daily, distinctive biome). The five checked-in pinned/staged captures are **candidates only** and should be replaced before Steam upload |
+| 5 **actual gameplay** screenshots | Art/release team, from source-bound build; owner review | Five 1920×1080 native RunScene/Matter scripted-QA candidates now cover a TrickTracker-confirmed backflip, Featherweight Daily Rule, BSOD pursuit, and four non-home biomes. They are genuine game frames, **not human-play evidence or a packaged Steam build**; owner/rights review and final-build recapture remain required before upload |
 | Store capsule/logo assets | Art/release team; owner approval | Four original-game-art draft compositions with exact-source size/hash gate are in [`capsules/`](./capsules/README.md). Owner-approved final art, rights and clean gameplay sources still required; no AI-generated gameplay representation |
 | Rights and content survey | Asset owner / release team | Marketing-specific image/brand rights provenance and accurate Valve AI-pre-generated-content disclosures; **do not** require the entire 33-song commercial release receipts before merely posting a media-safe wishlist page |
 | Steam store review and publication | Steamworks authorized owner account plus Valve approval | Valve approved Coming Soon store page; public URL actually loads with Wishlist |
 | Final read-only public smoke | QA | Public page is accessible logged out; correct app title/screenshots and wishlist action; no fake release price/date or unshipped mode promise |
 
-**Developer-side screenshot supplement (Nov 29):** A separate reproducible
+**Developer-side screenshot supplement (Nov 30):** The reproducible
 [real-run scripted capture review set](./screenshots/REAL-PLAY-REVIEW.md) now
-contains five actual non-teleported Matter gameplay screenshots at 1920×1080,
-with a pinned source commit, per-frame evidence and independent Chromium
-replay. **All five show only Debutmont and are not final visual selections or
-rights-approved Steam uploads.** Use them to review authentic riding moments,
-then capture a stronger varied five from the real Steam candidate. Neither
-these images nor the older staged biome captures are implicitly approved.
+contains five varied non-teleported 1920×1080 RunScene/Matter frames across
+Debutmont, Candy Cane Canyon, Sky Jellyfish Mountain, Underwater Mountain and
+Crystal Cavern. Exact source and image hashes are pinned; independent Chromium
+recapture passes 5/5. The set visibly includes a TrickTracker-confirmed
+backflip, the Featherweight Daily Rule and a real BSOD pursuit (461 px gap,
+1.42 s estimated impact). **These are scripted QA captures, not human-play
+proof or a packaged Steam build; they remain candidates, not approved uploads.**
+The original five Debutmont-only captures remain preserved as historical source-pinned evidence under `pulp155-recapture/`; six additional diverse-biome/BSOD screenshots remain in [`DIVERSE-REAL-PLAY-REVIEW.md`](./screenshots/DIVERSE-REAL-PLAY-REVIEW.md). All remain unapproved.
 
 **Marketing-only asset rights inventory (Nov 30):** [The separate
 storefront review gate](./MARKETING-ONLY-RIGHTS-GATE.md) explicitly catalogs

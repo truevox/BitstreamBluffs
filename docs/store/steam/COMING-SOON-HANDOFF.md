@@ -24,7 +24,7 @@ The paid Steam Early Access storefront needs time to build wishlists. The playab
 |---|---|
 | Product title | `Bitstream Bluffs` working; **searchable subtitle undecided by owner** |
 | Short and long copy | English draft `STORE-COPY-EN.md`, checked against current `README.md` |
-| Screenshots | Actual current Phaser/Matter renderer candidates in `screenshots/candidates/`; **five are required** at 1920×1080 minimum, 16:9; all still subject to owner visual approval and full shipping-build verification |
+| Screenshots | Five newer source-pinned 1920×1080 native RunScene/Matter scripted-QA candidates in `screenshots/natural-play-candidates/` cover a confirmed backflip, Daily Rule, BSOD pursuit and varied biomes; older staged candidates remain in `screenshots/candidates/`. Neither set is approved for upload; no human-play or packaged-Steam-build claim. Final source-build capture and owner/rights review remain required |
 | Gameplay trailer | **Not done**; real running game capture, no fake trained AI or planned-mode footage, clearly show the BSOD pressure and actual controls |
 | Steam capsule art | **Four unapproved source-verified original draft compositions PLUS cleaner real-Ride cropped v2 marketing previews are prepared** in [`capsules/README.md`](./capsules/README.md) and [`capsules/CLEAN-REAL-PLAY-REVIEW.md`](./capsules/CLEAN-REAL-PLAY-REVIEW.md), each with a 120×45 preview and authenticity gate; **final visual/rights approval, clean source art and upload remain NOT DONE** |
 | Windows/Linux/Electron executable | **Not done**; #442 secure packaging and #443 atomic saves/Cloud are separate P0s |
@@ -46,7 +46,7 @@ The paid Steam Early Access storefront needs time to build wishlists. The playab
 | Library header | 920 × 430 | Needs matching logo/art |
 | Library hero | 3840 × 1240 | Art ONLY, NO TEXT; center safe area 860 × 380 |
 | Library logo | ≥1280px wide and/or ≥720px tall | Transparent PNG, just logotype/logomark |
-| Gameplay screenshots | at least **5**, each ≥1920 × 1080, 16:9 | Candidate generator and 5 selected image drafts; verify candidate metadata with `node tools/store/check-steam-candidates.mjs` |
+| Gameplay screenshots | at least **5**, each ≥1920 × 1080, 16:9 | Five varied native scripted-QA candidates are source-pinned and independently recaptured in Chromium; see `screenshots/REAL-PLAY-REVIEW.md`. Older staged candidates remain separately labeled. Neither set is final human-play evidence or approved for Steam upload |
 
 References: [Valve standard store assets](https://partner.steamgames.com/doc/store/assets/standard), [library assets](https://partner.steamgames.com/doc/store/assets/libraryassets), [graphical asset rules](https://partner.steamgames.com/doc/store/assets/rules). **Base capsule art may show only game artwork and its logo/title/official subtitle**—no wishlist CTA, launch-date copy, review scores or off-brand decoration. Actual gameplay screenshots must not be fabricated concept art or misleading renders.
 
@@ -55,14 +55,14 @@ References: [Valve standard store assets](https://partner.steamgames.com/doc/sto
 - **One immediate anchor:** the recognizably tiny sledder facing a terrifying wall of broken blue-screen code, on a steep neon pixel-art slope. The chase relationship must read even when the capsule is small.
 - **Brand:** use the *existing* `logo-bitstream-fill.svg`, `logo-bluffs-fill.svg` and rider/menu assets as the starting logotype reference; preserve the game's real pixel-art arcade identity, avoid SaaS panels or generic mountain stock art.
 - **Hierarchy:** readable BITSTREAM BLUFFS title; one brilliant cyan sled streak; magenta/cyan glitch threat behind. At 120×45, simplify shapes rather than scaling a busy full-poster layout. Don't add proposed subtitle until approved.
-- **Actual game screenshots:** prefer one dangerous air trick/near miss, one BSOD chase, one distinct biome, one daily/ghost race, one high-score moment. Current captures prove real rendering but **do not yet prove these five content hooks**. Capture from the final desktop build for approval.
+- **Actual game screenshots:** the new scripted QA set now demonstrates a backflip, BSOD chase, Daily Rule run and multiple distinct biomes in the real game. It does not demonstrate a ghost race or human play, and it is not from a packaged Steam build. Recapture and select the final set from the actual Steam candidate; do not describe QA input as human gameplay.
 
 ## Accuracy and approval gates
 
 1. **Game truth:** compare every listed feature against exact candidate shipping build. No fake Lab brain, public leaderboard, Steam Cloud, Steam achievements, verified Steam Deck, or online multiplayer claims.
 2. **Visual quality:** review at native Steam sizes and reduced 120×45 thumbnail; player, sled, hazard and title should be identifiable. No fake gameplay screenshots from AI renders.
 3. **Sound/AI rights:** #448 clearance of each art/font/sound asset and shipped AI-pre-generated content; complete Steam's [Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) truthfully.
-4. **Screenshot provenance:** `screenshots/candidates/` should contain five real renderer screenshots at exactly 1920×1080; `candidate-manifest.json` records source HEAD, biomes, capture method, image hash; **mark staged camera-pinned shots as illustrative gameplay rendering, never player-record evidence**. Final uploaded screenshot set must be approved from shipping build.
+4. **Screenshot provenance:** `screenshots/natural-play-candidates/` contains five source-pinned 1920×1080 real RunScene/Matter scripted-QA captures with per-frame metadata, exact capture recipe and SHA-256 image/source hashes; independent Chromium replay verifies the backflip, Daily Rule and live BSOD chase. These are not human-play records or a packaged Steam build. The older `screenshots/candidates/` set remains staged/illustrative. The final uploaded set must be re-captured from the shipping Steam candidate and explicitly approved by the owner.
 5. **Steamworks:** owner chooses product legal identity/subtitle and handles fee/onboarding. Submit content/screenshot package for review only after their explicit go-ahead.
 6. **Next Fest:** owner Jan 5 gate; no February registration or demo promised without a verified release candidate.
 

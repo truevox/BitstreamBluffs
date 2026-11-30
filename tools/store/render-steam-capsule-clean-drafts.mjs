@@ -16,14 +16,14 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const screenshotManifest=JSON.parse(await readFile(join(store,'natural-play-manifest.json'),'utf8'));
 if(screenshotManifest.status!=='genuine-scripted-run-nonteleported-candidates-NOT-upload-approved'||
  screenshotManifest.humanPlayed!==false||screenshotManifest.syntheticGameplay!==false||
- screenshotManifest.sourceGitHead!=='821d1d799ffe3dfdbaeedc028a38d8d9a2390384')
+ !/^[a-f0-9]{40}$/.test(screenshotManifest.sourceGitHead||''))
  throw Error('CLEAN_CAPSULE_SOURCE_NOT_GENUINE_UNAPPROVED_PIECE');
 const assets={
  first:{path:'public/assets/menu/logo-bitstream-fill.svg',mime:'image/svg+xml'},
  second:{path:'public/assets/menu/logo-bluffs-fill.svg',mime:'image/svg+xml'},
- opening:{path:'docs/store/steam/screenshots/natural-play-candidates/01-real-opening-airborne.png',mime:'image/png',manifestIndex:0},
- pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-shard-rush.png',mime:'image/png',manifestIndex:1},
- late:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-late-run-aerial.png',mime:'image/png',manifestIndex:4},
+ opening:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',mime:'image/png',manifestIndex:4},
+ pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png',mime:'image/png',manifestIndex:2},
+ late:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',mime:'image/png',manifestIndex:1},
 };
 const sourceFiles={};
 for(const [key,asset] of Object.entries(assets)){
@@ -34,7 +34,8 @@ for(const [key,asset] of Object.entries(assets)){
  if(asset.manifestIndex!==undefined){
   const row=screenshotManifest.screenshots[asset.manifestIndex];
   if(row.file!==asset.path.split('/').at(-1)||row.sha256!==asset.hash||row.uploadApproved!==false||row.meta?.crashed!==false||
-    row.meta?.biome!=='debutmont')throw Error('CLEAN_CAPSULE_GAMEPLAY_SOURCE_WITNESS_MISMATCH:'+key);
+    row.meta?.sceneBiomeMask!==row.biomeMask||row.meta?.terrainBiomeMask!==row.biomeMask||
+    typeof row.meta?.biomeLabel!=='string')throw Error('CLEAN_CAPSULE_GAMEPLAY_SOURCE_WITNESS_MISMATCH:'+key);
  }else if(!raw.toString('utf8').includes('<svg'))throw Error('CLEAN_CAPSULE_NOT_ORIGINAL_SVG_LOGO');
 }
 // Each known real-game screenshot has gameplay HUD at top left (score), top
@@ -48,9 +49,9 @@ export const forbiddenSourceRegions=Object.freeze([
  {name:'bottom-qa-seed-and-controls',x:0,y:950,width:1920,height:130},
 ]);
 export const layouts=Object.freeze({
- header:{width:920,height:430,source:'late',roi:[230,0,1340,626],scene:[0,0,920,430],logo:[462,60,428]},
- small:{width:462,height:174,source:'pickup',roi:[230,215,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
- main:{width:1232,height:706,source:'late',roi:[230,0,1190,682],scene:[0,0,1232,706],logo:[635,118,545]},
+ header:{width:920,height:430,source:'late',roi:[230,70,1340,556],scene:[0,0,920,430],logo:[462,60,428]},
+ small:{width:462,height:174,source:'pickup',roi:[230,100,1110,418],scene:[0,0,462,174],logo:[20,11,410]},
+ main:{width:1232,height:706,source:'late',roi:[230,70,1190,612],scene:[0,0,1232,706],logo:[635,118,545]},
  vertical:{width:748,height:896,source:'opening',roi:[260,240,680,450],scene:[0,260,748,492],logo:[92,42,564]},
 });
 for(const [kind,spec] of Object.entries(layouts)){

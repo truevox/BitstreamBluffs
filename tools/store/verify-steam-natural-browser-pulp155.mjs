@@ -18,6 +18,11 @@ const recipe=JSON.parse(readFileSync(join(dir,'natural-play-recipe.json')));
 const verdict=verifySteamNaturalReview(manifest,dir,{sourceMode:'pinned-commit'});
 assert.equal(verdict.ok,true,'P1 #155 source-locked recapture inventory changed');
 const temp=mkdtempSync(join(tmpdir(),'bsb-pulp155-steam-replay-'));
+// Added QA-only diagnostics in the newer capture helper do not rewrite an
+// older immutable receipt. Compare EVERY field that the historical capture
+// originally pinned, exactly; never rewrite original source or scores.
+const originalWitness=(actual,expected)=>Object.fromEntries(
+ Object.keys(expected).map(key=>[key,actual?.[key]]));
 try{
  const log=execFileSync(process.execPath,[join(root,'tools/sim/shots.mjs'),
   'steamNatural',temp,JSON.stringify(recipe.options)],{
@@ -28,10 +33,13 @@ try{
  const clips=result.steamNatural.records.flatMap(r=>r.captures);
  assert.equal(clips.length,5);
  for(const item of manifest.screenshots){
-  const source=`steam-real-${item.seed}-${String(item.captureAtFrame).padStart(4,'0')}.png`;
+  // The newer QA driver uses the unpadded tick as its temporary output
+  // filename; this changes no archived PNG names or provenance receipts.
+  const source=`steam-real-${item.seed}-${item.captureAtFrame}.png`;
   const clip=clips.find(x=>x.file===source);
   assert(clip,`Missing real physics clip: ${source}`);
-  assert.deepEqual(clip.meta,item.meta,`Causal witness changed: ${source}`);
+  assert.deepEqual(originalWitness(clip.meta,item.meta),item.meta,
+   `Historically pinned causal witness changed: ${source}`);
   assert.equal(clip.meta.crashed,false);
   const png=inspectPng(readFileSync(join(temp,source)));
   assert.deepEqual({ok:png.ok,width:png.width,height:png.height},

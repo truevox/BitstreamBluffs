@@ -27,13 +27,21 @@ in a repository.
 ## What the storefront queue covers TODAY
 
 `docs/store/steam/marketing-rights-review.json` is a distinct small ledger
-containing **22** currently present visual files and source SHA-256 values:
+containing **28** currently present visual files and source SHA-256 values:
 
 - 2 original-game SVG title logos from `public/assets/menu/`.
 - 5 earlier staged/illustrative real Phaser/Matter screenshot candidates
   (not natural complete rides).
-- 5 newer real nonteleported, scripted RunScene/Matter play screenshots (all
-  Debutmont, not the final varied image set).
+- 5 newer real nonteleported, scripted RunScene/Matter QA screenshots across
+  Debutmont, Candy Cane Canyon, Sky Jellyfish Mountain, Underwater Mountain and
+  Crystal Cavern. They show a TrickTracker-confirmed backflip, a live Daily Rule
+  run and a real BSOD pursuit.
+- 6 independently source-pinned supplemental real RunScene/Matter QA screenshots
+  (the #592 cohort): a separate BSOD approach plus Space Mountain, Sky
+  Jellyfish, Vertigo Vents, Underwater Mountain and Garbage Dump Glacier.
+  These preserve their original producing-commit hashes; no retcon or claim of
+  new source authority. All 11 current review screenshots are **scripted QA**,
+  not human play, not a packaged Steam build, and not approved for upload.
 - 4 original-candidate Steam capsule composites and 4 newer HUD-free clean
   cropped capsule drafts, plus **2** tiny 120×45 previews (which **must
   never** themselves be submitted).
@@ -47,9 +55,12 @@ approval fields. The artwork is not declared AI-free: `aiOrigin:'unknown'` is
 accurate until a human checks. Generated marketing composites are NOT genuine
 gameplay screenshots. Media source hashes prove identity, **not ownership**.
 
-A new v2 capsule folder or final live screenshot set requires another
-inventory update. This is desirable: new promotional assets cannot slide
-into a publication package unnoticed.
+The current v2 clean-capsule folder and all five varied screenshot candidates
+and six supplemental diverse-biome screenshot candidates are included in
+this 28-file inventory. Any additional source, replacement
+image or final live screenshot set requires another inventory update. This is
+desirable: new promotional assets cannot slide into a publication package
+unnoticed.
 
 ## Two intentionally different commands
 

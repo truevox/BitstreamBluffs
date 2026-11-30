@@ -1,16 +1,70 @@
 {
   "schemaVersion": 1,
-  "purpose": "#447 independent honest actual-game screenshot review; NOT final Steam store image approval",
-  "captureCommand": "node tools/sim/shots.mjs steamNatural <new-out-dir> '<JSON content under options>'",
+  "purpose": "Deterministic native-RunScene QA capture recipe for five varied, nonteleported Steam screenshot candidates. This is scripted QA, not human play, and it does not grant upload approval.",
   "options": {
-    "seeds": ["steam-real-a", "steam-real-c", "steam-real-e"],
-    "frames": 2850,
-    "policy": "hazard-aware-qa-hop-with-rare-push",
-    "captureAt": {
-      "steam-real-a": [240],
-      "steam-real-c": [360, 1500],
-      "steam-real-e": [600, 2700]
-    }
+    "frames": 4500,
+    "expectedDailyRuleId": "featherweight",
+    "courses": [
+      {
+        "id": "backflip",
+        "seed": "steam-store-0008-mask16",
+        "biomeMask": 16,
+        "policy": "hop-flip",
+        "flipHoldMs": 650,
+        "frames": 1200,
+        "captureAt": [
+          1080
+        ]
+      },
+      {
+        "id": "candy",
+        "seed": "steam-store-0008",
+        "biomeMask": 64,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3240
+        ]
+      },
+      {
+        "id": "jelly",
+        "seed": "steam-store-0008",
+        "biomeMask": 128,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3300
+        ]
+      },
+      {
+        "id": "bsod",
+        "seed": "steam-store-0008",
+        "biomeMask": 8,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 4500,
+        "speedTargetAfterFrame": 3000,
+        "speedTargetPxS": 180,
+        "captureAt": [
+          4260
+        ]
+      },
+      {
+        "id": "crystal",
+        "seed": "steam-store-0008",
+        "biomeMask": 16,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3300
+        ]
+      }
+    ]
   },
-  "notes": "Scripted QA inputs and fixed-date real Daily Rule, not human play; no teleport, setPose, invulnerability, screenshot compositing, fake HUD or course relocation. All five are from the opening Debutmont biome. Owner must select stronger final five and clear marketing rights before Steam upload."
+  "notes": {
+    "backflip": "One real airborne flip: hold tilt for 650 ms after takeoff; the game TrickTracker must confirm completion.",
+    "bsod": "After frame 3000, use a closed-loop 180 px/s speed target so the real BSOD wall can close while the sled remains moving. No forced death or position edits.",
+    "biomes": "Each course sets the actual RunScene biome mask before RunScene.create; terrain, hazards, scoring and physics remain native.",
+    "capture": "Each screenshot is captured from the rendered RunScene after the specified fixed simulation frame. No teleport, pose, camera, hazard or physics manipulation.",
+    "limits": "Fixed-date Daily Rule and local Vite/Chromium development build; not a packaged Steam build or a human-play claim."
+  }
 }
