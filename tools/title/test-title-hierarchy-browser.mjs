@@ -70,8 +70,12 @@ try{
  });
  assert.ok(modal.view?.includes('HowToPlay'),'H shortcut lost');
  assert.equal(modal.runActive,false);
- // Allow the view's transition to finish before the next independent gesture.
- await page.waitForTimeout(250);
+ // Do not race the 260ms CRT modal transition (the host runner can be
+ // slower than local). Observe completed animation, not a wall-clock sleep.
+ await page.waitForFunction(()=>{
+  const p=window.__bbGame.scene.getScene('TitleScene').view?.panel;
+  return !!p&&p.alpha>=0.999&&Math.abs(p.scaleY-1)<0.001;
+ },null,{timeout:15000});
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:5000});
  assert.deepEqual(errors,[],'compiled Title emitted a runtime error');
