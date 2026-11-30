@@ -3335,8 +3335,6 @@ export class RunScene extends Phaser.Scene {
         hazardAheadPx,
       });
       this._cameraIntent=intent;
-      this._camX=s.x-intent.riderScreenX/intent.zoom;
-      this._camY=s.y-intent.riderScreenY/intent.zoom;
       this._zoom=intent.zoom;
       if(cam.zoom!==intent.zoom){
         cam.setZoom(intent.zoom);
@@ -3352,6 +3350,18 @@ export class RunScene extends Phaser.Scene {
       if(visibleLeft<minLeft)scrollX+=minLeft-visibleLeft;
       cam.scrollX=Math.round(scrollX);
       cam.scrollY=Math.round(intent.focusY-GAME_HEIGHT/2);
+      // Original's zoom-pivot math treats _camX/_camY as screen-pixel anchors
+      // (px0 = sled.x - _camX), not world offsets. Seed that handoff from the
+      // rider's actual projection after zoom, roll, rounding and spawn clamp.
+      const z=Math.max(0.0001,cam.zoom||1);
+      const viewLeft=cam.scrollX+GAME_WIDTH/2-GAME_WIDTH/(2*z);
+      const viewTop=cam.scrollY+GAME_HEIGHT/2-GAME_HEIGHT/(2*z);
+      const unrotatedX=(s.x-viewLeft)*z;
+      const unrotatedY=(s.y-viewTop)*z;
+      const dx=unrotatedX-GAME_WIDTH/2,dy=unrotatedY-GAME_HEIGHT/2;
+      const cos=pmath.cos(cam.rotation||0),sin=pmath.sin(cam.rotation||0);
+      this._camX=s.x-(GAME_WIDTH/2+dx*cos-dy*sin);
+      this._camY=s.y-(GAME_HEIGHT/2+dx*sin+dy*cos);
       // Full-screen flash / blindness are uniform, screen-space effects,
       // NOT a tilted painting attached to the terrain. Overscan their
       // untextured quads enough to cover the viewport corners under roll.

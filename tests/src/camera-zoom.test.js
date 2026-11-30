@@ -19,7 +19,7 @@ jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchP
 const { RunScene } = await import('../../src/scenes/RunScene.js');
 const { speedZoom, ZOOM_STAGES, ZOOM_FLOOR, aheadPx } = await import('../../src/systems/CameraZoom.js');
 const { TUNING } = await import('../../src/systems/PhysicsTuner.js');
-const { GAME_WIDTH } = await import('../../src/constants.js');
+const { GAME_WIDTH, GAME_HEIGHT } = await import('../../src/constants.js');
 
 const smooth01 = (t) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 /** The v2.6.0 curve (two stages, 0.62 at 1200 px/s), for the before/after comparison. */
@@ -177,6 +177,24 @@ describe('#155 RunScene Pulp camera integration remains visual-only',()=>{
     expect(s._cameraIntent).toBeNull();
     expect(s.cameras.main.rotation).toBe(0);
   });
+  test('Drone seeds the Original handoff from the actual projected rider position',()=>{
+    const s=makeScene('drone');
+    s.updateCamera(16.6);
+    const cam=s.cameras.main,zoom=cam.zoom;
+    const viewLeft=cam.scrollX+GAME_WIDTH/2-GAME_WIDTH/(2*zoom);
+    const viewTop=cam.scrollY+GAME_HEIGHT/2-GAME_HEIGHT/(2*zoom);
+    const unrotatedX=(s.sled.x-viewLeft)*zoom;
+    const unrotatedY=(s.sled.y-viewTop)*zoom;
+    const dx=unrotatedX-GAME_WIDTH/2,dy=unrotatedY-GAME_HEIGHT/2;
+    const cos=Math.cos(cam.rotation),sin=Math.sin(cam.rotation);
+    const projectedX=GAME_WIDTH/2+dx*cos-dy*sin;
+    const projectedY=GAME_HEIGHT/2+dx*sin+dy*cos;
+    // Original's zoom-pivot math treats these as unzoomed screen-pixel anchors.
+    // They must describe the actual Drone projection, not riderScreen / zoom.
+    expect(s.sled.x-s._camX).toBeCloseTo(projectedX,5);
+    expect(s.sled.y-s._camY).toBeCloseTo(projectedY,5);
+  });
+
   test('Drone keeps actual spawn rider at least 94px from left edge',()=>{
     const s=makeScene('drone');
     s.sled.x=44;s.sled.y=180;s.simClock.tick=1;

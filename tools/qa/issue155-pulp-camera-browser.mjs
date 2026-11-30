@@ -110,7 +110,7 @@ try{
   await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // ON -> OFF
   await page.waitForFunction(()=>window.__bbGame.registry.get('settings')?.reduceMotion==='off');
   await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint.main.text===
-    'CAMERA STYLE ONLY - NO GAMEPLAY EFFECT');
+    'CAMERA ONLY - SIMULATION UNCHANGED');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   const persisted=await page.evaluate(()=>window.__bbGame.registry.get('settings'));
@@ -138,7 +138,7 @@ try{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
     return v.menu.rows[i].value?.main?.text?.includes('100% PULP') &&
-      v.pulpHint?.main?.text==='CAMERA STYLE ONLY - NO GAMEPLAY EFFECT';
+      v.pulpHint?.main?.text==='CAMERA ONLY - SIMULATION UNCHANGED';
   },null,{timeout:5000});
   console.log('PULP_OS_MOTION_LIVE_LABEL_PASS');
 
@@ -158,6 +158,30 @@ try{
   assert.ok(real.worldLookAhead>=250);
   assert.ok(real.zoom>=.45&&real.zoom<=1.04);
   console.log('PULP_REAL_RUNSCENE_CAMERA_PASS',real);
+
+  // Use Phaser's own inverse camera transform to measure the rider's actual
+  // screen point across a live Drone -> Original handoff. This independently
+  // verifies the zoom/roll/clamp projection instead of reusing camera intent.
+  await page.waitForFunction(()=>Math.abs(window.__bbGame.scene.getScene('RunScene').cameras.main.rotation)>.01,null,{timeout:10000});
+  const handoff=await page.evaluate(()=>{
+    const run=window.__bbGame.scene.getScene('RunScene'),camera=run.cameras.main;
+    const project=(x,y)=>{
+      const p0=camera.getWorldPoint(0,0),px=camera.getWorldPoint(1,0),py=camera.getWorldPoint(0,1);
+      const a=px.x-p0.x,b=py.x-p0.x,c=px.y-p0.y,d=py.y-p0.y;
+      const dx=x-p0.x,dy=y-p0.y,det=a*d-b*c;
+      if(!Number.isFinite(det)||Math.abs(det)<1e-9)throw Error('camera transform is singular');
+      return {x:(dx*d-b*dy)/det,y:(a*dy-dx*c)/det};
+    };
+    const before=project(run.sled.x,run.sled.y);
+    const settings=window.__bbGame.registry.get('settings'),old=settings.pulp;
+    settings.pulp='original';run.settings=settings;run.updateCamera(run.simClock.tickMs);
+    const after=project(run.sled.x,run.sled.y);
+    settings.pulp=old;run.settings=settings;run.updateCamera(run.simClock.tickMs);
+    return {before,after,deltaPx:Math.hypot(after.x-before.x,after.y-before.y),restoredMode:run._cameraIntent?.mode};
+  });
+  assert.ok(handoff.deltaPx<=8,`Drone→Original camera handoff jumped ${handoff.deltaPx.toFixed(2)} screen pixels`);
+  assert.equal(handoff.restoredMode,'drone');
+  console.log('PULP_REAL_PHASER_CAMERA_HANDOFF_PASS',handoff);
 
   // Low-end Chromium proxy: throttle JS 4x, then measure the camera-only per-frame work
   // at one fixed simulation state. This does NOT replace a physical Chromebook run.
