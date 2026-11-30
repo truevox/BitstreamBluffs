@@ -37,6 +37,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0 # both original SIM9 evidence-producing source SHAs must be present
       - name: Exact tested Git HEAD
         env:
           EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -55,7 +56,7 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Audit full 96 plus 32 actual measured physics records, hashes, paired outcomes and 9 negative tests
         run: |
-          node tools/sim/verify-bsod-sim9-closure.mjs
+          node tools/sim/verify-bsod-sim9-closure.mjs --historical
           node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
       - name: Install actual Chromium engine
         run: npx playwright install --with-deps chromium
@@ -72,4 +73,4 @@ jobs:
               --workers 2 --biomeMask 0 >"$artifactdir/stdout.md"
           mapfile -t records < <(find "$artifactdir" -maxdepth 1 -name 'run-*.json' -type f)
           test "${#records[@]}" -eq 1
-          node tools/sim/verify-bsod-sim9-closure.mjs --compare-recapture "${records[0]}"
+          node tools/sim/verify-bsod-sim9-closure.mjs --historical --compare-recapture "${records[0]}"

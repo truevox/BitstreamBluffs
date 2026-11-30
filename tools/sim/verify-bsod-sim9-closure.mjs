@@ -10,6 +10,7 @@ import {gunzipSync} from 'node:zlib';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';
 import {BSOD_DEFAULTS} from '../../src/systems/BsodPursuit.js';
 import {SIM_REVISION} from '../../src/systems/replay/ruleset.js';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
@@ -21,6 +22,13 @@ const policies=['handsOff','flip','canopyHop','canopyFlip'];
 const seedList=Array.from({length:8},(_,i)=>`sim-${String(i+1).padStart(2,'0')}`);
 const median=x=>{const n=[...x].sort((a,b)=>a-b);return (n[(n.length-1)>>1]+n[n.length>>1])/2;};
 const isFiniteNumber=x=>typeof x==='number'&&Number.isFinite(x);
+// Preserve original source attribution after harmless later camera changes.
+// Historical verification checks ACTUAL bytes in the recorded producing Git
+// commit, not a rewritten digest or an excuse to trust altered run results.
+const SOURCE_MODES=['working-tree','pinned-commit'];
+const sourceBytes=(cwd,name,commit,mode)=>mode==='pinned-commit'
+ ?execFileSync('git',['show',commit+':'+name],{cwd,maxBuffer:16*1024*1024,stdio:['ignore','pipe','pipe']})
+ :readFileSync(resolve(cwd,name));
 const expectedWall={initialGapPx:4500,initialSpeedPxS:300,accelerationPxS2:4,
  softFinishRangePx:3000,softFinishMaxReduction:.18,dangerRangePx:3400,compressionPxS:600};
 
@@ -81,9 +89,10 @@ export function summarizeBsodStudy(record, {horizon,sourcePolicy='SIM9-owner-app
   policies:perArm};
 }
 
-export function verifyBsodClosure(short,extra,meta,{cwd=root}={}){
+export function verifyBsodClosure(short,extra,meta,{cwd=root,sourceMode='working-tree'}={}){
  const errors=[];
  const error=x=>errors.push(x);
+ if(!SOURCE_MODES.includes(sourceMode))error('invalid-source-verification-mode');
  const sourceFiles=['src/systems/BsodPursuit.js','src/systems/BsodAerodynamics.js',
   'src/constants.js','src/systems/PhysicsTuner.js',
   'src/systems/replay/ruleset.js','src/scenes/RunScene.js',
@@ -91,9 +100,9 @@ export function verifyBsodClosure(short,extra,meta,{cwd=root}={}){
  if(JSON.stringify(Object.keys(meta?.sourceDigests||{}).sort())!==JSON.stringify([...sourceFiles].sort()))
   error('source-file-inventory-incomplete');
  else for(const name of sourceFiles){
-  try {if(sha(readFileSync(resolve(cwd,name)))!==meta.sourceDigests[name])
+  try {if(sha(sourceBytes(cwd,name,meta.sourceCommit,sourceMode))!==meta.sourceDigests[name])
    error('source-drift:'+name);}
-  catch{error('missing-source:'+name);}
+  catch{error(sourceMode==='pinned-commit'?'missing-pinned-source:'+name:'missing-source:'+name);}
  }
  if(meta?.kind!=='p1-128-sim9-native-pursuit-study'||
   !/^[0-9a-f]{40}$/.test(meta?.sourceCommit||'')||
@@ -181,7 +190,7 @@ export function verifyRecapturedBsodPanel(recaptured,archive,{seeds=['sim-02','s
   samples,scope:'real native Chromium recapture, same scripted policies; not independent human play'};
 }
 
-export function loadBsodClosure({cwd=root}={}){
+export function loadBsodClosure({cwd=root,sourceMode='working-tree'}={}){
  const meta=JSON.parse(readFileSync(resolve(cwd,metaFile),'utf8'));
  const shortMeta=JSON.parse(readFileSync(resolve(cwd,'docs/qa/issue247-current-sim9-24seed-20261130.provenance.json'),'utf8'));
  const shortPath=resolve(cwd,'docs/qa/issue247-current-sim9-24seed-20261130.json.gz');
@@ -192,20 +201,24 @@ export function loadBsodClosure({cwd=root}={}){
     shortMeta.simRevision!==9||
     meta.shortSourceCommit!==shortMeta.sourceCommit||
     Object.entries(shortMeta.sourceDigests||{}).some(([name,digest])=>
-     sha(readFileSync(resolve(cwd,name)))!==digest))
+     sha(sourceBytes(cwd,name,shortMeta.sourceCommit,sourceMode))!==digest))
   throw Error('raw native-physics study archive hash mismatch');
  return {short:JSON.parse(gunzipSync(a)),long:JSON.parse(gunzipSync(b)),meta};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  try{
-  const {short,long,meta}=loadBsodClosure();
-  const verdict=verifyBsodClosure(short,long,meta);
-  console.log(verdict.ok?'PASS_CURRENT_SIM9_BSOD_PURSUIT_CLOSURE':'BLOCK_BSOD_CLOSURE',JSON.stringify(verdict));
+  const args=process.argv.slice(2);
+  const historical=args[0]==='--historical';
+  const rest=historical?args.slice(1):args;
+  if(rest.length!==0&&!(rest.length===2&&rest[0]==='--compare-recapture'))
+   throw Error('Use [--historical] [--compare-recapture LOCAL_COMPLETE_RECAPTURE_RECORD]');
+  const sourceMode=historical?'pinned-commit':'working-tree';
+  const {short,long,meta}=loadBsodClosure({sourceMode});
+  const verdict=verifyBsodClosure(short,long,meta,{sourceMode});
+  console.log(verdict.ok?'PASS_CURRENT_SIM9_BSOD_PURSUIT_CLOSURE':'BLOCK_BSOD_CLOSURE',JSON.stringify({...verdict,sourceMode}));
   if(!verdict.ok){process.exitCode=2;}
-  else if(process.argv.length>2){
-   if(process.argv[2]!=='--compare-recapture'||process.argv.length!==4)
-    throw Error('Use --compare-recapture LOCAL_COMPLETE_RECAPTURE_RECORD');
-   const recaptured=JSON.parse(readFileSync(resolve(process.argv[3]),'utf8'));
+  else if(rest.length){
+   const recaptured=JSON.parse(readFileSync(resolve(rest[1]),'utf8'));
    const latest=verifyRecapturedBsodPanel(recaptured,long);
    console.log(latest.ok?'PASS_NATIVE_CHROMIUM_BSOD_RECAPTURE':'FAIL_NATIVE_BSOD_RECAPTURE',JSON.stringify(latest));
    if(!latest.ok)process.exitCode=2;

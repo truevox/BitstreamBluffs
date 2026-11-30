@@ -7,10 +7,14 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
+import {verifySteamDiverseNaturalManifest} from './steam-diverse-natural-policy.mjs';
 
 const root=resolve(import.meta.dirname,'../..');
 const manifest=JSON.parse(readFileSync(resolve(root,
  'docs/store/steam/diverse-natural-play-manifest.json'),'utf8'));
+const sourceMode=process.argv.includes('--historical')?'pinned-commit':'working-tree';
+const audit=verifySteamDiverseNaturalManifest(manifest,root,{sourceMode});
+assert.equal(audit.ok,true,'Historical diverse capture inventory/source provenance changed: '+JSON.stringify(audit.errors));
 const helper=resolve(root,'tools/store/capture-steam-diverse-natural.mjs');
 const temp=mkdtempSync(join(tmpdir(),'bsb-steam-diverse-replay-'));
 const run=options=>{
@@ -44,6 +48,6 @@ try{
    gapPx:bsod.receipt.result.capture.meta.bsodGapPx,
    speedPxS:bsod.receipt.result.capture.meta.speedPxS},
   fixedDailyRule:manifest.fixedDailyRule,
-  ownerApproval:false,steamUploadApproved:false
+  ownerApproval:false,steamUploadApproved:false,sourceMode
  }));
 }finally{rmSync(temp,{recursive:true,force:true});}

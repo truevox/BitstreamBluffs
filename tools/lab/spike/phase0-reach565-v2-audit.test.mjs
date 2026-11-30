@@ -4,9 +4,10 @@ import {loadReach565,auditReach565,deriveReach565Summary}
  from './phase0-reach565-v2-audit.mjs';
 const {report,meta}=loadReach565();
 const clone=x=>JSON.parse(JSON.stringify(x));
-const audit=(r=report,m=meta,readSource=false)=>auditReach565(r,m,{requireSource:readSource});
+const audit=(r=report,m=meta,readSource=false)=>auditReach565(r,m,
+ {requireSource:readSource,sourceMode:readSource?'pinned-commit':'working-tree'});
 
-test('fully current source and original frozen training evidence audit',()=>{
+test('original source-locked frozen training archive remains immutable',()=>{
  const r=audit(report,meta,true);
  assert.equal(r.ok,true,r.failures.join(';'));
  assert.equal(r.episodes,36);

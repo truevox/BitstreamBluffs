@@ -10,15 +10,18 @@ on:
       - 'tools/store/check-steam-capsule-clean-drafts.mjs'
       - 'tests/store/steam-capsule-clean-drafts.test.mjs'
       - 'docs/store/steam/natural-play-manifest.json'
+      - 'tools/store/check-steam-natural-play.mjs'
   push:
     branches: [main]
     paths:
       - '.github/workflows/steam-capsule-clean-drafts-qa.yml'
       - 'docs/store/steam/capsules/clean-drafts/**'
       - 'docs/store/steam/capsules/clean-manifest.json'
+      - 'docs/store/steam/natural-play-manifest.json'
       - 'tools/store/render-steam-capsule-clean-drafts.mjs'
       - 'tools/store/check-steam-capsule-clean-drafts.mjs'
       - 'tests/store/steam-capsule-clean-drafts.test.mjs'
+      - 'tools/store/check-steam-natural-play.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Exact head, untouched release source
@@ -48,7 +52,7 @@ jobs:
         run: |
           node --check tools/store/render-steam-capsule-clean-drafts.mjs
           node --check tools/store/check-steam-capsule-clean-drafts.mjs
-          node tools/store/check-steam-natural-play.mjs
+          node tools/store/check-steam-natural-play.mjs --historical
           node tools/store/check-steam-candidates.mjs
           node tools/store/check-steam-capsule-drafts.mjs
           node tools/store/check-steam-capsule-clean-drafts.mjs

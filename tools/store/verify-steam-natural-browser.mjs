@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** #447 independent Chromium recreation of all 5 source-pinned real gameplay
- * review shots. Exact causal snapshots, not fragile GPU-dependent PNG bytes.
+ * review shots. --historical validates their original source commit while
+ * replaying their causal witnesses on the current default-Original build.
  */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -13,7 +14,8 @@ const root=resolve(import.meta.dirname,'../..');
 const dir=join(root,'docs/store/steam');
 const manifest=JSON.parse(readFileSync(join(dir,'natural-play-manifest.json')));
 const recipe=JSON.parse(readFileSync(join(dir,'natural-play-recipe.json')));
-const verdict=verifySteamNaturalReview(manifest,dir);
+const sourceMode=process.argv.includes('--historical')?'pinned-commit':'working-tree';
+const verdict=verifySteamNaturalReview(manifest,dir,{sourceMode});
 assert.equal(verdict.ok,true,'Stored review inventory has changed');
 const temp=mkdtempSync(join(tmpdir(),'bsb-real-play-steam-'));
 try{
