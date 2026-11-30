@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "purpose": "#447 additional truthful Steam screenshot review candidates; not owner-approved store media",
-  "sourceGitHead": "a9b06299770e0ecde36a4c27ce9f38ba5c254788",
+  "sourceGitHead": "175b415fd781f4747c551666fdad993eeb602af6",
   "sourceBuild": "local Vite + Chromium using actual Phaser 3.90 / RunScene / Matter; NOT Steam shipping build",
   "captureHarness": "tools/store/capture-steam-diverse-natural.mjs",
   "captureSourceDigests": {
@@ -9,7 +9,7 @@
     "tools/sim/browser.js": "305123e90408c1b5ee685feee8aaf275b79eb8138f50464790c81e407fade20d",
     "tools/sim/shots-page.js": "069860303f8bdc350f8d903a28680cde123dec4884e7cc603d0c33a7d2f318fc",
     "tools/sim/shots-steam-natural.js": "209fe74cbed7b9922e0ac934b35ea5c14c64fc6c232e531131b7a62e24922649",
-    "src/scenes/RunScene.js": "a9c128e86e64fb407baf570e3400029f06a1202e14c2b764bd6d02f5411ced8a",
+    "src/scenes/RunScene.js": "836b10fbbf1b12913986693ca7d64218b5e39b6c03c9d6fb38d01aabfb5bab62",
     "src/entities/Sled.js": "1281d12b3f132efc7dc3ab240a3c2d3e77b3449d4922b088f0f654f575098b9c",
     "src/systems/TerrainGenerator.js": "eae42e52b78b71a899eb4aef01d1b85b261b549da3ccfbb64b498819c3fbdc1f",
     "src/systems/BsodPursuit.js": "1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
@@ -32,7 +32,9 @@
     "src/data/biomes/space-mountain.json": "250664ee99d7892806ef23b7b19b92318e5a78ba3daaade2f86193b39f33c3b3",
     "src/data/biomes/steampunk-slopes.json": "aa4f3912f9f26e4fb9f4f3b8633c6c8e600b41e8beb6f475a18d230fec7255d2",
     "src/data/biomes/underwater-mountain.json": "ca662b840aa91cb32cfbc44d4663a7da87f15e030501943dba1a7cb2c227d0e8",
-    "src/data/biomes/vertigo-vents.json": "08cdd1cb883768357a8b44a4c97de85670edff6cf2ce98ac22a1332d00368424"
+    "src/data/biomes/vertigo-vents.json": "08cdd1cb883768357a8b44a4c97de85670edff6cf2ce98ac22a1332d00368424",
+    "src/entities/Background.js": "2f416a25e6b3158090eb468f070943cecf7dd798561decd85205969988ff74c9",
+    "src/systems/PulpCameraIntent.js": "598124df9188cc990ef939413fff59705233349b06e28ccb5a493d83b90904b0"
   },
   "fixedDailyRule": {
     "dateKey": "2026-01-05",
@@ -121,7 +123,7 @@
       "targetProximity": 0.65,
       "width": 1920,
       "height": 1080,
-      "sha256": "3b2a995243806983b5979842aa1bff169c029660f56cbe57e255c83f7d660719",
+      "sha256": "364cc0dbf9eb54b185da12b70d354c3127eac67583cead3094574f1a70721b51",
       "humanPlayed": false,
       "uploadApproved": false,
       "teleported": false,
@@ -271,12 +273,21 @@
       "scriptedInputs": true,
       "width": 1920,
       "height": 1080,
-      "sha256": "cc803cd2a2b8bf135219ee1ab009052e2447443fb342ab11129dfc42cd7b7165",
+      "sha256": "8b13771980082ae8b3eae3f9e473778a09a70a5df87259b5e218f3c407fb6c7b",
       "humanPlayed": false,
       "uploadApproved": false,
       "teleported": false,
       "poseEdited": false,
       "invulnerabilityInjected": false
     }
-  ]
+  ],
+  "recertifiedOn": "2026-11-30",
+  "recertificationEvidence": {
+    "historicalSourceGitHead": "a9b06299770e0ecde36a4c27ce9f38ba5c254788",
+    "currentSourceGitHead": "175b415fd781f4747c551666fdad993eeb602af6",
+    "mechanism": "six actual current-source native Chromium RunScene/Matter screenshot recaptures; all six state witnesses exactly equal historical pre-camera production original mode; PNG bytes SHA-256 updated; no human play or marketing approval",
+    "trials": 6,
+    "allMetadataExactlyEqual": true,
+    "allImagesReplacedWithCurrentSourcePixels": true
+  }
 }

@@ -10,7 +10,7 @@ The QA harness selects biomeMask=2047 before RunScene.create(), representing an 
 
 | Candidate | Actual biome | Sim tick | Scored distance | Score | Additional witness |
 | --- | --- | ---: | ---: | ---: | --- |
-| BSOD chase | Debutmont | 3,290 | 308.94 m | 523 | 47 km/h; 0.65 proximity; 1,189 px gap; 9.6 s estimated time-to-impact |
+| BSOD chase | Debutmont | 3,290 | 308.94 m | 523 | 47 km/h; 0.65 proximity; 1,189 px gap; 11.409 s estimated time-to-impact |
 | Space Mountain | Space Mountain | 6,804 | 1,365.53 m | 2,070 | Grounded |
 | Sky Jellyfish | Sky Jellyfish Mountain | 6,804 | 1,295.65 m | 1,790 | Grounded |
 | Vertigo Vents | Vertigo Vents | 6,804 | 1,238.39 m | 1,543 | Airborne |
@@ -47,7 +47,7 @@ These are actual candidate frames, not a proposed final ordering. Review composi
 
 ## Provenance and limits
 
-- The exact capture source commit and SHA-256 digests for 28 source/dependency files are pinned in diverse-natural-play-manifest.json.
+- The exact capture source commit and SHA-256 digests for 30 source/dependency files are pinned in diverse-natural-play-manifest.json.
 - All six new files are also registered in marketing-rights-review.json as unselected, rights-pending, AI-origin-unknown candidates. This is inventory coverage, not clearance or owner approval.
 - node tools/store/check-steam-diverse-natural.mjs verifies every image hash/dimension, source digest, biome witness, and BSOD gap/proximity/time-to-impact witness. It also rejects human-play, upload, rights, or owner-approval claims.
 - Capture helper: tools/store/capture-steam-diverse-natural.mjs. Reproduction recipes are in the manifest.
@@ -56,3 +56,7 @@ These are actual candidate frames, not a proposed final ordering. Review composi
 - These six candidates do not clear marketing/music/art licensing, AI-content disclosure, Steamworks account/App ID/fee, Valve Content Survey, final capsule rights, or owner selection/approval.
 
 **Keep P0 #447 OPEN.** The new work provides a more varied truthful review set. It does not authorize upload or publication and does not satisfy the separate #448 marketing-rights gate. [skip netlify]
+
+## P1 #155 current-source fidelity recapture — 2026-11-30
+
+This six-image supplemental set was **re-executed** under the integrated Pulp branch, retaining **Original** as the default camera mode. The source baseline is merge commit `175b415fd781f4747c551666fdad993eeb602af6`, and the previous source was `a9b06299770e0ecde36a4c27ce9f38ba5c254788`. All six captured native RunScene/Matter state witnesses were byte-equal to the historical pre-camera witnesses, including scores, ticks, distances, biome identities, speed, BSOD gap/proximity and estimated impact. The actual current-source PNGs were saved and SHA-256-pinned independently; no old pixels were relabeled as new output. Git history preserves all original evidence. The actual captures remain deterministic scripted QA inputs, NOT a Steam shipping build or evidence of human play. The storefront rights ledger remains entirely pending and owner approvals absent.
