@@ -14,8 +14,10 @@ original production method runs. It does not edit the source-pinned
 tools/lab/qa-real-physics-runner.mjs, RunScene physics, inputs, score, game
 version, SIM_REVISION, persistence, or player-facing behavior.
 
-For three source-pinned real crash cases from the existing #591 aggregate
-cohort, the test requires:
+For the complete exact-source #591 aggregate cohort, the test replays the same
+36,000-tick / 300-simulated-second sequence until all 43 independent episodes
+finish. It requires a real production terminal receipt for every one of the
+28 crash endings (including both hazard and terrain causes), then requires:
 
 - Real RunRecord cause, run identity, terminal tick and production ledger hash
   reconcile with the real GhostTape and pre-clear recorder snapshot.
@@ -30,8 +32,10 @@ cohort, the test requires:
   recorder fingerprint, terminal tick, crash cause, score and distance match;
   TapePlayer.desync remains null and every expected checkpoint is checked.
 
-The three selected episodes are regression fixtures from the already-exposed
-#591 QA cohort, not new blind generalization, human play, or training examples.
+All 28 crash episodes are regression fixtures from the already-exposed #591
+QA cohort, not new blind generalization, human play, or training examples. The
+original aggregate benchmark remains a separate main/Worker 300-second parity
+gate; this companion gate observes and replays the complete crash cohort.
 This test does not prove one continuous 300-second ride, full biome-transition
 coverage, read-only render guards, production SimWorld/trainer API, foreground
 responsiveness, memory/thermals, or low-end Chromebook performance. Those
