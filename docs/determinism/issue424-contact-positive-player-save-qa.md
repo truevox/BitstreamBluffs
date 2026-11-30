@@ -1,6 +1,6 @@
 # P0 #424 — Native active-contact player save/restore gate
 
-**Scope:** test-only acceptance evidence for the **existing** player-facing stock `SUSPEND RUN` / `R RESUME SAVE` path. No new save admission, gameplay, scoring, physics or trust authority. GitHub issue [#424](https://github.com/truevox/BitstreamBluffs/issues/424) and its parent [#119](https://github.com/truevox/BitstreamBluffs/issues/119) stay **OPEN** for their remaining release criteria.
+**Scope:** test-only acceptance evidence for the **existing** player-facing stock `SUSPEND RUN` / `R RESUME SAVE` path. No new save admission, gameplay, scoring, physics or trust authority. GitHub P0 [#424](https://github.com/truevox/BitstreamBluffs/issues/424) remains **OPEN** for its broader player-facing release criteria. Its parent [#119](https://github.com/truevox/BitstreamBluffs/issues/119) was correctly **CLOSED** after [PR #594](https://github.com/truevox/BitstreamBluffs/pull/594) satisfied both original source-level contact/hazard restore and malformed-snapshot refusal criteria. This QA addition neither reopens #119 nor completes #424.
 
 ## What was missing
 
