@@ -338,7 +338,7 @@ only gameplay emitter.
 
 | Event | Emitter | Listeners |
 |---|---|---|
-| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline |
+| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline, PlaytestTelemetry (player runs only; ignores `attractDemo`) |
 | `RUN_END` | RunScene | AudioSynth (neutral menu audio and Debutmont lead; current song continues), UIScene |
 | `RUN_ABORT` | PauseScene | AudioSynth (return to menu music without restarting) |
 | `CRASH`, `RESPAWN`, `LANDING`, `TRICK`, `HAZARD_HIT`, `POWERUP_COLLECTED`, `POWERUP_EXPIRED`, `EFFECT_END` | RunScene | AudioSynth (SFX), UIScene (popups/indicators) |
@@ -350,12 +350,16 @@ only gameplay emitter.
 | `SETTINGS_CHANGED` | `updateSetting()` | AudioSynth, InputRouter, UIScene, RunScene (screenShake), anything cached from palette |
 | `INPUT_ACTION` | InputRouter | Title/Pause/GameOver scenes (menus), AudioSynth (unlock on first) |
 
+`RUN_START.attractDemo === true` marks the source-locked Title demo and its unranked takeover suffix; PlaytestTelemetry ignores that entire run through `RUN_ABORT`/`RUN_END`. It is not a player sample.
+
 Gameplay input is **polled**: `inputRouter.poll()` once per frame in `RunScene.update` (it consumes one-shot edges).
 Since #115 the poll result also carries a non-enumerable `timeline` (timestamped hold changes since the last poll);
 `SimClock.padsFor(pad, ticks, { frameTime, timeline, normalize })` uses it to give each fixed tick the keyboard input
 whose `event.timeStamp` falls in that tick's window (see `docs/issue-115-fair-input.md`).
 Menu scenes use `INPUT_ACTION` (or Phaser keyboard, since menus are simple) - but menus must work with gamepad + touch
-too, so prefer `INPUT_ACTION`.
+too, so prefer `INPUT_ACTION`. `InputRouter.clearForHandoff()` is the explicit boundary when a menu/demo gesture must
+not leak into live gameplay: it releases keyboard/gamepad/touch holds, consumes stale edges, and preserves gamepad
+button latches until the physical button is released.
 
 Glitch interval: doc section 2 says 3-6 s, section 9 says 5-15 s. Decision: start in `GLITCH.earlyGapMs` (5-15 s) and
 blend to `GLITCH.lateGapMs` (3-6 s) as distance passes `TERRAIN.difficultyRampStartM`. Event duration 50-200 ms.

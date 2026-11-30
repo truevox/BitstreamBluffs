@@ -59,6 +59,8 @@ import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
+import attractDemoTape from '../data/attractDemoTape.json';
+import { buildAttractDemoDescriptor, canLaunchAttractDemo } from '../systems/replay/AttractDemo.js';
 
 /** Safe save actions now sit beside START RUN in the left cabinet column,
  * rather than blocking the animated rider in the centre. Readonly peek NEVER
@@ -779,6 +781,7 @@ export class TitleScene extends Phaser.Scene {
 
   _onAction(action) {
     if (this.starting) return;
+    if (this.attract && (action === 'confirm' || action === 'hop')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
     if (this._wakeGate()) return;
     if (this.view) {
       this.view.handleAction(action);
@@ -792,13 +795,12 @@ export class TitleScene extends Phaser.Scene {
     this.menu.handleAction(action);
   }
 
-  /**
-   * Inputs MenuInput does not deliver but that must still count as "someone is here": any key (H opens HOW TO
-   * PLAY), pointer moves and taps, and every router action (pad buttons, touch). Each wakes attract mode.
-   */
+  /** Keyboard/gamepad confirm launches the explicit attract demo; other inputs only wake and are swallowed. */
   _bindIdleInputs() {
     this._onAnyKey = (ev) => {
       const e = ev && (ev.originalEvent || ev);
+      if (this.starting) return;
+      if (this.attract && e && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
       if (this._wakeGate()) return;
       if (e && (e.key === 'h' || e.key === 'H') && !e.repeat && !this.view && !this.starting) this._openHelp();
       if (e && (e.key === 'o' || e.key === 'O') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting) this._openPostcard();
@@ -807,20 +809,29 @@ export class TitleScene extends Phaser.Scene {
       if (e && (e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && this._suspendStatus==='incompatible') void this._handleSuspendBackup();
       if (e && (e.key === 'd' || e.key === 'D') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && ['corrupt','incompatible'].includes(this._suspendStatus)) void this._handleSuspendChip();
     };
-    this._onPointer = () => { this._wakeGate(); };
-    this._onRouter = (p) => { if (p && p.pressed) this._wakeGate(); };
+    this._onPointerDown = (pointer) => {
+      if (this.attract && this._isAttractDemoButtonPointer(pointer)) return;
+      this._wakeGate();
+    };
+    // Do not wake on pointer movement while attract is showing a real clickable PLAY DEMO target.
+    this._onPointerMove = () => { if (!this.attract) this._wakeGate(); };
+    this._onRouter = (p) => {
+      if (!p || !p.pressed) return;
+      // Phaser's pointer hit-test decides whether a touch was on PLAY DEMO or the catcher; do not race it here.
+      if (this.attract && p.action === 'anyKey') return;
+      if (this.attract && (p.action === 'confirm' || p.action === 'hop')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
+      this._wakeGate();
+    };
     if (this.input.keyboard) this.input.keyboard.on('keydown', this._onAnyKey);
-    this.input.on('pointerdown', this._onPointer);
-    this.input.on('pointermove', this._onPointer);
+    this.input.on('pointerdown', this._onPointerDown);
+    this.input.on('pointermove', this._onPointerMove);
     this.game.events.on(EVT.INPUT_ACTION, this._onRouter);
   }
 
   _unbindIdleInputs() {
     if (this.input && this.input.keyboard && this._onAnyKey) this.input.keyboard.off('keydown', this._onAnyKey);
-    if (this.input && this._onPointer) {
-      this.input.off('pointerdown', this._onPointer);
-      this.input.off('pointermove', this._onPointer);
-    }
+    if (this.input && this._onPointerDown) this.input.off('pointerdown', this._onPointerDown);
+    if (this.input && this._onPointerMove) this.input.off('pointermove', this._onPointerMove);
     if (this.game && this._onRouter) this.game.events.off(EVT.INPUT_ACTION, this._onRouter);
   }
 
@@ -840,6 +851,37 @@ export class TitleScene extends Phaser.Scene {
     return [this.menuPanel, this.cardPanel, this.jukebox && this.jukebox.panel, this.hint, this.helpButton, this.postcardButton, this.museumButton, this.suspendButton, this.suspendBackupButton, this.sub].filter((o) => o && o.scene);
   }
 
+  _isAttractDemoButtonPointer(pointer) {
+    if (!this.attract || !this.attractDemoButton || !pointer) return false;
+    const bounds = this.attractDemoButton.getBounds?.();
+    if (!bounds || typeof bounds.contains !== 'function') return false;
+    const x = Number.isFinite(pointer.worldX) ? pointer.worldX : pointer.x;
+    const y = Number.isFinite(pointer.worldY) ? pointer.worldY : pointer.y;
+    return Number.isFinite(x) && Number.isFinite(y) && bounds.contains(x, y);
+  }
+
+  _launchAttractDemo(fromButton = false) {
+    if (!this.attract || !canLaunchAttractDemo({
+      suspendStatus: this._suspendStatus,
+      suspendReady: this._suspendReady,
+      suspendClaimCheckable: this._suspendClaimCheckable,
+      modalOpen: !!this.view,
+      starting: this.starting,
+    })) return false;
+    const built = buildAttractDemoDescriptor(attractDemoTape);
+    if (!built.ok) {
+      this.attractDemoButton?.setDisabled(true);
+      this.attractDemoButton?.setLabel('UNAVAILABLE');
+      this.hint?.setText('DEMO UNAVAILABLE — RULESET OR TAPE VERIFICATION FAILED');
+      return false;
+    }
+    this.starting = true;
+    if (!fromButton) uiSfx(this, 'uiSelect');
+    this._exitAttract();
+    launchTakeover(this, built.descriptor);
+    return true;
+  }
+
   _enterAttract() {
     if (this.attract || this.view || this.starting) return;
     this.attract = true;
@@ -847,20 +889,41 @@ export class TitleScene extends Phaser.Scene {
     const targets = this._attractTargets();
     this.attractBase = targets.map((o) => o.alpha);
     this._fadeTargets(targets, this.attractBase.map((a) => a * 0.22), reduced ? 0 : 600);
-    // A full-screen catcher above the menu and the jukebox: a tap only wakes the cabinet, it never also
-    // lands on a menu row or a transport key.
+    // A full-screen catcher above the menu and jukebox: taps outside PLAY DEMO only wake the cabinet;
+    // the explicit demo target is layered above it and can never activate a menu row underneath.
     this.attractCatcher = this.add.zone(0, 0, GAME_WIDTH, GAME_HEIGHT).setOrigin(0, 0).setDepth(450).setInteractive();
-    this.attractCatcher.on('pointerdown', () => this._wakeGate());
+    this.attractCatcher.on('pointerdown', (pointer) => {
+      if (this._isAttractDemoButtonPointer(pointer)) return;
+      this._wakeGate();
+    });
     const A = TITLE_BANDS.attract;
     this.attractPrompt = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y, 'PRESS START', {
       color: 'text', anchor: 'center', scale: 2, outline: 'dark',
     }).setDepth(30);
-    this.attractSub = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y + 21, 'INSERT COIN', {
-      color: 'amber', anchor: 'center', outline: 'dark',
-    }).setDepth(30);
+    const demoAllowed = canLaunchAttractDemo({
+      suspendStatus: this._suspendStatus,
+      suspendReady: this._suspendReady,
+      suspendClaimCheckable: this._suspendClaimCheckable,
+      modalOpen: !!this.view,
+      starting: this.starting,
+    });
+    const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
+    if (demo.ok) {
+      this.attractDemoButton = new Button(this, this.theme, {
+        x: 200, y: A.y + 16, w: 80, h: 14, label: 'PLAY DEMO', color: 'cyan',
+        onClick: () => { if (!this._launchAttractDemo(true)) this._wakeGate(); },
+      }).setDepth(460);
+      this.attractSub = null;
+    } else {
+      const savePresent = this._suspendReady || this._suspendClaimCheckable ||
+        ['ready', 'claimed', 'incompatible', 'corrupt'].includes(this._suspendStatus);
+      this.attractSub = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y + 21,
+        savePresent ? 'RESUME SAVE FIRST' : 'DEMO UNAVAILABLE', {
+          color: 'amber', anchor: 'center', outline: 'dark',
+        }).setDepth(30);
+    }
     this.nextTrickAt = 0;
-    // Physically sampled rider pose, rendered cosmetically while the menu idles.
-    // The title never executes RunScene or writes ranked/AI/demo progress.
+    // Title uses only the tiny static pose reel. The real RunScene/Matter demo starts only after explicit PLAY DEMO.
     this.backdrop.startPhysicsAttractReel?.(physicsAttractReel,this.time.now);
   }
 
@@ -873,7 +936,7 @@ export class TitleScene extends Phaser.Scene {
     const targets = this._attractTargets();
     const base = targets.map((o, i) => (this.attractBase && this.attractBase[i] !== undefined ? this.attractBase[i] : 1));
     this._fadeTargets(targets, base, isReducedMotion(this) ? 0 : 180);
-    for (const k of ['attractCatcher', 'attractPrompt', 'attractSub']) {
+    for (const k of ['attractCatcher', 'attractPrompt', 'attractSub', 'attractDemoButton']) {
       if (this[k] && this[k].scene) this[k].destroy();
       this[k] = null;
     }
@@ -894,13 +957,13 @@ export class TitleScene extends Phaser.Scene {
       else if (t - this.lastInputAt > ATTRACT_MS) this._enterAttract();
       return;
     }
-    // PRESS START blinks (steady when reduced); the sub line alternates INSERT COIN / FREE PLAY
+    // PRESS START blinks (steady when reduced); PLAY DEMO remains a stable, explicit action.
     if (this.attractPrompt) {
       const on = reduced || Math.floor(t / 530) % 2 === 0;
       this.attractPrompt.setVisible(on);
       // reduced: nothing flashes or swaps, the prompt just sits there
       this.attractPrompt.setColorKey(!reduced && Math.floor(t / 1060) % 2 ? 'magenta' : 'text');
-      this.attractSub.setText(!reduced && Math.floor(t / 2120) % 2 ? 'FREE PLAY' : 'INSERT COIN');
+      // Guard/status text is static so a resumable save is never obscured by an unrelated attract prompt.
     }
     if (!reduced && !this.backdrop?.hasPhysicsAttractReel?.() && t >= this.nextTrickAt) {
       this.backdrop.trick({ height: 30, flips: 2 });

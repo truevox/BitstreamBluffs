@@ -248,9 +248,12 @@ export function retryDescriptor(d, ctx = {}) {
     if (!d || !d.tape) return refuse('undecodable');
     const e = takeoverEligible(d.tape, d.tick, { ...ctx, ...coverageCtx(d) });
     if (!e.ok) return e;
-    // A retry of a postcard stays a postcard (same binding, same fingerprint-only check at N); anything else is a plain 'retry'.
+    // Postcards retain their special binding; the unranked attract demo retains its provenance so
+    // subsequent practice retries cannot silently enter player telemetry or human training data.
+    // Other ordinary takeovers retain the historical plain 'retry' source.
     const post = d.source === POSTCARD_SOURCE
-      ? { source: POSTCARD_SOURCE, coverage: d.coverage, expectedFingerprint: d.expectedFingerprint, postcard: d.postcard } : { source: 'retry' };
+      ? { source: POSTCARD_SOURCE, coverage: d.coverage, expectedFingerprint: d.expectedFingerprint, postcard: d.postcard }
+      : d.source === 'attract-demo' ? { source: 'attract-demo' } : { source: 'retry' };
     return { ok: true, descriptor: buildTakeoverDescriptor({ tape: d.tape, tick: d.tick, ...post }) };
   } catch {
     return refuse('undecodable');

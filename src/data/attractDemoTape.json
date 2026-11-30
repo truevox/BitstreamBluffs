@@ -1,0 +1,219 @@
+{
+ "format": "bb-ghost-tape",
+ "version": 1,
+ "physicsVersion": 1,
+ "simTickHz": 120,
+ "runRandomVersion": 1,
+ "edgeRows": "every-tick",
+ "seed": "daily-2026-11-30",
+ "biomeMask": 3,
+ "simRevision": 9,
+ "rulesetId": "sha256:86d186164725e10080ecdda97283ebb41e39d4c9e568b0d0755da37fa4ab2d83",
+ "buildId": "sha256:da128b51ec541f1d49af3f94ca40efecc4aa3f0213e1ee1f94e8121ca15a4ca8",
+ "mode": "normal",
+ "dailyRuleId": "slickLines",
+ "dailyRuleSource": "seed-date",
+ "syncLevel": 1,
+ "bsod": {
+  "leftEdgeX": 23.629240763411264,
+  "initial": {
+   "wallX": -4476.370759236589,
+   "wallSpeedPxS": 300,
+   "accelerationPxS2": 4
+  }
+ },
+ "controlLayout": "tricksRight",
+ "boosts": [],
+ "upgradeRanks": null,
+ "magnetsDrop": false,
+ "kodiaksOn": false,
+ "kodiakPackMode": "same",
+ "kodiakVersion": 3,
+ "startPose": [
+  43.01231133210423,
+  -7.3379418251865935,
+  0.28797932657906433,
+  0.7990164457234954,
+  0.23667945391993594,
+  0
+ ],
+ "random": {
+  "version": 1,
+  "physicsScramble": 2516601,
+  "visualSled": 294481802,
+  "visualFx": 2892740859,
+  "visualCamera": 2261356275
+ },
+ "startedAt": 1795824000000,
+ "runId": "attract-demo-compiled-matter-v1",
+ "distanceM": 16.300255059176052,
+ "score": 60,
+ "cause": "attract-demo",
+ "endedAt": 1795824003333,
+ "endTick": 400,
+ "inputs": [
+  [
+   1,
+   266247,
+   127
+  ],
+  [
+   1,
+   262151,
+   127
+  ],
+  [
+   38,
+   33287,
+   127
+  ],
+  [
+   1,
+   7,
+   127
+  ],
+  [
+   4,
+   7,
+   -127
+  ],
+  [
+   35,
+   262151,
+   -127
+  ],
+  [
+   10,
+   262151,
+   127
+  ],
+  [
+   30,
+   7,
+   127
+  ],
+  [
+   15,
+   7,
+   -127
+  ],
+  [
+   1,
+   4103,
+   -127
+  ],
+  [
+   1,
+   7,
+   -127
+  ],
+  [
+   23,
+   295431,
+   -127
+  ],
+  [
+   1,
+   262151,
+   -127
+  ],
+  [
+   19,
+   262151,
+   127
+  ],
+  [
+   20,
+   7,
+   127
+  ],
+  [
+   25,
+   7,
+   -127
+  ],
+  [
+   15,
+   262151,
+   -127
+  ],
+  [
+   30,
+   262151,
+   127
+  ],
+  [
+   1,
+   266247,
+   127
+  ],
+  [
+   1,
+   262151,
+   127
+  ],
+  [
+   8,
+   33287,
+   127
+  ],
+  [
+   1,
+   7,
+   127
+  ],
+  [
+   34,
+   7,
+   -127
+  ],
+  [
+   5,
+   262151,
+   -127
+  ],
+  [
+   40,
+   7,
+   127
+  ],
+  [
+   40,
+   295431,
+   127
+  ]
+ ],
+ "checkpoints": [
+  [
+   120,
+   152.40941786658476,
+   40.256554428203735,
+   0.5198934070416239,
+   3.064700847379754,
+   2.649990113537939,
+   -0.07466536454359662,
+   49
+  ],
+  [
+   240,
+   351.51551336613795,
+   90.27483530895172,
+   -2.607977230146504,
+   2.1711423811905206,
+   6.184365580791791,
+   -0.040453435959967976,
+   59
+  ],
+  [
+   360,
+   354.7137150657682,
+   91.30929591171913,
+   4.5708823158708425,
+   2.386658224084613,
+   5.8627605377340615,
+   0.019432853130656014,
+   59
+  ]
+ ],
+ "trace": "XWwyQm28ycBAsZo+u8M4QrTmiMAoyK4+2/JHQuEGCMEzEbY+8cleQrpVkcHUqbA+6HN1QhcW1sGuKLg+V/mFQgMtCcLufsw+CiSRQo4HIMLPne0+DTycQglJHcJQuw0/gkKnQqKRFsJe/So/nZOwQiAIEsLLjU4/C++0QjrcG8JVZXg/eES5QiulIcLGnpA/HpS9QrVoI8Jmu6E/Ft7BQjosIcJZjK8/VyLGQhX1GsJoFbo/vGDKQurIEMJaWsE/EZnOQtStAsLvXsU/GcvSQuVU4cHkJsY/l/bWQtmLtcHztcM/SxvbQtoPgsHQD74/+TjfQnjiDcEqOLU/YU/jQtcpCL+vMqk/SV7nQmDbC0FUIJw/dL7sQvM5ikFbvZI/3xH3Qlq7oEGnFoo/ze0AQwcaukGn+n4/UIcGQ0641kFMU2U/rFEMQ5nH9kFYDkg/9UsSQ5UiDUIV9Sg/0GgYQ7YGIUK8FwU/fhcfQ4YeM0KFc80+upsmQ1sBQULgstE+/G4uQ99eT0LpZdc+Y8k3Q045U0LsO9Y+ectEQ9FvOUJkxcs+b7BRQy3cI0LgerQ+BHleQy10EkIga5A+5yVrQx4uBUKmST8+wLd3Q1uOBUJb2og98yiBQ0M0AkIgRJ+9e6KDQx1/z0EZx3y+rReGQ2PsokGLcuG+t4iIQ2g+fUHVdyi/w/WKQ38PRUFOZma/9F6NQ8suHUFn8ZS/aMSPQyGBBUGi0rS/NSaSQ93Z+0A1V9G/Z4SUQ5tZBkH+guq//96WQ82uHkHrLADA+DWZQ67TRkHIbwnARImbQ1eufkH/CxHAz9idQ7URo0F1AxfAgSSgQ+mKzkEPWBvAQmyiQ63ZAEKuCx7A96+kQ1Q9HkIyIB/AhO+mQ8hnP0J3lx7AzSqpQ/JPZEInQx7AtmGrQyd2hkI5ix/AJJStQ3SZnELRbSLA/MGvQ7eMtEIZ6SbAJeuxQ5NKzkI7+yzAhg+0Q33N6UJiojTAfqE3Q6p4SEKWc9Q+1C8/Q6YpWkKsxsY+TrBGQ/K2b0J3Saw+x8dOQ2ujgUJf4aI+V19XQ+K9ikISKb0+NbViQ9sQiUI7ZeU+TZZwQzgDe0I22g0/SUl8Q5jbX0LJbSw/4N6AQ/VYMEIwjU4/V5ODQ+9wB0Jd9XY/t0KGQx215EGLz5I/he2IQzDKwkGWQa0/7pOLQ30RqUE5zco/FTaOQ4h8l0Hmbus/FtSQQ8T9jUGHkQdAB26TQ1OIjEEV8xpA8AOWQ7gPk0FtWS9A1JWYQ3qHoUFwWUJAqSObQ9bit0Gbp1NAYq2dQ30U1kHgRWNA6DKgQ2IO/EEwNnFAJLSiQ9TgFEJ4en1A/DClQ0WPL0JTCoRAUqmnQzIKTkJRg4hACh2qQ9VIcEIrKYxAB4ysQ/ogi0LT/I5ALPauQ/j1n0I6/5BAW1uxQ1yetkKrRJJAebuzQ+8Uz0I09pNAaRa2Q0dU6ULKc5ZAE2y4Q2irAkOEvJlAXChfQ8Buh0IKe9g+mlpnQyLZkEL0J+Y+YX1vQxcwnEKUUgA/4TJ4Q3uQpkLcDv8+Qp6AQyr9sEK6St0+uXaFQ336uUKmKdQ+Z3OKQ33+wkLaxdY+"
+}

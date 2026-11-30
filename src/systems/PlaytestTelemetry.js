@@ -50,7 +50,7 @@ const pick = (data, keys) => {
 };
 
 export function createPlaytestRecorder({version, now = () => performance.now(), limit = 12000, onEvent = () => {}} = {}) {
-  let start = null, events = [], dropped = 0, run = 0, active = false, sample = {};
+  let start = null, events = [], dropped = 0, run = 0, active = false, ignoredRun = false, sample = {};
   const add = (type, data = {}) => {
     if (start === null) return;
     const event = {ms: Math.max(0, Math.round(now() - start)), run, type, data};
@@ -63,8 +63,24 @@ export function createPlaytestRecorder({version, now = () => performance.now(), 
     start() { if (start === null) { start = now(); add('recording_start'); } },
     event(type, payload) {
       if (start === null) return;
+      if (type === EVT.RUN_START) {
+        if (payload?.attractDemo === true) {
+          // The source-locked attract replay and its practice suffix are not player telemetry.
+          ignoredRun = true;
+          active = false;
+          sample = {};
+          return;
+        }
+        ignoredRun = false;
+        run++;
+        active = true;
+        sample = {};
+      }
+      if (ignoredRun) {
+        if (type === EVT.RUN_END || type === EVT.RUN_ABORT) ignoredRun = false;
+        return;
+      }
       if (type === EVT.INPUT_ACTION && !actions.has(payload?.action)) return;
-      if (type === EVT.RUN_START) { run++; active = true; sample = {}; }
       if (type === EVT.RUN_END) {
         if (active) add('run_end', pick(payload?.record, resultFields));
         active = false; return;
@@ -81,7 +97,7 @@ export function createPlaytestRecorder({version, now = () => performance.now(), 
     tick(fps) { if (active) add('sample', {...sample, ...(Number.isFinite(fps) ? {fps: Math.round(fps)} : {})}); },
     error(kind) { if (kind === 'error' || kind === 'unhandledrejection') add(kind); },
     snapshot() { return {schema: 1, version, dropped, events: events.slice()}; },
-    clear() { start = null; events = []; dropped = 0; run = 0; active = false; sample = {}; },
+    clear() { start = null; events = []; dropped = 0; run = 0; active = false; ignoredRun = false; sample = {}; },
   };
 }
 
