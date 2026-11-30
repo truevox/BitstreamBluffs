@@ -1,0 +1,67 @@
+name: P0 #122 real RunScene crash-recorder evidence parity
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/real-runscene-crash-recorder-evidence-qa.yml'
+      - 'tools/lab/qa-real-physics-evidence-*'
+      - 'tools/lab/test-real-physics-crash-recorder-evidence-browser.mjs'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/ghost/GhostTape.js'
+      - 'src/systems/replay/**'
+      - 'src/entities/**'
+      - 'src/systems/TerrainGenerator.js'
+      - 'src/data/**'
+      - 'package*.json'
+      - 'tests/replay/real-runscene-crash-recorder-evidence.test.js'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/real-runscene-crash-recorder-evidence-qa.yml'
+      - 'tools/lab/qa-real-physics-evidence-*'
+      - 'tools/lab/test-real-physics-crash-recorder-evidence-browser.mjs'
+      - 'tools/lab/qa-real-physics-runner.mjs'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/ghost/GhostTape.js'
+      - 'src/systems/replay/**'
+      - 'src/entities/**'
+      - 'src/systems/TerrainGenerator.js'
+      - 'src/data/**'
+      - 'package*.json'
+      - 'tests/replay/real-runscene-crash-recorder-evidence.test.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crash-recorder-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact triggering commit
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Preserve source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Test crash-ending recorder capture and fail-closed lifecycle
+        run: npm test -- --runInBand tests/replay/real-runscene-crash-recorder-evidence.test.js
+      - name: Install Chromium browser and OS dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Compare all 300 aggregate seconds of real RunScene/Matter and finalized crash tapes in Chromium and Workers
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/test-real-physics-crash-recorder-evidence-browser.mjs
