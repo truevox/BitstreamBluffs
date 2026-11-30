@@ -31,27 +31,30 @@ export function melodyPreset(biome) {
 }
 
 /**
- * Experimental *original-source-only* layers from the owner's second listening
- * round. Keep these BEFORE every event-capable biome DSP stage: a valid jump,
- * landing, rock crack or geyser must not enter a long delay or distorted wah.
- * These are private trial settings, NOT public mastered or artist-approved audio.
+ * Original-source-only character layers. Owner accepted the existing music
+ * for public game use on 2026-11-29 and requested +50% on still-provisional
+ * character controls, capped at the processor's 200% safety limit. This is
+ * good-enough-to-ship, not a claim of final artistic mastering.
+ * Keep these BEFORE event-capable biome DSP: valid physical one-shots must
+ * NOT feed into long delays, saturation or wah. Preserve the accepted source
+ * recordings and their previously approved event gain and timing.
  */
 export function sourceOnlyExtras(biome, stem) {
 	if (!['bass','drums','guitar','piano','other'].includes(stem)) return [];
 	switch (canonicalBiomeId(biome)) {
 		case 'candy-cane-canyon':
-			return [{type:'characteredge',id:'candy-character',kind:'candy',intensity:1.6},
-				{type:'biomebloom',id:'candy-bloom',intensity:1.75}];
+			return [{type:'characteredge',id:'candy-character',kind:'candy',intensity:2},
+				{type:'biomebloom',id:'candy-bloom',intensity:2}];
 		case 'vertigo-vents':
-			return [{type:'characteredge',id:'heat-wah',kind:'heat',intensity:1.05},
-				{type:'biomebloom',id:'vent-bloom',intensity:1.85}];
+			return [{type:'characteredge',id:'heat-wah',kind:'heat',intensity:1.575},
+				{type:'biomebloom',id:'vent-bloom',intensity:2}];
 		case HOME_BIOME:
-			return [{type:'biomebloom',id:'arcade-bloom',intensity:1.9}];
+			return [{type:'biomebloom',id:'arcade-bloom',intensity:2}];
 		case 'space-mountain':
-			return [{type:'spatialreach',id:'long-orbit',kind:'space',intensity:1.5},
-				{type:'biomebloom',id:'space-bloom',intensity:1.5}];
+			return [{type:'spatialreach',id:'long-orbit',kind:'space',intensity:2},
+				{type:'biomebloom',id:'space-bloom',intensity:2}];
 		case 'sky-jellyfish-mountain':
-			return [{type:'spatialreach',id:'tentacle-trail',kind:'jelly',intensity:1.5}];
+			return [{type:'spatialreach',id:'tentacle-trail',kind:'jelly',intensity:2}];
 		case 'pyramid-peak':
 			// Sandstone's owner-heard 125% baseline remains unchanged.
 			// 200% extra only affects the experimental stereo chamber.
