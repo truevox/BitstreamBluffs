@@ -1,0 +1,60 @@
+name: Lab P0 #556 real-Matter crash cause and hazard-observability audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-crash556-qa.yml'
+      - 'tools/lab/spike/phase0-crash556-*'
+      - 'docs/lab/evidence/phase0-crash556-*'
+      - 'docs/lab/phase0-crash556-*'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-crash556-qa.yml'
+      - 'tools/lab/spike/phase0-crash556-*'
+      - 'docs/lab/evidence/phase0-crash556-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-locked-physics-and-causal-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Original preregistration and checked out exact head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          git show 07f7a28578323d095979593f922a2c4eb00468d7:tools/lab/spike/phase0-crash556-plan.json | cmp - tools/lab/spike/phase0-crash556-plan.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Original ruleset and build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Independent 360 original-Matter-result parity and adversarial tamper tests
+        run: |
+          node --test tools/lab/spike/phase0-crash556-core.test.mjs tools/lab/spike/phase0-crash556-audit.test.mjs
+          node tools/lab/spike/phase0-crash556-audit.mjs docs/lab/evidence/phase0-crash556-20261130.json.gz
+      - name: Install original real Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Independently replay original physics and observed hazard/action telemetry
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-crash556-browser-replay.mjs
+          node tools/lab/spike/phase0-crash556-run.mjs --smoke

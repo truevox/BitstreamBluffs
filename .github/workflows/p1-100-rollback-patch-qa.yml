@@ -1,0 +1,67 @@
+name: P1 #100 Rollback Patch trusted replay, unranked source and real-browser QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p1-100-rollback-patch-qa.yml'
+      - 'src/systems/replay/RollbackPatch.js'
+      - 'src/ui/RollbackPatchLauncher.js'
+      - 'src/scenes/PauseScene.js'
+      - 'tests/src/rollback-patch.test.js'
+      - 'tools/rollback-patch-browser-qa.mjs'
+      - 'docs/issue-100-rollback-patch.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/p1-100-rollback-patch-qa.yml'
+      - 'src/systems/replay/RollbackPatch.js'
+      - 'src/ui/RollbackPatchLauncher.js'
+      - 'src/scenes/PauseScene.js'
+      - 'tests/src/rollback-patch.test.js'
+      - 'tools/rollback-patch-browser-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-real-physics-rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify immutable exact branch head and clean workspace
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned NPM source
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Reuse original #72 takeover and replay provenance gates plus #100 adversarial tests
+        run: |
+          npm test -- --runInBand tests/src/rollback-patch.test.js tests/src/takeover-runscene.test.js tests/src/takeover-ui.test.js tests/src/takeover-eligibility.test.js tests/src/ghost-runid-immutable.test.js
+      - name: Original physics ruleset and exact build identity remain untouched
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Build the actual Phaser/Matter production app
+        run: |
+          npm run build
+          test -f dist/index.html
+      - name: Install Chromium for compiled real-game test
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Real Chromium 850-tick Pause patch and corrupted-checkpoint fail-closed
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node tools/rollback-patch-browser-qa.mjs

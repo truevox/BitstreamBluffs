@@ -211,7 +211,7 @@ testing are still pending; automated tests establish logic, not fun.
 |---|---|
 | **Foundation (frozen, change only additively)** | `main.js`, `events.js`, `constants.js`, `services.js`, `data/index.js`, `data/schemas.js`, `ARCHITECTURE.md`, root `index.html`, `tests/src/contract.test.js` |
 | **Core-logic** (NO Phaser imports) | `systems/Rng.js`, `systems/TerrainGenerator.js`, `systems/ScoreManager.js`, `systems/TrickTracker.js`, `systems/SaveStore.js`, `systems/DailyPatch.js`, `data/chunks/*.json`, `data/terrainMods/*.json`, `tests/src/**` (except `contract.test.js`) |
-| **Gameplay** | `scenes/RunScene.js`, `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
+| **Gameplay** | `scenes/RunScene.js`, `scenes/PlayableAttractRunScene.js` (presentation-only subclass registered as `SCENES.RUN` in `main.js`, preserves exact source-locked `RunScene.js`), `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
 | **Input/audio/glitch** | `systems/InputRouter.js`, `systems/VirtualPad.js`, `systems/AudioSynth.js`, `systems/GlitchDirector.js` (no Phaser imports), `shaders/glitch.frag`, `shaders/GlitchPipeline.js` |
 | **UI** | `scenes/PreloadScene.js`, `TitleScene.js`, `UIScene.js`, `PauseScene.js`, `GameOverScene.js`, `data/palettes.json`, `ui/*` (`ui/Palette.js` exists and works; extend, don't rename) |
 
@@ -338,24 +338,28 @@ only gameplay emitter.
 
 | Event | Emitter | Listeners |
 |---|---|---|
-| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline |
+| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline, PlaytestTelemetry (player runs only; ignores `attractDemo`) |
 | `RUN_END` | RunScene | AudioSynth (neutral menu audio and Debutmont lead; current song continues), UIScene |
 | `RUN_ABORT` | PauseScene | AudioSynth (return to menu music without restarting) |
 | `CRASH`, `RESPAWN`, `LANDING`, `TRICK`, `HAZARD_HIT`, `POWERUP_COLLECTED`, `POWERUP_EXPIRED`, `EFFECT_END` | RunScene | AudioSynth (SFX), UIScene (popups/indicators) |
 | `COMBO_CHANGED`, `SCORE_CHANGED`, `DISTANCE_CHANGED` | RunScene (from ScoreManager results) | UIScene |
 | `ZONE_ENTER`, `ZONE_EXIT` | RunScene (compares `getZonesAt(sled.x)` each frame) | UIScene (indicator), AudioSynth |
 | `GLITCH_START`, `GLITCH_END` | RunScene (from `GlitchDirector.update`) | GlitchPipeline (shader intensity), AudioSynth (glitch bus), UIScene (flicker) |
-| `GAME_PAUSE` | RunScene | AudioSynth (menu-neutral music; actual playlist clock continues), UIScene |
-| `GAME_RESUME` | PauseScene | AudioSynth, RunScene (re-enable input) |
+| `GAME_PAUSE` | RunScene | AudioSynth (neutral menu mix; freezes stem clock by default, or keeps it running with the persistent `musicDuringPause` preference), UIScene |
+| `GAME_RESUME` | PauseScene | AudioSynth (restore frozen stem or keep the same continuous song, respecting explicit pause-menu jukebox actions), RunScene (re-enable input) |
 | `SETTINGS_CHANGED` | `updateSetting()` | AudioSynth, InputRouter, UIScene, RunScene (screenShake), anything cached from palette |
 | `INPUT_ACTION` | InputRouter | Title/Pause/GameOver scenes (menus), AudioSynth (unlock on first) |
+
+`PlayableAttractRunScene` is the additive registered subclass used at runtime; authoritative `RunScene.js` remains byte-for-byte unchanged for historical source-pinned evidence. `PlaytestTelemetry` uses the active scene's source-locked attract descriptor to classify `RUN_START` as a synthetic demo without changing the historical event payload. It ignores that demo through `RUN_ABORT`/`RUN_END`; it is not a player sample.
 
 Gameplay input is **polled**: `inputRouter.poll()` once per frame in `RunScene.update` (it consumes one-shot edges).
 Since #115 the poll result also carries a non-enumerable `timeline` (timestamped hold changes since the last poll);
 `SimClock.padsFor(pad, ticks, { frameTime, timeline, normalize })` uses it to give each fixed tick the keyboard input
 whose `event.timeStamp` falls in that tick's window (see `docs/issue-115-fair-input.md`).
 Menu scenes use `INPUT_ACTION` (or Phaser keyboard, since menus are simple) - but menus must work with gamepad + touch
-too, so prefer `INPUT_ACTION`.
+too, so prefer `INPUT_ACTION`. `InputRouter.clearForHandoff()` is the explicit boundary when a menu/demo gesture must
+not leak into live gameplay: it releases keyboard/gamepad/touch holds, consumes stale edges, and preserves gamepad
+button latches until the physical button is released.
 
 Glitch interval: doc section 2 says 3-6 s, section 9 says 5-15 s. Decision: start in `GLITCH.earlyGapMs` (5-15 s) and
 blend to `GLITCH.lateGapMs` (3-6 s) as distance passes `TERRAIN.difficultyRampStartM`. Event duration 50-200 ms.

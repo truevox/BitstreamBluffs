@@ -1,11 +1,13 @@
 /** #79: offline inspection of stored GhostTape v1 poses, not a replay or event log. */
-import { decodeTrace, GHOST_TAPE_FORMAT } from './ghost/GhostTape.js';
+import { decodeTrace, decodePad, GHOST_TAPE_FORMAT } from './ghost/GhostTape.js';
 import { renderRunTraceArt } from './run-trace-art.js';
 
 export const MAX_STRIP_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_STRIP_POSES = 32_768;
 export const MAX_STRIP_POINTS = 1_024;
 export const MAX_STRIP_SVG_BYTES = 48 * 1024;
+export const MAX_STRIP_CUES = 8192; // Controls are cues, never confirmed physical tricks/collisions.
+const CUE_TYPES = Object.freeze(['HOP INPUT', 'PARACHUTE INPUT', 'AIRBRAKE INPUT']);
 
 const COMPONENT_LIMIT = 1e9;
 const CHARS_PER_POSE = 16; // v1: three Float32 components, twelve bytes, no base64 padding
@@ -31,6 +33,38 @@ function readPoses(tape) {
     throw new RangeError('GhostTape poses must be complete, finite and within coordinate limits');
   }
   return poses;
+}
+
+/** Decode only actual one-shot pad inputs recorded in GhostTape v1.
+ * Reject the ENTIRE cue stream if malformed/oversized; geometry remains readable.
+ * A cue marks the nearest stored pose, not a measured obstacle or trick.
+ */
+export function readDownhillInputCues(tape, poseCount) {
+  const rows = tape?.inputs;
+  if (!Array.isArray(rows) || rows.length > 65536 ||
+      !Number.isSafeInteger(poseCount) || poseCount < 2 || poseCount > MAX_STRIP_POSES) return null;
+  const cues = [];
+  let tick = 0;
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 3 ||
+        !Number.isSafeInteger(row[0]) || row[0] <= 0 ||
+        !Number.isSafeInteger(row[1]) || row[1] < 0 || row[1] > 0xffffffff ||
+        !Number.isInteger(row[2]) || row[2] < -127 || row[2] > 127) return null;
+    tick += row[0];
+    // A final input can occur 1–3 ticks after the last pose.
+    if (!Number.isSafeInteger(tick) || tick > poseCount * TICKS_PER_SAMPLE + 3) return null;
+    const pad = decodePad(row[1], row[2]);
+    const sample = Math.max(0, Math.min(poseCount - 1,
+      Math.round(tick / TICKS_PER_SAMPLE) - 1));
+    for (const [pressed, type] of [['hop', CUE_TYPES[0]],
+      ['parachute', CUE_TYPES[1]], ['airBrake', CUE_TYPES[2]]]) {
+      if (pad.pressed[pressed]) {
+        if (cues.length >= MAX_STRIP_CUES) return null;
+        cues.push(Object.freeze({ tick, sample, type }));
+      }
+    }
+  }
+  return Object.freeze(cues);
 }
 
 function boundsAndIndices(poses, start, end, selected) {
@@ -80,7 +114,7 @@ function createProjection(poses, [minX, minY, maxX, maxY]) {
   ];
 }
 
-function svgFor(poses, count, start, end, selected) {
+function svgFor(poses, count, start, end, selected, cues) {
   const { bounds, indices } = boundsAndIndices(poses, start, end, selected);
   const point = createProjection(poses, bounds);
   const path = indices.map((i, near) => `${near ? 'L' : 'M'}${point(i).join(' ')}`).join(' ');
@@ -89,9 +123,24 @@ function svgFor(poses, count, start, end, selected) {
   const [selectedX, selectedY] = selected === null ? [0, 0] : point(selected);
   const cursor = selected === null ? '' :
     `<circle cx="${selectedX}" cy="${selectedY}" r="13" fill="none" stroke="#ffc977" stroke-width="2.4"/>`;
+  const visible = (cues || []).filter(cue => cue.sample >= start && cue.sample <= end);
+  // An overview cannot legibly display thousands of input marks. Retain
+  // evenly spaced, source-ordered markers; detailed zoom reveals more.
+  const maxMarks = 24;
+  const marked = visible.length <= maxMarks ? visible :
+    Array.from({ length: maxMarks }, (_, i) => visible[Math.floor(i * (visible.length - 1) / (maxMarks - 1))]);
+  const cueMarkup = marked.map(cue => {
+    const [x, y] = point(cue.sample);
+    const color = cue.type === CUE_TYPES[0] ? '#ffe08e' :
+      cue.type === CUE_TYPES[1] ? '#85ffdc' :
+      cue.type === CUE_TYPES[2] ? '#ffb1dd' : '#ffffff';
+    return `<circle cx="${x}" cy="${y}" r="5.5" stroke="#07101a" stroke-width="1.2" fill="${color}"><title>${cue.type} at tick ${cue.tick}; marker at nearest recorded pose</title></circle>`;
+  }).join('');
+  const cueSummary = visible.length ?
+    `<text x="49" y="100" fill="#ffe2a5" font-size="12">${visible.length} recorded input cue(s); ${marked.length} approximate markers shown</text>` : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="strip-title strip-desc">
 <title id="strip-title">Bitstream Bluffs Downhill Run Strip</title>
-<desc id="strip-desc">Recorded sled samples ${from} through ${to} of ${count}. Local, unverified pose trace only; no terrain or event data.</desc>
+<desc id="strip-desc">Recorded sled samples ${from} through ${to} of ${count}. Local, unverified pose trace and optional recorded pad input cues only; no verified terrain or event outcomes.</desc>
 <defs>
   <linearGradient id="panel" x2="1" y2="1"><stop stop-color="#121e37"/><stop offset="1" stop-color="#1d1531"/></linearGradient>
   <linearGradient id="trace" gradientUnits="userSpaceOnUse" x1="64" x2="1136" y1="0" y2="0"><stop stop-color="#6af4ff"/><stop offset=".5" stop-color="#9ab2ff"/><stop offset="1" stop-color="#fda4f0"/></linearGradient>
@@ -104,6 +153,7 @@ function svgFor(poses, count, start, end, selected) {
 <g font-family="system-ui,sans-serif">
   <text x="49" y="43" fill="#78eafa" font-size="13" font-weight="700" letter-spacing="2.4">BITSTREAM BLUFFS / TRACE V1</text>
   <text x="47" y="79" fill="#f0f5ff" font-weight="750" font-size="34">Downhill Run Strip</text>
+  ${cueSummary}
   <rect x="910" y="38" width="243" height="37" rx="18.5" fill="#382149" stroke="#e696dc"/>
   <text x="1031.5" y="62" text-anchor="middle" fill="#ffd1f3" font-size="15" font-weight="700" letter-spacing="1.25">LOCAL / UNVERIFIED</text>
   <path d="${path}" fill="none" stroke="url(#trace)" stroke-opacity=".24" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
@@ -111,12 +161,13 @@ function svgFor(poses, count, start, end, selected) {
   <circle cx="${startX}" cy="${startY}" r="8" fill="none" stroke="#6af4ff" stroke-width="2.6"/>
   <path d="M${endX} ${endY - 5}l5 5-5 5-5-5z" fill="#ffb8ea" stroke="#352044" stroke-width="1"/>
   ${cursor}
+  ${cueMarkup}
   <circle cx="58" cy="388" r="6" fill="none" stroke="#6af4ff" stroke-width="2"/>
   <text x="72" y="393" fill="#daecfc" font-size="14">${start === 0 ? 'Trace start' : 'Section start'} - sample ${from}</text>
   <path d="M299 382l6 6-6 6-6-6z" fill="#ffb8ea"/>
   <text x="315" y="393" fill="#daecfc" font-size="14">${end === count - 1 ? 'Trace end' : 'Section end'} - sample ${to}</text>
   <text x="1152" y="393" text-anchor="end" fill="#dfebfb" font-size="14">${indices.length} of ${size} window poses shown (${count} in trace)</text>
-  <text x="49" y="415" fill="#a9b9d8" font-size="12">Recorded path only. Equal X/Y scale; +X right, +Y down. No terrain, events or replay claims.</text>
+  <text x="49" y="415" fill="#a9b9d8" font-size="12">Recorded poses and optional input presses only. No verified terrain, tricks, hazards or replay claims.</text>
 </g>
 </svg>
 `;
@@ -134,10 +185,19 @@ export function openDownhillRunTrace(json) {
   try { tape = JSON.parse(json); }
   catch { throw new TypeError('Could not read GhostTape JSON'); }
   const poses = readPoses(tape), count = poses.length / POSE_WIDTH;
+  const decodedCues = readDownhillInputCues(tape, count);
+  // End-of-tape markers are source-declared, approximate at the final pose.
+  // Do NOT treat them as the exact crash tick or a verified contact location.
+  const end = Number.isSafeInteger(tape.endTick) && tape.endTick > 0 &&
+    Math.floor(tape.endTick / TICKS_PER_SAMPLE) === count ?
+      Object.freeze({ tick: tape.endTick, sample: count - 1, type: 'TAPE END (REPORTED)' }) : null;
+  const cues = decodedCues === null ? null : Object.freeze(end ? [...decodedCues, end] : decodedCues);
   // Expose neither the tape header nor mutable internal pose storage.
   const valid = (index) => Number.isInteger(index) && index >= 0 && index < count;
   return Object.freeze({
     count,
+    cuesAvailable: cues !== null,
+    inputCues() { return cues ? [...cues] : []; },
     // The artwork uses the full validated path, never the current strip window or the tape header.
     renderArt() {
       return renderRunTraceArt(poses);
@@ -153,7 +213,7 @@ export function openDownhillRunTrace(json) {
           (selected !== null && (!valid(selected) || selected < start || selected > end))) {
         throw new RangeError('Choose a section of two or more recorded samples');
       }
-      return svgFor(poses, count, start, end, selected);
+      return svgFor(poses, count, start, end, selected, cues);
     },
   });
 }

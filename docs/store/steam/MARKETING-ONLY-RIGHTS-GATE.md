@@ -1,0 +1,115 @@
+# P0 #448 / #447 — Steam wishlist-only marketing media clearance boundary
+
+**Current state: source inventory PASS, upload/submission BLOCKED.** This is
+an auditable human review queue, **not legal advice, an owner attestation, or
+proof that a Steamworks Content Survey has been submitted.** As of Nov 30,
+2026, none of the original-logo/candidate files below has been individually
+licensed/approved for final Steam upload by this ledger. Do not set review
+flags true because the developer wrote a test, or because the image exists
+in a repository.
+
+## Strictly separate the two commercial gates
+
+1. **Immediate Dec 31 wishlist page (#447):** Only the original visual logo
+   and the actual FINAL screenshots/capsules selected for store publication
+   need human marketing-use rights review, truthful gameplay descriptions,
+   accurate Steam survey responses, and owner upload authorization.
+   **Discarded/unselected candidate art does not require clearance.** No
+   trailer is currently required; do not invent footage or claim an SDK.
+2. **Later paid Steam build (#448):** All actually SHIPPED media including
+   33 songs/stems/voice/art still needs its own full commercial review. The
+   older `docs/release/commercial-media-rights-review.json` contains 106
+   **pending** asset/family reviews plus global survey and rights-signoff;
+   `node tools/release/commercial-rights-gate.mjs --require-clearance`
+   still fails as it should. **Do not demand all those receipts merely to
+   publish an accurate Coming Soon page with approved still images.**
+
+## What the storefront queue covers TODAY
+
+`docs/store/steam/marketing-rights-review.json` is a distinct small ledger
+containing **22** currently present visual files and source SHA-256 values:
+
+- 2 original-game SVG title logos from `public/assets/menu/`.
+- 5 earlier staged/illustrative real Phaser/Matter screenshot candidates
+  (not natural complete rides).
+- 5 newer real nonteleported, scripted RunScene/Matter play screenshots (all
+  Debutmont, not the final varied image set).
+- 4 original-candidate Steam capsule composites and 4 newer HUD-free clean
+  cropped capsule drafts, plus **2** tiny 120×45 previews (which **must
+  never** themselves be submitted).
+
+The checker walks all current candidate PNG/JPEG/WebP/SVG/GIF files under the
+store screenshot/capsule trees; added files make coverage fail until included
+in a **new reviewed version** of the ledger. It independently verifies
+original logotype SHA values, the separate screenshot/capsule upstream
+manifests, image hashes, original capsule input paths, and false upstream
+approval fields. The artwork is not declared AI-free: `aiOrigin:'unknown'` is
+accurate until a human checks. Generated marketing composites are NOT genuine
+gameplay screenshots. Media source hashes prove identity, **not ownership**.
+
+A new v2 capsule folder or final live screenshot set requires another
+inventory update. This is desirable: new promotional assets cannot slide
+into a publication package unnoticed.
+
+## Two intentionally different commands
+
+```bash
+# Pass only when every current source asset is accounted for, including
+# unused/unapproved candidates; CI uses this one.
+node tools/store/check-steam-marketing-rights.mjs --audit
+
+# FAIL (exit 2) while final selected 5 screenshots, 4 capsules,
+# their individual verified rights/approvals, Valve AI content survey,
+# and owner signoff are not all supported by evidence.
+node tools/store/check-steam-marketing-rights.mjs --require-storefront
+
+# Entirely separate, later paid-game gate. Must stay RED for now.
+node tools/release/commercial-rights-gate.mjs --require-clearance
+```
+
+The final gate expects at least **five selected screenshot assets and four
+selected capsule assets**, with individual `rightsStatus:'cleared'`,
+`ownerApproved:true`, reviewed-on date, reviewer attribution and a **private
+receipt register reference**. Do not store license PDFs, private identities,
+Steamworks credentials, tax records or contract text in public GitHub; only a
+non-sensitive `private-register:<opaque-slug>` reference is accepted. All
+unselected candidates can remain pending without blocking a wishlist page.
+A separate final record must be marked `owner-approved-with-evidence`.
+
+The actual Steamworks Content Survey is **not performed by this tool**.
+The owner must review pre-generated game music, art, voice, store artwork,
+live-generated content if any, mature content and submit the appropriate
+true responses in Steamworks. These are **five separate pending fields** in
+this ledger, not guessed "no" responses. The owner must validate the
+current form before clicking submit. Only then add an opaque private evidence
+reference and `aiDisclosureReviewed:true` / `matureContentReviewed:true`.
+The backend cannot verify the private references; human signoff is always
+mandatory and independent review still matters.
+
+**No creator, contractor, rights holder, AI service, license or Steam
+application ID has been inferred.** `rightsStatus` is pending, not
+"unlicensed". Newly chosen art can be reviewed on the narrow timeline
+without prematurely clearing the entire paid release media catalog.
+
+## Valve rule source (recheck at publication)
+
+- https://partner.steamgames.com/doc/store/assets/rules — base capsules may
+  carry game artwork and its title/official subtitle, **not wishlist CTAs,
+  prices, dates or other miscellaneous copy**. Review incidental source-image
+  HUD/seed text as part of the actual art selection.
+- https://partner.steamgames.com/doc/gettingstarted/contentsurvey — the
+  Content Survey addresses pre-generated and live-generated AI content; a
+  repository checklist is not a substitute for answering inside Steamworks.
+- https://partner.steamgames.com/doc/store/coming_soon — a Coming Soon
+  store page can go public before the paid playable build is complete,
+  subject to real partner onboarding, store asset review and publication.
+
+**Owner critical path independent of code:** Steamworks partner application,
+identity/tax/bank review, $100 Steam Direct fee, App ID, real selection of
+final logos/graphics/screenshots, marketing rights/disclosure approval and
+Valve Coming Soon review. None is verified here and none is delegated to CI.
+See `DEC-2026-WISHLIST-GOAL.md` and #447.
+
+**Provenance:** Gal Friday engineering checklist, not a direct Marvin
+approval. All tests are negative/consistency gates, not an attorney's opinion.
+[skip netlify]

@@ -1,12 +1,26 @@
 import { MAX_STRIP_FILE_BYTES, openDownhillRunTrace } from '../src/systems/downhill-run-strip.js';
+import { GhostLibrary } from '../src/systems/ghost/GhostLibrary.js';
+import { listLocalRunStrips, openLocalRunStrip } from '../src/systems/downhill-run-strip-local.js';
 
 const byId = (id) => document.getElementById(id);
 const tapeFile = byId('tape'), loadStatus = byId('load-status');
 const inspector = byId('inspector'), preview = byId('strip');
 const artFrame = byId('run-art-frame'), art = byId('run-art'), artUnavailable = byId('art-unavailable');
+const artDownloadButton = byId('art-download');
 const startField = byId('start'), endField = byId('end'), sampleField = byId('sample');
 const zoomIn = byId('zoom-in'), zoomOut = byId('zoom-out');
 let trace = null, loadGeneration = 0;
+let availableSaved = [], libraryPromise = null, cues = [];
+const savedPicker = byId('saved-run'), savedStatus = byId('saved-status');
+const openSavedButton = byId('open-saved');
+function localLibrary() {
+  if (!libraryPromise) libraryPromise = (async () => {
+    const library = new GhostLibrary();
+    await library.init();
+    return library;
+  })();
+  return libraryPromise;
+}
 let start = 0, end = 1, selected = 0;
 let previewUrl, downloadUrl, artUrl;
 
@@ -23,10 +37,14 @@ function svgUrl(svg) {
 
 function clearInspector() {
   trace = null;
+  cues = [];
+  byId('cues').replaceChildren();
+  byId('cue-status').textContent = '';
   inspector.hidden = true;
   preview.removeAttribute('src');
   art.removeAttribute('src');
   artFrame.hidden = artUnavailable.hidden = true;
+  artDownloadButton.disabled = true;
   releaseUrls();
 }
 
@@ -36,6 +54,7 @@ function showArt() {
     artUrl = svgUrl(trace.renderArt());
     art.src = artUrl;
     artFrame.hidden = false;
+    artDownloadButton.disabled = false;
   } catch {
     // The optional artwork must not disable inspection or the existing export.
     artUnavailable.hidden = false;
@@ -55,6 +74,35 @@ function updateSample() {
   previewUrl = url;
 }
 
+function showInputCues() {
+  const region = byId('cues');
+  region.replaceChildren();
+  if (!trace.cuesAvailable) {
+    byId('cue-status').textContent = 'This tape has no valid bounded v1 input-cue stream. Poses remain inspectable.';
+    return;
+  }
+  const visible = cues.filter(c => c.sample >= start && c.sample <= end);
+  const shown = visible.slice(0, 36);
+  byId('cue-status').textContent = visible.length ?
+    `${visible.length} recorded cue(s) in this section; showing ${shown.length}. Zoom in for the rest.` :
+    'No recorded cue presses in this section.';
+  for (const cue of shown) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${cue.type} · tick ${cue.tick}`;
+    button.addEventListener('click', () => {
+      // Navigate to a two-or-more-sample neighborhood of this recorded cue.
+      const span = Math.min(121, trace.count);
+      const a = Math.max(0, Math.min(trace.count - span, cue.sample - Math.floor(span / 2)));
+      openSection(a, a + span - 1);
+      selected = cue.sample;
+      sampleField.value = String(selected + 1);
+      updateSample();
+    });
+    region.append(button);
+  }
+}
+
 function openSection(first, last) {
   start = first;
   end = last;
@@ -69,6 +117,7 @@ function openSection(first, last) {
   byId('section-error').textContent = '';
   byId('window-status').textContent = `Viewing samples ${start + 1}–${end + 1} of ${trace.count}. The highlighted ring marks the selected pose.`;
   updateSample();
+  showInputCues();
 }
 
 function showSections() {
@@ -96,6 +145,71 @@ async function readTape(file) {
   return openDownhillRunTrace(text);
 }
 
+function openTrace(opened, title) {
+  trace = opened;
+  cues = trace.inputCues();
+  selected = 0;
+  startField.max = String(trace.count - 1);
+  endField.max = String(trace.count);
+  showSections();
+  openSection(0, trace.count - 1);
+  showArt();
+  inspector.hidden = false;
+  loadStatus.textContent = `${title} ${trace.count} recorded poses. Local / Unverified. No physical replay or verification was performed.`;
+}
+
+byId('find-saved').addEventListener('click', async () => {
+  const generation = ++loadGeneration;
+  savedStatus.textContent = 'Reading local browser ghost roles…';
+  savedStatus.classList.remove('error');
+  openSavedButton.disabled = savedPicker.disabled = true;
+  savedPicker.replaceChildren();
+  availableSaved = [];
+  try {
+    const library = await localLibrary();
+    const found = await listLocalRunStrips(library);
+    if (generation !== loadGeneration) return;
+    availableSaved = found;
+    for (const [i, entry] of found.entries()) {
+      const option = document.createElement('option');
+      option.value = String(i); // Never expose the saved runId or seed as DOM option data.
+      option.textContent = entry.label;
+      savedPicker.append(option);
+    }
+    savedPicker.disabled = openSavedButton.disabled = !found.length;
+    savedStatus.textContent = found.length ?
+      `${found.length} saved run role(s) found. Select one to inspect.` :
+      'No saved ghost runs found in this browser. You can still open a local GhostTape JSON file.';
+  } catch (error) {
+    if (generation !== loadGeneration) return;
+    savedStatus.classList.add('error');
+    savedStatus.textContent = error.message;
+  }
+});
+
+openSavedButton.addEventListener('click', async () => {
+  const index = Number(savedPicker.value), choice = availableSaved[index];
+  if (!Number.isSafeInteger(index) || !choice) return;
+  const generation = ++loadGeneration;
+  clearInspector();
+  savedStatus.textContent = 'Reading selected saved run locally…';
+  savedStatus.classList.remove('error');
+  loadStatus.textContent = '';
+  try {
+    const library = await localLibrary();
+    const opened = await openLocalRunStrip(library, choice);
+    if (generation !== loadGeneration) return;
+    openTrace(opened, 'Saved browser run');
+    savedStatus.textContent = 'Saved run opened without changing any ghost roles or replay data.';
+    tapeFile.value = '';
+  } catch (error) {
+    if (generation !== loadGeneration) return;
+    clearInspector();
+    savedStatus.classList.add('error');
+    savedStatus.textContent = error.message;
+  }
+});
+
 tapeFile.addEventListener('change', async () => {
   const generation = ++loadGeneration;
   const file = tapeFile.files[0];
@@ -106,15 +220,7 @@ tapeFile.addEventListener('change', async () => {
   try {
     const opened = await readTape(file);
     if (generation !== loadGeneration) return;
-    trace = opened;
-    selected = 0;
-    startField.max = String(trace.count - 1);
-    endField.max = String(trace.count);
-    showSections();
-    openSection(0, trace.count - 1);
-    showArt();
-    inspector.hidden = false;
-    loadStatus.textContent = `Opened ${trace.count} recorded poses. No verification was performed.`;
+    openTrace(opened, 'Opened');
   } catch (error) {
     if (generation !== loadGeneration) return;
     clearInspector();
@@ -150,6 +256,17 @@ function zoom(factor) {
 }
 zoomIn.addEventListener('click', () => zoom(0.5));
 zoomOut.addEventListener('click', () => zoom(2));
+
+artDownloadButton.addEventListener('click', () => {
+  // Export precisely the previewed full-run V1 image, not a zoomed strip or
+  // any original GhostTape/user metadata. The same object URL is invalidated
+  // as soon as the current tape is replaced or rejected.
+  if (!trace || !artUrl || artDownloadButton.disabled) return;
+  const link = document.createElement('a');
+  link.href = artUrl;
+  link.download = 'bitstream-bluffs-run-dna-v1.svg';
+  link.click();
+});
 
 byId('download').addEventListener('click', () => {
   if (!trace) return;

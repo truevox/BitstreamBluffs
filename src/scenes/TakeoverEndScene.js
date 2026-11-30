@@ -43,6 +43,7 @@ export class TakeoverEndScene extends Phaser.Scene {
       })
       : new TakeoverEndView(this, this.theme, {
         tick: this.descriptor ? this.descriptor.tick : 0, cause: this.cause,
+        source: this.descriptor?.source,
         onRetry: () => this.retry(), onClose: () => this.back(),
       });
   }

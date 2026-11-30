@@ -1,12 +1,14 @@
 /** #82/#78: Actual Chromium Game Over local-rank input, rendering and retry gate. */
 import assert from 'node:assert/strict';
-import { createServer } from 'vite';
+import { createServer,preview } from 'vite';
 import { chromium } from 'playwright';
 
-const vite = await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
+const compiledDir=process.env.BSB_RANKS_DIST || null;
+const vite = compiledDir ? await preview({build:{outDir:compiledDir},preview:{host:'127.0.0.1',port:0,strictPort:true}}) :
+  await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
 let browser;
 try {
-  await vite.listen();
+  if(!compiledDir)await vite.listen();
   const port=vite.httpServer.address().port;
   browser=await chromium.launch({headless:true,args:[
     '--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl',
@@ -88,6 +90,30 @@ try {
   assert.equal(shown.n,7);
   assert.match(shown.frontier,/PARETO: TOO FEW/);
   assert.equal(shown.runId,before.runId,'opening ranks cannot retry Game Over');
+  // #82 closure: the actual visible five-bin chart must reflect two distinct,
+  // valid hash-consistent *local-only* runs. Do not mutate SaveStore or rank.
+  const distribution=await page.evaluate(async()=>{
+    const g=window.__bbGame,s=g.scene.getScene('GameOverScene'),v=s.ghostView;
+    const history=await g.registry.get('saveStore').getRecentRuns(1000);
+    const SaveStore=g.registry.get('saveStore').constructor;
+    const second={...s.rec,id:'local-comparison-second',score:s.rec.score+1000,
+      distanceM:s.rec.distanceM+100};
+    second.ledgerHash=SaveStore.computeLedgerHash(second);
+    v.showHistory([...history,second]);
+    const chart=v.distributions?.[1];
+    return {chart,graphCount:v.bars?.length,
+      renderCalls:v.bars?.[1]?.commandBuffer?.length ?? 0,
+      count:v.cells[1].count.main.text,active:g.scene.isActive('GameOverScene'),
+      persisted:history.some(r=>r.id===second.id)};
+  });
+  assert.equal(distribution.graphCount,7);
+  assert.equal(distribution.chart?.sampleSize,2,'two validated runs should create a real local distribution');
+  assert.equal(distribution.chart.counts.reduce((a,b)=>a+b,0),2);
+  assert(distribution.renderCalls>0,'chart must be physically rendered, not just model data');
+  assert.equal(distribution.count,'2');
+  assert.equal(distribution.active,true);
+  assert.equal(distribution.persisted,false,'this QA-only extra run must not be stored or submitted');
+  console.log('REAL_LOCAL_DISTRIBUTION_PASS',JSON.stringify(distribution));
   await page.screenshot({path:'/tmp/bsb487-local-ranks-browser.png'});
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!window.__bbGame.scene.getScene('GameOverScene')?.ghostView,
@@ -117,5 +143,6 @@ try {
   console.log('REAL_GAMEOVER_LOCAL_RANKS_PASS',JSON.stringify({before,shown,clickPosition,networkRequests:requests.length}));
 } finally {
   await browser?.close();
-  await vite.close();
+  if(compiledDir)await new Promise(resolve=>vite.httpServer.close(resolve));
+  else await vite.close();
 }

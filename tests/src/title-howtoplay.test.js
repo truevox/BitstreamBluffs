@@ -355,7 +355,7 @@ describe('Title attract mode', () => {
   test('the input that wakes the cabinet never reaches the menu, and neither does its echo', () => {
     const t = title({ attract: true });
     t.time.now = 50000;
-    t._onAction('confirm');
+    t._onAction('up');
     expect(t._exitAttract).toHaveBeenCalledTimes(1);
     expect(t.attract).toBe(false);
     expect(t.menu.handleAction).not.toHaveBeenCalled();

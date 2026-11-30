@@ -35,7 +35,8 @@ try{
  page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
  await page.goto(`http://127.0.0.1:${server.address().port}/tools/lab/qa-real-physics.html`,
   {waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>!!window.__realPhysicsQa&&!!window.__physicsThroughputQa,{timeout:15000});
+ await page.waitForFunction(()=>!!window.__realPhysicsQa&&
+  !!window.__physicsThroughputQa&&!!window.__physicsMainThroughputQa,{timeout:15000});
  const cases=PHYSICS_QA_CASES;
  const golden=JSON.parse(await readFile(resolve(root,'tools/lab/qa-real-physics-golden.json'),'utf8'));
  const reports=await page.evaluate(async cases=>{
@@ -74,6 +75,17 @@ try{
    score:r.main.score,checkpoints:r.main.checkpoints.map(x=>[x.tick,x.combined])},
    golden.find(g=>g.seed===r.spec.seed),'compiled Chromium deviated from pinned golden');
  }
+ // A sequential MAIN-thread reference for the same 12 authoritative
+ // physics episodes, independently equal to every worker's golden result.
+ const mainBaseline=await page.evaluate(({cases,expected})=>
+  window.__physicsMainThroughputQa({
+   runPhysicsEpisode:window.__realPhysicsQa.runPhysicsEpisode,cases,expected}),
+  {cases,expected:reports.map(x=>x.main)});
+ assert.equal(mainBaseline.kind,'main-thread');
+ assert.equal(mainBaseline.jobs,cases.length*4);
+ assert.equal(mainBaseline.actualTicks,4*reports.reduce((s,r)=>s+r.main.tick,0));
+ assert(mainBaseline.elapsedMs>0&&mainBaseline.throughputTicksPerWallSec>0);
+ assert.equal(mainBaseline.memoryMiB,null);
  // Real-world throughput diagnostics, NOT a device entitlement grant or
  // physical low-end Chromebook QA. Each lane starts an actual Worker running
  // the exact same previously golden-validated RunScene/Matter physics.
@@ -98,6 +110,11 @@ try{
  console.log('PASS_REAL_RUNSCENE_WORKER_THROUGHPUT_QA',JSON.stringify({
   browserHints:await page.evaluate(()=>({hardwareConcurrency:navigator.hardwareConcurrency??null,
    deviceMemoryGiB:navigator.deviceMemory??null,visibility:document.visibilityState})),
+  mainBaseline,
+  // Descriptive end-to-end ratios, NOT a CI threshold or a Chromebook forecast.
+  ratiosVsMain:measured.results.map(m=>({lanes:m.lanes,
+   workerToMainTicksPerSecRatio:Math.round(100*m.throughputTicksPerWallSec/
+    mainBaseline.throughputTicksPerWallSec)/100})),
   ...measured}));
  console.log('PASS_REAL_RUNSCENE_MATTER_MAIN_VS_WORKER',JSON.stringify(reports.map(r=>({
   seed:r.spec.seed,tick:r.main.tick,crashed:r.main.crashed,score:r.main.score,

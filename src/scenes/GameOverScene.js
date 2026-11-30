@@ -17,6 +17,7 @@ import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, SCORING } from '../constants.js';
 import { updateSetting } from '../services.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
 import {
@@ -138,6 +139,9 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create() {
+    // Phaser reuses the same Scene instance on a later death. Never let a
+    // cosmetic camera shake from the previous life touch this new reveal.
+    this._clearSeededShake(false);
     this.leaving = false;
     this.alive = true;
     this.entry = null;
@@ -155,6 +159,15 @@ export class GameOverScene extends Phaser.Scene {
     this._buildHeader();
     this._buildStats();
     this.right = new Panel(this, theme, { x: 250, y: PANEL_Y, w: 216, h: PANEL_H, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
+    // Local-only optional Daily event result in the ledger's UNUSED title-tab
+    // band. No new row, no altered RunRecord, no hidden official payout.
+    const dailyGoal = dailyEventResult(rec);
+    if (dailyGoal.status === 'complete' || dailyGoal.status === 'incomplete') {
+      const feedback = `${dailyGoal.event.name} ${dailyGoal.status === 'complete' ? 'CLEAR' : 'RETRY'}`;
+      this.right.add(new NeonText(this, theme, 74, 4, ellipsize(feedback, 122), {
+        color: dailyGoal.status === 'complete' ? 'lime' : 'amber', outline: 'none',
+      }));
+    }
     this.board = new LeaderboardTable(this, theme, {
       x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
       rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,
@@ -221,6 +234,9 @@ export class GameOverScene extends Phaser.Scene {
     };
     this.input.on('pointerdown', this._onPointer);
     this.events.once('shutdown', () => {
+      // A Retry/Title during the 220ms shake must restore the base scroll
+      // before Phaser reuses this Scene (even if it never ticked to zero).
+      this._clearSeededShake();
       this.jukebox?.destroy();this.jukebox=null;
       this.alive = false;
       this.input.off('pointerdown', this._onPointer);
@@ -1619,6 +1635,15 @@ export class GameOverScene extends Phaser.Scene {
       this.seedText.setColorKey('lime');
     });
     if (!ok) this.footer.setText(`CLIPBOARD BLOCKED - SEED: ${String(shareableSeed(this.rec) || '').toUpperCase()}`);
+  }
+
+  /** Drop presentation-only shake; do not apply an OLD camera's saved scroll
+   * to a NEW Phaser camera when the same GameOverScene is recreated.
+   */
+  _clearSeededShake(restoreCamera = true) {
+    const shake = this._seededShake;
+    if (restoreCamera && shake) this.cameras?.main?.setScroll(shake.x, shake.y);
+    this._seededShake = null;
   }
 
   update(time, delta) {

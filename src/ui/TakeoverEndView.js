@@ -7,6 +7,7 @@ import { View } from './View.js';
 import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
 import { fmtTickTime } from '../systems/replay/Takeover.js';
+import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 
 const CAUSE_LABEL = { bsod: 'CAUGHT BY THE BSOD', quit: 'YOU QUIT', crash: 'CRASHED', hazard: 'HIT A HAZARD', chasm: 'FELL OFF THE WORLD', badLanding: 'BAD LANDING' };
 
@@ -14,7 +15,7 @@ export class TakeoverEndView extends View {
   /**
    * @param {Phaser.Scene} scene
    * @param {import('./Theme.js').Theme} theme
-   * @param {{tick:number, cause?:string, liveTicks?:number, onRetry:function():void, onClose:function():void}} o
+   * @param {{tick:number, cause?:string, source?:string, liveTicks?:number, onRetry:function():void, onClose:function():void}} o
    */
   constructor(scene, theme, o) {
     super(scene, theme, { w: 300, h: 124, title: 'TAKEOVER ENDED', color: 'amber', onClose: o.onClose,
@@ -22,7 +23,7 @@ export class TakeoverEndView extends View {
     this.onRetry = o.onRetry;
     const text = (x, y, value, color = 'text') => this.panel.add(new NeonText(scene, theme, x, y, value, { color, outline: 'none' }));
     text(12, 22, CAUSE_LABEL[o.cause] || String(o.cause || 'ENDED').toUpperCase(), 'danger');
-    text(12, 36, 'UNRANKED PRACTICE / TAS', 'amber');
+    text(12, 36, o.source === ATTRACT_DEMO_SOURCE ? 'ATTRACT DEMO / UNRANKED PRACTICE' : 'UNRANKED PRACTICE / TAS', 'amber');
     text(12, 48, 'NOTHING WAS SAVED: NO SCORE, XP, SHARDS', 'text');
     text(12, 58, 'OR ACHIEVEMENTS', 'text');
     this.retryBtn = new Button(scene, theme, {

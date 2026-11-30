@@ -163,8 +163,25 @@ async function boot() {
     args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
 }
 
-async function freshPage({ kit = false } = {}) {
+async function freshPage({ kit = false, localOnly = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, serviceWorkers: 'block' });
+  if(localOnly){
+    // Developer import #78: never let a private replay escape over fetch,
+    // media, redirects or WebSocket. Only the exact loopback preview can load.
+    const expectedOrigin=new URL(origin).origin;
+    await ctx.route('**/*',async route=>{
+      try{
+        const request=route.request(),u=new URL(request.url());
+        if(u.origin!==expectedOrigin||!['GET','HEAD'].includes(request.method())){
+          await route.abort();return;
+        }
+        const response=await route.fetch({maxRedirects:0});
+        if(response.status()>=300&&response.status()<400){await route.abort();return;}
+        await route.fulfill({response});
+      }catch{await route.abort().catch(()=>{});}
+    });
+    await ctx.routeWebSocket('**/*',socket=>{socket.close().catch(()=>{});});
+  }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
@@ -565,6 +582,26 @@ async function uiPathAndSideEffects(main, tape, rec, Ns) {
   await page.waitForTimeout(300); // the picker's own MenuInput ignores input for its first 120 ms of real time
   const pk0 = await page.evaluate(() => { const p = window.__tk.g.scene.getScene('GameOverScene').takeoverPicker; return p && { tick: p.tick, max: p.max, ok: p.elig.ok, banner: p.constructor.name }; });
   check('UI: T on Game Over opens the picker; the last run is eligible; scrub range is [1, endTick-1]', opened && pk0 && pk0.ok === true && pk0.max === tape.endTick - 1, pk0);
+  // #74: an actual recorded tape preselects an evidence-derived moment and
+  // cycling suggestions never launches or credits a run. Manual scrub drops
+  // the highlight label; actual takeover keeps the original trust boundary.
+  const suggestions = await page.evaluate(() => {
+    const g=window.__tk.g,p=g.scene.getScene('GameOverScene').takeoverPicker;
+    const initial={tick:p.tick,label:p.tickText.main.text,moments:p.moments?.map(m=>({...m})),index:p.momentIndex};
+    p.nextMoment();
+    const afterCycle={tick:p.tick,index:p.momentIndex,label:p.tickText.main.text};
+    p.step(120);
+    const manual={index:p.momentIndex,label:p.tickText.main.text};
+    return {initial,afterCycle,manual,runActive:g.scene.isActive('RunScene')};
+  });
+  check('UI #74: real tape preselects and cycles recorded moments; scrub is MANUAL and no run auto-starts',
+    suggestions.initial.moments?.length>=1 &&
+    suggestions.initial.tick===suggestions.initial.moments[0].tick &&
+    suggestions.initial.index===0 &&
+    suggestions.initial.label.includes(suggestions.initial.moments[0].label) &&
+    suggestions.afterCycle.index===(suggestions.initial.moments.length>1?1:0) &&
+    suggestions.manual.index===-1 && suggestions.manual.label.includes('MANUAL') &&
+    !suggestions.runActive,suggestions);
   await page.evaluate(() => window.__tk.g.scene.getScene('GameOverScene').takeoverPicker.setTick(5000)); // mid-run, so no scrub clamps at an end
   const scrub = await page.evaluate(() => {
     const tk = window.__tk, p = () => tk.g.scene.getScene('GameOverScene').takeoverPicker, st = (n = 3) => tk.step(n);

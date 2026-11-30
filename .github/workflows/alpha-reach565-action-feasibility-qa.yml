@@ -1,0 +1,60 @@
+name: P0 AlphaBluffs train-only actual-Matter legal action feasibility #565
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/alpha-reach565-action-feasibility-qa.yml'
+      - 'docs/lab/evidence/phase0-reach565-*'
+      - 'docs/lab/phase0-reach565-action-feasibility-20261130.md'
+      - 'tools/lab/spike/phase0-reach565-*'
+      - 'tools/lab/qa-real-physics-*'
+      - 'tools/lab/spike/linear27-controller.mjs'
+      - 'tools/lab/spike/phase0-action563-controller.mjs'
+      - 'src/scenes/RunScene.js'
+      - 'src/entities/Sled.js'
+      - 'src/systems/replay/ruleset.js'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/alpha-reach565-action-feasibility-qa.yml'
+      - 'docs/lab/evidence/phase0-reach565-*'
+      - 'tools/lab/spike/phase0-reach565-*'
+      - 'src/scenes/RunScene.js'
+      - 'src/entities/Sled.js'
+      - 'src/systems/replay/ruleset.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finite-legal-pad-oracle-no-training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert exact checked-out triggering HEAD
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned project dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Ensure real source and SIM9 identity unchanged
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Audit true original source prereg and 28+36 genuine training-only records
+        run: |
+          node tools/lab/spike/phase0-reach565-v2-audit.mjs
+          node --test tools/lab/spike/phase0-reach565-v2-audit.test.mjs
+      - name: Install real Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Independently recapture all 36 exact legal pad Matter outcomes, physics fingerprints and first safe touchdowns
+        run: node tools/lab/spike/phase0-reach565-v2-browser-replay.mjs

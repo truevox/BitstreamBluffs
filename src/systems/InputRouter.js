@@ -123,7 +123,14 @@ export class InputRouter {
     const ev = this.game && this.game.events;
     if (ev) {
       this._onGame('prestep', this._tickBound);
-      this._onGame(EVT.RUN_START, () => { this._releaseKeyboard(); this.runActive = true; this.pad.setOverlayContext(true); });
+      this._onGame(EVT.RUN_START, (p = {}) => {
+        // The attract demo's launch gesture must not become its first live action; preserve the gamepad latch
+        // so a held Start/A button must be physically released before it can interrupt the demo.
+        if (p.attractDemo === true) this.clearForHandoff();
+        else this._releaseKeyboard();
+        this.runActive = true;
+        this.pad.setOverlayContext(true);
+      });
       this._onGame(EVT.RUN_END, () => { this._releaseKeyboard(); this.runActive = false; this.pad.setOverlayContext(false); });
       this._onGame(EVT.RUN_ABORT, () => { this._releaseKeyboard(); this.runActive = false; this.pad.setOverlayContext(false); });
       this._onGame(EVT.GAME_PAUSE, () => this.pad.setOverlayContext(false));
@@ -354,6 +361,18 @@ export class InputRouter {
    */
   setEnabled(enabled) {
     this.enabled = enabled;
+  }
+
+  /**
+   * Neutralize held controls at a scene/input handoff and consume stale one-shot edges.
+   * Keep gamepad button latches intact: a physically held button must be released before it can be read again.
+   * @returns {void}
+   */
+  clearForHandoff() {
+    this._releaseKeyboard();
+    this.pad.releaseSource('gamepad');
+    this.pad.releaseSource('touch');
+    this.pad.poll();
   }
 
   /**

@@ -8,9 +8,11 @@ const {courseKey}=await import('../../src/systems/ghost/GhostTape.js');
 const proto=ShopView.prototype;
 const archive=(seed,biomeMask=0)=>({seed,biomeMask,key:courseKey(seed,biomeMask),favorites:[]});
 function ctx(){
-  return {alive:true,archivePage:true,archiveBusy:false,archiveQuery:'',archivePageIndex:3,
+  const c={alive:true,archivePage:true,archiveBusy:false,archiveQuery:'',archivePageIndex:3,
     archives:[archive('alpha',7),archive('beta',0)],archiveSelected:courseKey('alpha',7),
-    _closeArchiveSearch:jest.fn(),_build:jest.fn()};
+    _closeArchiveSearch:jest.fn(),_build:jest.fn(),archiveTraits:null,archiveTraitEpoch:0};
+  c._filteredArchives=()=>proto._filteredArchives.call(c);
+  return c;
 }
 
 test('new query clears selection and resets paging, never calls delete',()=>{

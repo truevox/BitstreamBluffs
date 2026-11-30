@@ -1,0 +1,36 @@
+{
+  "format": "bb-local-input-challenges",
+  "version": 1,
+  "ranked": false,
+  "officialDaily": false,
+  "requires": "complete same-build normal-run tape and two clean independent physical replays",
+  "rules": [
+    {
+      "id": "no-hop-500",
+      "version": 1,
+      "label": "No Hop 500",
+      "minimumDistanceM": 500,
+      "constraint": "no-hop-request",
+      "observedInput": "requestedTicks",
+      "limit": 0
+    },
+    {
+      "id": "no-parachute-500",
+      "version": 1,
+      "label": "No Parachute 500",
+      "minimumDistanceM": 500,
+      "constraint": "no-parachute-request",
+      "observedInput": "requestedTicks",
+      "limit": 0
+    },
+    {
+      "id": "two-hop-500",
+      "version": 1,
+      "label": "At Most Two Hops 500",
+      "minimumDistanceM": 500,
+      "constraint": "hop-edge-budget",
+      "observedInput": "pressEdges",
+      "limit": 2
+    }
+  ]
+}
