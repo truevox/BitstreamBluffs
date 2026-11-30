@@ -238,6 +238,33 @@ export const TITLE_BANDS = Object.freeze({
   hint: Object.freeze({ x: 0, y: 258, w: 480, h: 9 }),
 });
 
+/** #494: save actions occupy the left column immediately ABOVE START RUN.
+ * Neither may cover the centre rider/attract art or another menu hit zone.
+ * A backup is visible only for an incompatible old save, alongside CLEAR.
+ */
+export const TITLE_SAVE_ACTIONS = Object.freeze({
+  resume: Object.freeze({ x: TITLE_BANDS.menu.x, y: 136, w: TITLE_BANDS.menu.w, h: 16 }),
+  backup: Object.freeze({ x: TITLE_BANDS.menu.x, y: 118, w: TITLE_BANDS.menu.w, h: 16 }),
+});
+
+/** Measure real 2x Title menu labels and 1x right-anchored subtitles.
+ * Returned rectangles mirror MenuList's x offsets (+4 scene inset, +14 label,
+ * and -8 right-anchored sub). Reject overlapping copy before display.
+ */
+export function titleMenuTextLayout(items) {
+  const g = titleMenuLayout(items.length);
+  const x = g.x + 4, listW = g.w - 8;
+  return items.map((item, i) => {
+    const cy = g.y + g.inset + i * g.rowH + g.rowH / 2;
+    const labelW = measureText(item.label) * g.scale;
+    const label = rect(x + 14, cy - GLYPH_H * g.scale / 2, labelW, GLYPH_H * g.scale);
+    const sub = item.sub ? rect(x + listW - 8 - measureText(item.sub), cy - GLYPH_H / 2,
+      measureText(item.sub), GLYPH_H) : null;
+    return { label, sub, row: rect(g.x, g.y + g.inset + i * g.rowH, g.w, g.rowH) };
+  });
+}
+
+
 /**
  * Title menu geometry, computed from the row count so a seventh entry cannot be added silently.
  *

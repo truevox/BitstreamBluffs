@@ -38,7 +38,7 @@ import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
 import { buildTitleMissionList } from '../ui/MissionsUi.js';
-import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, titleMenuLayout, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
 import { artImage, hasArt, mixColor } from '../ui/MenuArt.js';
@@ -59,12 +59,12 @@ import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterrupte
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
 
-/** Spare narrow chip in the center column, above Museum/Postcard/Help.
- * The main six-row cabinet menu stays unchanged. Readonly peek NEVER
+/** Safe save actions now sit beside START RUN in the left cabinet column,
+ * rather than blocking the animated rider in the centre. Readonly peek NEVER
  * claims a save or exposes stored bytes.
  */
-const RESUME_CHIP=Object.freeze({x:226,y:186,w:80,h:14});
-const BACKUP_CHIP=Object.freeze({x:226,y:168,w:80,h:14});
+const RESUME_CHIP=TITLE_SAVE_ACTIONS.resume;
+const BACKUP_CHIP=TITLE_SAVE_ACTIONS.backup;
 
 /** Idle time before attract mode. */
 export const ATTRACT_MS = 20000;
@@ -273,9 +273,9 @@ export class TitleScene extends Phaser.Scene {
     // through the control hint. ACHIEVEMENTS and the SHARD SHOP therefore live in PROFILE, and the controls
     // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
-      { kind: 'action', label: 'START RUN', color: 'lime', onSelect: () => this.startRun(randomSeed()) },
+      { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
       { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(this.daily.rule ? this.daily.rule.name.toUpperCase() : '', 76), onSelect: () => this._openDailyModes() },
-      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'SEED / GHOST LINK', onSelect: () => this._openSeed() },
+      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: () => this._openSeed() },
       {
         kind: 'action',
         label: 'PROFILE',
@@ -298,6 +298,10 @@ export class TitleScene extends Phaser.Scene {
     // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the
     // whole Title screen at boot.
     const geo = titleMenuLayout(items.length);
+    const copy = titleMenuTextLayout(items);
+    if (copy.some(r => r.sub && overlaps(r.label, r.sub, 5))) {
+      throw new Error('Title menu label overlaps its sub-label');
+    }
     if (!geo.fits) {
       // Fail visibly in development rather than shipping a row under the hint: the menu is full.
       console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}, band ends at ${TITLE_BANDS.menu.y + TITLE_BANDS.menu.h}`);
