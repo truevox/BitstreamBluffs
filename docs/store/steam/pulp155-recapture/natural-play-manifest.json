@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceGitHead": "4d8783ffff9504320325a08da560dab112dea724",
+  "sourceGitHead": "708e637580bb0cfc5357f216759cee970b4ee722",
   "sourceBuild": "local Vite/dev with Pulp-capable RunScene, PULP default ORIGINAL; actual RunScene/Matter; NOT Steam desktop production",
   "captureHarness": "tools/sim/shots.mjs steamNatural",
   "recipeSha256": "9c77557e14853ea3aab77532edc1c000033aa8cf87a94c5672adb4fb2ae46d15",
@@ -30,7 +30,7 @@
         "bsodProximity": 0,
         "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
       },
-      "sha256": "9c6e67343f373edc585e309fbd098dcaa54fe27581cb78da3bc6f76fd9cb5b22",
+      "sha256": "9a4c15ed8a120b5ecafca08cd7ae794bdebab346e5667528829d0a9c1937a0c5",
       "uploadApproved": false
     },
     {
@@ -53,7 +53,7 @@
         "bsodProximity": 0,
         "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
       },
-      "sha256": "4d6e162dfae8ba32611bf4d9572dd3c49f9ee86d8d7c00328944b7ee6e92653b",
+      "sha256": "cd5383f5ff4b708eedb44120656c24690a68fdad12b1f6fed3566888e7863291",
       "uploadApproved": false
     },
     {
@@ -76,7 +76,7 @@
         "bsodProximity": 0,
         "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
       },
-      "sha256": "730e702a71b82a2bfd28cd2820a9ad025779c1db7e2db1b1b2330b1a37f8124b",
+      "sha256": "07df0bd3b0c81776ce4b2b9a13bdbcd0f4e5e908c7511866ef590331c1f6b286",
       "uploadApproved": false
     },
     {
@@ -99,7 +99,7 @@
         "bsodProximity": 0,
         "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
       },
-      "sha256": "81facb0c8274b0f2a0eb71971e3d237c3f0dfc6638b757fb8127fc09d11b7745",
+      "sha256": "9a0232fe37a294cb94ee73a9c9ee2a3ccfa3ac1deddc85fb4358138ecd8531ff",
       "uploadApproved": false
     },
     {
@@ -122,7 +122,7 @@
         "bsodProximity": 0,
         "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
       },
-      "sha256": "18408b2a5432664acf6e58582dc51f55cf505914158df404629706ef35e285e6",
+      "sha256": "38d94d42e29073d35e5b8e77796f6979b0335b0f5495b2b7256138a711cead9d",
       "uploadApproved": false
     }
   ],
@@ -130,13 +130,13 @@
     "tools/sim/shots.mjs": "63da222b17be59acd0b8b8a6213f4baf159f5529da345636454d07cfae94d404",
     "tools/sim/shots-page.js": "069860303f8bdc350f8d903a28680cde123dec4884e7cc603d0c33a7d2f318fc",
     "tools/sim/shots-steam-natural.js": "209fe74cbed7b9922e0ac934b35ea5c14c64fc6c232e531131b7a62e24922649",
-    "src/scenes/RunScene.js": "896c4ba6a706f0c44c6968248b6d56ec482fc28c5ee53ddbf195dc4de432fbb5",
+    "src/scenes/RunScene.js": "836b10fbbf1b12913986693ca7d64218b5e39b6c03c9d6fb38d01aabfb5bab62",
     "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
     "src/systems/DailyPatch.js": "220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c"
   },
   "recapture": {
-    "reason": "Exact-source recapture after Pulp #155 presentation-only RunScene changes; original unmodified-source candidates remain in Git history at 7e1b2884.",
-    "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
+    "reason": "Exact-source native Chromium recapture after the Drone→Original camera handoff correction; same fixed-date Daily Rule, seeds, scripted inputs and five capture ticks. Historical #447 marketing candidates remain separate and unchanged.",
+    "sourceCommit": "708e637580bb0cfc5357f216759cee970b4ee722",
     "recordedAt": "2026-11-30",
     "captures": 5,
     "ownerApprovalRequired": true,

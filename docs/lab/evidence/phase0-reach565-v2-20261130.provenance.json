@@ -1,8 +1,8 @@
 {
   "kind": "P0_565_REAL_MATTER_EARLY_TAKEOFF_V2_SOURCE_ATTESTATION",
-  "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
-  "sourceSha256": "3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97",
-  "archiveSha256": "0ff7dc01c645e23539f381bfdaa67aad127b11245983f5fdd80ada9eaa79fc78",
+  "sourceCommit": "708e637580bb0cfc5357f216759cee970b4ee722",
+  "sourceSha256": "a3c929a08a3b71aeca4d3767ea90209d71ea88f6b8f0f79b3b0db4ee3c01bf9e",
+  "archiveSha256": "7c918549638bf01975a5ef3bcde5b2466167fd4c9c804066ab2543443eb0c7f2",
   "originalV1Sha256": "5c929574b248e279b34e913fb316e0b686bc1e72d9d425255eb144d0103b1c1d",
   "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
   "original563Sha256": "e19d8e4bc88d6c2568c778fac803131986c439aefabc2672034ce95927796488",
@@ -41,10 +41,10 @@
   "playerRewardsOrRankingsChanged": false,
   "noGameWrites": true,
   "recapture": {
-    "reason": "Pulp #155 adds presentation-only RunScene source; original source-locked receipt remains in Git history at 7e1b2884. The same 36 preregistered training-only episodes were freshly re-executed on the final exact Pulp source commit.",
+    "reason": "Pulp #155 source-locked diagnostic re-executed after the Drone→Original camera handoff correction; the same frozen 36-episode plan, seeds, arms and TRAIN-only scope were retained. Earlier source-pinned receipt remains in Git history.",
     "recordedAt": "2026-11-30",
-    "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
-    "sourceSha256": "3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97",
+    "sourceCommit": "708e637580bb0cfc5357f216759cee970b4ee722",
+    "sourceSha256": "a3c929a08a3b71aeca4d3767ea90209d71ea88f6b8f0f79b3b0db4ee3c01bf9e",
     "episodes": 36,
     "executedTicks": 72402
   }

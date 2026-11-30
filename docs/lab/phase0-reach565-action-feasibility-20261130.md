@@ -32,11 +32,7 @@ was separately committed in `b2bf416f`, together with the intact v1 archive.
 This **is not** an independently held-out or preregistered-before-v1 search.
 The original v2 code and source digest were committed and pushed as
 `01c8747152d915488b681168f20b934ba6786939` before *any* original v2 episodes.
-After P1 #155 added presentation-only camera code to `RunScene.js`, the exact
-same frozen 36-episode plan was freshly re-executed on the Pulp PR source
-`4d8783ffff9504320325a08da560dab112dea724`. This was a provenance recapture,
-not a new search or new blind cohort; the original v2 receipt is preserved in
-Git history at `7e1b2884`.
+After the P1 #155 Drone→Original camera handoff correction changed `RunScene.js`, the exact same frozen 36-episode plan was freshly re-executed against source commit `708e637580bb0cfc5357f216759cee970b4ee722`. This was a provenance recapture, not a new search or new blind cohort; the immediately prior Pulp-source receipt and original v2 receipt remain preserved in Git history.
 
 On exactly two previously opened #543 **TRAIN** seeds, both from frozen
 initialization 1 (courses 1 and 3), existing frozen 27-weight risk policy
@@ -105,10 +101,10 @@ learning bar remain OPEN.
 
 - The complete v2 raw 36-episode archive is
   `evidence/phase0-reach565-v2-20261130.json.gz`, SHA256
-  `0ff7dc01c645e23539f381bfdaa67aad127b11245983f5fdd80ada9eaa79fc78`.
+  `7c918549638bf01975a5ef3bcde5b2466167fd4c9c804066ab2543443eb0c7f2`.
   The current `.provenance.json` pins the Pulp source commit
-  `4d8783ffff9504320325a08da560dab112dea724` and source digest
-  `3e461558faf75ffc73349a69ce9d7d0eaa32e5965658ef600797f11b52245f97`,
+  `708e637580bb0cfc5357f216759cee970b4ee722` and source digest
+  `a3c929a08a3b71aeca4d3767ea90209d71ea88f6b8f0f79b3b0db4ee3c01bf9e`,
   plus the original v1 and #543/#563 archives, unchanged plan, recomputed
   summary and author scope. The earlier `c08ed18...` receipt remains in Git
   history and was not silently relabelled.
