@@ -32,12 +32,21 @@ try{
   await page.goto(`http://127.0.0.1:${port}/pulp-camera-benchmark.html`,
     {waitUntil:'domcontentloaded'});
   await page.locator('#run').click();
-  await page.waitForFunction(()=>document.getElementById('status')?.textContent.startsWith('Complete.'),
-    null,{timeout:90000});
+  await page.waitForFunction(()=>{
+    const status=document.getElementById('status')?.textContent||'';
+    return status.startsWith('Complete:')||status.startsWith('Benchmark failed:');
+  },null,{timeout:150000});
+  const status=await page.locator('#status').textContent();
+  assert.ok(status.startsWith('Complete:'),`benchmark UI failed: ${status}`);
   const report=JSON.parse(await page.locator('#json').textContent());
   assert.equal(report.sourceSha,sourceSha);
-  assert.equal(report.reports.length,2);
-  assert.deepEqual(report.reports.map(x=>x.mode),['original','drone']);
+  assert.equal(report.reports.length,4);
+  assert.deepEqual(report.reports.map(x=>x.mode),['original','drone','drone','original']);
+  assert.deepEqual(report.reports.map(x=>x.trial),[1,2,3,4]);
+  assert.equal(report.protocol.trialsPerMode,2);
+  assert.equal(report.aggregates.length,2);
+  assert.deepEqual(report.aggregates.map(x=>x.mode),['original','drone']);
+  assert.ok(report.aggregates.every(x=>x.trials===2&&x.frames>=240));
   for(const sample of report.reports){
     assert.equal(sample.sourceSha,sourceSha);
     assert.ok(['game_over','duration_limit'].includes(sample.stopReason));
@@ -57,10 +66,11 @@ try{
   }
   assert.deepEqual(pageErrors,[],'device benchmark emitted browser errors');
   console.log('PASS_PULP_DEVICE_BENCHMARK_BROWSER',JSON.stringify({sourceSha,
-    reports:report.reports.map(x=>({mode:x.mode,frames:x.frames,
+    reports:report.reports.map(x=>({mode:x.mode,trial:x.trial,frames:x.frames,
       rawFrameP95Ms:x.frameIntervalMs.p95,phaserSmoothedP95Ms:x.phaserSmoothedDeltaMs.p95,
       runUpdateP95Ms:x.runUpdateWorkMs.p95,cameraP95Ms:x.cameraWorkMs.p95,
       measuredWallDurationMs:x.measuredWallDurationMs,stopReason:x.stopReason})),
+    aggregates:report.aggregates.map(x=>({mode:x.mode,trials:x.trials,frames:x.frames,rawFrameP95Ms:x.frameIntervalMs.p95,rawFrameP99Ms:x.frameIntervalMs.p99})),
     note:'instrumentation smoke test only; physical Chromebook acceptance remains outstanding'}));
 }finally{
   if(browser)await browser.close();

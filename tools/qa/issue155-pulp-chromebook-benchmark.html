@@ -28,10 +28,10 @@
 <h1>Bitstream Bluffs — Pulp camera device check</h1>
 <p>This runs the same no-input seed for up to 12 seconds (or until game over) in <b>Original</b> and <b>100% Pulp / Drone</b>, on this device's real browser/game loop. It measures actual RunScene frame intervals, RunScene update work, and camera-only work. Reduce Motion is forced OFF for this test. Benchmark results stay in this browser; no measurements are uploaded.</p>
 <p><b>For a useful result:</b> keep this tab in the foreground, close other heavy tabs/apps, use the normal game viewport, and don't interact with the game while each sample runs.</p>
-<button id="run">Run 2-mode benchmark</button>
+<button id="run">Run 4-trial benchmark</button>
 <button id="copy" disabled>Copy results</button>
 <div class="device-fields"><label>Chromebook model (if not auto-detected)<input id="deviceModel" autocomplete="off" placeholder="e.g. Lenovo 500e Gen 4"></label><label>ChromeOS version (if not auto-detected)<input id="chromeOsVersion" autocomplete="off" placeholder="e.g. 16000.0.0"></label></div>
-<div id="status">Ready. Total time is about 25 seconds.</div>
+<div id="status">Ready. Four balanced trials take about 50 seconds.</div>
 <div id="game" aria-label="Game benchmark viewport"></div>
 <div id="results"></div>
 <pre id="json" hidden></pre>
@@ -39,7 +39,9 @@
 (() => {
   const SEED = 'PULP-CAMERA-DEVICE-BASELINE-20261130';
   const DURATION_MS = 12000;
-  const modes = ['original','drone'];
+  // Counterbalanced ABBA order: each mode occupies early and late positions.
+  // Every trial gets a fresh game and the same deterministic seed.
+  const trialModes = Object.freeze(['original','drone','drone','original']);
   const SOURCE_SHA = '__BB_PULP_SOURCE_SHA__';
   const $ = (id) => document.getElementById(id);
   const round = (n) => Math.round(n * 1000) / 1000;
@@ -58,8 +60,8 @@
     }
     throw new Error('Timed out waiting for '+label);
   };
-  async function sample(mode) {
-    $('status').textContent = 'Loading a fresh game for '+mode.toUpperCase()+'…';
+  async function sample(mode, trialIndex) {
+    $('status').textContent = 'Loading trial '+(trialIndex+1)+'/4: '+mode.toUpperCase()+'…';
     const frame = document.createElement('iframe');
     frame.title = 'Bitstream Bluffs '+mode+' benchmark';
     frame.src = '/?pulpDeviceBenchmark='+mode+'&fresh='+Date.now();
@@ -125,7 +127,7 @@
       const userAgent=w.navigator.userAgent;
       const platform=uaHighEntropy.platform||w.navigator.userAgentData?.platform||w.navigator.platform||null;
       const chromeOsDetected=/CrOS/i.test(userAgent)||/Chrome OS/i.test(String(platform||''));
-      const report={sourceSha:SOURCE_SHA,mode,seed:SEED,requestedDurationMs:DURATION_MS,
+      const report={sourceSha:SOURCE_SHA,mode,trial:trialIndex+1,order:trialModes.join('→'),seed:SEED,requestedDurationMs:DURATION_MS,
         stopReason:run.crashed?'game_over':'duration_limit',measuredWallDurationMs,
         gameOverSimulatedMs:run.crashed?round((run.simClock?.tick??0)*(run.simClock?.tickMs??1000/120)):null,
         device:{userAgent,platform,architecture:uaHighEntropy.architecture||null,
@@ -136,7 +138,8 @@
           viewport:{width:w.innerWidth,height:w.innerHeight}},
         frames:frameInterval.length,updateCalls:frameWork.length,tick:run.simClock?.tick??null,gameOver:!!run.crashed,
         frameIntervalMs:stats(frameInterval),phaserSmoothedDeltaMs:stats(phaserSmoothedDelta),
-        runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork)};
+        runUpdateWorkMs:stats(frameWork),cameraWorkMs:stats(cameraWork),
+        _measurements:{frameInterval,phaserSmoothedDelta,frameWork,cameraWork}};
       frame.remove();
       await new Promise(resolve=>setTimeout(resolve,250));
       return report;
@@ -145,10 +148,27 @@
       throw error;
     }
   }
+  function summarize(reports) {
+    return ['original','drone'].map(mode=>{
+      const selected=reports.filter(report=>report.mode===mode);
+      const values=key=>selected.flatMap(report=>report._measurements[key]);
+      return {mode,trials:selected.length,frames:selected.reduce((n,r)=>n+r.frames,0),
+        measuredWallDurationMs:round(selected.reduce((n,r)=>n+r.measuredWallDurationMs,0)),
+        frameIntervalMs:stats(values('frameInterval')),
+        phaserSmoothedDeltaMs:stats(values('phaserSmoothedDelta')),
+        runUpdateWorkMs:stats(values('frameWork')),
+        cameraWorkMs:stats(values('cameraWork'))};
+    });
+  }
   function render(reports) {
-    const rows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()}</td><td>${r.frames}</td><td>${r.tick}</td><td>${r.gameOver?'YES':'NO'}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p95}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td><td>${r.cameraWorkMs.p99}</td></tr>`).join('');
-    $('results').innerHTML=`<h2>Measured results</h2><table><thead><tr><th>Mode</th><th>Frames</th><th>End tick</th><th>Game over</th><th>Measured wall time (ms)</th><th>Frame interval p95 (ms)</th><th>RunScene update p95 (ms)</th><th>Camera p95 (ms)</th><th>Camera p99 (ms)</th></tr></thead><tbody>${rows}</tbody></table><p class="small">Compare Original and Drone on the same device. Sampling stops at game over or the 12-second limit. Frame intervals use wall-clock performance.now() timestamps between actual RunScene updates; Phaser's smoothed delta is reported separately. RunScene update includes simulation and rendering work; camera work isolates updateCamera. The source SHA and device/platform details travel with the report. This report is device evidence, not a universal pass/fail score.</p>`;
-    $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),sourceSha:SOURCE_SHA,reports},null,2);
+    const aggregates=summarize(reports);
+    const aggregateRows=aggregates.map(r=>`<tr><td><b>${r.mode.toUpperCase()} · ALL TRIALS</b></td><td>${r.trials}</td><td>${r.frames}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p50}</td><td>${r.frameIntervalMs.p95}</td><td>${r.frameIntervalMs.p99}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td></tr>`).join('');
+    const trialRows=reports.map(r=>`<tr><td>${r.mode.toUpperCase()} · ${r.trial}/4</td><td>1</td><td>${r.frames}</td><td>${r.measuredWallDurationMs}</td><td>${r.frameIntervalMs.p50}</td><td>${r.frameIntervalMs.p95}</td><td>${r.frameIntervalMs.p99}</td><td>${r.runUpdateWorkMs.p95}</td><td>${r.cameraWorkMs.p95}</td></tr>`).join('');
+    $('results').innerHTML=`<h2>Measured results</h2><p><b>Aggregate by mode</b></p><table><thead><tr><th>Mode</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${aggregateRows}</tbody></table><p><b>Individual trials (ABBA order)</b></p><table><thead><tr><th>Trial</th><th>Trials</th><th>Frames</th><th>Wall time (ms)</th><th>Raw frame p50 (ms)</th><th>Raw frame p95 (ms)</th><th>Raw frame p99 (ms)</th><th>RunScene p95 (ms)</th><th>Camera p95 (ms)</th></tr></thead><tbody>${trialRows}</tbody></table><p class="small">Four fresh-game trials run in counterbalanced Original→Drone→Drone→Original order. Each uses the same deterministic seed and runs until game over or 12 seconds. Aggregate percentiles are calculated from the pooled raw samples for each mode, not averaged from per-trial percentiles. Frame intervals use wall-clock performance.now() timestamps between actual RunScene updates; Phaser's smoothed delta is reported separately. RunScene update includes simulation and rendering work; camera work isolates updateCamera. The source SHA and device/platform details travel with every trial. This report is comparative device evidence, not a universal pass/fail score.</p>`;
+    const serialReports=reports.map(({_measurements,...report})=>report);
+    $('json').textContent=JSON.stringify({testedAt:new Date().toISOString(),sourceSha:SOURCE_SHA,
+      protocol:{order:trialModes,seed:SEED,trialsPerMode:2,durationMsPerTrial:DURATION_MS},
+      aggregates,reports:serialReports},null,2);
     $('json').hidden=false;
     $('copy').disabled=false;
   }
@@ -156,9 +176,9 @@
     $('run').disabled=true;$('copy').disabled=true;$('results').replaceChildren();$('json').hidden=true;
     const reports=[];
     try{
-      for(const mode of modes)reports.push(await sample(mode));
+      for(const [trialIndex,mode] of trialModes.entries())reports.push(await sample(mode,trialIndex));
       render(reports);
-      $('status').textContent='Complete. Copy the report and send it with the Chromebook model / ChromeOS version.';
+      $('status').textContent='Complete: four counterbalanced trials. Copy the report with Chromebook model / ChromeOS version.';
     }catch(error){
       $('status').textContent='Benchmark failed: '+String(error?.message||error);
       console.error(error);

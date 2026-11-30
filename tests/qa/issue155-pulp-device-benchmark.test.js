@@ -22,3 +22,13 @@ test('measures raw callback spacing separately from Phaser smoothed delta', asyn
   expect(template).toContain('phaserSmoothedDeltaMs:stats(phaserSmoothedDelta)');
   expect(template).not.toContain('frameDelta.push(delta)');
 });
+
+
+test('uses counterbalanced ABBA trials and pools raw samples for per-mode aggregates', async () => {
+  const template = await readFile(new URL('../../tools/qa/issue155-pulp-chromebook-benchmark.html', import.meta.url), 'utf8');
+  expect(template).toContain("const trialModes = Object.freeze(['original','drone','drone','original'])");
+  expect(template).toContain("for(const [trialIndex,mode] of trialModes.entries())reports.push(await sample(mode,trialIndex))");
+  expect(template).toContain("selected.flatMap(report=>report._measurements[key])");
+  expect(template).toContain('trialsPerMode:2');
+  expect(template).toContain('pooled raw samples for each mode');
+});
