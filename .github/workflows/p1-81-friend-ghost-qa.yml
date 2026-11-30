@@ -1,0 +1,70 @@
+name: P1 #81 Friend Ghost exact-loadout, consent and real-game QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p1-81-friend-ghost-qa.yml'
+      - 'src/ui/GhostLinkView.js'
+      - 'tests/src/ghost-friend-compatibility.test.js'
+      - 'tests/src/ghost-link-preview.test.js'
+      - 'tools/test-real-ghost-link-browser.mjs'
+      - 'docs/issue-81-personal-and-friend-ghost-races.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/p1-81-friend-ghost-qa.yml'
+      - 'src/ui/GhostLinkView.js'
+      - 'tests/src/ghost-friend-compatibility.test.js'
+      - 'tests/src/ghost-link-preview.test.js'
+      - 'tools/test-real-ghost-link-browser.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-ghost-race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lock original source and clean head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exact pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Existing GhostLibrary, friend-link and new adversarial equipment comparisons
+        run: |
+          npm test -- --runInBand \
+            tests/src/ghost-friend-compatibility.test.js \
+            tests/src/ghost-link-preview.test.js \
+            tests/src/ghost-guest-practice.test.js \
+            tests/src/ghost-link.test.js \
+            tests/src/ghost-tapes.test.js \
+            tests/src/ghost-course-rows.test.js
+      - name: Original SIM replay/ruleset identity must not change
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Production Vite build
+        run: npm run build
+      - name: Install compiled browser
+        run: |
+          npx playwright install --with-deps chromium
+      - name: Real Chromium source-run share, local Best, different loadout, explicit recipient unranked guest race
+        env:
+          BSB_LINK_DIST: dist
+          BSB_GUEST_PRACTICE: '1'
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node tools/test-real-ghost-link-browser.mjs

@@ -221,6 +221,27 @@ try{
     incompatible.courses!==beforehand.courses||incompatible.tapes!==beforehand.tapes||
     incompatible.runs!==beforehand.runs)
   throw Error('Incompatible local course falsely compared or modified saves '+JSON.stringify(incompatible));
+ // P1 #81: a genuine friend with the SAME seed/current simulation but a
+ // different recorded equipment profile cannot be presented as an equal
+ // local head-to-head. The guest is still available to preview/opt-in into
+ // UNRANKED visual practice; no gap, score or player record is invented.
+ const differentLoadout=await createGhostLink({...original,syncLevel:original.syncLevel+1},origin);
+ await p.locator('textarea').fill(differentLoadout);
+ await p.keyboard.press('Control+Enter');
+ await p.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view?.preview?.count>0,null,{timeout:12000});
+ const mismatch=await p.evaluate(()=>{
+  const g=window.__bbGame,v=g.scene.getScene('TitleScene').view,lib=g.registry.get('ghostLibrary'),store=g.registry.get('saveStore');
+  return {status:v.status.main.text,local:!!v.localPreview,
+   localRole:v.localRole,position:v.position.main.text,
+   guest:!!v.preview,raceEnabled:!v.practiceBtn.disabled,
+   courses:lib?.courses?.size,tapes:lib?.tapes?.size,runs:store?.runs?.length};
+ });
+ if(!mismatch.guest||mismatch.local||mismatch.localRole||
+  !mismatch.status.includes('LOCAL LOADOUT DIFFERS')||mismatch.position.includes('GAP')||
+  !mismatch.raceEnabled||mismatch.courses!==beforehand.courses||
+  mismatch.tapes!==beforehand.tapes||mismatch.runs!==beforehand.runs)
+  throw Error('Equipment-mismatched guest presented as equal-course comparison '+JSON.stringify(mismatch));
+ console.log('P1_81_REAL_CHROMIUM_FRIEND_LOADOUT_MISMATCH_VISIBLE_ZERO_FAKE_GAP_ZERO_STORAGE_WRITES_PASS');
  // Adversarial self-authored link: anyone can invent a high score and shift
  // all input trace positions by +5 metres. The viewer MUST compare visually
  // while never granting score, evidence or local-ghost identity.
