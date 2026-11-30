@@ -6,6 +6,8 @@ on:
       - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/test-physics-worker-browser.mjs'
       - 'docs/determinism/issue134-real-physics-worker-throughput.md'
+      - 'docs/determinism/issue122-main-vs-worker-throughput.md'
+      - 'tests/replay/real-physics-throughput-main.test.js'
       - 'tests/replay/real-runscene-worker-golden.test.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
@@ -22,6 +24,8 @@ on:
       - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/test-physics-worker-browser.mjs'
       - 'docs/determinism/issue134-real-physics-worker-throughput.md'
+      - 'docs/determinism/issue122-main-vs-worker-throughput.md'
+      - 'tests/replay/real-physics-throughput-main.test.js'
       - 'tests/replay/real-runscene-worker-golden.test.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
@@ -60,7 +64,10 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Compare real Node Jest RunScene/Matter against fixed Chromium golden
-        run: npm test -- --runInBand tests/replay/real-runscene-worker-golden.test.js
+        run: >-
+          npm test -- --runInBand
+          tests/replay/real-runscene-worker-golden.test.js
+          tests/replay/real-physics-throughput-main.test.js
       - name: Install Chromium browser and OS dependencies
         run: npx playwright install --with-deps chromium
       - name: Compare compiled Chromium native physics golden and measure real 1/2/4 Worker throughput

@@ -10,6 +10,39 @@ const round=n=>Math.round(n*100)/100;
 const percentile=(values,p)=>values.length?
  values.slice().sort((a,b)=>a-b)[Math.min(values.length-1,Math.ceil(values.length*p)-1)]:null;
 
+
+/** Same 12 fixed-input real RunScene/Matter episodes, synchronously on Chromium's
+ * MAIN thread, matched to the browser Worker golden. This deliberately blocks
+ * the foreground JS thread: throughput is NOT a rendering/interaction metric.
+ * No warmup or Vite build is charged; worker runs include Worker launch.
+ */
+export function measureRealPhysicsMainThreadThroughput({runPhysicsEpisode,cases,expected,
+ performanceRef=globalThis.performance}={}){
+ if(typeof runPhysicsEpisode!=='function'||!Array.isArray(cases)||cases.length!==3||
+  !Array.isArray(expected)||expected.length!==cases.length||
+  typeof performanceRef?.now!=='function')
+  throw new TypeError('Invalid real-physics main-thread QA inputs');
+ const start=performanceRef.now();
+ let ticks=0;
+ for(let i=0;i<cases.length*REPEATS;i++){
+  const actual=runPhysicsEpisode(cases[i%cases.length]);
+  if(JSON.stringify(actual)!==JSON.stringify(expected[i%cases.length]))
+   throw new Error('Real main-thread result/golden mismatch for job '+i);
+  if(!Number.isSafeInteger(actual.tick)||actual.tick<1)
+   throw new Error('Invalid real main-thread physics tick count');
+  ticks+=actual.tick;
+ }
+ const elapsedMs=performanceRef.now()-start;
+ const expectedTicks=REPEATS*expected.reduce((sum,x)=>sum+x.tick,0);
+ if(ticks!==expectedTicks||!Number.isFinite(elapsedMs)||elapsedMs<=0)
+  throw new Error('Incomplete real main-thread physics workload');
+ return Object.freeze({kind:'main-thread',jobs:cases.length*REPEATS,
+  actualTicks:ticks,simulatedSeconds:round(ticks/120),elapsedMs:round(elapsedMs),
+  throughputTicksPerWallSec:round(ticks*1000/elapsedMs),
+  memoryMiB:null,thermalC:null,
+  caveat:'Blocking QA JS main-thread; excludes build and browser startup, cannot measure frame responsiveness or per-worker RAM.'});
+}
+
 /** Real Chromium Worker starts; results independently checked against exact
  * compiled browser main-thread #491 reports incl native causal fingerprints.
  * The reported RAF gaps are ONLY headless foreground-callback scheduling hints.
