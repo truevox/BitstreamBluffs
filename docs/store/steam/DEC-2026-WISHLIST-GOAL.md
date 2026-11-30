@@ -20,6 +20,15 @@ By **December 31, 2026 (America/New_York)**, a publicly accessible Steam store p
 | Steam store review and publication | Steamworks authorized owner account plus Valve approval | Valve approved Coming Soon store page; public URL actually loads with Wishlist |
 | Final read-only public smoke | QA | Public page is accessible logged out; correct app title/screenshots and wishlist action; no fake release price/date or unshipped mode promise |
 
+**Developer-side screenshot supplement (Nov 29):** A separate reproducible
+[real-run scripted capture review set](./screenshots/REAL-PLAY-REVIEW.md) now
+contains five actual non-teleported Matter gameplay screenshots at 1920×1080,
+with a pinned source commit, per-frame evidence and independent Chromium
+replay. **All five show only Debutmont and are not final visual selections or
+rights-approved Steam uploads.** Use them to review authentic riding moments,
+then capture a stronger varied five from the real Steam candidate. Neither
+these images nor the older staged biome captures are implicitly approved.
+
 **Owner action required first:** If Steamworks onboarding/app creation/payment are not already complete, initiate them **now**. Valve says onboarding may take up to ~30 days; this December goal has very little slack. Do not ask the assistant to enter banking/tax identity or pay without explicit user actions and authorized systems. Steam Direct fee is normally $100 USD per product. Verify account-specific state in Steamworks; it is currently unknown to this repository.
 
 ## What is NOT on this critical path
