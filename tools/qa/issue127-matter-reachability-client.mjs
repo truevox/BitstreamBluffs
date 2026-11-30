@@ -30,7 +30,7 @@ function test({seed,biomeMask,target,ticks,policy,includeTape=false}){
   !Number.isFinite(target.clearancePx)||target.clearancePx<30||target.clearancePx>500)
   throw TypeError('ISSUE127_INVALID_BOUNDED_TRIAL');
  const leadPx=POLICIES[policy];
- let sceneRef=null,hopped=false,maxX=-Infinity,clearedAtTick=null,
+ let sceneRef=null,nativeRecorder=null,hopped=false,maxX=-Infinity,clearedAtTick=null,
   seenTarget=null,shieldedAtCrossing=false,boostedAtCrossing=false,
   everProtected=false,events=[],lastTick=0,lastX=null,firstAirborneTick=null,
   warningSeenTick=null,goCueSeenTick=null,firstWarningMs=null,
@@ -39,6 +39,9 @@ function test({seed,biomeMask,target,ticks,policy,includeTape=false}){
  const pad=(scene,tick)=>{
   if(!sceneRef){
    sceneRef=scene;
+   // Hold the EXACT recorder created by RunScene. The live crash path may
+   // clear scene.ghostRecorder after finishing; this is not a new recorder.
+   if(includeTape)nativeRecorder=scene.ghostRecorder;
    scene.game.events.on(EVT.CRASH,e=>{
     if(e.fatal)events.push({tick:scene.simClock.tick,cause:e.cause,
      hazardId:e.hazardId??null,x:e.x,negated:e.negated});
@@ -104,11 +107,15 @@ function test({seed,biomeMask,target,ticks,policy,includeTape=false}){
  // causal input trace; never modify a tape to make a witness pass.
  const nativeTape=includeTape?
   (sceneRef.registry.get(REG.LAST_GHOST_TAPE)||
-   sceneRef.ghostRecorder?.finish({runId:'issue127:private-qa',
+   nativeRecorder?.finish({runId:'issue127:private-qa',
     score:raw.score,distanceM:raw.distance})):null;
  if(includeTape&&(!nativeTape||nativeTape.endTick!==raw.tick||
   !Array.isArray(nativeTape.inputs)||!nativeTape.inputs.length))
-  throw Error('ISSUE127_REAL_GHOST_RECORDER_MISSING');
+  throw Error('ISSUE127_REAL_GHOST_RECORDER_MISSING '+JSON.stringify({
+   recorderAtFirstPad:!!nativeRecorder,recorderAtEnd:!!sceneRef.ghostRecorder,
+   registryTape:!!sceneRef.registry.get(REG.LAST_GHOST_TAPE),
+   recordedTicks:nativeTape?.endTick,physicsTicks:raw.tick,
+   inputEdges:nativeTape?.inputs?.length}));
  return {seed,biomeMask,ticksRequested:ticks,policy,target,
   ...(includeTape?{nativeTape}:{}),
   realEngine:'production-RunScene-PhaserMatter-120Hz',
