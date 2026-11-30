@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
+
+### ✨ Added
+- Provide a dedicated `npm run build:itch` ZIP release path: relative URLs for itch.io's nested HTML CDN, only necessary first-party gameplay art and tiny billboard metadata, **no bundled 468 MB multi-stem library**, and no source maps. The normal website and PWA build remain unchanged. The existing 33-song Cloudflare R2 music catalog and original OGG stems remain the online music source.
+- Fail closed on itch.io archive limits (1,000 files, 500 MB extracted, 200 MB each, 240-character paths) and reject symlinks, private media and source maps. The output is `bitstream-bluffs-itch-html5.zip` at the ZIP root; zero new npm dependencies.
+- Validate an actual nested-path iframe in Chromium, R2 catalog/pack/OGG CORS fetch, title-to-run transitions, relative assets and graceful gameplay when R2 is unavailable. Fix ghost-link public-base generation under nested portal paths without changing replay/score authority.
+- P3 #603 tracks optional offline per-song ZIP caching **after** public launch. No itch.io upload or rights clearance claimed: owner publication and #448 rights/AI-asset disclosure review remain separate gates. [skip netlify]
+
+
 ## v2.26.0 — P1 #85 source-pinned historical Museum archive (2026-11-30)
 
 ### ✨ Added
