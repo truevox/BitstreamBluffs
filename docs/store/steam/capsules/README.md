@@ -1,5 +1,7 @@
 # P0 #447 / #544 — Steam capsule artwork, original-game-source DRAFT pack
 
+**Updated November 30:** A second, cleaner **nonteleported real-gameplay-derived marketing draft pack** is now available in [CLEAN-REAL-PLAY-REVIEW.md](./CLEAN-REAL-PLAY-REVIEW.md). It does not overwrite or approve this original staged-art draft. Both remain review-only.
+
 **Four source-verifiable *design candidates*, NOT an approved Steam upload, rights clearance, artwork submission or a public wishlist page.** Every file is a fresh marketing **composite** of the game's existing original Bitstream/Bluffs SVG logos and actual game-rendered screenshot sources—not an invented in-game encounter, AI training scene or a screenshot of an actual completed run. Steam store **screenshots** must be authentic, independently approved 1920×1080 natural-play captures; these marketing composites are never entered into the screenshot section.
 
 ## View each candidate
