@@ -1,8 +1,24 @@
 # #87: Run DNA, local trace artwork
 
-Generate a standalone neon SVG from a **local GhostTape v1 JSON file** you
-already have. This developer tool does not add an in-game export button or a way
-to retrieve or share tapes.
+Generate a standalone neon SVG from a **local GhostTape v1 JSON file**.
+You can now download the same Art V1 SVG from a **saved browser run inside the game**:
+
+1. From the title screen open **M MUSEUM → Inspect saved run strip**.
+2. Select **Find saved runs → BEST / LATEST / FAVORITE → Open selected run**.
+3. The full-run **Run DNA preview** appears below the section strip. Press
+   **Download Run DNA SVG** for `bitstream-bluffs-run-dna-v1.svg`.
+4. Alternatively, import one local GhostTape v1 JSON file in that inspector
+   and download the same artwork. A run with identical decoded pose samples
+   produces byte-identical Art V1 SVG regardless of source metadata or strip
+   zoom. A missing/invalid/replaced run disables the button and clears stale
+   artwork. The existing section-strip SVG download is separate.
+
+This all stays local to your browser. The standalone artwork contains no raw
+GhostTape or replay-input ledger, and the page makes no network upload. Sharing
+an exported SVG file manually is possible; there is no integrated public
+sharing service or authenticated artwork verifier.
+
+For developer CLI use:
 
 ```sh
 node tools/run-trace-art.mjs /path/to/local-ghost-tape.json > run-dna.svg
@@ -36,9 +52,13 @@ is **not anonymization**.
 The artwork carries no account details, run ID, initials, seed, dates,
 scores, inputs, checkpoints, replay payload, exact world coordinates,
 link, scripts, embeds or external assets. Verification status claims in
-the input are ignored. No game screens, scoring, storage, replay formats,
-or standings change. Trick cadence, risk, biome events, authenticated run
-linkage and sharing are deferred; they are not inferred from the pose path.
+the input are ignored. Game UI changes only to add the explicit Art V1 SVG download button in the
+already available Museum → Run Strip inspector. No scoring, stored data,
+replay formats, gameplay physics, or standings change. Trick cadence, risk,
+biome events, and authenticated run linkage are **not** in the authoritative
+GhostTape v1 pose data: the artwork does not invent those events or label it
+"verified". The local/unverified badge reports the actual available proof
+level, including when a tape's untrusted header claims `verified: true`.
 
 
 ## Opt-in Art V2 orientation study
@@ -55,6 +75,43 @@ that relative band. Empty bands and changes below the first threshold look
 the same. The row is not a time axis; it does not identify direction, full spins,
 tricks, biome or risk, and can miss motion between recorded poses.
 
-V2 does not alter the default CLI SVG or the developer inspector, which
-still uses Art V1. Both outputs remain **LOCAL / UNVERIFIED**. The new motif
+V2 does not alter the default CLI SVG or the player-accessible Museum
+inspector, which exports and previews Art V1. Both outputs remain **LOCAL / UNVERIFIED**. The new motif
 may be recognizable and remains artwork, not proof or anonymization.
+
+## Closure and reproducibility (current-SIM9)
+
+The three original #87 acceptance checks are implemented with the V1 scope:
+identical decoded GhostTape poses and the same art version yield identical
+static SVG bytes; the artwork always **accurately** labels its local,
+unattested verification status; and the exported asset omits identity,
+account, raw inputs, source seed, source ID, exact world coordinates and
+all externally fetched/active markup. The design is not anonymization; an
+observer may recognize the route from its shape. The original vision of
+real scored trick cadence and biome/risk event marks requires a richer trusted
+recorded-event source and is **not** claimed as supported by v1 tapes.
+
+Player-exposed source comes from the existing GhostLibrary, not a fabricated
+proof badge. No changes to source replay ABI, official human/TAS/AI ranking,
+run persistence, course selection, or the 120 Hz deterministic simulation.
+
+```sh
+npm test -- --runInBand tests/src/run-trace-art.test.js \
+  tests/src/downhill-run-strip.test.js \
+  tests/src/downhill-run-strip-player.test.js \
+  tests/src/museum-of-bad-physics.test.js
+node tools/ruleset/build-ruleset.mjs --check
+node tools/ruleset/build-ruleset.mjs --check-identity
+npm run build
+CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/downhill-run-strip-browser-qa.mjs
+```
+
+The final browser test targets the **actual production Vite build**. It opens
+an IndexedDB saved run from the real in-game Museum link, confirms exact
+Art V1 bytes, privacy and inert SVG, opens the same poses from a different
+local file and confirms byte-for-byte identity, rejects invalid replacement,
+verifies existing section/cue SVG export, and confirms original library
+records and network boundaries remain untouched. CI reruns at the exact PR
+head; run artifacts and public player verification are not claimed.
+
+[skip netlify]

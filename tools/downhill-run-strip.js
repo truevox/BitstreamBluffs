@@ -6,6 +6,7 @@ const byId = (id) => document.getElementById(id);
 const tapeFile = byId('tape'), loadStatus = byId('load-status');
 const inspector = byId('inspector'), preview = byId('strip');
 const artFrame = byId('run-art-frame'), art = byId('run-art'), artUnavailable = byId('art-unavailable');
+const artDownloadButton = byId('art-download');
 const startField = byId('start'), endField = byId('end'), sampleField = byId('sample');
 const zoomIn = byId('zoom-in'), zoomOut = byId('zoom-out');
 let trace = null, loadGeneration = 0;
@@ -43,6 +44,7 @@ function clearInspector() {
   preview.removeAttribute('src');
   art.removeAttribute('src');
   artFrame.hidden = artUnavailable.hidden = true;
+  artDownloadButton.disabled = true;
   releaseUrls();
 }
 
@@ -52,6 +54,7 @@ function showArt() {
     artUrl = svgUrl(trace.renderArt());
     art.src = artUrl;
     artFrame.hidden = false;
+    artDownloadButton.disabled = false;
   } catch {
     // The optional artwork must not disable inspection or the existing export.
     artUnavailable.hidden = false;
@@ -253,6 +256,17 @@ function zoom(factor) {
 }
 zoomIn.addEventListener('click', () => zoom(0.5));
 zoomOut.addEventListener('click', () => zoom(2));
+
+artDownloadButton.addEventListener('click', () => {
+  // Export precisely the previewed full-run V1 image, not a zoomed strip or
+  // any original GhostTape/user metadata. The same object URL is invalidated
+  // as soon as the current tape is replaced or rejected.
+  if (!trace || !artUrl || artDownloadButton.disabled) return;
+  const link = document.createElement('a');
+  link.href = artUrl;
+  link.download = 'bitstream-bluffs-run-dna-v1.svg';
+  link.click();
+});
 
 byId('download').addEventListener('click', () => {
   if (!trace) return;
