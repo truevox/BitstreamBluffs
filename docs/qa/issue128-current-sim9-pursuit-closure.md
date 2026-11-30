@@ -50,7 +50,7 @@ OUT_DIR=/tmp/bsb128-repeat REPORT_MD=/tmp/bsb128-repeat/report.md \
   node tools/exploits/run-exploits.mjs --seeds 8 \
   --policies handsOff,flip,canopyHop,canopyFlip --baseline flip \
   --maxM 100000 --maxSec 240 --workers 4 --biomeMask 0
-node tools/sim/verify-bsod-sim9-closure.mjs
+node tools/sim/verify-bsod-sim9-closure.mjs --historical
 node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
 ```
 
@@ -131,3 +131,9 @@ of an impossibility theorem.
 **Authorship/provenance:** Gal Friday QA conclusions, not a new Marvin design
 or balance approval. No gameplay, physics, version, auto-tuning, ad/monetization
 or player-storage changes in this PR. [skip netlify]
+
+## Subsequent presentation-only camera source change (2026-11-30)
+
+The original 90-second (96 episodes) and 240-second (32 episodes) source-pinned native-Matter records were captured **before** the P1 #155 Pulp camera tick-zero framing change. Their original commit IDs, exact SHA-256 digests, and measured physics must remain immutable. `node tools/sim/verify-bsod-sim9-closure.mjs --historical` audits the original producing Git-commit bytes, the canonical archived record bytes, policy/control inputs, owner-approved pursuit constants, and all comparison arithmetic; it does **not** falsely assert that the old screenshots or old studies were produced by current HEAD. Plain invocation without `--historical` deliberately fails on changed current-source bytes.
+
+The exact-head GitHub workflow separately executes six genuine **current-source** Chromium/Phaser/Matter episodes with the same normal pad input policies and checks their terminal physics, score, timings and minimum BSOD gaps against the immutable prior long study through `--historical --compare-recapture FILE`. That second check is an independent cross-source parity test, not a rewritten source digest or a relaxation of pursuit acceptance. No claim of an infinite escape or player run is made.

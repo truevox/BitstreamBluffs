@@ -3,9 +3,21 @@ import assert from 'node:assert/strict';
 import {loadBsodClosure,verifyBsodClosure,
  summarizeBsodStudy,verifyRecapturedBsodPanel}
  from '../../tools/sim/verify-bsod-sim9-closure.mjs';
-const {short,long,meta}=loadBsodClosure();
+const {short,long,meta}=loadBsodClosure({sourceMode:'pinned-commit'});
 const clone=o=>JSON.parse(JSON.stringify(o));
-const check=(s=short,l=long,m=meta)=>verifyBsodClosure(s,l,m);
+const check=(s=short,l=long,m=meta)=>verifyBsodClosure(s,l,m,{sourceMode:'pinned-commit'});
+
+test('historical producer SHA stays immutable after Pulp camera changes',()=>{
+ const current=verifyBsodClosure(short,long,meta);
+ assert.equal(current.ok,false);
+ assert(current.errors.includes('source-drift:src/scenes/RunScene.js'));
+ assert.equal(check().ok,true);
+ const invented=clone(meta);invented.sourceCommit='0'.repeat(40);
+ assert.equal(check(short,long,invented).ok,false);
+ const stale=clone(meta);stale.sourceDigests['src/scenes/RunScene.js']='0'.repeat(64);
+ assert(check(short,long,stale).errors.includes('source-drift:src/scenes/RunScene.js'));
+ assert.equal(verifyBsodClosure(short,long,meta,{sourceMode:'invented'}).ok,false);
+});
 
 test('source-locked real SIM9 24×4 90s baseline and eight×four 240s pursuit both have all planned arms',()=>{
  const a=check();
