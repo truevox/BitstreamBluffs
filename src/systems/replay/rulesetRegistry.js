@@ -375,6 +375,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/BiomeDiscovery.js', reason: 'profile progression bookkeeping (which biomes were seen); the run records the resulting biomeMask' },
   { file: 'src/systems/BsodGym.js', reason: 'Gym mode setup and pricing; gym runs are never evidence-eligible (contract 4.3 info.lane)' },
   { file: 'src/systems/CameraZoom.js', reason: 'camera zoom stages: presentation (any sim read of camera view is #140/#155 territory)' },
+  { file: 'src/systems/PulpCameraIntent.js', reason: 'renderer-agnostic Pulp camera intent and level bounds: deterministic presentation only; never feeds physics, input, hazards, scoring or replay authority' },
   { file: 'src/systems/ControlLayouts.js', reason: 'input binding layouts; the recorded pad bits are the protocol (bb-pad)' },
   { file: 'src/systems/Cosmetics.js', reason: 'cosmetic catalogue' },
   { file: 'src/systems/CrashReport.js', reason: 'Game Over text timing/beat labels: presentation' },

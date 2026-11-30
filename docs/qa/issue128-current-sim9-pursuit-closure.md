@@ -24,20 +24,24 @@ actual Phaser/Matter episodes**, recorded on source
 `2c2e2347f2a0cc42ceb99944dde101af207f3326`. That study's
 SHA-pinned gzip is left UNMODIFIED and checked again here.
 
-New current-source clean worktree `315a11be648e80e969ecb0696f8fadf1d579aef0`
+The original current-source clean worktree `315a11be648e80e969ecb0696f8fadf1d579aef0`
 ran **the same first 8 seeds × 4 real scripted strategies** under the
 existing Exploit Factory for up to **240 simulated seconds** and up to
-100,000 m: **32 additional actual Phaser/Matter episodes**. Work was
-completed before provenance/checker files were added. Both samples contain
-full per-seed raw end reasons, minimum and final real active wall gaps,
-actual durations, airtime maxima, score and control activity in independent
-archives:
+100,000 m: **32 actual Phaser/Matter episodes**. After the P1 #155 Drone→Original camera handoff correction, that exact same 32-run matrix was freshly re-executed against source commit `abd36e4e67ceba1b3cf068f65c2ce5c5c0e91e93`; the current nine source-file digests were independently compared to that commit. This was a source-provenance recapture, not a new policy search. The previous Pulp-source archive and original archive remain preserved in Git history. The current archive contains the same per-seed raw end
+reasons, minimum and final real active wall gaps, actual durations, airtime
+maxima, score and control activity:
 
 - `issue247-current-sim9-24seed-20261130.json.gz` (96 earlier 90s runs).
-- `issue128-current-sim9-240s-20261130.json.gz` (32 new 240s runs).
+- `issue128-current-sim9-240s-20261130.json.gz` (32 source-recaptured 240s runs).
 - `issue128-current-sim9-pursuit-20261130.provenance.json` pins exact gzip
-  SHA-256, original clean Git source, nine relevant source SHA-256 digests,
-  owner-approved wall constants and all independently computed summaries.
+  SHA-256, Pulp source commit `abd36e4e67ceba1b3cf068f65c2ce5c5c0e91e93`,
+  nine relevant source SHA-256 digests, owner-approved wall constants and
+  all independently recomputed summaries. The long archive SHA-256 is
+  `e4d7b199494268b80e94fd23240e5ec46e5f1ad220cd9cfbe1436c797f6cdafe`;
+  raw JSON SHA-256 is
+  `d13a86c7b19417228b77dc465b54a4275ad5cc0604e5949289be9f9988b49d17`.
+  The 90s baseline remains the separately pinned #247 archive and its
+  original source commit; its bytes were not changed.
 
 Reproduce the longer study (in clean checkout with pinned engine):
 
@@ -46,7 +50,7 @@ OUT_DIR=/tmp/bsb128-repeat REPORT_MD=/tmp/bsb128-repeat/report.md \
   node tools/exploits/run-exploits.mjs --seeds 8 \
   --policies handsOff,flip,canopyHop,canopyFlip --baseline flip \
   --maxM 100000 --maxSec 240 --workers 4 --biomeMask 0
-node tools/sim/verify-bsod-sim9-closure.mjs
+node tools/sim/verify-bsod-sim9-closure.mjs --historical
 node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
 ```
 
@@ -127,3 +131,9 @@ of an impossibility theorem.
 **Authorship/provenance:** Gal Friday QA conclusions, not a new Marvin design
 or balance approval. No gameplay, physics, version, auto-tuning, ad/monetization
 or player-storage changes in this PR. [skip netlify]
+
+## Subsequent presentation-only camera source change (2026-11-30)
+
+The original 90-second (96 episodes) and 240-second (32 episodes) source-pinned native-Matter records were captured **before** the P1 #155 Pulp camera tick-zero framing change. Their original commit IDs, exact SHA-256 digests, and measured physics must remain immutable. `node tools/sim/verify-bsod-sim9-closure.mjs --historical` audits the original producing Git-commit bytes, the canonical archived record bytes, policy/control inputs, owner-approved pursuit constants, and all comparison arithmetic; it does **not** falsely assert that the old screenshots or old studies were produced by current HEAD. Plain invocation without `--historical` deliberately fails on changed current-source bytes.
+
+The exact-head GitHub workflow separately executes six genuine **current-source** Chromium/Phaser/Matter episodes with the same normal pad input policies and checks their terminal physics, score, timings and minimum BSOD gaps against the immutable prior long study through `--historical --compare-recapture FILE`. That second check is an independent cross-source parity test, not a rewritten source digest or a relaxation of pursuit acceptance. No claim of an infinite escape or player run is made.

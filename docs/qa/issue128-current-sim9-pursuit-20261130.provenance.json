@@ -1,20 +1,20 @@
 {
   "kind": "p1-128-sim9-native-pursuit-study",
-  "sourceCommit": "315a11be648e80e969ecb0696f8fadf1d579aef0",
+  "sourceCommit": "abd36e4e67ceba1b3cf068f65c2ce5c5c0e91e93",
   "shortSourceCommit": "2c2e2347f2a0cc42ceb99944dde101af207f3326",
   "simRevision": 9,
   "shortHorizonSeconds": 90,
   "longHorizonSeconds": 240,
   "shortArchiveSha256": "befb7bcbfb2ef57966093aea6bb3911ed3e6143fbdc6c3053ae0ece4561f14ff",
-  "longArchiveSha256": "11f779c3106b387b9802c6f534a25769eaf3bc24431536928545b3f1dfb750e4",
-  "longRawJsonSha256": "1ba3bfedd0ab37704855885f1a779c1d1794c88e055616c8f03582b24b78c458",
+  "longArchiveSha256": "e4d7b199494268b80e94fd23240e5ec46e5f1ad220cd9cfbe1436c797f6cdafe",
+  "longRawJsonSha256": "d13a86c7b19417228b77dc465b54a4275ad5cc0604e5949289be9f9988b49d17",
   "sourceDigests": {
     "src/systems/BsodPursuit.js": "1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
     "src/systems/BsodAerodynamics.js": "5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
     "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
     "src/systems/PhysicsTuner.js": "5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
     "src/systems/replay/ruleset.js": "d4ad8a905acc0aac501c811af2f6b476e7a4d53dd88218fed32f3f9ede813ef6",
-    "src/scenes/RunScene.js": "a9c128e86e64fb407baf570e3400029f06a1202e14c2b764bd6d02f5411ced8a",
+    "src/scenes/RunScene.js": "836b10fbbf1b12913986693ca7d64218b5e39b6c03c9d6fb38d01aabfb5bab62",
     "tools/exploits/run-exploits.mjs": "f8f253f1a4c26fed7279305a04e8664758a9afe0b41ac2d195e0543085eaa184",
     "tools/sim/browser.js": "305123e90408c1b5ee685feee8aaf275b79eb8138f50464790c81e407fade20d",
     "tools/sim/run.mjs": "5c3c2d5cb84ae5fbdc470ed764083934fb23fa430939ca67120028049655b2ce"
@@ -212,5 +212,19 @@
       }
     }
   },
-  "scope": "Actual native Matter browser, clean stock/no Daily/audio, 8 new seeds per arm at 240 seconds, preserved independent 24-seed 90s baseline; no infinite-horizon claim or gameplay changes."
+  "scope": "Actual native Matter browser, clean stock/no Daily/audio, 8 new seeds per arm at 240 seconds, preserved independent 24-seed 90s baseline; no infinite-horizon claim or gameplay changes.",
+  "recapture": {
+    "reason": "Fresh 32-run 240-second real Phaser/Matter matrix after the P1 #155 Drone→Original camera handoff correction. The original 90-second baseline remains byte-identical; the prior 4d8783 long archive remains in Git history.",
+    "sourceCommit": "abd36e4e67ceba1b3cf068f65c2ce5c5c0e91e93",
+    "recordedAt": "2026-11-30",
+    "runs": 32,
+    "workers": 4,
+    "policySet": [
+      "handsOff",
+      "flip",
+      "canopyHop",
+      "canopyFlip"
+    ],
+    "maxSeconds": 240
+  }
 }

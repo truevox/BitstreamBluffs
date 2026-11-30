@@ -55,3 +55,20 @@ test('terminal window rejects an invalid bound before starting the build',()=>{
   expect(r.stderr).toContain('terminal window: 937..12000');
   expect(r.stdout).not.toContain('building for production');
 },20000); // Jest must outlive the 15s child timeout, including slow CI runners
+
+test('production RunScene gate only accepts its standalone strict mode before building',()=>{
+  const r=spawnSync(process.execPath,['tools/savestate-experiment/run-heavy-gate.mjs',
+    '--production-runtime','--natural-run'],{encoding:'utf8',timeout:15000});
+  expect(r.error).toBeUndefined();
+  expect(r.status).toBe(2);
+  expect(r.stderr).toContain('--production-runtime');
+  expect(r.stdout).not.toContain('building for production');
+},20000);
+
+test('production restore module cannot run without strict receipt validation',()=>{
+  const r=spawnSync(process.execPath,['tools/savestate-experiment/browser-experiment.mjs',
+    '--runtime-module','--quick'],{encoding:'utf8',timeout:5000});
+  expect(r.error).toBeUndefined();
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain('--runtime-module requires strict');
+});

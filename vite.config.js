@@ -15,7 +15,8 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
     outDir: 'dist',
     emptyOutDir: true,
-    sourcemap: true,
+    // Production source maps embed the original source text; never publish them.
+    sourcemap: false,
     rollupOptions: {
       input: { game: fileURLToPath(new URL('./index.html', import.meta.url)), bsodQa: fileURLToPath(new URL('./bsod-qa.html', import.meta.url)), museum: fileURLToPath(new URL('./tools/museum-of-bad-physics.html', import.meta.url)), runStrip: fileURLToPath(new URL('./tools/downhill-run-strip.html', import.meta.url)) }, // Main HTML moved to public/
     },

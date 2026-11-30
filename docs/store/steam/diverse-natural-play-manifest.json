@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "purpose": "#447 additional truthful Steam screenshot review candidates; not owner-approved store media",
+  "sourceGitHead": "175b415fd781f4747c551666fdad993eeb602af6",
+  "sourceBuild": "local Vite + Chromium using actual Phaser 3.90 / RunScene / Matter; NOT Steam shipping build",
+  "captureHarness": "tools/store/capture-steam-diverse-natural.mjs",
+  "captureSourceDigests": {
+    "tools/store/capture-steam-diverse-natural.mjs": "c5f11b03726439064e8bb240513663b53ae65cdbe152e2fdc9e7b9fea197e623",
+    "tools/sim/browser.js": "305123e90408c1b5ee685feee8aaf275b79eb8138f50464790c81e407fade20d",
+    "tools/sim/shots-page.js": "069860303f8bdc350f8d903a28680cde123dec4884e7cc603d0c33a7d2f318fc",
+    "tools/sim/shots-steam-natural.js": "209fe74cbed7b9922e0ac934b35ea5c14c64fc6c232e531131b7a62e24922649",
+    "src/scenes/RunScene.js": "836b10fbbf1b12913986693ca7d64218b5e39b6c03c9d6fb38d01aabfb5bab62",
+    "src/entities/Sled.js": "1281d12b3f132efc7dc3ab240a3c2d3e77b3449d4922b088f0f654f575098b9c",
+    "src/systems/TerrainGenerator.js": "eae42e52b78b71a899eb4aef01d1b85b261b549da3ccfbb64b498819c3fbdc1f",
+    "src/systems/BsodPursuit.js": "1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
+    "src/systems/BsodAerodynamics.js": "5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
+    "src/systems/PhysicsTuner.js": "5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
+    "src/systems/DailyPatch.js": "220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c",
+    "src/systems/BiomeTransition.js": "935548b6769f337c7f22337b13ef32e1cd5dd192620153d8d0840246bea2bb5b",
+    "src/systems/ScoreManager.js": "08e7d7c84f19598600e916d6be8cde73037f1b15dbae0fef5417efdb0db45393",
+    "src/systems/GlitchDirector.js": "ce6585d3297d8fa9cba6ccb3dbad8a02ed63b66bb4086d0d122ac04ad1eeae8a",
+    "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
+    "src/data/index.js": "bd6a80022dd6eaa54f05179c874edc7d23621974d478169e0baf73da89cf7805",
+    "package-lock.json": "209ffc062070869b186e9202588631a12970024ef47d94c50dfa5e2f5fccd652",
+    "src/data/biomes/candy-cane-canyon.json": "c564dacd17395897c6acbcd4a38df393455aa65f2834ed9a4e6a1401fd08f130",
+    "src/data/biomes/crystal-cavern.json": "50b3d816deb7060bd1e448ac9f6a424118c643c73be3a3bf180f63c7d0d39c92",
+    "src/data/biomes/debutmont.json": "b4bbeaaa48dedc9681d32886b61c4659928856bcb5748f44e3225d4f63394429",
+    "src/data/biomes/garbage-dump-glacier.json": "699f4ce799bae46c4b528fcacfb4b65f96c8afd0f0425199fc9e2117de847de0",
+    "src/data/biomes/micro-mountain.json": "2c54280580bb8b263a639af2a40910947ac561bdacb4c9446030beee4473d26a",
+    "src/data/biomes/pyramid-peak.json": "05fa8ec811a1df7446ad51dd3c6b1ac62d93984b23b3cb3421479159ba5544a3",
+    "src/data/biomes/sky-jellyfish-mountain.json": "c425fdd710c5c48585fab3eaadd9fe4a797d67d7bdaedce91da2b56563f7959e",
+    "src/data/biomes/space-mountain.json": "250664ee99d7892806ef23b7b19b92318e5a78ba3daaade2f86193b39f33c3b3",
+    "src/data/biomes/steampunk-slopes.json": "aa4f3912f9f26e4fb9f4f3b8633c6c8e600b41e8beb6f475a18d230fec7255d2",
+    "src/data/biomes/underwater-mountain.json": "ca662b840aa91cb32cfbc44d4663a7da87f15e030501943dba1a7cb2c227d0e8",
+    "src/data/biomes/vertigo-vents.json": "08cdd1cb883768357a8b44a4c97de85670edff6cf2ce98ac22a1332d00368424",
+    "src/entities/Background.js": "2f416a25e6b3158090eb468f070943cecf7dd798561decd85205969988ff74c9",
+    "src/systems/PulpCameraIntent.js": "598124df9188cc990ef939413fff59705233349b06e28ccb5a493d83b90904b0"
+  },
+  "fixedDailyRule": {
+    "dateKey": "2026-01-05",
+    "ruleId": "featherweight",
+    "reason": "Pinned reproducible QA date; HUD banner and physics match"
+  },
+  "biomeMask": 2047,
+  "biomeMaskMeaning": "All eleven content biome bits enabled in QA registry before RunScene.create; represents late-game unlocked biome selection, not default profile/progression.",
+  "screenshotDimensions": {
+    "width": 1920,
+    "height": 1080
+  },
+  "status": "candidate-only-real-gameplay-scripted-inputs-owner-review-required",
+  "humanPlayed": false,
+  "scriptedInputs": true,
+  "syntheticGameplay": false,
+  "teleported": false,
+  "poseEdited": false,
+  "ownerApproval": false,
+  "steamUploadApproved": false,
+  "rightsCleared": false,
+  "recipes": {
+    "naturalBiome": {
+      "seeds": [
+        "steam-diverse-b",
+        "steam-diverse-c",
+        "steam-s2-2",
+        "steam-s2-5",
+        "steam-s2-47"
+      ],
+      "frames": 3600,
+      "biomeMask": 2047,
+      "policy": "hazard-aware-qa-hop-with-rare-push",
+      "captureAt": {
+        "steam-diverse-b": [
+          3400
+        ],
+        "steam-diverse-c": [
+          3400
+        ],
+        "steam-s2-2": [
+          3400
+        ],
+        "steam-s2-5": [
+          3400
+        ],
+        "steam-s2-47": [
+          3400
+        ]
+      },
+      "note": "Each run starts normally and advances actual RunScene/Matter physics. The player is not teleported; only legal QA pad inputs are scripted."
+    },
+    "bsod": {
+      "seed": "steam-bsod-1",
+      "frames": 3600,
+      "biomeMask": 2047,
+      "accelerateFrames": 90,
+      "targetSpeedPxS": 250,
+      "targetProximity": 0.65,
+      "note": "Actual push/brake/hop inputs maintain forward motion while the real BSOD wall closes; capture occurs before catch/crash."
+    }
+  },
+  "screenshots": [
+    {
+      "file": "01-bsod-chase.png",
+      "label": "BSOD closing in during a live downhill run",
+      "mode": "bsod",
+      "meta": {
+        "seed": "steam-bsod-1",
+        "tick": 3290,
+        "ms": 27417,
+        "runDistanceMeters": 308.94,
+        "xPx": 6223,
+        "grounded": true,
+        "crashed": false,
+        "score": 523,
+        "biome": "debutmont",
+        "speedPxS": 260,
+        "bsodGapPx": 1189,
+        "bsodProximity": 0.65,
+        "bsodTimeToImpactMs": 11409,
+        "generatedBy": "native RunScene + actual Phaser Matter / fixed-date Daily Rule / legal pad inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "targetProximity": 0.65,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "364cc0dbf9eb54b185da12b70d354c3127eac67583cead3094574f1a70721b51",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    },
+    {
+      "file": "02-space-mountain.png",
+      "label": "Space Mountain terrain during an active run",
+      "mode": "natural-biome",
+      "meta": {
+        "seed": "steam-diverse-b",
+        "tick": 6804,
+        "ms": 56700,
+        "xPx": 27355,
+        "worldXMeters": 1367.73,
+        "runDistanceMeters": 1365.53,
+        "grounded": true,
+        "crashed": false,
+        "score": 2070,
+        "biome": "space-mountain",
+        "speedPxS": 257,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "49462c85748c12d36be51f3a858f65b21b74c4763714ae903c20683a8592d278",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    },
+    {
+      "file": "03-sky-jellyfish-mountain.png",
+      "label": "Sky Jellyfish Mountain terrain during an active run",
+      "mode": "natural-biome",
+      "meta": {
+        "seed": "steam-diverse-c",
+        "tick": 6804,
+        "ms": 56700,
+        "xPx": 25957,
+        "worldXMeters": 1297.85,
+        "runDistanceMeters": 1295.65,
+        "grounded": true,
+        "crashed": false,
+        "score": 1790,
+        "biome": "sky-jellyfish-mountain",
+        "speedPxS": 326,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "3885197188c2a2a9275d2827ff75a51acf864e0d9daa88dee95d8301a8640030",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    },
+    {
+      "file": "04-vertigo-vents.png",
+      "label": "Vertigo Vents geyser terrain during an active run",
+      "mode": "natural-biome",
+      "meta": {
+        "seed": "steam-s2-2",
+        "tick": 6804,
+        "ms": 56700,
+        "xPx": 24812,
+        "worldXMeters": 1240.59,
+        "runDistanceMeters": 1238.39,
+        "grounded": false,
+        "crashed": false,
+        "score": 1543,
+        "biome": "vertigo-vents",
+        "speedPxS": 435,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "23030cf28cb3c0666461b70101a2803381673f85ffbe607977128c66a9d18e93",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    },
+    {
+      "file": "05-underwater-mountain.png",
+      "label": "Underwater Mountain terrain during an active run",
+      "mode": "natural-biome",
+      "meta": {
+        "seed": "steam-s2-5",
+        "tick": 6804,
+        "ms": 56700,
+        "xPx": 24239,
+        "worldXMeters": 1211.95,
+        "runDistanceMeters": 1209.75,
+        "grounded": true,
+        "crashed": false,
+        "score": 1714,
+        "biome": "underwater-mountain",
+        "speedPxS": 517,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "1281a0ce3f7ece88b6ede418f939de13e4b88aeca9add8b18441b51ef638e30f",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    },
+    {
+      "file": "06-garbage-dump-glacier.png",
+      "label": "Garbage Dump Glacier terrain during an active run",
+      "mode": "natural-biome",
+      "meta": {
+        "seed": "steam-s2-47",
+        "tick": 6804,
+        "ms": 56700,
+        "xPx": 24193,
+        "worldXMeters": 1209.63,
+        "runDistanceMeters": 1207.43,
+        "grounded": false,
+        "crashed": false,
+        "score": 1857,
+        "biome": "garbage-dump-glacier",
+        "speedPxS": 466,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "biomeMask": 2047,
+      "scriptedInputs": true,
+      "width": 1920,
+      "height": 1080,
+      "sha256": "8b13771980082ae8b3eae3f9e473778a09a70a5df87259b5e218f3c407fb6c7b",
+      "humanPlayed": false,
+      "uploadApproved": false,
+      "teleported": false,
+      "poseEdited": false,
+      "invulnerabilityInjected": false
+    }
+  ],
+  "recertifiedOn": "2026-11-30",
+  "recertificationEvidence": {
+    "historicalSourceGitHead": "a9b06299770e0ecde36a4c27ce9f38ba5c254788",
+    "currentSourceGitHead": "175b415fd781f4747c551666fdad993eeb602af6",
+    "mechanism": "six actual current-source native Chromium RunScene/Matter screenshot recaptures; all six state witnesses exactly equal historical pre-camera production original mode; PNG bytes SHA-256 updated; no human play or marketing approval",
+    "trials": 6,
+    "allMetadataExactlyEqual": true,
+    "allImagesReplacedWithCurrentSourcePixels": true
+  }
+}

@@ -1,5 +1,7 @@
 # Real RunScene screenshot candidates — owner review only
 
+> **2026-11-30 integration:** These five varied original-physics captures replace the previous five Debutmont-only candidates. The older five are retained under `pulp155-recapture/` as historically source-pinned evidence. A separate six-image biome + real BSOD review set remains intact in [DIVERSE-REAL-PLAY-REVIEW.md](DIVERSE-REAL-PLAY-REVIEW.md). Neither set is a Steam shipping-build or human-play capture; none has owner/rights approval.
+
 **Status: genuine scripted QA captures; NOT approved for Steam upload.**
 
 These five images come from the actual Phaser `RunScene` + Matter game using the fixed-date `Featherweight` Daily Rule (2026-01-05), real terrain/hazards/scoring/pickups, and the normal camera/render path. The set intentionally covers a completed in-air trick, a Daily Rule run, distinct biome scenery and an active BSOD pursuit.
@@ -19,7 +21,7 @@ They are **not human-play screenshots**. Inputs are deterministic scripted QA co
 ## Replay and provenance
 
 - Capture source commit: `ddedba1ebafffb03c1cf9b41edb98a4f42fe5567` (full source digests in `natural-play-manifest.json`).
-- The manifest pins SHA-256 hashes for the capture runner, page harness, natural-play runner, `RunScene.js`, game constants and `DailyPatch.js`.
+- The manifest pins SHA-256 hashes for the capture runner, page harness, natural-play runner, `RunScene.js`, game constants and `DailyPatch.js`. Validate source against its **historical producing commit** (`--historical`), not the newer integrated game source; old physics hashes must never be relabeled as current.
 - `natural-play-recipe.json` pins each course, seed, biome mask, policy and exact capture frame.
 - Chromium independently reruns all five courses. Fixed-step gameplay state is compared exactly; the TrickTracker must still confirm the backflip and the daily candidate must retain the expected live rule.
 - **BSOD caveat:** the pursuit wall's visual telemetry is a real-time presentation subsystem and is not bit-identical across browser replays. The captured screenshot records its original measured gap; the replay independently checks that the wall is still inside the visible chase window. This is not represented as deterministic physics evidence.

@@ -47,7 +47,7 @@ export function deriveReach565Summary(report){
  return summaries;
 }
 
-export function auditReach565(report,meta,{cwd=root,requireSource=true}={}){
+export function auditReach565(report,meta,{cwd=root,requireSource=true,sourceMode='working-tree'}={}){
  const failures=[];
  const fail=message=>failures.push(message);
  if(!report||!meta||typeof report!=='object'||typeof meta!=='object')
@@ -76,10 +76,13 @@ export function auditReach565(report,meta,{cwd=root,requireSource=true}={}){
   try{
    const digest=createHash('sha256');
    for(const file of expectedSources){
-    const bytes=readFileSync(join(cwd,file));
-    digest.update(file+'\n');digest.update(bytes);
     const tested=execFileSync('git',['show',`${report.source}:${file}`],{cwd,maxBuffer:8*1024*1024});
-    if(!bytes.equals(tested))fail('source-drift-since-test:'+file);
+    // Recorded episode bytes remain source-bound to their original Git commit,
+    // never retroactively relabeled as the latest presentation-only source.
+    // A separate real compiled Chromium replay checks current-source behavior.
+    const bytes=sourceMode==='pinned-commit'?tested:readFileSync(join(cwd,file));
+    digest.update(file+'\n');digest.update(bytes);
+    if(sourceMode!=='pinned-commit'&&!bytes.equals(tested))fail('source-drift-since-test:'+file);
    }
    if(digest.digest('hex')!==report.sourceSha256)
     fail('source-content-sha-mismatch');
@@ -198,8 +201,10 @@ export function loadReach565({cwd=root}={}){
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  try{
-  const {report,meta}=loadReach565();const result=auditReach565(report,meta);
-  console.log(result.ok?'PASS_PRIVATE_REAL_MATTER_ACTION_REACHABILITY':'BLOCK_REAL_MATTER_ACTION_REACHABILITY',JSON.stringify(result));
+  const {report,meta}=loadReach565();
+  const sourceMode=process.argv.includes('--historical')?'pinned-commit':'working-tree';
+  const result=auditReach565(report,meta,{sourceMode});
+  console.log(result.ok?(sourceMode==='pinned-commit'?'PASS_HISTORICAL_REAL_MATTER_ACTION_REACHABILITY':'PASS_CURRENT_REAL_MATTER_ACTION_REACHABILITY'):'BLOCK_REAL_MATTER_ACTION_REACHABILITY',JSON.stringify(result));
   if(!result.ok)process.exitCode=2;
  }catch(e){console.error('REACH565_AUDIT_FAILED',e.message);process.exitCode=2;}
 }

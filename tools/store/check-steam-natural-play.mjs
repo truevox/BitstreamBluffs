@@ -5,9 +5,11 @@
  */
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {resolve,dirname,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {inspectPng} from './check-steam-candidates.mjs';
+import {verifySteamLegacyNaturalReview} from './check-steam-natural-play-legacy.mjs';
 const gameRoot=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const base=resolve(gameRoot,'docs/store/steam');
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -18,8 +20,18 @@ const ROLES=new Set(['opening','arcade-bridge','biome','daily','trick','bsod-cha
 const GENERATED_BY='native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x';
 const finiteOrNull=x=>x===null||Number.isFinite(x);
 
-export function verifySteamNaturalReview(manifest,dir=base){
+export function verifySteamNaturalReview(manifest,dir=base,{sourceMode='working-tree'}={}){
+ // Historical five-Debutmont captures have a separate original source-pinned
+ // recipe schema. Dispatch by the SHA-checked recipe shape, never by an
+ // untrusted manifest claim or missing required fields.
+ try{
+  const recipe=JSON.parse(readFileSync(resolve(dir,'natural-play-recipe.json')));
+  if(Array.isArray(recipe?.options?.seeds)&&!Array.isArray(recipe?.options?.courses))
+   return verifySteamLegacyNaturalReview(manifest,dir,{sourceMode});
+ }catch{/* new-schema validator below reports missing/invalid recipe */}
  const errors=[];
+ if(!['working-tree','pinned-commit'].includes(sourceMode))
+  errors.push('invalid-source-verification-mode');
  const reviewDir=resolve(dir,'screenshots/natural-play-candidates');
  if(!manifest||manifest.schemaVersion!==1||!Array.isArray(manifest.screenshots))
   return {ok:false,errors:['invalid-natural-review-manifest'],candidates:0};
@@ -36,9 +48,13 @@ export function verifySteamNaturalReview(manifest,dir=base){
    !/^[a-f0-9]{64}$/.test(digest)){
    errors.push('invalid-pinned-source:'+name);continue;
   }
-  try{if(hash(readFileSync(resolve(gameRoot,name)))!==digest)
-    errors.push('game-source-drift-recapture-required:'+name);
-  }catch{errors.push('missing-source:'+name);}
+  try{
+   const bytes=sourceMode==='pinned-commit'
+    ?execFileSync('git',['show',`${manifest.sourceGitHead}:${name}`],{cwd:gameRoot,maxBuffer:16*1024*1024})
+    :readFileSync(resolve(gameRoot,name));
+   if(hash(bytes)!==digest)errors.push('game-source-drift-recapture-required:'+name);
+  }catch{errors.push(sourceMode==='pinned-commit'
+   ?'missing-pinned-source-commit-or-file:'+name:'missing-source:'+name);}
  }
  if(!/^[0-9a-f]{40}$/.test(manifest.sourceGitHead||'')||
   manifest.captureHarness!=='tools/sim/shots.mjs steamNatural'||
@@ -150,12 +166,13 @@ export function verifySteamNaturalReview(manifest,dir=base){
  if(!roles.has('biome')||!roles.has('daily')||!roles.has('trick')||!roles.has('bsod-chase'))
   errors.push('missing-required-showcase-scenario');
  return {ok:errors.length===0,errors,candidates:seen.size,airborne,representedBiomes,
-  bsodChaseCandidates,dailyCandidates,trickCandidates,storeUploadReady:false,ownerApprovalRequired:true,
+  bsodChaseCandidates,dailyCandidates,trickCandidates,storeUploadReady:false,ownerApprovalRequired:true,sourceMode,
   note:'Real generated biome frames, one visible fixed-date Daily Rule run, one completed airborne flip and one physical BSOD chase; scripted QA input, local Vite build, not human play or Steam production. Rights and owner approval remain pending.'};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  const manifest=JSON.parse(readFileSync(resolve(base,'natural-play-manifest.json')));
- const result=verifySteamNaturalReview(manifest);
+ const sourceMode=process.argv.includes('--historical')?'pinned-commit':'working-tree';
+ const result=verifySteamNaturalReview(manifest,base,{sourceMode});
  console.log(result.ok?'PASS_REAL_PLAY_REVIEW_CANDIDATES':'FAIL_REAL_PLAY_REVIEW',JSON.stringify(result));
  if(!result.ok)process.exitCode=1;
 }
