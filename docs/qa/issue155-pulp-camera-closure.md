@@ -89,3 +89,7 @@ These are **source attribution repairs**, not permission to relax gameplay parit
 3. Exact-head GitHub CI green **after integration with subsequent main changes**, then actual merge and verified issue closure.
 
 Until those remaining gates pass, **PR #507 and issue #155 stay open**. Code-quality and historical test results are not completion by themselves.
+
+### Cross-release old PWA regression harness hardening (2026-11-30)
+
+The later integrated-head Actions suite caught a reproducible timeout at `test-crossrelease-pwa-suspend-retention-browser.mjs` while checking the **old, unchanged v31 PWA tab** after a waiting service-worker update. Its page `p` was backgrounded by the second live old client `q`; Playwright's default animation-frame polling can be throttled in a headless background tab, independent of whether the original READY save is intact. The harness now brings `p` to the foreground and uses bounded 250-ms real-timer polling, matching the already-proven approach later used for `q`. It **still requires** the old `TitleScene`, active service-worker controller, exact original bundle hash and original READY status, plus byte-identical saved slot before/after the update. It does not permit early B activation, a missing READY save, or any altered player data. This is a test-observability change, not a game save/restore behavior change. The fresh exact-head CI must pass before accepting it.

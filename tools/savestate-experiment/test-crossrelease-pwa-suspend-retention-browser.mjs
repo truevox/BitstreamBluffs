@@ -122,6 +122,14 @@ try{
  assert(waiting.waiting,'B worker never entered waiting state');
  assert.deepEqual(await slot(p),stored,'worker update silently changed old slot');
  await p.reload({waitUntil:'domcontentloaded'});
+ // Another live old client q was opened most recently and is foregrounded.
+ // Chromium throttles (or fully pauses) background page animation-frame
+ // callbacks, which made waitForFunction's default rAF polling time out in
+ // CI despite the old immutable READY row still being present. Give the old
+ // client CPU and use bounded REAL-TIMER polling, as already done for q below.
+ // No condition is weakened: old bundle, worker control and READY status
+ // must all still be true, or the test fails with a useful diagnosis.
+ await p.bringToFront();
  // The browser can perform a second navigation while a waiting worker is
  // negotiating controlled clients. That invalidates a Playwright execution
  // context between waitForFunction and evaluate. Re-observe a *fresh* old
@@ -131,7 +139,7 @@ try{
  for(let attempt=0;attempt<4;attempt++){
   try{
    await p.waitForFunction(()=>window.__bbGame?.scene.isActive('TitleScene')&&navigator.serviceWorker.controller&&
-    window.__bbGame.scene.getScene('TitleScene')._suspendStatus==='ready',null,{timeout:30000});
+    window.__bbGame.scene.getScene('TitleScene')._suspendStatus==='ready',null,{timeout:30000,polling:250});
    preservedA=await p.evaluate(()=>({
     script:document.querySelector('script[type="module"][src*="main-"]')?.src,
     status:window.__bbGame.scene.getScene('TitleScene')._suspendStatus,
