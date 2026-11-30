@@ -1,0 +1,62 @@
+name: P1 #78 canonical local bug report import and real-physics reproduction
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue78-blackbox-reproduction-qa.yml'
+      - 'tools/qa/issue78-import-reproduce.mjs'
+      - 'tools/qa/issue78-report-intake.js'
+      - 'tools/qa/issue78-import-reproduce-browser.mjs'
+      - 'tools/test-takeover-browser.mjs'
+      - 'src/ui/ReplayEvidenceView.js'
+      - 'tools/qa/issue78-report-gameover-browser.mjs'
+      - 'tools/trust/test-real-independent-replay.mjs'
+      - 'tests/src/issue78-report-intake.test.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blackbox-import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact checked revision
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Current ruleset and compiled identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Bounded redacted intake and existing crash-brief regression
+        run: npm test -- --runInBand tests/src/issue78-report-intake.test.js tests/src/black-box-crash-brief.test.js
+      - name: Production game build
+        run: npm run build
+      - name: Current Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Physical player REPORT -> explicit EXPORT and privacy fields, no upload
+        env:
+          BSB_TAKEOVER_DIST: dist
+        run: |
+          CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
+            node tools/qa/issue78-report-gameover-browser.mjs
+      - name: Actual player evidence file -> two fresh replayed fatal crashes, tamper/privacy controls
+        env:
+          BSB_TAKEOVER_DIST: dist
+        run: |
+          CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
+            node tools/qa/issue78-import-reproduce-browser.mjs
