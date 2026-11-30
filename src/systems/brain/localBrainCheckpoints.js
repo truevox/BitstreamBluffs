@@ -14,6 +14,20 @@ export const LAB_CHECKPOINT_ABI=1; // historical storage-only snapshot: no campa
 export const LAB_CAMPAIGN_CHECKPOINT_ABI=2; // bounded campaign identity; still storage-only
 const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v);
 const ACTIVE='active',QUARANTINE='quarantine';
+const REEVALUATE='reevaluation';
+export const LAB_REEVALUATION_TICKET_ABI=1;
+const reevaluationKeys=['id','kind','version','status','campaignId','checkpointSha256',
+ 'generation','storedSimRevision','targetSimRevision','modelAbi'];
+const validReevaluationRow=r=>isObject(r)&&
+ Object.keys(r).length===reevaluationKeys.length&&
+ Object.keys(r).every(k=>reevaluationKeys.includes(k))&&
+ r.id===REEVALUATE&&r.kind==='bb-lab-reevaluation'&&
+ r.version===LAB_REEVALUATION_TICKET_ABI&&r.status==='pending'&&
+ validCampaignId(r.campaignId)&&validChecksum(r.checkpointSha256)&&
+ Number.isSafeInteger(r.generation)&&r.generation>=0&&
+ Number.isSafeInteger(r.storedSimRevision)&&r.storedSimRevision>0&&
+ Number.isSafeInteger(r.targetSimRevision)&&r.targetSimRevision>0&&
+ typeof r.modelAbi==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(r.modelAbi);
 export const LAB_CHECKPOINT_ADVISORY_MARKER='bb.lab.checkpoint.v1.ever-saved';
 const fail=code=>({ok:false,code});
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -247,6 +261,142 @@ export class LocalBrainCheckpoints{
    simRevision:saved.simRevision,modelAbi:saved.modelAbi,
    generation:saved.generation,campaignBound:expectedCampaignId!==null,
    compatibility:verdict,idle:'baseline',stats:'stale'});
+ }
+ /** #452: Queue a RE-EVALUATION REQUEST, never a new fitness fact.
+  * Requires an exact, checksum-verified ACTIVE v2 campaign checkpoint and
+  * trusted current installed SIM revision/ABI. A historical weight file is
+  * preserved even when its performance is stale; no model is executed here.
+  * The readwrite transaction atomically checks that active's SHA/generation/
+  * campaign still equal the verified preflight, before replacing a pending
+  * request. Concurrent tabs cannot schedule a request for a superseded brain.
+  *
+  * There is intentionally NO 'complete' or Idle-activation function until
+  * #24 defines a genuinely validated evaluator/fitness contract.
+  */
+ async queueReevaluation({expectedCampaignId,currentSimRevision,currentModelAbi}={}){
+  if(!validCampaignId(expectedCampaignId))
+   return Object.freeze({ok:false,code:'invalid-campaign-id',idle:'baseline',stats:'stale'});
+  const identity=assessBrainRevision({storedSimRevision:currentSimRevision,
+   storedModelAbi:currentModelAbi,currentSimRevision,currentModelAbi,
+   hasTrustedEvaluation:false});
+  if(!identity.ok)
+   return Object.freeze({ok:false,code:identity.reason,idle:'baseline',stats:'stale'});
+  const source=await this.read();
+  if(!source.ok)return Object.freeze({ok:false,code:source.code,idle:'baseline',
+   stats:'stale',warning:source.warning??null});
+  if(source.version!==LAB_CAMPAIGN_CHECKPOINT_ABI||source.campaignId!==expectedCampaignId)
+   return Object.freeze({ok:false,code:source.campaignId===null?'legacy-unbound-campaign':'campaign-mismatch',
+    idle:'baseline',stats:'stale'});
+  const verdict=assessBrainRevision({storedSimRevision:source.simRevision,
+   storedModelAbi:source.modelAbi,currentSimRevision,currentModelAbi,
+   hasTrustedEvaluation:false});
+  if(!verdict.ok)return Object.freeze({ok:false,code:verdict.reason,
+   idle:'baseline',stats:'stale'});
+  const ticket=Object.freeze({id:REEVALUATE,kind:'bb-lab-reevaluation',
+   version:LAB_REEVALUATION_TICKET_ABI,status:'pending',
+   campaignId:expectedCampaignId,checkpointSha256:source.sha256,
+   generation:source.generation,storedSimRevision:source.simRevision,
+   targetSimRevision:currentSimRevision,modelAbi:currentModelAbi});
+  const result=await this._queueReevaluation(ticket);
+  if(!result.ok)return Object.freeze({ok:false,code:result.code,
+   idle:'baseline',stats:'stale',
+   warning:'RE-EVALUATION NOT QUEUED — IDLE WILL USE BASELINE'});
+  return Object.freeze({ok:true,queued:true,alreadyQueued:result.alreadyQueued,
+   admission:'pending-reevaluation-only',idle:'baseline',stats:'stale',
+   reason:verdict.reason,ticket});
+ }
+ async _queueReevaluation(ticket){
+  let db;
+  try{
+   db=await this._open();
+   const tx=db.transaction(LAB_CHECKPOINT_STORE,'readwrite');
+   const store=tx.objectStore(LAB_CHECKPOINT_STORE);
+   let verdict=fail('storage-unavailable');
+   const finished=new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error||Error('reevaluation aborted'));
+    tx.onerror=()=>reject(tx.error||Error('reevaluation transaction failed'));
+   });
+   const req=store.get(ACTIVE);
+   req.onsuccess=()=>{
+    try{
+     const active=req.result;
+     if(!active||active.sha256!==ticket.checkpointSha256||
+      active.campaignId!==ticket.campaignId||
+      active.generation!==ticket.generation||
+      active.simRevision!==ticket.storedSimRevision||
+      active.modelAbi!==ticket.modelAbi||
+      active.version!==LAB_CAMPAIGN_CHECKPOINT_ABI){
+      verdict=fail('checkpoint-changed');return;
+     }
+     const pending=store.get(REEVALUATE);
+     pending.onsuccess=()=>{
+      try{
+       const prior=pending.result;
+       if(prior&&!validReevaluationRow(prior)){
+        verdict=fail('invalid-reevaluation-record');return;
+       }
+       if(prior&&reevaluationKeys.every(k=>prior[k]===ticket[k])){
+        verdict={ok:true,alreadyQueued:true};return;
+       }
+       store.put({...ticket});
+       verdict={ok:true,alreadyQueued:false};
+      }catch{try{tx.abort();}catch{}}
+     };
+    }catch{try{tx.abort();}catch{}}
+   };
+   await finished;
+   return verdict;
+  }catch(e){return fail(failure(e));}
+  finally{db?.close?.();}
+ }
+ /** Read current pending re-evaluation METADATA only. The caller is still
+  * prohibited from executing a brain or claiming independently valid stats.
+  * Never return a stale request as if it targeted the current checkpoint.
+  */
+ async inspectReevaluation({expectedCampaignId,currentSimRevision,currentModelAbi}={}){
+  if(!validCampaignId(expectedCampaignId)||!Number.isSafeInteger(currentSimRevision)||
+   currentSimRevision<1||typeof currentModelAbi!=='string'||
+   !/^[a-zA-Z0-9._-]{1,128}$/.test(currentModelAbi))
+   return Object.freeze({ok:false,code:'invalid-current-identity',idle:'baseline'});
+  let db;
+  try{
+   db=await this._open();
+   const tx=db.transaction(LAB_CHECKPOINT_STORE,'readonly');
+   const store=tx.objectStore(LAB_CHECKPOINT_STORE);
+   let active=null,row=null;
+   const complete=new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error||Error('reevaluation read aborted'));
+    tx.onerror=()=>reject(tx.error||Error('reevaluation read failed'));
+   });
+   store.get(ACTIVE).onsuccess=e=>{active=e.target.result;};
+   store.get(REEVALUATE).onsuccess=e=>{row=e.target.result;};
+   await complete;
+   if(!row)return Object.freeze({ok:false,code:'no-pending-reevaluation',idle:'baseline'});
+   if(!validReevaluationRow(row))
+    return Object.freeze({ok:false,code:'invalid-reevaluation-record',idle:'baseline'});
+   if(row.campaignId!==expectedCampaignId||row.targetSimRevision!==currentSimRevision||
+    row.modelAbi!==currentModelAbi||active?.sha256!==row.checkpointSha256||
+    active?.campaignId!==row.campaignId||active?.generation!==row.generation||
+    active?.simRevision!==row.storedSimRevision||
+    active?.modelAbi!==row.modelAbi||
+    active?.version!==LAB_CAMPAIGN_CHECKPOINT_ABI)
+    return Object.freeze({ok:false,code:'stale-reevaluation-request',idle:'baseline'});
+   // A forged IDB row could retain stale metadata SHA while changing active
+   // bytes. Rehash through the ordinary strict read path before reporting
+   // even an inert pending ticket. No 'trusted fitness' grant is possible.
+   const verified=await this.read();
+   if(!verified.ok||verified.sha256!==row.checkpointSha256||
+    verified.campaignId!==row.campaignId||
+    verified.generation!==row.generation||
+    verified.simRevision!==row.storedSimRevision||
+    verified.modelAbi!==row.modelAbi)
+    return Object.freeze({ok:false,code:'checkpoint-integrity-or-generation-changed',idle:'baseline'});
+   return Object.freeze({ok:true,status:'pending',admission:'pending-reevaluation-only',
+    idle:'baseline',stats:'stale',ticket:Object.freeze({...row})});
+  }catch(e){return Object.freeze({ok:false,code:failure(e),idle:'baseline'});}
+  finally{db?.close?.();}
  }
  /** Export returns a DETACHED snapshot, including after a failed disk write.
   * The caller must perform actual download on a separate user gesture.
