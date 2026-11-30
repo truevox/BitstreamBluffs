@@ -1,0 +1,50 @@
+name: P0 Steam wishlist-only marketing media coverage and approval gate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/steam-marketing-rights-qa.yml'
+      - 'docs/store/steam/**'
+      - 'public/assets/menu/logo-bitstream-fill.svg'
+      - 'public/assets/menu/logo-bluffs-fill.svg'
+      - 'tools/store/check-steam-marketing-rights.mjs'
+      - 'tests/store/steam-marketing-rights.test.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/steam-marketing-rights-qa.yml'
+      - 'docs/store/steam/**'
+      - 'public/assets/menu/logo-bitstream-fill.svg'
+      - 'public/assets/menu/logo-bluffs-fill.svg'
+      - 'tools/store/check-steam-marketing-rights.mjs'
+      - 'tests/store/steam-marketing-rights.test.mjs'
+  workflow_dispatch:
+    inputs:
+      require_storefront:
+        description: 'Explicitly test FINAL human-reviewed Steam upload approval (expected to fail while pending)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  marketing-scope-and-attestation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head commit
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit actual current Steam visual inputs and SHA-256
+        run: node tools/store/check-steam-marketing-rights.mjs --audit
+      - name: Verify counterfeit approvals, survey spoofing, and media addition are rejected
+        run: node --test tests/store/steam-marketing-rights.test.mjs
+      - name: Strict owner-authorized storefront readiness (manual only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.require_storefront }}
+        run: node tools/store/check-steam-marketing-rights.mjs --require-storefront
