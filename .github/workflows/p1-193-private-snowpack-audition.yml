@@ -1,0 +1,104 @@
+name: P1 #193 Private Snowpack audition and original-stem DSP gate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p1-193-private-snowpack-audition.yml'
+      - 'tools/music/snowpack-audition.html'
+      - 'tools/music/snowpack-audition.js'
+      - 'tools/music/smoke-snowpack-local-audition.mjs'
+      - 'tests/src/snowpack-audition-privacy.test.js'
+      - 'src/systems/music/**'
+      - 'src/systems/AudioSynth.js'
+      - 'tests/src/*music*.test.js'
+      - 'tests/src/*audio*.test.js'
+      - 'tests/src/*stem*.test.js'
+      - 'tests/src/*peak*.test.js'
+      - 'tests/src/*truepeak*.test.js'
+      - 'tests/src/*mono*.test.js'
+      - 'tests/src/private-music-qa-safety.test.js'
+      - 'tests/src/snowpack-audition-privacy.test.js'
+      - 'docs/music-review/20261130-p1-193-snowpack-private-audition-closure.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-audio-and-privacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact checked-out source and clean checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exact locked dependencies without browser side downloads
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Original-stem DSP, physics-signal and biome transition regression
+        run: |
+          npm test -- --runInBand \
+            tests/src/snowpack-audition-privacy.test.js \
+            tests/src/music-fx.test.js \
+            tests/src/dynamic-orchestra.test.js \
+            tests/src/snowpack-landing-audio.test.js \
+            tests/src/music-five-biome-integration.test.js \
+            tests/src/music-physics-stems.test.js \
+            tests/src/music-pack.test.js \
+            tests/src/adaptive-music-router.test.js \
+            tests/src/adaptive-music-director.test.js \
+            tests/src/biome-effects-runscene.test.js \
+            tests/src/music-selection.test.js \
+            tests/src/music-gym-beat-timing.test.js \
+            tests/src/music-synthetic-meter.test.js \
+            tests/src/music-world-sign-map.test.js \
+            tests/src/music-remote-catalog.test.js \
+            tests/src/music-review-queue.test.js \
+            tests/src/music-lab-source-waveform.test.js \
+            tests/src/music-lab-stem-mix.test.js \
+            tests/src/audio-output-peak-guard.test.js \
+            tests/src/mixed-output-truepeak.test.js \
+            tests/src/fatal-qa-peak-gate.test.js \
+            tests/src/private-music-qa-safety.test.js \
+            tests/src/pwa-mono-stem-variants.test.js \
+            tests/src/pwa-music-cache.test.js \
+            tests/src/pwa-music-download-plan.test.js \
+            tests/src/pwa-music-groups.test.js \
+            tests/src/pwa-music-integrity-groups.test.js \
+            tests/src/pwa-offline-music-arming.test.js \
+            tests/src/song-crossfade-output-verifier.test.js \
+            tests/src/audio-vinyl-pause-transport.test.js \
+            tests/src/audio-vinyl-resume-frame-exact.test.js \
+            tests/src/audio-bsod-wind-contract.test.js \
+            tests/src/bsod-music-corruption.test.js
+      - name: Install Chromium for actual Web Audio local-file audition
+        run: npx playwright install --with-deps chromium
+      - name: Real Chromium local-file decode, A/B, jump, landing, privacy and no-storage test
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node tools/music/smoke-snowpack-local-audition.mjs
+      - name: Preserve source and simulator identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Production build must exclude the private developer audition page
+        run: |
+          npm run build
+          test ! -e dist/tools/music/snowpack-audition.html
+          test ! -e dist/tools/music/snowpack-audition.js
+      - name: No private or derived media assets in this change
+        run: |
+          if git diff --name-only origin/main...HEAD | grep -Ei '\.(ogg|opus|mp3|wav|flac|m4a)$'; then
+            echo 'Private or derived audio files are not permitted in this PR.' >&2
+            exit 1
+          fi
