@@ -50,7 +50,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/qa/issue127-matter-reachability-run.mjs \
-            --cases early --policies stock-push,oracle-hop-200,warn-response-250,warn-response-450 \
+            --cases early --policies stock-push,oracle-hop-200,warn-response-250,go-response-150,go-response-250 \
             --repeats 2 --out "$EVIDENCE_OUT"
           node --input-type=module -e '
             import {readFileSync} from "node:fs";
@@ -58,8 +58,8 @@ jobs:
             const r=JSON.parse(readFileSync(process.env.EVIDENCE_OUT,"utf8"));
             assert.equal(r.kind,"ISSUE127_DEV_ONLY_REAL_MATTER_REACHABILITY_ADVISORY");
             assert.equal(r.sourceDirty,false);
-            assert.equal(r.entries.length,12);
-            for(const e of r.entries.filter(e=>e.policy.startsWith("warn-response-"))) {
+            assert.equal(r.entries.length,15);
+            for(const e of r.entries.filter(e=>(e.policy.startsWith("warn-response-")||e.policy.startsWith("go-response-")))) {
               assert.equal(e.run.reactionEvidence.idealOracleDisabled,true);
               assert.equal(e.run.reactionEvidence.signalDerivedFromActualTracker,true);
             }

@@ -32,7 +32,7 @@ const CASES=Object.freeze([
   target:Object.freeze({id:'packetSpike',chunk:29,x:57548,clearancePx:140}),ticks:12000}),
 ]);
 const POLICIES=Object.freeze(['stock-push','oracle-hop-320','oracle-hop-200','oracle-hop-120',
- 'warn-response-250','warn-response-450']);
+ 'warn-response-250','warn-response-450','go-response-150','go-response-250']);
 const usage='--out /tmp/filename.json [--cases early|all] [--policies comma-list] [--repeats 1|2]';
 function parse(argv){
  if(argv.length%2)throw Error(usage);

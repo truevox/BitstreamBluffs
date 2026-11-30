@@ -14,6 +14,9 @@ const POLICIES=Object.freeze({
  // controls never trigger from world X; they require the actual scene cue.
  'warn-response-250':-250,
  'warn-response-450':-450,
+ // Player reacts after the actual lime GO cue, not the early warning.
+ 'go-response-150':Object.freeze({cue:'go',ms:150}),
+ 'go-response-250':Object.freeze({cue:'go',ms:250}),
 });
 function test({seed,biomeMask,target,ticks,policy}){
  if(typeof seed!=='string'||!seed||seed.length>64||
@@ -60,7 +63,10 @@ function test({seed,biomeMask,target,ticks,policy}){
     if(leadPx<0)responseScheduledTick=tick+Math.ceil(-leadPx*120/1000);
    }
    if(goCueSeenTick===null&&scene._teleMarks?.some(m=>
-    m.ref?.hid===active.hid&&m.state==='go'))goCueSeenTick=tick;
+    m.ref?.hid===active.hid&&m.state==='go')){
+    goCueSeenTick=tick;
+    if(leadPx?.cue==='go')responseScheduledTick=tick+Math.ceil(leadPx.ms*120/1000);
+   }
   }
   if(active&&!seenTarget){
    seenTarget={id:active.def.id,chunk:target.chunk,spawnX:active.spawn.x,
@@ -72,13 +78,14 @@ function test({seed,biomeMask,target,ticks,policy}){
    boostedAtCrossing=Boolean(scene.boostMs>0);
   }
   let hop=false;
-  if(leadPx<0&&tick===responseScheduledTick){
+  if((leadPx<0||leadPx?.cue==='go')&&tick===responseScheduledTick){
    // No magical retries: an airborne or interrupted player cannot hop at
    // the intended response tick, even if the later world-X would suit us.
    hopped=true;responseUnableToHop=!sled.grounded;
    if(!responseUnableToHop){
-    hop=true;hops.push({tick,atX:x,signal:'ground-telegraph-warn',
-     reactionMs:-leadPx,grounded:true});
+    hop=true;hops.push({tick,atX:x,
+     signal:leadPx?.cue==='go'?'ground-telegraph-go':'ground-telegraph-warn',
+     reactionMs:leadPx?.cue==='go'?leadPx.ms:-leadPx,grounded:true});
    }
   }else if(leadPx!==null&&leadPx>=0&&!hopped&&sled.grounded&&
    x>=target.x-leadPx&&x<target.x){
@@ -100,7 +107,8 @@ function test({seed,biomeMask,target,ticks,policy}){
   hops,firstAirborneTick,events,
   reactionEvidence:{warningSeenTick,firstWarningMs,goCueSeenTick,
    responseScheduledTick,responseUnableToHop,
-   signalDerivedFromActualTracker:true,idealOracleDisabled:leadPx<0},
+   signalDerivedFromActualTracker:true,
+   idealOracleDisabled:leadPx<0||leadPx?.cue==='go'},
   checkpoints:raw.checkpoints.map(p=>({tick:p.tick,combined:p.combined})),
   recorderFailures:raw.recorderFailures};
 }

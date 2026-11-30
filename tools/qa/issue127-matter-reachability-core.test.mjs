@@ -75,3 +75,22 @@ test('warning-response reports fail closed on pre-cue oracle hops and changed re
   signalDerivedFromActualTracker:true,idealOracleDisabled:true}};
  assert.equal(status(none),'unknown-incomplete');
 });
+
+test('GO-cue reactions require the real GO signal and exact post-cue delay',()=>{
+ const raw=fixture();
+ const base={...raw,policy:'go-response-150',
+  reactionEvidence:{warningSeenTick:180,firstWarningMs:1500,
+   goCueSeenTick:330,responseScheduledTick:348,responseUnableToHop:false,
+   signalDerivedFromActualTracker:true,idealOracleDisabled:true},
+  hops:[{tick:348,atX:6700,grounded:true,signal:'ground-telegraph-go',reactionMs:150}]};
+ assert.equal(status(base),'unknown-incomplete');
+ assert.throws(()=>status({...base,reactionEvidence:{...base.reactionEvidence,
+  goCueSeenTick:null,responseScheduledTick:null}}),/ORACLE_DISGUISED/);
+ assert.throws(()=>status({...base,hops:[{...base.hops[0],signal:'ground-telegraph-warn'}]}),
+  /ORACLE_DISGUISED/);
+ assert.throws(()=>status({...base,reactionEvidence:{...base.reactionEvidence,
+  responseScheduledTick:347}}),/BAD_WARNING/);
+ const missed={...base,hops:[],reactionEvidence:{...base.reactionEvidence,
+  goCueSeenTick:null,responseScheduledTick:null}};
+ assert.equal(status(missed),'unknown-incomplete');
+});

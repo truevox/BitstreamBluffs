@@ -20,8 +20,9 @@ export function classifyReachabilityTrial(trial){
   !Number.isFinite(trial.endX)||!Number.isFinite(trial.maxX)||
   typeof trial.crashed!=='boolean')
   throw new TypeError('INVALID_REAL_MATTER_CAUSAL_TRIAL');
- if(/^warn-response-(250|450)$/.test(trial.policy||'')){
-  const reaction=trial.reactionEvidence,ms=Number(trial.policy.slice(14));
+ if(/^(?:warn-response-(?:250|450)|go-response-(?:150|250))$/.test(trial.policy||'')){
+  const reaction=trial.reactionEvidence,ms=Number(trial.policy.split('-').at(-1)),
+   goPolicy=trial.policy.startsWith('go-');
   if(!reaction||reaction.signalDerivedFromActualTracker!==true||
    reaction.idealOracleDisabled!==true||
    !Array.isArray(trial.hops)||trial.hops.length>1||
@@ -30,19 +31,22 @@ export function classifyReachabilityTrial(trial){
   const warn=reaction.warningSeenTick,scheduled=reaction.responseScheduledTick,
    go=reaction.goCueSeenTick;
   if(warn===null){
-   if(scheduled!==null||reaction.firstWarningMs!==null||trial.hops.length)
+   if(scheduled!==null||reaction.firstWarningMs!==null||trial.hops.length||go!==null)
     throw TypeError('ISSUE127_HOP_WITHOUT_WARNING');
   }else{
    if(!Number.isSafeInteger(warn)||warn<1||warn>trial.tick||
     !Number.isFinite(reaction.firstWarningMs)||
     reaction.firstWarningMs<0||
-    scheduled!==warn+Math.ceil(ms*120/1000)||
     (go!==null&&(!Number.isSafeInteger(go)||go<warn||go>trial.tick)))
+    throw TypeError('ISSUE127_BAD_WARNING_TIMELINE');
+   const sourceTick=goPolicy?go:warn;
+   if(scheduled!==(sourceTick===null?null:sourceTick+Math.ceil(ms*120/1000)))
     throw TypeError('ISSUE127_BAD_WARNING_TIMELINE');
   }
   for(const hop of trial.hops){
    if(warn===null||hop.tick!==scheduled||hop.tick>trial.tick||
-    hop.signal!=='ground-telegraph-warn'||hop.reactionMs!==ms||
+    hop.signal!==(goPolicy?'ground-telegraph-go':'ground-telegraph-warn')||
+    hop.reactionMs!==ms||
     hop.grounded!==true||reaction.responseUnableToHop)
     throw TypeError('ISSUE127_ORACLE_DISGUISED_AS_REACTION');
   }
