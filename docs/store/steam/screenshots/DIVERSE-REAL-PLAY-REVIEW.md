@@ -48,6 +48,7 @@ These are actual candidate frames, not a proposed final ordering. Review composi
 ## Provenance and limits
 
 - The exact capture source commit and SHA-256 digests for 28 source/dependency files are pinned in diverse-natural-play-manifest.json.
+- All six new files are also registered in marketing-rights-review.json as unselected, rights-pending, AI-origin-unknown candidates. This is inventory coverage, not clearance or owner approval.
 - node tools/store/check-steam-diverse-natural.mjs verifies every image hash/dimension, source digest, biome witness, and BSOD gap/proximity/time-to-impact witness. It also rejects human-play, upload, rights, or owner-approval claims.
 - Capture helper: tools/store/capture-steam-diverse-natural.mjs. Reproduction recipes are in the manifest.
 - Inputs were scripted QA inputs; humanPlayed=false. Do not describe these as human-play screenshots or AI demonstrations. No player account/progression was changed.

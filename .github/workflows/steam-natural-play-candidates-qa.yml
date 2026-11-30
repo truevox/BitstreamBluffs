@@ -68,7 +68,7 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Reject forged store approval, missing art, stale source and fabricated captures
         run: |
-          npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js
+          npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js tests/store/steam-diverse-natural.test.js
           node tools/store/check-steam-natural-play.mjs
           node tools/store/check-steam-diverse-natural.mjs
       - name: Install actual Chromium
