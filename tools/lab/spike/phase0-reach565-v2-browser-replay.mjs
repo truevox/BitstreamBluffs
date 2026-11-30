@@ -15,7 +15,9 @@ const report=JSON.parse(gunzipSync(await readFile(join(root,
  'docs/lab/evidence/phase0-reach565-v2-20261130.json.gz'))));
 const meta=JSON.parse(await readFile(join(root,
  'docs/lab/evidence/phase0-reach565-v2-20261130.provenance.json'),'utf8'));
-const source=auditReach565(report,meta);
+// Archive was captured by its original source commit. Verify that provenance
+// first, THEN independently execute all 36 trajectories on current real Matter.
+const source=auditReach565(report,meta,{sourceMode:'pinned-commit'});
 assert.equal(source.ok,true,source.failures?.join(';'));
 assert.equal(source.episodes,36);
 const archive=JSON.parse(gunzipSync(await readFile(join(root,
