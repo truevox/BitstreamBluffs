@@ -6,6 +6,7 @@ import { GAME_WIDTH } from '../constants.js';
 import { EVT } from '../events.js';
 import { NeonText } from './Neon.js';
 import { fmtTickTime } from '../systems/replay/Takeover.js';
+import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 
 export class TakeoverHud {
   /** @param {Phaser.Scene} scene the UIScene @param {import('./Theme.js').Theme} theme @param {Phaser.GameObjects.Container} [parent] */
@@ -24,11 +25,12 @@ export class TakeoverHud {
 
   onState(p) {
     if (!p || !this.title || !this.title.scene) return;
+    const attractDemo = p.source === ATTRACT_DEMO_SOURCE;
     if (p.phase === 'seeking') {
-      this.title.setText(`SEEKING ${p.pct}%`);
-      this.sub.setText(`TICK ${p.tick} / ${p.target}   UNRANKED PRACTICE / TAS`);
+      this.title.setText(attractDemo ? `DEMO INTRO ${p.pct}%` : `SEEKING ${p.pct}%`);
+      this.sub.setText(attractDemo ? 'RECORDED INPUTS • UNRANKED PRACTICE' : `TICK ${p.tick} / ${p.target}   UNRANKED PRACTICE / TAS`);
       this.title.setVisible(true); this.sub.setVisible(true);
-    } else if (p.phase === 'ready') {
+    } else if (p.phase === 'ready' && !attractDemo) {
       this.title.setText('READY');
       this.sub.setText(`AT ${fmtTickTime(p.tick)} (TICK ${p.tick})   PRESS SPACE / ENTER / A TO TAKE CONTROL`);
       this.title.setVisible(true); this.sub.setVisible(true);

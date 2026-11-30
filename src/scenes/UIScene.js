@@ -33,10 +33,12 @@ import { RunMinimap } from '../ui/RunMinimap.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { TakeoverHud } from '../ui/TakeoverHud.js';
 import { PostcardReady } from '../ui/PostcardReady.js';
+import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 import { applyHudResync } from '../ui/HudResync.js';
 
 /** #72: the HUD tag of a Replay Takeover run (guest practice keeps its own). */
 const TAKEOVER_TAG = 'TAKEOVER // UNRANKED PRACTICE';
+const ATTRACT_DEMO_TAG = 'ATTRACT DEMO // UNRANKED';
 
 /** Optional extra event (additive): payload {speedPxS:number}. */
 export const HUD_SPEED_EVENT = 'bb:hudSpeed';
@@ -293,7 +295,8 @@ export class UIScene extends Phaser.Scene {
     this.zoneG = new Phaser.GameObjects.Graphics(this);
     this.hud.add(this.zoneG);
     const runScene=this.scene.get(SCENES.RUN);
-    this.practiceTag=this._t(cx,16,runScene?.takeover?TAKEOVER_TAG:'GUEST PRACTICE / UNRANKED',
+    const demoTakeover = runScene?.takeover?.descriptor?.source === ATTRACT_DEMO_SOURCE;
+    this.practiceTag=this._t(cx,16,demoTakeover?ATTRACT_DEMO_TAG:(runScene?.takeover?TAKEOVER_TAG:'GUEST PRACTICE / UNRANKED'),
       {color:'magenta',anchor:'center',outline:'none'});
     this.practiceTag.setVisible(runScene?.unrankedPractice===true);
     this.zoneText = this._t(cx, 6, '', { color: 'cyan', anchor: 'center', outline: 'none' });
