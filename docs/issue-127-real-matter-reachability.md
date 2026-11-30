@@ -66,3 +66,31 @@ The first 250/450ms warning-response battery was intentionally too simplistic: t
 ### Replaying native source tapes (opt-in, no player data)
 
 Set ISSUE127_TAPE_REPLAY=1 when running the same browser trial. One additional in-memory production GhostRecorder tape is passed to the game's own TapePlayer in a brand-new 120Hz production Matter scene. Every stored native sled checkpoint, independent subsystem causal checkpoint, tick count, score, distance and crash outcome must agree. The tape is attached to the private QA JSON output under nativeReplay; it is not uploaded to GhostLibrary, saved as a public run, marked Verified, or counted as a human demonstration. The CI gate runs this proof after the negative-inclusive trial matrix. A genuine replayed *failure* is honest evidence, not a fairness or impossibility verdict.
+
+## November 30: clean first-fatal candidate and human-capture setup
+
+A deterministic seed search found a better candidate for a *real first-encounter player test*: **`human127-00258`**, biome mask `0`, pinned daily rule `featherweight` from 2026-11-29. Its first fatal hazard is a `glitchChasm` in chunk 4 at spawn X **7406px**. The first 12 generated chunks contain **no powerups before that target**; the only earlier hazard is a nonfatal `groomerCat`. The candidate is now pinned by `tests/qa/issue127-human-candidate.test.mjs` and the `--cases human` mode in the existing real-Matter runner.
+
+The exact-source compiled Chromium / production RunScene / Matter run is committed to [`docs/evidence/issue127-human-candidate-20261130.json.gz`](evidence/issue127-human-candidate-20261130.json.gz). It was measured from clean source commit **`79ee7c2e5b7d811680523f8f9957438512dd1558`**, with source-set SHA-256 **`07b38f0cfb41083e0b9fc6d4485de4df4c39a7e0826e8eecfcf4b0016b9b47b5`**. Four policies × two identical executions = **8 real Matter executions**, all with zero collected pickups and no shield, boost or invulnerability:
+
+| Input policy | Actual response | Result |
+|---|---|---|
+| Stock push | No Hop | Glitch Chasm collision at tick 2046 |
+| 250ms after amber/red first warning | Hop at tick 1749; GO had not yet arrived | Collision at tick 1994; this is an intentionally early response, not evidence that the warning is absent |
+| 150ms after the actual lime GO cue | GO at tick 2014; Hop at tick 2032; airborne tick 2033 | Cleared target at tick 2131; remained unprotected through tick 2400 |
+| 250ms after the actual lime GO cue | GO at tick 2014; Hop at tick 2044 | Collision at tick 2046, two simulation ticks after the Hop edge |
+
+Both repetitions of every policy were byte-identical. The GO-150 native GhostRecorder tape replayed through the production TapePlayer and Matter engine: **20 checkpoints, 3 input edges, exact result/fingerprint match**. The candidate therefore exposes a sharp **scripted** response sensitivity: 150ms passes, 250ms fails. The amber warning arrives earlier and is not an immediate Hop instruction. This is a strong reason to measure an actual player's perception and response, **not** a human reaction-time measurement and **not** a fairness or impossibility verdict.
+
+### Private first-encounter capture
+
+`tools/qa/issue127-human-playtest.html` is a developer-only interactive page for the owner to play this exact seed naturally. It:
+
+- clears only the dedicated QA origin and starts with a fresh local profile; the production `simulate.sledhead.ing` origin is not accessed;
+- requires `?playtest=0`, disables playtest telemetry, and makes no measurement upload;
+- fixes the same Featherweight daily rule, Original camera and Reduce Motion OFF;
+- records actual InputRouter action edges, native GhostRecorder tape, telegraph state transitions, sound-cue calls/audio-context state, powerups, crash/landing events and device/viewport metadata;
+- freezes 120 ticks after the target is passed, or at a 3600-tick horizon; a natural crash captures its normal end-of-run tape;
+- leaves `humanPlayed` unattested in the JSON. The operator must confirm in chat that the run was played manually.
+
+The page is served only from a private QA address and is not part of the production build or public game. Download its JSON after the run and attach it to the #127 review. A real player run is still required before drawing a human-accessibility conclusion. Until then **#127 remains open**; scripted probes, native tape replay and route-graph fixtures do not satisfy the human fairness gate.
