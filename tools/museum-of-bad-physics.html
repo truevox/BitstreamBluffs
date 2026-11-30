@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Museum of Bad Physics</title>
-<meta name="description" content="A local, offline gallery of static physics demonstration poses. Unverified local files only.">
+<meta name="description" content="A local, offline gallery of source-pinned historical diagnostic pose traces and unverified local GhostTape imports.">
 <style>
   :root {
     color-scheme: dark;
@@ -131,6 +131,13 @@
 
   .notice ul { margin: 8px 0 0; padding-left: 18px; }
   .notice li { margin: 3px 0; }
+
+  .historical-section, .imports-section { margin: 26px 0; }
+  .section-heading { margin: 0 0 6px; color: var(--text); font-size: 1.1rem; }
+  .section-intro { margin: 0 0 12px; color: var(--text-dim); font-size: .88rem; max-width: 82ch; }
+  .historical-card { border-color: var(--gold-dim); }
+  .historical-card .badge { white-space: normal; }
+  .historical-card .card-meta { color: var(--text-dim); }
 
   .controls {
     display: flex;
@@ -312,16 +319,16 @@
 </style>
 </head>
 <body>
-<a class="skip-link" href="#gallery">Skip to gallery</a>
+<a class="skip-link" href="#historical-gallery">Skip to historical archive</a>
 
 <main class="wrap">
   <header class="masthead">
     <div class="title-block">
       <h1>Museum of Bad Physics</h1>
-      <p class="subtitle">A browser-local gallery of static recorded pose traces. Nothing here replays physics, scores, or uploads your files.</p>
+      <p class="subtitle">Historical SIM6 diagnostic clips, source-pinned to their original build, beside your own local unverified imports. Static pose traces only: no old physics execution, score conversion, or uploads.</p>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
-      <p class="badge" style="margin:0;"><span class="dot" aria-hidden="true"></span>LOCAL FILES / UNVERIFIED</p>
+      <p class="badge" style="margin:0;"><span class="dot" aria-hidden="true"></span>HISTORICAL ARCHIVE + LOCAL IMPORTS</p>
       <a class="btn btn-quiet" href="./downhill-run-strip.html" aria-label="Inspect local saved runs as a downhill run strip">Inspect saved run strip</a>
       <a class="btn btn-quiet" href="../index.html" aria-label="Return to Bitstream Bluffs game">← Back to game</a>
     </div>
@@ -329,21 +336,32 @@
 
   <section class="notice" aria-labelledby="about-title">
     <h2 id="about-title" style="margin:0 0 4px; font-size:0.86rem; color:var(--text);">About this gallery</h2>
-    <p style="margin:0;">Every card is a <strong>static pose path</strong> — a snapshot of a demonstration position, stored as a local file. This page does not run simulations, does not replay motion, and does not keep scores. Files are read from this device only and are never uploaded.</p>
+    <p style="margin:0;">The built-in <strong>SIM6 archive</strong> contains nine repository-pinned synthetic conformance diagnostics from game v2.19.21. Each tape and its original ruleset are hash-checked before display. These are not human/player runs. Your separate imports remain <strong>LOCAL / UNVERIFIED</strong>. Everything is a static pose path: no old physics is executed, no scores are displayed or converted, and selected files are never uploaded.</p>
   </section>
 
+  <section class="historical-section" aria-labelledby="historical-title">
+    <h2 id="historical-title" class="section-heading">Historical SIM6 diagnostic archive</h2>
+    <p class="section-intro">Source-pinned to the original v2.19.21 / SIM6 recording build and ruleset. Current simulator: SIM9. These synthetic diagnostics preserve their old pose traces and source identity; they are not player runs or official scores.</p>
+    <p class="status" id="historical-status" role="status" aria-live="polite">Verifying historical source hashes…</p>
+    <div id="historical-gallery" class="gallery" aria-label="Source-pinned historical SIM6 diagnostic captures"></div>
+  </section>
+
+  <section class="imports-section" aria-labelledby="imports-title">
+    <h2 id="imports-title" class="section-heading">Local, unverified GhostTape imports</h2>
+    <p class="section-intro">Choose or drop GhostTape v1 JSON files. Revision and ruleset fields in these files are self-declared hints, not authenticated provenance. Local imports never enter the historical archive.</p>
   <div class="controls">
     <label class="drop-zone" id="drop-zone" for="file-input" tabindex="0" role="button" aria-label="Choose GhostTape JSON files or drop them here">
       <span aria-hidden="true">&#8942;</span>
       <span>Drop JSON files here, or choose files</span>
     </label>
     <input type="file" id="file-input" multiple accept=".json" class="sr-only">
-    <button type="button" class="btn btn-clear" id="clear-all">Clear all</button>
+    <button type="button" class="btn btn-clear" id="clear-all">Clear local imports</button>
   </div>
 
   <p class="status" id="status" role="status" aria-live="polite"></p>
 
-  <section id="gallery" aria-label="Gallery of static poses"></section>
+  <section id="gallery" class="gallery" aria-label="Gallery of local unverified poses"></section>
+  </section>
 </main>
 
 <script type="module" src="./museum-of-bad-physics.js"></script>
