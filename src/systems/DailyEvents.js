@@ -11,6 +11,7 @@
  * back to the original Daily, without modifying its seed, mask or physics.
  */
 import {DailyPatch} from './DailyPatch.js';
+import {SCORING} from '../constants.js';
 import {isOfficialDaily} from './Ranking.js';
 
 export const DAILY_EVENT_REVISION=1;
@@ -21,7 +22,7 @@ export const DAILY_EVENT_REVISION=1;
  */
 export const DAILY_EVENT_ROWS=Object.freeze([
  Object.freeze({dateKey:'2026-11-30',id:'trick-trio-v1',name:'TRICK TRIO',
-  goal:'LAND 3 DIFFERENT TRICK TYPES',kind:'trick-types',target:3,
+  goal:'PERFORM 3 DISTINCT STUNTS',kind:'trick-types',target:3,
   ruleId:'slickLines',biomeMask:8}),
  Object.freeze({dateKey:'2026-12-03',id:'close-call-v1',name:'CLOSE CALL',
   goal:'SURVIVE 2 NEAR MISSES',kind:'near-misses',target:2,
@@ -33,12 +34,18 @@ export const DAILY_EVENT_ROWS=Object.freeze([
   goal:'REACH 1.4 SECONDS AIRTIME',kind:'airtime-ms',target:1400,
   ruleId:'stickyBits',biomeMask:0}),
  Object.freeze({dateKey:'2026-12-12',id:'combo-lab-v1',name:'COMBO LAB',
-  goal:'REACH A 3X COMBO',kind:'best-combo',target:3,
+  goal:'REACH A 2X COMBO',kind:'best-combo',target:2,
   ruleId:'turboTuck',biomeMask:1}),
 ]);
 const KINDS=Object.freeze(['trick-types','near-misses','distance-m','airtime-ms','best-combo']);
 const SAFE_ID=/^[a-z0-9][a-z0-9-]{2,48}$/;
 const SAFE_TEXT=/^[A-Z0-9 .!+\-]+$/;
+// Utility button activations (AirBrake/parachute) grant their own base points
+// but are not separate rotational STUNT types for an event diversity goal.
+// RunRecord.tricks is the authoritative *performed* trick-event ledger,
+// including midair tricks later lost to a crash, so the goal says PERFORM,
+// not LAND or BANK. No extra payout or new scoring rules.
+const STUNT_TYPES=Object.freeze([...SCORING.comboStepTypes, 'corkscrew']);
 const isRecord=o=>o&&typeof o==='object'&&!Array.isArray(o)&&
  (Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
 
@@ -55,7 +62,11 @@ export function validateDailyEvent(entry,dateKey){
   entry.name.length>24||!SAFE_TEXT.test(entry.goal||'')||entry.goal.length>54||
   /\b(?:SHARDS?|XP|REWARDS?|PRIZES?|CREDITS?|BITS?)\b/.test(entry.goal)||
   !KINDS.includes(entry.kind)||!Number.isSafeInteger(entry.target)||
-  entry.target<1||entry.target>10000||entry.ruleId!==info.rule.id||
+  entry.target<1||entry.target>10000||
+  (entry.kind==='best-combo'&&entry.target>
+   SCORING.comboStart+SCORING.comboStep*SCORING.comboStepTypes.length)||
+  (entry.kind==='trick-types'&&entry.target>STUNT_TYPES.length)||
+  entry.ruleId!==info.rule.id||
   entry.biomeMask!==info.biomeMask) return null;
  // The event never supplies an alternate gameplay seed, rule or mask.
  return Object.freeze({revision:DAILY_EVENT_REVISION,id:entry.id,
@@ -88,7 +99,7 @@ function measuredProgress(record,event){
    if(!isRecord(tricks)||Object.keys(tricks).length>100)return null;
    const nums=Object.values(tricks);
    if(nums.some(n=>!Number.isSafeInteger(n)||n<0||n>1000000))return null;
-   value=nums.filter(n=>n>0).length;break;
+   value=STUNT_TYPES.filter(type=>tricks[type]>0).length;break;
   }
   case 'near-misses':value=record.nearMisses??0;break;
   case 'distance-m':value=record.distanceM;break;

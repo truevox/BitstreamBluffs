@@ -59,7 +59,7 @@ try{
    subtitle:s.menu.rows[1]?.sub?.main?.text};
  });
  assert.deepEqual(title,{date:'2026-11-30',seed:'daily-2026-11-30',
-  rule:'slickLines',headline:'DAILY EVENT',desc:'LAND 3 DIFFERENT TRICK TYPES',
+  rule:'slickLines',headline:'DAILY EVENT',desc:'PERFORM 3 DISTINCT STUNTS',
   subtitle:'TRICK TRIO'});
  console.log('REAL_TITLE_EVENT_GOAL_AND_EXISTING_RULE_PASS',title);
  await page.keyboard.press('ArrowDown');
@@ -71,7 +71,7 @@ try{
    lanes:s.view.menu.items.map(x=>x.label)};
  });
  assert.ok(modal.strings.some(x=>x.includes('EVENT: TRICK TRIO')));
- assert.ok(modal.strings.some(x=>x.includes('GOAL: LAND 3 DIFFERENT TRICK TYPES')));
+ assert.ok(modal.strings.some(x=>x.includes('GOAL: PERFORM 3 DISTINCT STUNTS')));
  assert.deepEqual(modal.lanes,['DAILY CLASSIC','DAILY DRAFT',
   'BUILD / REBUILD DRAFT','DAILY DRAFT BOARD']);
  console.log('REAL_MODAL_BOTH_OFFICIAL_LANES_AND_NONREWARD_EVENT_PASS',modal);

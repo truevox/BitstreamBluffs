@@ -12,7 +12,7 @@ On five frozen, explicitly listed UTC dates, the ordinary Daily gets a **named o
 | 2026-12-03 | CLOSE CALL | Two recorded near misses | stiffNeck | 0 |
 | 2026-12-06 | LONG HAUL | 250 recorded metres | heavyPackets | 128 |
 | 2026-12-09 | HANG TIME | 1.4 seconds maximum airtime | stickyBits | 0 |
-| 2026-12-12 | COMBO LAB | 3× best recorded combo | turboTuck | 1 |
+| 2026-12-12 | COMBO LAB | 2× best recorded combo | turboTuck | 1 |
 
 The catalog is versioned and editorially append-only. Historical dates **before 2026-11-30** and all unscheduled dates display exactly the original Daily Patch and are not retroactively labelled as events. An event never supplies a new terrain seed: `daily-YYYY-MM-DD` stays the canonical course seed. `DailyPatch.getDailyInfo`, `biomeMaskForDate`, scoring, RunRecord hash, replay tape and Ranking are unmodified. Old archived courses can still be replayed using their original Daily seed, rule and mask. This lets local players practice an event's old seed without it being treated as an official event clear.
 
@@ -35,10 +35,42 @@ CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/daily-themed-events-browser-smo
 
 Chromium UI gate pins only the `new Date()` constructor (not `Date.now`, which must continue advancing for the game clock), opens a **fresh isolated browser context**, confirms Nov 30 Title + modal event strings and official Daily Classic live seed/mask/rule, produces an actual fatal run then asserts **truthful** `TRICK TRIO RETRY` in the real Game Over ledger, and separately checks Nov 29 still renders the normal Daily Patch. No persistent user profile is accessed.
 
-## Remaining acceptance for closing #83
+## Literal P1 #83 closure acceptance and explicit boundary
 
-- Confirm actual curator-approved selected seeds and specialty *physical constraints* via #70, including real physics and honest replays. Nothing in this first pilot changes course generation or enforces variant controls.
-- Evaluate real players' Daily return rate/goal difficulty and verify goals against exact observed recordings. No instrumentation tracking identifiers is added by this slice.
-- Obtain product owner approval for whether these optional goals become a permanent event calendar, whether rewards exist, and whether an alternative event mode needs a separate ranked ruleset and archive identity. Never silently add them to the official human leaderboard.
+- **Deterministic UTC day, seed, goal variant and constraints:** five immutable
+  rows bind to each exact `DailyPatch` historical UTC rule and biome mask;
+  browser Title→Classic seed/mask/rule matches. No calendar-generated gameplay
+  variant or human official verification authority is invented.
+- **Archive remains replayable:** no `DailyPatch`, `RunScene`, `GhostTape`,
+  `SaveStore`, `Ranking`, simulation revision, recorded ledger hash or input
+  format changed. Replay/manifest and historical Daily tests verify the old
+  physical/ranking contract; a past Daily is always interpreted from its
+  ORIGINAL seed/date, not today's optional goal.
+- **Failed curation fallback:** invalid/duplicated/missing event rows return
+  `null` and render the ordinary original Daily, without replacing the UTC
+  seed/mask/rule. Invalid raw record data never produces a CLEAR.
 
-**Release policy:** This work is reviewable as a non-authoritative UI/optional-goal pilot; keep #83 open for verified curation and product decisions. Independent exact-head source review and GitHub CI are mandatory before merging; no automatic deployment or version bump.
+**Conservative completion scope:** this closes a **bounded five-date local
+personal-goal pilot**, with no permanent season, automatic curation, new
+terrain seed, enforced special input constraint, verified human achievements,
+monetization or reward. Actual physics-curated new seeds/gauntlets remain
+separate #70 work, and any permanent event season, special leaderboard,
+modifiers or new rewards require an *explicit new product decision and
+separately reviewed implementation*. The three original concrete acceptance
+criteria are met by the finite pilot, not by pretending those future ideas
+have shipped. No new issue is needed simply to leave optional expansion ideas
+out of this closure.
+
+**Release policy:** independent exact-head source review and GitHub CI are
+mandatory before merge/closure. No automatic public deployment or version
+bump; do not call an event live until its public build is verified.
+
+**Scoring audit (current SIM9):** Trick Trio counts only native completed
+rotational stunt event types (`backflip`, `frontflip`, `helicopterCW`,
+`helicopterCCW`, `corkscrew`). The RunRecord trick-events map may include
+performed-but-not-banked stunts when a run crashes; therefore the optional
+goal says **PERFORM**, not **LAND**. Utility airbrake/parachute activations
+never count as diversity. `Combo Lab` targets **2x**, the real current max
+of `1 + 4 × 0.25` for unique combo-eligible trick types, rather than an
+impossible 3x. This changes only optional informational goals, not the
+underlying score, ruleset, replay, saved records or official Daily ranking.

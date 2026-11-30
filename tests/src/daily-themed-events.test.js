@@ -2,6 +2,7 @@
  * No score, gameplay, shard, official rank or replay identity changes.
  */
 import {DailyPatch} from '../../src/systems/DailyPatch.js';
+import {SCORING} from '../../src/constants.js';
 import {DAILY_EVENT_REVISION,DAILY_EVENT_ROWS,dailyEventForDateKey,dailyEventForDate,
  validateDailyEvent,dailyEventResult} from '../../src/systems/DailyEvents.js';
 import {isOfficialDaily} from '../../src/systems/Ranking.js';
@@ -13,7 +14,7 @@ const official=(dateKey=eventDate,over={})=>{
  const d=DailyPatch.infoForDateKey(dateKey);
  return {id:'local-run',seed:d.seed,dailyRuleId:d.rule.id,
   biomeMask:d.biomeMask,hashV:2,dailyOfficial:true,dailyMode:'classic',
-  score:400,distanceM:300,tricks:{flip:1,corkscrew:2,helicopter:1},
+  score:400,distanceM:300,tricks:{backflip:1,corkscrew:2,helicopterCW:1},
   nearMisses:3,maxAirtimeMs:1600,bestCombo:3,...over};
 };
 
@@ -80,9 +81,9 @@ test('a corrupt/ambiguous/missing catalog falls back to normal Daily without alt
 
 test('Trick Trio rewards diverse tricks rather than farming the same trick',()=>{
  expect(dailyEventResult(official()).status).toBe('complete');
- expect(dailyEventResult(official(eventDate,{tricks:{flip:99}}))).toMatchObject({status:'incomplete',progress:1,target:3});
- expect(dailyEventResult(official(eventDate,{tricks:{flip:1,corkscrew:1,helicopter:0}}))).toMatchObject({status:'incomplete',progress:2});
- expect(dailyEventResult(official(eventDate,{tricks:{flip:1,corkscrew:2,helicopter:3}}))).toMatchObject({status:'complete',progress:3});
+ expect(dailyEventResult(official(eventDate,{tricks:{backflip:99}}))).toMatchObject({status:'incomplete',progress:1,target:3});
+ expect(dailyEventResult(official(eventDate,{tricks:{backflip:1,corkscrew:1,helicopterCW:0}}))).toMatchObject({status:'incomplete',progress:2});
+ expect(dailyEventResult(official(eventDate,{tricks:{backflip:1,corkscrew:2,helicopterCW:3}}))).toMatchObject({status:'complete',progress:3});
 });
 
 test('Near Miss, Long Haul, Airtime and Combo goals evaluate actual run data',()=>{
@@ -90,7 +91,7 @@ test('Near Miss, Long Haul, Airtime and Combo goals evaluate actual run data',()
   ['2026-12-03','nearMisses',2,1],
   ['2026-12-06','distanceM',250,249.9],
   ['2026-12-09','maxAirtimeMs',1400,1399],
-  ['2026-12-12','bestCombo',3,2.99],
+  ['2026-12-12','bestCombo',2,1.99],
  ];
  for(const [date,key,pass,fail] of examples){
   expect(dailyEventResult(official(date,{[key]:pass})).status).toBe('complete');
@@ -120,7 +121,7 @@ test('typed daily seed and ghost/import/TAS runs cannot claim a themed event cle
 });
 
 test('NaN, negative, giant and hostile stats never display a cleared goal',()=>{
- for(const tricks of [null,[],{flip:-1},{flip:NaN},{flip:Infinity},{flip:1.3},{flip:1000001},
+ for(const tricks of [null,[],{backflip:-1},{backflip:NaN},{backflip:Infinity},{backflip:1.3},{backflip:1000001},
   Object.fromEntries(Array.from({length:101},(_,i)=>['k'+i,1]))]){
   expect(dailyEventResult(official(eventDate,{tricks})).status).toBe('invalid-record');
  }
@@ -138,4 +139,44 @@ test('evaluation is frozen, pure and does not mutate immutable historical record
  expect('eventId' in r).toBe(false);
  expect('rewards' in out).toBe(false);
  expect('shards' in out).toBe(false);
+});
+
+// #157 independently found that AirBrake/parachute appear in the recorded
+// TrickTracker map, but pressing a utility button is NOT a new stunt family.
+test('Trick Trio cannot be cleared by airbrake/parachute utility button farming or fake names',()=>{
+ const onlyUtilities=official(eventDate,{tricks:{airBrake:95,parachute:95,backflip:3}});
+ expect(dailyEventResult(onlyUtilities)).toMatchObject({status:'incomplete',progress:1});
+ expect(dailyEventResult(official(eventDate,{tricks:{airBrake:1,parachute:1,unknown:1}})))
+  .toMatchObject({status:'incomplete',progress:0});
+ expect(dailyEventResult(official(eventDate,{tricks:{backflip:1,frontflip:1,corkscrew:1,airBrake:99,parachute:99}})))
+  .toMatchObject({status:'complete',progress:3});
+});
+
+test('no themed event advertises an unreachable combo multiplier or impossible stunt count',()=>{
+ const maximum=SCORING.comboStart+SCORING.comboStep*SCORING.comboStepTypes.length;
+ expect(maximum).toBe(2);
+ expect(dailyEventForDateKey('2026-12-12').target).toBe(2);
+ const combo=DAILY_EVENT_ROWS.find(x=>x.kind==='best-combo');
+ expect(validateDailyEvent({...combo,target:3},combo.dateKey)).toBeNull();
+ const stunt=DAILY_EVENT_ROWS.find(x=>x.kind==='trick-types');
+ expect(validateDailyEvent({...stunt,target:50},stunt.dateKey)).toBeNull();
+});
+
+test('old official Daily replay identity and fixed historical date remain unchanged by event lookup',()=>{
+ for(const date of ['2026-02-01','2026-11-16','2026-11-17','2026-11-29','2026-11-30','2026-12-03','2026-12-12']){
+  const before=DailyPatch.infoForDateKey(date);
+  const original={seed:before.seed,dailyRuleId:before.rule.id,biomeMask:before.biomeMask,
+   dailyOfficial:true,hashV:2,tricks:{backflip:1},score:499,distanceM:14.9};
+  const serialized=JSON.stringify(original);
+  const officialBefore=isOfficialDaily(original);
+  const event=dailyEventForDateKey(date);
+  const result=dailyEventResult(original);
+  expect(JSON.stringify(original)).toBe(serialized);
+  expect(isOfficialDaily(original)).toBe(officialBefore);
+  expect(DailyPatch.infoForDateKey(date)).toEqual(before);
+  expect(event===null||event.seed===original.seed).toBe(true);
+  expect(event===null||event.ruleId===original.dailyRuleId).toBe(true);
+  expect(event===null||event.biomeMask===original.biomeMask).toBe(true);
+  expect(['none','complete','incomplete','invalid-record']).toContain(result.status);
+ }
 });
