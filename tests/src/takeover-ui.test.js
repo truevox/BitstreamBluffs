@@ -6,6 +6,7 @@ const { pauseRestartTakeover, pauseQuitTakeover, primeTakeover } = await import(
 const { CURRENT_RULESET_ID } = await import('../../src/systems/replay/currentRulesetId.js');
 const { takeTakeoverNotice } = await import('../../src/ui/TakeoverNotice.js');
 const { TakeoverPicker, PICKER_BANNER } = await import('../../src/ui/TakeoverPicker.js');
+const { suggestHighlightMoments } = await import('../../src/systems/replay/HighlightMoments.js');
 const { TakeoverEndScene } = await import('../../src/scenes/TakeoverEndScene.js');
 const { applyHudResync } = await import('../../src/ui/HudResync.js');
 const { addWard } = await import('../../src/systems/Wards.js');
@@ -216,6 +217,23 @@ describe('TakeoverPicker scrub logic', () => {
     expect(pk.launched).toEqual([]);
     pk.handleAction('cancel'); expect(pk.closed).toBe(true);
   });
+  test('real recorded run yields eligible, unranked auto moments; manual scrub loses recommendation attribution', () => {
+    const moments=suggestHighlightMoments(TAPE);
+    expect(moments.length).toBeGreaterThan(0);
+    for (const moment of moments) {
+      expect(moment.tick).toBeGreaterThan(0);
+      expect(moment.tick).toBeLessThan(TAPE.endTick);
+      expect(takeoverEligible(TAPE,moment.tick,{rulesetId:CURRENT_RULESET_ID})).toEqual({ok:true});
+    }
+    const pk=make();
+    pk.moments=moments;pk.momentIndex=0;pk.tick=moments[0].tick;
+    pk.handleAction('confirm');expect(pk.launched).toEqual([moments[0].tick]);
+    pk.nextMoment();expect(pk.tick).toBe(moments[1]?.tick ?? moments[0].tick);
+    pk.handleAction('right');expect(pk.momentIndex).toBe(-1);
+    pk.handleAction('alt');expect(pk.momentIndex).toBe(0);
+    expect(pk.tick).toBe(moments[0].tick);
+  });
+
   test('banner text and time format', () => {
     expect(PICKER_BANNER).toBe('UNRANKED PRACTICE / TAS: NO SCORE, XP, SHARDS OR ACHIEVEMENTS');
     expect(fmtTickTime(0)).toBe('0:00.0');

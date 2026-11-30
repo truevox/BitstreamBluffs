@@ -12,6 +12,7 @@ import { Button } from './Button.js';
 import { decodeTrace, tracePose } from '../systems/ghost/GhostTape.js';
 import { takeoverEligible, fmtTickTime } from '../systems/replay/Takeover.js';
 import { fmtInt } from './Format.js';
+import { suggestHighlightMoments } from '../systems/replay/HighlightMoments.js';
 
 export const PICKER_BANNER = 'UNRANKED PRACTICE / TAS: NO SCORE, XP, SHARDS OR ACHIEVEMENTS';
 const SEC = 120;
@@ -29,7 +30,9 @@ export class TakeoverPicker extends View {
     this.onLaunch = o.onLaunch;
     this.ctx = { rulesetId: o.rulesetId };
     this.max = Math.max(1, (o.tape && o.tape.endTick | 0) - 1);
-    this.tick = Math.max(1, this.max - 3 * SEC);
+    this.moments = suggestHighlightMoments(o.tape);
+    this.momentIndex = this.moments.length ? 0 : -1;
+    this.tick = this.moments[0]?.tick ?? Math.max(1, this.max - 3 * SEC);
     this._shift = false;
     // Container.add returns the container, not the child: build, add, then return the NeonText itself.
     const text = (x, y, value, color = 'text') => { const t = new NeonText(scene, theme, x, y, value, { color, outline: 'none' }); this.panel.add(t); return t; };
@@ -49,6 +52,11 @@ export class TakeoverPicker extends View {
     this.trace = decodeTrace(o.tape);
     this.goBtn = new Button(scene, theme, { x: 12, y: 142, w: 130, h: 16, label: 'TAKE CONTROL', color: 'lime', onClick: () => this.launch() });
     this.panel.add(this.goBtn);
+    this.momentBtn = new Button(scene, theme, {
+      x: 152, y: 142, w: 120, h: 16, label: 'NEXT MOMENT', color: 'cyan', onClick: () => this.nextMoment(),
+    });
+    this.momentBtn.setDisabled(this.moments.length < 2);
+    this.panel.add(this.momentBtn);
     this._onWinKey = (e) => this._winKey(e);
     this._onWinKeyUp = (e) => { this._shift = e.shiftKey; };
     if (typeof window !== 'undefined') { window.addEventListener('keydown', this._onWinKey); window.addEventListener('keyup', this._onWinKeyUp); }
@@ -57,12 +65,21 @@ export class TakeoverPicker extends View {
 
   /** Move to `tick` (clamped to the takeover range) and repaint. Returns the tick actually selected. */
   setTick(tick) {
+    this.momentIndex = -1; // manually scrubbed tick is never labeled as a detected event
     this.tick = Math.max(1, Math.min(this.max, Math.round(tick)));
     this._paint();
     return this.tick;
   }
 
   step(delta) { return this.setTick(this.tick + delta); }
+
+  /** Cycle only evidence-derived suggestions; never launches gameplay. */
+  nextMoment() {
+    if (!this.alive || !this.elig?.ok || !this.moments?.length) return;
+    this.momentIndex = (this.momentIndex + 1) % this.moments.length;
+    this.tick = this.moments[this.momentIndex].tick;
+    this._paint();
+  }
 
   handleAction(action) {
     if (!this.elig.ok) return action === 'cancel' ? (this.close(), true) : true;
@@ -73,6 +90,7 @@ export class TakeoverPicker extends View {
       case 'up': this.step(5 * SEC); break;
       case 'down': this.step(-5 * SEC); break;
       case 'confirm': this.launch(); break;
+      case 'alt': this.nextMoment(); break;
       case 'cancel': this.close(); break;
       default: break;
     }
@@ -85,6 +103,7 @@ export class TakeoverPicker extends View {
     const unit = e.shiftKey ? 10 : 1;
     if (e.code === 'Comma') this.step(-unit);
     else if (e.code === 'Period') this.step(unit);
+    else if (e.code === 'KeyH' && !e.repeat) this.nextMoment();
   }
 
   launch() {
@@ -95,7 +114,8 @@ export class TakeoverPicker extends View {
   _paint() {
     if (!this.timeText) return;
     this.timeText.setText(`TAKE OVER AT ${fmtTickTime(this.tick)}`);
-    this.tickText.setText(`TICK ${this.tick} / ${this.max}`);
+    const moment = this.momentIndex >= 0 ? this.moments?.[this.momentIndex] : null;
+    this.tickText.setText(`TICK ${this.tick} / ${this.max}${moment ? `  // ${moment.label}` : '  // MANUAL'}`);
     const g = this.map;
     g.clear();
     g.lineStyle(1, this.theme.color('cyan'), 0.35);
