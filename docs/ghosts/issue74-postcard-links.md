@@ -66,3 +66,42 @@ commit postcard workflow. The remaining broader issue #74 request—true
 automatic event detection from actual hazard/trick telemetry and one-gesture
 challenge creation—is still open. This is a practical discovery step, not
 a claim that any exciting trick is recognized without source evidence.
+
+## Closure — one deliberate Game Over action, 2026-11-30
+
+A real player now has **H POSTCARD** (click, touch, or H key) in Game Over.
+This single deliberate gesture takes the top evidence-derived recorded moment
+from the last normal GhostTape and passes it to the EXISTING #72 validated
+replay takeover, forcing UNRANKED PRACTICE. The original real Matter replay
+must reach the chosen tick without crash/desync before the unchanged #67
+PostcardView automatically opens at frozen READY with an editable 5–10-second
+challenge window and explicit **COPY LINK**, **COPY CODE**, and **SAVE FILE**
+actions. Nothing automatically GOes, copies, uploads, stores, or qualifies for
+score/XP/Shards/official ranks. Recipients still see the inert Title preview
+and explicitly choose OPEN; they can return the existing unranked BBPR1 reply.
+
+The auto-open request is a **local in-memory, one-shot UI flag**, bound to the
+source run ID, exact tick and original tape digest, consumed when UIScene sees
+real READY. It cannot be replayed for a different tape, retry or received
+postcard, is cleared when another takeover starts and on UIScene teardown,
+and is never included in tape bytes, saved data, public URLs, profile or
+ruleset. GameOver H refuses when initials entry, shop, existing modal or
+scene navigation is active; the visible H button sits next to MONTAGE in the
+top action band. The existing T picker/manual action remains intact.
+
+The name FINAL SECONDS / HIGH ROTATION / FAST SECTION is a deterministic
+**description of recorded time/velocity**, not an assertion that an unseen
+hazard or stunt was independently verified; the postcard's actual start
+condition is read from LIVE physics after replay re-simulation. Recipient
+challenges are bounded unranked survive-the-window tests with explicit
+outcomes and reply code. This is the literal shareable microchallenge
+experience of the original #74 acceptance criteria, not a public contest
+or automatic detection of every possible trick.
+
+Exact-head tests run real ordinary RunScene → actual Game Over H pointer →
+re-simulation → frozen generated BBPC1 code → HTTPS link → an entirely new
+normal Chromium recipient's inert preview → explicit physical OPEN →
+unranked takeover, plus malicious-link refusal and same-tab hash navigation.
+The original manual T→P sender path is separately regression-tested. No
+physics, SIM_REVISION, reward, Replay ABI, version or unapproved cloud service
+changes were needed.

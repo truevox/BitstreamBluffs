@@ -5,6 +5,8 @@
  */
 import { REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { NeonText } from './Neon.js';
+import {Button} from './Button.js';
+import {suggestHighlightMoments} from '../systems/replay/HighlightMoments.js';
 import { MenuInput } from './MenuInput.js';
 import { TakeoverPicker } from './TakeoverPicker.js';
 import { buildTakeoverDescriptor, takeoverEligible } from '../systems/replay/Takeover.js';
@@ -48,7 +50,13 @@ export function installTakeoverHook(scene, theme) {
   if (!lastTape() || !scene.input || !scene.input.keyboard) return null;
   const hint = new NeonText(scene, theme, 6, GAME_HEIGHT - 5, 'T = TAKEOVER', { color: 'amber', vAnchor: 0.5, outline: 'none' });
   hint.setAlpha(0.7);
-  const syncHint = () => { try { if (hint.scene) hint.setVisible(takeoverHintVisible(scene)); } catch (e) { /* cosmetic */ } };
+  const syncHint = () => {
+    try{if(hint.scene)hint.setVisible(takeoverHintVisible(scene));}catch(e){/* cosmetic */}
+    try{
+      const btn=scene.highlightBtn,disabled=!takeoverKeyAllowed(scene);
+      if(btn&&btn.disabled!==disabled)btn.setDisabled(disabled);
+    }catch(e){/* cosmetic */}
+  };
   syncHint();
   scene.events.on('update', syncHint);
   const close = () => {
@@ -84,14 +92,42 @@ export function installTakeoverHook(scene, theme) {
     });
     scene.takeoverInput = new MenuInput(scene, (a) => scene.takeoverPicker && scene.takeoverPicker.handleAction(a), { graceMs: 120 });
   };
+  const share = () => {
+    const tape=lastTape();
+    if(!tape||!takeoverKeyAllowed(scene)||scene.alive===false)return;
+    const moment=suggestHighlightMoments(tape)[0];
+    if(!moment)return; // no evidence-backed eligible moment, no fake challenge
+    const decision=decideTakeoverLaunch(scene,tape,moment.tick);
+    if(decision.action==='back-to-entry')return;
+    if(decision.action==='refused'){
+      scene.registry.set(REG.TAKEOVER_NOTICE,{reason:decision.result.reason,message:decision.result.message,at:Date.now()});
+      showTakeoverNotice(scene,theme);
+      return;
+    }
+
+    if(typeof scene.skipReveal==='function')scene.skipReveal();
+    if(typeof scene._cancelShopAutoprompt==='function')scene._cancelShopAutoprompt();
+    scene.leaving=true;
+    uiSfx(scene,'uiSelect',{pitch:1.3});
+    launchTakeover(scene,decision.descriptor,{autoPostcard:true});
+  };
+  // A single H click/key requests postcard preparation, not GO, clipboard,
+  // or upload. Positioned in the free band beside MONTAGE, not atop a panel.
+  scene.highlightBtn=new Button(scene,theme,{x:96,y:36,w:76,h:14,
+    label:'H POSTCARD',color:'lime',onClick:share});
   const onKey = () => open();
+  const onShareKey=e=>{if(!e?.repeat&&!e?.ctrlKey&&!e?.metaKey&&!e?.altKey)share();};
   scene.input.keyboard.on('keydown-T', onKey);
+  scene.input.keyboard.on('keydown-H', onShareKey);
   installCrashCoachHook(scene, theme); // #66: C = Crash Coach, the other Game Over tool, lives in its own file
   scene.events.once('shutdown', () => {
     scene.input.keyboard?.off('keydown-T', onKey);
+    scene.input.keyboard?.off('keydown-H', onShareKey);
+    try{scene.highlightBtn?.destroy();}catch(e){/* teardown safe */}
+    scene.highlightBtn=null;
     scene.events.off('update', syncHint);
     close();
     try { hint.destroy(); } catch (e) { /* already gone */ }
   });
-  return { open, close };
+  return { open, close, share };
 }
