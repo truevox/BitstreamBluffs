@@ -559,6 +559,33 @@ describe('canonical dual-proof decision contract (#245)', () => {
     }
   });
 
+  test('#388: explicitly excluded native brands snapshot as plain JSON data, never hidden authority',()=>{
+    // Option B: scope the contract to actual brand probes, without risky new
+    // Promise/FinalizationRegistry calls. A swizzled wrapper carrying only
+    // native internal slots is indistinguishable from a literal {} here.
+    // This is NOT issuer authentication: the fixture already simulates that.
+    const wrappers=[new Number(23),new Boolean(true),Object(23n),
+      Object(Symbol('hidden')),Promise.resolve(23)];
+    if(typeof WeakRef==='function')wrappers.push(new WeakRef({privateValue:23}));
+    if(typeof FinalizationRegistry==='function')wrappers.push(new FinalizationRegistry(()=>{}));
+    const expectEmpty=adjudicateDualProof({...good(),ignored:{}});
+    for(const wrapper of wrappers){
+      Object.setPrototypeOf(wrapper,Object.prototype);
+      expect(Reflect.ownKeys(wrapper)).toEqual([]);
+      // The wrapper's hidden value cannot affect score, authorization,
+      // consent, canonical bytes, rank or reward compared with literal {}.
+      expect(adjudicateDualProof({...good(),ignored:wrapper})).toEqual(expectEmpty);
+      const ownData=Object.create(Object.prototype);
+      ownData.label='plain-data';
+      wrapper.label='plain-data';
+      expect(adjudicateDualProof({...good(),ignored:wrapper})).toEqual(
+        adjudicateDualProof({...good(),ignored:ownData}));
+      Object.defineProperty(wrapper,'trap',{enumerable:true,get(){throw Error('must not invoke');}});
+      const bad=adjudicateDualProof({...good(),ignored:wrapper});
+      expect(bad.proof.reason).toBe('malformed-input');NO_RANK(bad);
+    }
+  });
+
   test('trust snapshot byte cap includes cumulative UTF-8, escaping and JSON punctuation',()=>{
     const cap=256*1024;
     const envelope={...good(),ignored:['\u0000\b\n"\\','é','雪','🛷',false,null,-17,0.125],

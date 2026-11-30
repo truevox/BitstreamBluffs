@@ -1,0 +1,133 @@
+name: P1 #70 current SIM9 offline Daily screening closure proof
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/daily-factory-sim9-closure-qa.yml'
+      - 'tools/sim/verify-daily-factory-closure.mjs'
+      - 'docs/qa/issue70-current-sim9-daily-factory-closure.md'
+      - 'tools/sim/daily-shortlist.js'
+      - 'tools/sim/shortlist-daily.mjs'
+      - 'tools/sim/run.mjs'
+      - 'tools/sim/browser.js'
+      - 'tools/sim/human-noise.js'
+      - 'src/systems/DailyPatch.js'
+      - 'tests/src/daily-shortlist.test.js'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/daily-factory-sim9-closure-qa.yml'
+      - 'tools/sim/verify-daily-factory-closure.mjs'
+      - 'docs/qa/issue70-current-sim9-daily-factory-closure.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-source-real-matter-daily-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify the exact source and clean tracked checkout
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Official UTC Daily historical determinism, shortlist and physics source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/src/daily-shortlist.test.js tests/src/human-noise.test.js tests/src/noise-seed-sensitivity.test.js tests/src/daily.test.js tests/src/daily-official.test.js tests/src/daily-w6-rotation.test.js
+          npm run build
+      - name: Install actual Chromium for original-physics screening
+        run: npx playwright install --with-deps chromium
+      - name: Exact-head deterministic native Matter / terrain / policy / Daily acceptance witness
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/issue70"
+          cd "$GITHUB_WORKSPACE"
+          node tools/sim/run.mjs --noiseProfiles ideal,steady,distracted \
+            --seeds sim-01,sim-02,sim-03 --biomeMask 0 --rule none \
+            --maxM 500 --maxSec 25 --noiseSeed bb-noise-1 --verify \
+            --out "$RUNNER_TEMP/issue70/panel.json"
+          node tools/sim/shortlist-daily.mjs \
+            --panel "$RUNNER_TEMP/issue70/panel.json" --build "$(git rev-parse HEAD)" \
+            > "$RUNNER_TEMP/issue70/shortlist-a.json"
+          node tools/sim/shortlist-daily.mjs \
+            --panel "$RUNNER_TEMP/issue70/panel.json" --build "$(git rev-parse HEAD)" \
+            > "$RUNNER_TEMP/issue70/shortlist-b.json"
+          cmp "$RUNNER_TEMP/issue70/shortlist-a.json" "$RUNNER_TEMP/issue70/shortlist-b.json"
+          node tools/sim/run.mjs --policy terrain --seeds sim-01,sim-02,sim-03 \
+            --biomeMask 0 --maxM 500 --workers 2 \
+            --out "$RUNNER_TEMP/issue70/terrain.json"
+          node tools/sim/run.mjs --policy handsOff --seeds sim-01,sim-02,sim-03 \
+            --biomeMask 0 --rule none --maxM 500 --maxSec 25 --verify --workers 2 \
+            --out "$RUNNER_TEMP/issue70/handsOff.json"
+          node tools/sim/run.mjs --policy flip --seeds sim-01,sim-02,sim-03 \
+            --biomeMask 0 --rule none --maxM 500 --maxSec 25 --verify --workers 2 \
+            --out "$RUNNER_TEMP/issue70/flip.json"
+          node tools/sim/run.mjs --policy handsOff --seeds daily-2026-11-30 \
+            --biomeMask 8 --rule slickLines --maxM 500 --maxSec 25 --verify \
+            --workers 2 --out "$RUNNER_TEMP/issue70/actualDaily.json"
+          node tools/sim/verify-daily-factory-closure.mjs \
+            "$RUNNER_TEMP/issue70/panel.json" "$RUNNER_TEMP/issue70/terrain.json" \
+            "$RUNNER_TEMP/issue70/handsOff.json" "$RUNNER_TEMP/issue70/flip.json" \
+            "$RUNNER_TEMP/issue70/actualDaily.json" \
+            > "$RUNNER_TEMP/issue70/verified-closure.json"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            const path=process.env.RUNNER_TEMP+"/issue70/verified-closure.json";
+            const p=JSON.parse(readFileSync(path,"utf8"));
+            assert.equal(p.kind,"local-unranked-curated-daily-screening-evidence");
+            assert.equal(p.category,"LOCAL_DEVELOPER_QA_ONLY");
+            assert.equal(p.officialDailyPublished,false);
+            assert.equal(p.ranked,false);
+            assert.equal(p.humanSkillCertified,false);
+            assert.equal(p.officialDailySelectionPerformed,false);
+            assert(p.evidence.shortlist.length>=1);
+            console.log("PASS_70_SOURCE_LOCKED_REPRODUCIBLE_LOCAL_DAILY_FACTORY",JSON.stringify({
+              head:p.source.exactCheckout,shortlist:p.evidence.shortlist,
+              terrains:p.evidence.terrainFirst500m,handsOff:p.evidence.handsOff,
+              flip:p.evidence.flip,frozenDailyHistory:p.evidence.frozenDailyHistory,
+              actualDailyRulePhysicalRepeat:p.evidence.actualDailyRulePhysicalRepeat}));
+          '
+          # Mutation probes: forged winner observations or a claimed-only
+          # input replay must never yield an accepted completion receipt.
+          node --input-type=module -e '
+            import {readFileSync,writeFileSync} from "node:fs";
+            const root=process.env.RUNNER_TEMP+"/issue70/";
+            const other=JSON.parse(readFileSync(root+"handsOff.json","utf8"));
+            other.results[1].distM+=1;
+            writeFileSync(root+"handsOff-fraud.json",JSON.stringify(other));
+            const panel=JSON.parse(readFileSync(root+"panel.json","utf8"));
+            panel.results[0].verification.inputPlayback=false;
+            writeFileSync(root+"panel-fraud.json",JSON.stringify(panel));
+          '
+          for forged in handsOff panel; do
+            case "$forged" in
+              handsOff) panel="$RUNNER_TEMP/issue70/panel.json"; hand="$RUNNER_TEMP/issue70/handsOff-fraud.json" ;;
+              panel) panel="$RUNNER_TEMP/issue70/panel-fraud.json"; hand="$RUNNER_TEMP/issue70/handsOff.json" ;;
+            esac
+            if node tools/sim/verify-daily-factory-closure.mjs \
+                "$panel" "$RUNNER_TEMP/issue70/terrain.json" \
+                "$hand" "$RUNNER_TEMP/issue70/flip.json" \
+                "$RUNNER_TEMP/issue70/actualDaily.json" \
+                > "$RUNNER_TEMP/issue70/forgery-stdout.json" 2> "$RUNNER_TEMP/issue70/forgery-stderr.txt"; then
+              echo "ERROR: forged $forged evidence accepted" >&2
+              exit 1
+            fi
+            test ! -s "$RUNNER_TEMP/issue70/forgery-stdout.json"
+            echo "PASS_70_REJECTS_FORGED_$forged"
+          done

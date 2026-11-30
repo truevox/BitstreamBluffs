@@ -34,9 +34,17 @@ try{
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push('CONSOLE '+m.text());});
+ // This page hosts TWO actual game iframes. The parent-only DailyPatch QA
+ // wrapper cannot freeze child realms; pin their browser Date before boot.
+ // setFixedTime leaves rAF/Phaser timers running and changes no game source.
+ await page.clock.setFixedTime(new Date(evidence.qaRuleDateUTC+'T12:00:00.000Z'));
  await page.goto(site,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__devChampionViewer?.state?.().ready,
   null,{timeout:45000});
+ const childDays=await page.evaluate(()=>[...document.querySelectorAll('iframe')]
+  .map(f=>new f.contentWindow.Date().toISOString().slice(0,10)));
+ assert.deepEqual(childDays,[evidence.qaRuleDateUTC,evidence.qaRuleDateUTC],
+  'Both real RunScene iframes must use the immutable experiment Daily date');
  const initial=await page.evaluate(()=>{
   const a=window.__devChampionViewer.state();
   const iframes=[...document.querySelectorAll('iframe')];

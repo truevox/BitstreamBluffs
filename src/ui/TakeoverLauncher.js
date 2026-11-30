@@ -4,12 +4,15 @@
  * only the in-memory registry.
  */
 import { REG, SCENES } from '../constants.js';
+import {armPostcardOnReady,POSTCARD_AUTO_SHARE_KEY} from '../systems/replay/PostcardAutoShare.js';
 import { EVT } from '../events.js';
 import { retryDescriptor } from '../systems/replay/Takeover.js';
 import { CURRENT_RULESET_ID } from '../systems/replay/currentRulesetId.js';
 
 /** Set every one-shot the ordinary start paths set, so a stale Daily / Gym / guest flag can never ride along. */
 export function primeTakeover(registry, descriptor) {
+  // Any new takeover invalidates any old, unconsumed H intent.
+  registry.remove(POSTCARD_AUTO_SHARE_KEY);
   registry.set(REG.TAKEOVER, descriptor);
   registry.set(REG.SEED, descriptor.tape.seed);
   registry.set(REG.BIOME_MASK, Number(descriptor.tape.biomeMask) || 0);
@@ -22,9 +25,12 @@ export function primeTakeover(registry, descriptor) {
 }
 
 /** @param {Phaser.Scene} scene any scene @param {object} descriptor Takeover.buildTakeoverDescriptor / retryDescriptor */
-export function launchTakeover(scene, descriptor) {
+export function launchTakeover(scene, descriptor, {autoPostcard=false}={}) {
   primeTakeover(scene.registry, descriptor);
+  // Old UIScene shutdown destroys its PostcardReady and may clear an
+  // abandoned share request. Arm ONLY after that shutdown completes.
   try { scene.scene.stop(SCENES.UI); } catch (e) { /* not running */ }
+  if(autoPostcard)armPostcardOnReady(scene.registry,descriptor);
   scene.scene.start(SCENES.RUN);
 }
 

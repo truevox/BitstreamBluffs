@@ -213,7 +213,87 @@ try{
  });
  assert(left.ok&&left.generation===4&&left.sha256===recovered.sha256);
  await q.close();
+ // #451 campaign binding: native disk row cannot become another campaign,
+ // even when caller knows a valid old checksum. Historical v1 stays backup-only.
+ const campaignV2=(id,generation)=>JSON.stringify({
+  ...JSON.parse(payload(generation)),version:2,campaignId:id});
+ const legacyRefusal=await p.evaluate(async({json,sha})=>{
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  const s=new LocalBrainCheckpoints();
+  const rejected=await s.save(json,{expectedSha256:sha});
+  const pending=await s.export({pending:true});
+  const legacy=await s.inspectCompatibility({currentSimRevision:9,currentModelAbi:'test-draft-abi',
+   expectedCampaignId:'training-2026-11'});
+  return {rejected,exported:pending.ok?new TextDecoder().decode(pending.bytes):null,
+   legacy,untouched:(await s.read()).sha256===sha};
+ },{json:campaignV2('training-2026-11',5),sha:recovered.sha256});
+ assert.equal(legacyRefusal.rejected.code,'campaign-mismatch');
+ assert.equal(legacyRefusal.exported,campaignV2('training-2026-11',5));
+ assert.equal(legacyRefusal.legacy.code,'legacy-unbound-campaign');
+ assert(legacyRefusal.untouched,'v1 learned checkpoint was altered during v2 upgrade attempt');
+ // An intentional test-only delete creates a NEW empty campaign slot. The
+ // production path has NO silent destructive migration or auto-delete.
+ await p.evaluate(async()=>{
+  const req=indexedDB.open('bb-lab-checkpoint-v1',1);
+  const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  const tx=db.transaction('checkpoints','readwrite');tx.objectStore('checkpoints').delete('active');
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error);});db.close();
+ });
+ const firstBound=await p.evaluate(async json=>{
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  const s=new LocalBrainCheckpoints();const saved=await s.save(json);
+  return {saved,read:await s.read(),
+   matched:await s.inspectCompatibility({currentSimRevision:9,currentModelAbi:'test-draft-abi',expectedCampaignId:'training-2026-11'}),
+   mismatched:await s.inspectCompatibility({currentSimRevision:9,currentModelAbi:'test-draft-abi',expectedCampaignId:'other-campaign'})};
+ },campaignV2('training-2026-11',1));
+ assert(firstBound.saved.ok&&firstBound.read.ok&&firstBound.read.campaignId==='training-2026-11');
+ assert(firstBound.matched.ok&&firstBound.matched.campaignBound&&firstBound.matched.idle==='baseline'&&
+  firstBound.matched.stats==='stale'&&!Object.hasOwn(firstBound.matched,'bytes'));
+ assert.equal(firstBound.mismatched.code,'campaign-mismatch');
+ assert(!Object.hasOwn(firstBound.mismatched,'bytes'));
+ // Two genuine pages read the exact same SHA; a different campaign must lose
+ // to an existing active row even if its CAS token is current and gen is higher.
+ const q2=await ctx.newPage();q2.on('pageerror',e=>errors.push(e.message));
+ await q2.goto(origin+'/src/systems/brain/localBrainCheckpoints.js');
+ const competitors=await Promise.all([p,q2].map((page,i)=>page.evaluate(async args=>{
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  const s=new LocalBrainCheckpoints();const before=await s.read();
+  const result=await s.save(args.json,{expectedSha256:args.sha});
+  const pending=await s.export({pending:true});
+  return {beforeSha:before.sha256,result,pending:pending.ok?new TextDecoder().decode(pending.bytes):null};
+ },{json:i?campaignV2('other-campaign',2):campaignV2('training-2026-11',2),
+    sha:firstBound.saved.sha256})));
+ assert(competitors[0].result.ok,'same campaign could not advance with valid CAS');
+ assert.equal(competitors[1].result.code,'campaign-mismatch');
+ assert.equal(competitors[1].pending,campaignV2('other-campaign',2));
+ const afterCampaign=await q2.evaluate(async()=>{
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  const s=new LocalBrainCheckpoints();const active=await s.read();
+  return {generation:active.generation,campaignId:active.campaignId,
+   bytes:active.ok?new TextDecoder().decode(active.bytes):null};
+ });
+ assert.equal(afterCampaign.generation,2);
+ assert.equal(afterCampaign.campaignId,'training-2026-11');
+ assert.equal(afterCampaign.bytes,campaignV2('training-2026-11',2));
+ // Tamper only the row metadata, preserving SHA and bytes: read must refuse
+ // before ANY model or training bytes can be trusted by a future loader.
+ const forged=await p.evaluate(async()=>{
+  const req=indexedDB.open('bb-lab-checkpoint-v1',1);
+  const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  const tx=db.transaction('checkpoints','readwrite'),os=tx.objectStore('checkpoints');
+  const get=os.get('active');get.onsuccess=()=>{const row=get.result;row.campaignId='other-campaign';os.put(row);};
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error);});db.close();
+  const {LocalBrainCheckpoints}=await import('/src/systems/brain/localBrainCheckpoints.js');
+  const s=new LocalBrainCheckpoints();return {read:await s.read(),
+   bind:await s.inspectCompatibility({expectedCampaignId:'other-campaign',currentSimRevision:9,currentModelAbi:'test-draft-abi'})};
+ });
+ assert.equal(forged.read.code,'checkpoint-mismatch');
+ assert.equal(forged.bind.admission,'none');
+ await q2.close();
  assert.deepEqual(errors,[]);
+ console.log('PASS_LAB_CAMPAIGN_CHROMIUM',JSON.stringify({legacyRetained:true,
+  v2CampaignBound:true,crossCampaignCASRejected:true,losingBytesExportable:true,
+  metadataTamperRejected:true,neverRunnable:true}));
  console.log('PASS_LAB_CHECKPOINT_CHROMIUM',JSON.stringify({saved:{durability:original.saved.durability,
   bytes:original.saved.bytes},reloaded,protections,quarantinedCorruption:corrupted.corrupt.code,quota:{overrideActive:under.overrideActive,configuredBytes:under.quota,
   enforced:quotaEnforced,code:quota.result.code,pendingExport:quotaEnforced,

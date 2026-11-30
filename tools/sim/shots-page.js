@@ -21,7 +21,7 @@
     lastSource: 'keyboard', pressed: { hop: false, reset: false, pause: false, airBrake: false, parachute: false, confirm: false },
   });
 
-  async function boot(seed) {
+  async function boot(seed, { preserveDailyRule = false } = {}) {
     const M = await loadMods();
     const { EVT, REG } = M;
     const game = window.__bbGame;
@@ -39,8 +39,14 @@
     game.events.once(EVT.RUN_START, () => {
       env.scene = game.scene.getScene('RunScene');
       env.scene.inputRouter = stub;
-      env.scene.dailyMods = {};
-      env.scene.dailyRuleId = 'none';
+      // Ordinary determinism/QA shots intentionally suppress the calendar
+      // modifier. Steam natural-play captures MUST preserve the actual
+      // current fixed-date rule shown by the HUD, not simulate a different
+      // hidden physics rule underneath an authentic-looking banner.
+      if(!preserveDailyRule) {
+        env.scene.dailyMods = {};
+        env.scene.dailyRuleId = 'none';
+      }
     });
     game.events.on(EVT.TUTORIAL_HINT, (e) => env.hints.push({ ...e, t: env.t }));
     game.scene.start('RunScene');

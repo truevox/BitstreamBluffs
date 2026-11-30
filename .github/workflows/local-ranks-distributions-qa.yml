@@ -1,0 +1,51 @@
+name: Local Pareto and percentile distribution closure (#82)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/local-ranks-distributions-qa.yml'
+      - 'src/systems/local-ranking-presentation.js'
+      - 'src/systems/local-rankings.js'
+      - 'src/ui/LocalRankingsView.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'tests/src/local-ranking-presentation.test.js'
+      - 'tests/src/local-rankings.test.js'
+      - 'tests/src/gameover-local-rankings.test.js'
+      - 'tools/qa/issue82-local-ranks-gameover-browser.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-distribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Pin exact reviewed head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exact locked dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Check source and build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Exact cohort, tie, Pareto and distribution regression
+        run: npm test -- --runInBand tests/src/local-rankings.test.js tests/src/local-ranking-presentation.test.js tests/src/gameover-local-rankings.test.js tests/src/gameover-shop-prompt.test.js
+      - name: Compile actual game
+        run: npm run build
+      - name: Chromium browser dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Real compiled Game Over local distribution, controls and no saved changes
+        env:
+          BSB_RANKS_DIST: dist
+        run: node tools/qa/issue82-local-ranks-gameover-browser.mjs

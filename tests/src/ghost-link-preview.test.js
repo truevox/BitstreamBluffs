@@ -23,7 +23,8 @@ describe('guest/local visual comparison course identity',()=>{
 });
 
 test('favorite-only same-rules comparison is never incorrectly labeled Latest',()=>{
- const guest={seed:'same',biomeMask:3,simRevision:9,mode:'normal',dailyRuleId:null,dailyRuleSource:'seed-date'};
+ const guest={seed:'same',biomeMask:3,simRevision:9,mode:'normal',dailyRuleId:null,dailyRuleSource:'seed-date',
+  syncLevel:1,boosts:[],upgradeRanks:null,magnetsDrop:false,kodiaksOn:false,kodiakPackMode:'same'};
  const wrong={...guest,dailyRuleSource:'other'};
  const selected=comparableLocalGhost(guest,[
   {roles:['best'],tape:wrong},

@@ -1,0 +1,85 @@
+{
+  "kind": "P1-71-real-Matter-verified-local-challenge-closure",
+  "schemaVersion": 1,
+  "capturedNaturalRide": {
+    "fatalTick": 2614,
+    "actualDistanceM": 509.98942140705066,
+    "claimedMaxDistanceM": 509,
+    "checkpoints": 21
+  },
+  "firstIndependentNativePlayback": {
+    "tick": 2614,
+    "replayedDistanceM": 509.98942140705066,
+    "checkpoints": 21
+  },
+  "otherIndependentReplayChecks": {
+    "freshRuns": 2,
+    "checkpointsCheckedPerRun": 21,
+    "matchedStateAndFatalEvent": true,
+    "savedRunsOrTapes": false
+  },
+  "verdict": {
+    "kind": "local-input-challenge-closure-proof",
+    "formatVersion": 1,
+    "provenance": {
+      "assertedSourceCommit": "87e1029cf6c9284a76f8da1a653b6f0856de1251",
+      "manifestSha256": "a3110fff7aeb7aa5e08d11c2c4f335f8281ae38818d8f8180fed8f8b9861da4f",
+      "simRevision": 9,
+      "physicalReplayCount": 2,
+      "checkpointsPerReplay": 21
+    },
+    "scope": "local real-physics replay QA, NOT official ranking or player identity",
+    "physicalDistanceM": 509.98942140705066,
+    "allInputsIndependentlyRecomputed": true,
+    "storageWrites": 0,
+    "ranked": false,
+    "officialDaily": false,
+    "playerReward": false,
+    "rules": [
+      {
+        "id": "no-hop-500",
+        "version": 1,
+        "label": "No Hop 500",
+        "minimumDistanceM": 500,
+        "inputRule": "no-hop-request",
+        "measuredRequests": 0,
+        "limit": 0,
+        "completion": true,
+        "category": "LOCAL_UNRANKED_REPLAY_ONLY"
+      },
+      {
+        "id": "no-parachute-500",
+        "version": 1,
+        "label": "No Parachute 500",
+        "minimumDistanceM": 500,
+        "inputRule": "no-parachute-request",
+        "measuredRequests": 0,
+        "limit": 0,
+        "completion": true,
+        "category": "LOCAL_UNRANKED_REPLAY_ONLY"
+      },
+      {
+        "id": "two-hop-500",
+        "version": 1,
+        "label": "At Most Two Hops 500",
+        "minimumDistanceM": 500,
+        "inputRule": "hop-edge-budget",
+        "measuredRequests": 0,
+        "limit": 2,
+        "completion": true,
+        "category": "LOCAL_UNRANKED_REPLAY_ONLY"
+      }
+    ],
+    "sourceProof": "real native Matter crash, original source recorder, 3 verified independent replays",
+    "approval": "NOT a ranked, public, user-authenticated or rewardable challenge result"
+  },
+  "currentSourceDigests": {
+    "tools/sim/constraint-challenge-verdicts.mjs": "94e70aa5453e6a397f4839595465b0f8f42dd6b58e2639dd5c7a41ac0aeb7a2f",
+    "tools/sim/constraint-challenges.v1.json": "a3110fff7aeb7aa5e08d11c2c4f335f8281ae38818d8f8180fed8f8b9861da4f",
+    "tools/sim/verify-completed-constraints-browser.mjs": "0296a4274b19534bca29e8ead41e5a620ea1de8b3d77f5d19ba8a380b38b5eb4",
+    "src/scenes/RunScene.js": "a9c128e86e64fb407baf570e3400029f06a1202e14c2b764bd6d02f5411ced8a",
+    "src/systems/ghost/GhostTape.js": "44fa5d1788e81cf5965b6d22b0729d632b58ae2745ecfb8e891b01d52992085d",
+    "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa"
+  },
+  "limitation": "One real scripted no-input ride qualified all three local-only rule proofs; not publicly ranked, not evidence of human challenge difficulty, no player menu, no verified account or reward."
+}
