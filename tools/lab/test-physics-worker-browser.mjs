@@ -4,6 +4,7 @@
  * Production Phaser and game bundle are not changed by this build.
  */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {readFile,stat,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -12,6 +13,7 @@ import {build} from 'vite';
 import {chromium} from 'playwright';
 import {PHYSICS_QA_CASES} from './qa-real-physics-policy.mjs';
 const root=resolve(import.meta.dirname,'../..'),dist=await mkdtemp(join(tmpdir(),'bsb122-realphysics-'));
+const sourceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 let server,browser;
 try{
  await build({configFile:false,root,publicDir:false,
@@ -106,7 +108,69 @@ try{
   assert.equal(metric.memoryMiB,null);
   assert.equal(metric.thermalC,null);
  }
+ // Extend short fixed witnesses to the same cumulative 300 simulated-second
+ // exposure already used by the native render-on/off gate. Every episode is a
+ // fresh production RunScene/Matter world; crashes terminate only that episode.
+ // Main and genuine module Worker receive byte-identical specs and are compared
+ // at every native 120-tick causal checkpoint plus terminal recorder/score state.
+ const longHaul=await page.evaluate(async({targetTicks,masks})=>{
+  const qa=window.__realPhysicsQa;
+  const send=(spec,id)=>{
+   const worker=qa.spawn();
+   return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{worker.terminate();reject(Error('long-haul Worker timed out at episode '+id));},60000);
+    worker.onmessage=e=>{
+     clearTimeout(timeout);worker.terminate();
+     if(e.data?.kind!=='physics-qa-result'||e.data.id!==id)
+      reject(Error('invalid long-haul Worker response at episode '+id));
+     else resolve(e.data.result);
+    };
+    worker.onerror=e=>{clearTimeout(timeout);worker.terminate();reject(Error('long-haul Worker error: '+e.message));};
+    worker.onmessageerror=()=>{clearTimeout(timeout);worker.terminate();reject(Error('long-haul Worker message decode failure'));};
+    worker.postMessage({kind:'run-physics-qa',id,spec});
+   });
+  };
+  let actualTicks=0,episodes=0,crashes=0,checkpointCount=0,recorderCheckpoints=0;
+  const observedMasks=new Set(),observedPolicies=new Set(),samples=[];
+  while(actualTicks<targetTicks){
+   if(episodes>=1000)throw Error('long-haul episode safety cap reached');
+   const biomeMask=masks[episodes%masks.length];
+   const policy=episodes%2?'tricks':'neutral';
+   const spec={seed:'BB-300S-AGGREGATE-'+episodes,biomeMask,level:12,policy,
+    ticks:Math.min(1200,targetTicks-actualTicks),stubRender:true};
+   const main=qa.runPhysicsEpisode(spec);
+   if(!Number.isSafeInteger(main.tick)||main.tick<1||main.tick>spec.ticks)
+    throw Error('invalid/zero main-thread progress at episode '+episodes);
+   const worker=await send(spec,episodes+1000);
+   if(JSON.stringify(worker)!==JSON.stringify(main))
+    throw Error('300s main/Worker causal or terminal mismatch at episode '+episodes+
+     ' (seed '+spec.seed+', mask '+biomeMask+', policy '+policy+')');
+   if(main.recorderFailures!==0)throw Error('GhostRecorder failure at episode '+episodes);
+   actualTicks+=main.tick;episodes++;observedMasks.add(biomeMask);observedPolicies.add(policy);
+   checkpointCount+=main.checkpoints.length;
+   recorderCheckpoints+=main.recorderFingerprints?.length||0;
+   if(main.crashed)crashes++;
+   samples.push({seed:main.seed,biomeMask,policy,ticks:main.tick,crashed:main.crashed,
+    score:main.score,distance:main.distance,checkpoints:main.checkpoints.length,
+    recorderCheckpoints:main.recorderFingerprints?.length||0});
+  }
+  if(actualTicks!==targetTicks)throw Error('long-haul actual tick total mismatch');
+  if(JSON.stringify([...observedMasks].sort((a,b)=>a-b))!==JSON.stringify([...masks].sort((a,b)=>a-b)))
+   throw Error('long-haul did not cover every biome-mask configuration');
+  if(observedPolicies.size!==2)throw Error('long-haul did not exercise both fixed input policies');
+  if(checkpointCount<100||recorderCheckpoints<100)
+   throw Error('long-haul causal/recorder checkpoint coverage unexpectedly low');
+  return {actualTicks,simulatedSeconds:actualTicks/120,episodes,crashes,
+   causalCheckpoints:checkpointCount,recorderCheckpoints,biomeMasks:[...observedMasks].sort((a,b)=>a-b),
+   policies:[...observedPolicies].sort(),samples};
+ },{targetTicks:36000,masks:[0,1,2,4,8,16,32,64,128,256,512,1024,2047]});
+ assert.equal(longHaul.actualTicks,36000);
+ assert.equal(longHaul.simulatedSeconds,300);
+ assert.equal(longHaul.biomeMasks.length,13);
+ assert.deepEqual(longHaul.policies,['neutral','tricks']);
+ assert(longHaul.episodes>=13&&longHaul.causalCheckpoints>=100);
  assert.deepEqual(errors,[],'browser errors');
+ console.log('PASS_REAL_RUNSCENE_WORKER_300S_AGGREGATE_PARITY',JSON.stringify({sourceSha,...longHaul}));
  console.log('PASS_REAL_RUNSCENE_WORKER_THROUGHPUT_QA',JSON.stringify({
   browserHints:await page.evaluate(()=>({hardwareConcurrency:navigator.hardwareConcurrency??null,
    deviceMemoryGiB:navigator.deviceMemory??null,visibility:document.visibilityState})),

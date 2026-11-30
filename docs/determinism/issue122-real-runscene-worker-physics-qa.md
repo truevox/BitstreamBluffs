@@ -51,6 +51,31 @@ not training proof, score/Verified attribution, entitlement or a trust token.
 Until all remaining #122/#134/#24 acceptance gates are satisfied, neither
 player progression nor learning must consume these QA records.
 
+## 2026-11-30 cumulative 300-second real-Worker extension
+
+The compiled Chromium QA now extends the native renderless 300-second
+aggregate workload to the **same production RunScene/Matter module running
+inside genuine module Workers**, paired episode-by-episode against the browser
+main-thread reference. Across fresh deterministic scenes it completed exactly
+**36,000 advancing 120 Hz ticks (300 simulated seconds) in 43 episodes**, with
+28 natural crash terminations/restarts, **292 causal subsystem checkpoints**
+and 141 GhostRecorder checkpoints. It exercised base, each of the 11 known
+biome bits independently, and the all-known-bits mask (`0x7ff`), alternating
+both existing neutral and trick input policies. Every Worker report matched
+its main-thread counterpart byte-for-byte, including every checkpoint
+subsystem fingerprint, final tick/crash/score/distance, and recorder evidence.
+The original three pinned golden witnesses and 1/2/4 Worker throughput test
+still run in the same browser gate.
+
+This is **aggregate episode exposure**, not one uninterrupted 300-second
+ride: 28 episodes ended in their genuine game-over state and the next episode
+started from a fresh seed. It is also a QA-only inert Phaser presentation
+shell, not a production SimWorld API, training pool, physical Chromebook,
+background-tab responsiveness, per-worker memory or thermal measurement.
+No crash is hidden, no episode is counted after death, and no AI/TAS/player
+training attribution is created. The source SHA is printed with the result;
+CI checks out and verifies the exact triggering PR head before running it.
+
 ## 2026-11-29 UTC-day regression fix
 
 The first #491 QA witnesses were collected on 2026-11-28 UTC, when the
