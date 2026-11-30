@@ -72,6 +72,16 @@ A separate read-only review found five concrete concerns beyond the original gre
 
 The fixes preserve historic five- and six-shot Steam receipts on their actual producing source SHAs without rewriting source hashes; current final source is not retroactively attributed to those screenshots. SIM_REVISION remains 9 because the changes are presentation, QA instrumentation, source attestation, and provenance only.
 
+## Exact-source CI provenance follow-up — 2026-11-30
+
+The final presentation-only RunScene.js change also changed the *build/source identity* of unrelated source-stamped historic evidence. Three GitHub CI checks correctly caught this, rather than silently interpreting old recordings as if they came from the new build:
+
+- The earlier P1 #75 production-source GhostTape carried the previous buildId. Real compiled Chromium regenerated the same 400-tick, 26-input, 3-checkpoint recording with the new build identity; an independent structural comparison verified **buildId was the ONLY changed field**. No input, score, trajectory, crash, ruleset, checkpoint or physics evidence was rewritten.
+- The P1 #128 90s/240s BSOD study (96 + 32 original Matter episodes) remains bound to its original Git source SHA. The source auditor can explicitly check immutable historical Git file bytes; it still fails closed if falsely asked to certify that the current edited RunScene produced the old capture. The workflow independently re-executes six critical episodes in the actual latest Chromium engine and compares their outcomes with the original native receipt; no owner-approved pursuit wall or measured result changed.
+- The P0 #565 frozen 36-episode early-takeoff postpilot also remains source-locked to its original SHA. The historical archive auditor retains all plan, exact source-content aggregate digest, original failed v1/v2 receipts, episode counts, causal fingerprint/touchdown, tamper and false-human-training guards. The default current-source mode still rejects the new RunScene SHA, while the independent browser replay continues to test the actual current engine.
+
+These are **source attribution repairs**, not permission to relax gameplay parity. A distinct intermittent cross-release PWA v32 browser timeout under hosted CI requires a clean exact-head retry; no source fix is inferred from timeout alone.
+
 ## Remaining closure gates
 
 1. **Owner device gate accepted for this iteration (2026-11-30)** despite no verified physical Chromebook result. Keep the corrected physical benchmark available for future QA; do not fabricate device evidence.

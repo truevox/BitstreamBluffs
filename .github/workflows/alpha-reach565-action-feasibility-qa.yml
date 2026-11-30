@@ -52,7 +52,7 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Audit true original source prereg and 28+36 genuine training-only records
         run: |
-          node tools/lab/spike/phase0-reach565-v2-audit.mjs
+          node tools/lab/spike/phase0-reach565-v2-audit.mjs --historical
           node --test tools/lab/spike/phase0-reach565-v2-audit.test.mjs
       - name: Install real Chromium
         run: npx playwright install --with-deps chromium
