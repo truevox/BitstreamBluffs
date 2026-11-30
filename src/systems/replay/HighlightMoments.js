@@ -31,7 +31,9 @@ export function suggestHighlightMoments(tape){
       // Official GhostRecorder rows are [tick, x, y, angle, vx, vy, omega, score].
       if(!Array.isArray(row)||row.length!==8||!Number.isInteger(row[0])||row[0]<1||row[0]>=end||
         !finite(row[4])||!finite(row[5])||!finite(row[6]))continue;
-      const speed=Math.hypot(row[4],row[5]),spin=Math.abs(row[6]);
+      // IEEE-defined sqrt is permitted by the #121 causal Math allowlist;
+      // native Math.hypot is not allowed on a replay-associated path.
+      const speed=Math.sqrt(row[4]*row[4]+row[5]*row[5]),spin=Math.abs(row[6]);
       if(finite(speed)&&speed>=125&&(!fastest||speed>fastest.metric))
         fastest={kind:'speed',label:'FAST SECTION',tick:safeTick(row[0]-LEAD_IN,end),evidenceTick:row[0],metric:speed};
       if(spin>=2&&(!rotating||spin>rotating.metric))
