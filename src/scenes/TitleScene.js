@@ -69,6 +69,10 @@ import { buildAttractDemoDescriptor, canLaunchAttractDemo } from '../systems/rep
  */
 const RESUME_CHIP=TITLE_SAVE_ACTIONS.resume;
 const BACKUP_CHIP=TITLE_SAVE_ACTIONS.backup;
+const hasPendingAttractIntent = (registry) => Boolean(
+	registry?.get?.(REG.GUEST_PRACTICE) || registry?.get?.(REG.GHOST_REPLAY) ||
+	registry?.get?.(REG.TAKEOVER) || registry?.get?.(POSTCARD_AUTO_SHARE_KEY)
+);
 
 /** Idle time before attract mode. */
 export const ATTRACT_MS = 20000;
@@ -862,13 +866,14 @@ export class TitleScene extends Phaser.Scene {
   }
 
   _launchAttractDemo(fromButton = false) {
+    const pendingOneShot = hasPendingAttractIntent(this.registry);
     if (!this.attract || !canLaunchAttractDemo({
       suspendStatus: this._suspendStatus,
       suspendReady: this._suspendReady,
       suspendClaimCheckable: this._suspendClaimCheckable,
       modalOpen: !!this.view,
       starting: this.starting,
-      pendingOneShot: !!this.registry?.get?.(POSTCARD_AUTO_SHARE_KEY),
+      pendingOneShot,
     })) return false;
     const built = buildAttractDemoDescriptor(attractDemoTape);
     if (!built.ok) {
@@ -902,13 +907,14 @@ export class TitleScene extends Phaser.Scene {
     this.attractPrompt = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y, 'PRESS START', {
       color: 'text', anchor: 'center', scale: 2, outline: 'dark',
     }).setDepth(30);
+    const pendingOneShot = hasPendingAttractIntent(this.registry);
     const demoAllowed = canLaunchAttractDemo({
       suspendStatus: this._suspendStatus,
       suspendReady: this._suspendReady,
       suspendClaimCheckable: this._suspendClaimCheckable,
       modalOpen: !!this.view,
       starting: this.starting,
-      pendingOneShot: !!this.registry?.get?.(POSTCARD_AUTO_SHARE_KEY),
+      pendingOneShot,
     });
     const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
     if (demo.ok) {
@@ -921,7 +927,7 @@ export class TitleScene extends Phaser.Scene {
       const savePresent = this._suspendReady || this._suspendClaimCheckable ||
         ['ready', 'claimed', 'incompatible', 'corrupt'].includes(this._suspendStatus);
       this.attractSub = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y + 21,
-        savePresent ? 'RESUME SAVE FIRST' : 'DEMO UNAVAILABLE', {
+        savePresent ? 'RESUME SAVE FIRST' : pendingOneShot ? 'FINISH CURRENT ACTION FIRST' : 'DEMO UNAVAILABLE', {
           color: 'amber', anchor: 'center', outline: 'dark',
         }).setDepth(30);
     }
