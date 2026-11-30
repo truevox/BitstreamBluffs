@@ -27,6 +27,8 @@ import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
+import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
+import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
 import {manualSuspendUnavailableReason} from '../systems/savestate/pausedCandidate.js';
 import {suspendManualRun} from '../systems/savestate/manualSuspendController.js';
 
@@ -64,10 +66,15 @@ export class PauseScene extends Phaser.Scene {
     this.glitchLeft = 0;
     this._buildHeader(theme);
     const px = 30;
-    const py = 36;
-    this.suspendUnavailableReason=manualSuspendUnavailableReason(this.scene.get(SCENES.RUN));
+    const run = this.scene.get(SCENES.RUN);
+    // #100: a Pause-only, one-use source-verified rollback. A rewritten
+    // timeline is FOREVER unranked, never a save-state or score shortcut.
+    this.canRollback = rollbackPatchAvailable(run).ok;
+    this.rollbackArmed = false;
+    const py = this.canRollback ? 30 : 36;
+    this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
     this.canSuspend=this.suspendUnavailableReason===null;
-    const panelH=this.canSuspend?200:180;
+    const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
     const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PASCAL'S LEDGER", fillAlpha: 0.96 }));
 
     const items = [
@@ -80,9 +87,11 @@ export class PauseScene extends Phaser.Scene {
         { kind: 'action', label: 'IMPORT CODE', color: 'cyan', onSelect: () => this._open(new SharecodeView(this, theme, { mode: 'import', onClose: () => this._close() })) },
       ] : []),
       ...(this.canSuspend?[{kind:'action',label:'SUSPEND RUN',color:'lime',onSelect:()=>this.suspend()}]:[]),
+      ...(this.canRollback?[{kind:'action',label:'ROLLBACK PATCH',color:'amber',onSelect:()=>this.rollbackPatch()}]:[]),
       { kind: 'action', label: 'QUIT TO TITLE', color: 'magenta', onSelect: () => this.quit() },
     ];
     this.menu = new MenuList(this, theme, { x: 6, y: 22, w: 214, rowH: 20, items, scale: 2, parent: panel });
+    this.rollbackIndex = items.findIndex(i => i.label === 'ROLLBACK PATCH');
 
     // run info column
     const info = DailyPatch.getDailyInfo();
@@ -140,7 +149,8 @@ export class PauseScene extends Phaser.Scene {
     // If a run cannot Suspend, hiding the action without a reason is
     // indistinguishable from a broken save feature. Explain it without
     // granting a new action, writing storage, or obstructing Quit/Resume.
-    this.suspendNotice=new NeonText(this,theme,10,this.canSuspend?186:165,
+    this.suspendNotice=new NeonText(this,theme,10,
+      this.canRollback?(this.canSuspend?207:186):(this.canSuspend?186:165),
       ellipsize(this.canSuspend?'THE LEDGER NEVER FORGETS.':
         'SUSPEND OFF: '+this.suspendUnavailableReason,214),{
         color:this.canSuspend?'magenta':'amber',outline:'none'
@@ -150,6 +160,9 @@ export class PauseScene extends Phaser.Scene {
       color:'amber',outline:'none'
     }):null;
     if(this.suspendStatus)panel.add(this.suspendStatus);
+    this.rollbackStatus=this.canRollback?new NeonText(this,theme,236,panelH-18,
+      'ROLLBACK FORFEITS RANK', {color:'amber',outline:'none'}):null;
+    if(this.rollbackStatus)panel.add(this.rollbackStatus);
 
     this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + panelH - 8 + 12, 'ESC RESUME    ↑↓ SELECT    ENTER/SPACE/A CONFIRM', {
       color: 'text', anchor: 'center', vAnchor: 0.5,
@@ -334,6 +347,45 @@ export class PauseScene extends Phaser.Scene {
     this.scene.stop(SCENES.RUN);
     this.scene.stop(SCENES.UI);
     this.scene.start(SCENES.TITLE);
+  }
+
+  /** #100: Pause action grants a ONE-USE arcade Rollback Patch.
+   * First press warns and arms; second press builds and verifies the current
+   * source tape BEFORE abandoning the original ranked run. The branch is
+   * real Matter replay + unranked live takeover, never an arbitrary state.
+   */
+  rollbackPatch() {
+    if (this.leaving || !this.canRollback || this.rollbackIndex < 0) return;
+    const row = this.menu?.rows?.[this.rollbackIndex];
+    const reset = () => {
+      this.rollbackArmed=false;
+      this.menu.items[this.rollbackIndex].label='ROLLBACK PATCH';
+      row?.label?.setText('ROLLBACK PATCH');
+    };
+    if (!this.rollbackArmed) {
+      this.rollbackArmed = true;
+      this.menu.items[this.rollbackIndex].label = 'CONFIRM PATCH';
+      row?.label?.setText('CONFIRM PATCH');
+      this.rollbackStatus?.setText('UNRANKED / NO SAVE');
+      return;
+    }
+    // The source can change or become ineligible between the two selections.
+    // A refusal keeps the original paused RUN intact and resumable.
+    const original = this.scene.get(SCENES.RUN);
+    const prepared = prepareRollbackPatch(original);
+    if (!prepared.ok) {
+      reset();
+      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      return;
+    }
+    const result = commitRollbackPatch(this,prepared);
+    if (!result.ok) {
+      reset();
+      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      return;
+    }
+    // Commit ends this Pause scene by starting a fresh RunScene via the
+    // existing strict Replay Takeover handoff. Do not resume parent.
   }
 
   /** Abort this run and start a new one with the same seed. @returns {void} */
