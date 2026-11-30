@@ -78,6 +78,9 @@ try{
     if(selected.length!==3)
       throw Error('expected at least three real crash-ending recorder receipts; observed '+selected.length+
         ' in '+JSON.stringify(scanned));
+    const selectedCauses=new Set(selected.map(row=>row.main.crashWitness?.cause));
+    if(!selectedCauses.has('hazard')||!selectedCauses.has('terrain'))
+      throw Error('crash cohort must include both a real hazard and terrain death: '+JSON.stringify(scanned));
 
     const workerCall=(spec,kind,tape,id)=>{
       const worker=qa.spawn();
@@ -134,6 +137,12 @@ try{
          JSON.stringify(recorder.checkpoints.map(row=>row[0]))!==JSON.stringify(expectedTicks)||
          JSON.stringify(tape.checkpoints.map(row=>row[0]))!==JSON.stringify(expectedTicks))
         throw Error('recorder/tape checkpoint coverage mismatch: '+spec.seed);
+      if(JSON.stringify(recorder.inputs)!==JSON.stringify(tape.inputs)||
+         JSON.stringify(recorder.checkpoints)!==JSON.stringify(tape.checkpoints))
+        throw Error('finished GhostTape differs from pre-clear recorder input/checkpoint bytes: '+spec.seed);
+      if(JSON.stringify(recorder.fingerprints.map(({tick,combined})=>({tick,combined})))!==
+         JSON.stringify(main.checkpoints.map(({tick,combined})=>({tick,combined}))))
+        throw Error('terminal recorder fingerprints differ from full causal report: '+spec.seed);
       if(!Array.isArray(tape.inputs)||tape.inputs.length===0||!tape.trace)
         throw Error('terminal tape omitted inputs or trace: '+spec.seed);
       if(receipt.crash.cause!==main.crashWitness?.cause||receipt.crash.tick!==main.tick)
