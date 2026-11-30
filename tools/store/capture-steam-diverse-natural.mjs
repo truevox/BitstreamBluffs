@@ -83,14 +83,23 @@ try{
   if(options.mode==='bsod'){
    const seed=options.seeds[0],env=await window.__shots.boot(seed,{preserveDailyRule:true});
    const scene=env.scene,st={lastHop:-1e9},frames=options.frames;
-   const accelerateFrames=Number.isSafeInteger(options.accelerateFrames)?options.accelerateFrames:120;
+   const accelerateFrames=Number.isSafeInteger(options.accelerateFrames)?options.accelerateFrames:90;
    const target=Number.isFinite(options.targetProximity)?options.targetProximity:0.55;
+   const targetSpeed=Number.isFinite(options.targetSpeedPxS)?options.targetSpeedPxS:250;
    let capture=null,crashedAt=null,highestProximity=0;
    const observations=[];
    for(let i=0;i<frames;i++){
     window.__shots.hopPolicy(env,st);
-    env.pad.push=i<accelerateFrames;
-    env.pad.brake=i>=accelerateFrames;
+    const sledBefore=scene.sled;
+    if(i<accelerateFrames){
+     env.pad.push=true;env.pad.brake=false;
+    }else if(sledBefore?.speed>targetSpeed+12){
+     env.pad.push=false;env.pad.brake=true;
+    }else if(sledBefore?.speed<targetSpeed-12){
+     env.pad.push=true;env.pad.brake=false;
+    }else{
+     env.pad.push=false;env.pad.brake=false;
+    }
     window.__shots.frame(env,false);
     const sled=scene.sled;
     if(!sled)throw Error('Native sled disappeared before BSOD witness');
@@ -122,8 +131,8 @@ try{
     }
     if(scene.crashed){crashedAt=obs;break;}
    }
-   return {mode:'bsod',biomeMask:mask,seed,frames,accelerateFrames,targetProximity:target,
-    highestProximity,observations,capture,crashedAt,
+   return {mode:'bsod',biomeMask:mask,seed,frames,accelerateFrames,targetSpeedPxS:targetSpeed,
+    targetProximity:target,highestProximity,observations,capture,crashedAt,
     method:'actual RunScene/Matter, ordinary push/brake/hop pad inputs, no teleport or pose edits'};
   }
   const run=await window.__shotsSteamNatural.run(options);
@@ -137,17 +146,29 @@ try{
  writeFileSync(path.join(outDir,'steamNatural.json'),JSON.stringify({
   result,shots,errors
  },null,2));
- console.log('PASS_STEAM_DIVERSE_NATURAL_SCOUT',JSON.stringify({
-  biomeMask:mask,enabledBiomeIds:result.enabledBiomeIds,
-  records:result.records.map(r=>({seed:r.seed,crashed:!!r.crashedAt,
-   finalTick:r.crashedAt?.tick??r.observations.at(-1)?.tick??null,
-   finalDistanceM:r.crashedAt?.runDistanceMeters??r.observations.at(-1)?.runDistanceMeters??null,
-   highestProximity:r.highestProximity,captures:r.captures.map(c=>({
-    file:c.file,tick:c.meta.tick,biome:c.meta.biome,
-    distanceM:c.meta.runDistanceMeters,bsodProximity:c.meta.bsodProximity
-   }))})),
-  errors:errors.length,ownerApproval:false,humanPlayed:false
- }));
+ if(result.mode==='bsod'){
+  console.log('PASS_STEAM_DIVERSE_NATURAL_SCOUT',JSON.stringify({
+   mode:result.mode,biomeMask:mask,seed:result.seed,
+   targetSpeedPxS:result.targetSpeedPxS,targetProximity:result.targetProximity,
+   highestProximity:result.highestProximity,crashed:!!result.crashedAt,
+   capture:result.capture?{file:result.capture.file,tick:result.capture.meta.tick,
+    distanceM:result.capture.meta.runDistanceMeters,speedPxS:result.capture.meta.speedPxS,
+    gapPx:result.capture.meta.bsodGapPx,proximity:result.capture.meta.bsodProximity}:null,
+   errors:errors.length,ownerApproval:false,humanPlayed:false
+  }));
+ }else{
+  console.log('PASS_STEAM_DIVERSE_NATURAL_SCOUT',JSON.stringify({
+   mode:result.mode,biomeMask:mask,enabledBiomeIds:result.enabledBiomeIds,
+   records:result.records.map(r=>({seed:r.seed,crashed:!!r.crashedAt,
+    finalTick:r.crashedAt?.tick??r.observations.at(-1)?.tick??null,
+    finalDistanceM:r.crashedAt?.runDistanceMeters??r.observations.at(-1)?.runDistanceMeters??null,
+    highestProximity:r.highestProximity,captures:r.captures.map(c=>({
+     file:c.file,tick:c.meta.tick,biome:c.meta.biome,
+     distanceM:c.meta.runDistanceMeters,bsodProximity:c.meta.bsodProximity
+    }))})),
+   errors:errors.length,ownerApproval:false,humanPlayed:false
+  }));
+ }
 }finally{
  await browser?.close();
  vite.kill('SIGKILL');
