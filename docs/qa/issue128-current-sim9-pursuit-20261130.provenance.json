@@ -1,0 +1,216 @@
+{
+  "kind": "p1-128-sim9-native-pursuit-study",
+  "sourceCommit": "315a11be648e80e969ecb0696f8fadf1d579aef0",
+  "shortSourceCommit": "2c2e2347f2a0cc42ceb99944dde101af207f3326",
+  "simRevision": 9,
+  "shortHorizonSeconds": 90,
+  "longHorizonSeconds": 240,
+  "shortArchiveSha256": "befb7bcbfb2ef57966093aea6bb3911ed3e6143fbdc6c3053ae0ece4561f14ff",
+  "longArchiveSha256": "11f779c3106b387b9802c6f534a25769eaf3bc24431536928545b3f1dfb750e4",
+  "longRawJsonSha256": "1ba3bfedd0ab37704855885f1a779c1d1794c88e055616c8f03582b24b78c458",
+  "sourceDigests": {
+    "src/systems/BsodPursuit.js": "1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
+    "src/systems/BsodAerodynamics.js": "5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
+    "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
+    "src/systems/PhysicsTuner.js": "5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
+    "src/systems/replay/ruleset.js": "d4ad8a905acc0aac501c811af2f6b476e7a4d53dd88218fed32f3f9ede813ef6",
+    "src/scenes/RunScene.js": "a9c128e86e64fb407baf570e3400029f06a1202e14c2b764bd6d02f5411ced8a",
+    "tools/exploits/run-exploits.mjs": "f8f253f1a4c26fed7279305a04e8664758a9afe0b41ac2d195e0543085eaa184",
+    "tools/sim/browser.js": "305123e90408c1b5ee685feee8aaf275b79eb8138f50464790c81e407fade20d",
+    "tools/sim/run.mjs": "5c3c2d5cb84ae5fbdc470ed764083934fb23fa430939ca67120028049655b2ce"
+  },
+  "ownerWall": {
+    "initialGapPx": 4500,
+    "initialSpeedPxS": 300,
+    "accelerationPxS2": 4,
+    "softFinishRangePx": 3000,
+    "softFinishMaxReduction": 0.18,
+    "dangerRangePx": 3400,
+    "compressionPxS": 600
+  },
+  "summaries": {
+    "short": {
+      "ok": true,
+      "errors": [],
+      "sourcePolicy": "SIM9-owner-approved-fast-approach-soft-finish",
+      "horizonSeconds": 90,
+      "seedCount": 24,
+      "simulations": 96,
+      "allFourPoliciesPaired": true,
+      "interpretation": "Fixed-duration policy search. Timeout is right-censored survival, NOT indefinite safety or impossibility of wall catch.",
+      "policies": {
+        "handsOff": {
+          "runs": 24,
+          "wallCatches": 0,
+          "otherDeaths": 24,
+          "rightCensoredAtSeconds": 90,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 12.870000000000001,
+          "medianMinBsodGapPx": 4373.96663368644,
+          "smallestObservedGapPx": 4373.96663368644,
+          "medianLongestAirtimeMs": 919,
+          "totalBsodActiveFrames": 21286,
+          "terminalReasons": {
+            "crash:hazard": 24
+          }
+        },
+        "flip": {
+          "runs": 24,
+          "wallCatches": 0,
+          "otherDeaths": 24,
+          "rightCensoredAtSeconds": 90,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 28.09,
+          "medianMinBsodGapPx": 4373.96663368644,
+          "smallestObservedGapPx": 4373.96663368644,
+          "medianLongestAirtimeMs": 1058.5,
+          "totalBsodActiveFrames": 45959,
+          "terminalReasons": {
+            "crash:hazard": 20,
+            "crash:badLanding": 2,
+            "crash:terrain": 2
+          }
+        },
+        "canopyHop": {
+          "runs": 24,
+          "wallCatches": 0,
+          "otherDeaths": 3,
+          "rightCensoredAtSeconds": 90,
+          "rightCensoredSurvivors": 21,
+          "medianActualDurationSec": 90,
+          "medianMinBsodGapPx": 1708.9609923948774,
+          "smallestObservedGapPx": 269.20676888111484,
+          "medianLongestAirtimeMs": 2450,
+          "totalBsodActiveFrames": 123030,
+          "terminalReasons": {
+            "crash:hazard": 3,
+            "timeout": 21
+          }
+        },
+        "canopyFlip": {
+          "runs": 24,
+          "wallCatches": 0,
+          "otherDeaths": 10,
+          "rightCensoredAtSeconds": 90,
+          "rightCensoredSurvivors": 14,
+          "medianActualDurationSec": 90,
+          "medianMinBsodGapPx": 2986.2592238400357,
+          "smallestObservedGapPx": 270.09207744516607,
+          "medianLongestAirtimeMs": 2452,
+          "totalBsodActiveFrames": 101552,
+          "terminalReasons": {
+            "crash:hazard": 10,
+            "timeout": 14
+          }
+        }
+      }
+    },
+    "long": {
+      "ok": true,
+      "errors": [],
+      "sourcePolicy": "SIM9-owner-approved-fast-approach-soft-finish",
+      "horizonSeconds": 240,
+      "seedCount": 8,
+      "simulations": 32,
+      "allFourPoliciesPaired": true,
+      "interpretation": "Fixed-duration policy search. Timeout is right-censored survival, NOT indefinite safety or impossibility of wall catch.",
+      "policies": {
+        "handsOff": {
+          "runs": 8,
+          "wallCatches": 0,
+          "otherDeaths": 8,
+          "rightCensoredAtSeconds": 240,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 10.565,
+          "medianMinBsodGapPx": 4373.96663368644,
+          "smallestObservedGapPx": 4373.96663368644,
+          "medianLongestAirtimeMs": 825,
+          "totalBsodActiveFrames": 4996,
+          "terminalReasons": {
+            "crash:hazard": 8
+          }
+        },
+        "flip": {
+          "runs": 8,
+          "wallCatches": 0,
+          "otherDeaths": 8,
+          "rightCensoredAtSeconds": 240,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 28.6,
+          "medianMinBsodGapPx": 4373.96663368644,
+          "smallestObservedGapPx": 4373.96663368644,
+          "medianLongestAirtimeMs": 1027.5,
+          "totalBsodActiveFrames": 16029,
+          "terminalReasons": {
+            "crash:hazard": 6,
+            "crash:badLanding": 1,
+            "crash:terrain": 1
+          }
+        },
+        "canopyHop": {
+          "runs": 8,
+          "wallCatches": 5,
+          "otherDeaths": 3,
+          "rightCensoredAtSeconds": 240,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 127.225,
+          "medianMinBsodGapPx": 5.849259051155968,
+          "smallestObservedGapPx": 0.10032818888430484,
+          "medianLongestAirtimeMs": 3173,
+          "totalBsodActiveFrames": 57741,
+          "terminalReasons": {
+            "crash:hazard": 3,
+            "crash:bsod": 5
+          }
+        },
+        "canopyFlip": {
+          "runs": 8,
+          "wallCatches": 2,
+          "otherDeaths": 6,
+          "rightCensoredAtSeconds": 240,
+          "rightCensoredSurvivors": 0,
+          "medianActualDurationSec": 105.06,
+          "medianMinBsodGapPx": 773.2416331332352,
+          "smallestObservedGapPx": 1.4058065421777428,
+          "medianLongestAirtimeMs": 2923,
+          "totalBsodActiveFrames": 50853,
+          "terminalReasons": {
+            "crash:hazard": 6,
+            "crash:bsod": 2
+          }
+        }
+      }
+    },
+    "transitions": {
+      "handsOff": {
+        "pairedSeeds": 8,
+        "ninetySecondCensored": 0,
+        "censoredAt90ThenWallCatchBy240": 0,
+        "censoredAt90ThenOtherDeathBy240": 0,
+        "censoredInBoth": 0
+      },
+      "flip": {
+        "pairedSeeds": 8,
+        "ninetySecondCensored": 0,
+        "censoredAt90ThenWallCatchBy240": 0,
+        "censoredAt90ThenOtherDeathBy240": 0,
+        "censoredInBoth": 0
+      },
+      "canopyHop": {
+        "pairedSeeds": 8,
+        "ninetySecondCensored": 7,
+        "censoredAt90ThenWallCatchBy240": 5,
+        "censoredAt90ThenOtherDeathBy240": 2,
+        "censoredInBoth": 0
+      },
+      "canopyFlip": {
+        "pairedSeeds": 8,
+        "ninetySecondCensored": 6,
+        "censoredAt90ThenWallCatchBy240": 2,
+        "censoredAt90ThenOtherDeathBy240": 4,
+        "censoredInBoth": 0
+      }
+    }
+  },
+  "scope": "Actual native Matter browser, clean stock/no Daily/audio, 8 new seeds per arm at 240 seconds, preserved independent 24-seed 90s baseline; no infinite-horizon claim or gameplay changes."
+}
