@@ -7,6 +7,7 @@
 - Fail closed on itch.io archive limits (1,000 files, 500 MB extracted, 200 MB each, 240-character paths) and reject symlinks, private media and source maps. The output is `bitstream-bluffs-itch-html5.zip` at the ZIP root; zero new npm dependencies.
 - Validate an actual nested-path iframe in Chromium, R2 catalog/pack/OGG CORS fetch, title-to-run transitions, relative assets and graceful gameplay when R2 is unavailable. Fix ghost-link public-base generation under nested portal paths without changing replay/score authority.
 - Repair the already failing Steam historical-source CI checkout by fetching all three manifest-pinned original source commits (not just the diverse capture producer). Keep historical digest and screenshot-review gates fully enabled; never rewrite or accept unverified capture evidence.
+- Re-capture the pinned 400-tick title demo from the actual compiled v2.27.0 build; the exact-build ID is the only changed field, with all physics checkpoints and inputs unchanged. The strict regression check remains enabled.
 - P3 #603 tracks optional offline per-song ZIP caching **after** public launch. No itch.io upload or rights clearance claimed: owner publication and #448 rights/AI-asset disclosure review remain separate gates. [skip netlify]
 
 
