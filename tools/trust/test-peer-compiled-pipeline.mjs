@@ -95,7 +95,11 @@ try{
   {ok:true,status:'UNVERIFIED'});
  const status=peers.ownStatus('alice',source.began.submissionId);
  assert.equal(status.publication,'UNVERIFIED');
- assert.equal(status.peerConsensus,true);
+ // The three synthetic accounts intentionally submit THE SAME recorded causal
+ // bytes. Three real Chromium replay matches are not three independent
+ // ownership witnesses. Keep public UNVERIFIED, quarantine peer consensus.
+ assert.equal(status.peerConsensus,false);
+ assert.equal(status.disputed,true);
  const published=provisional.submit('alice',canonicalBytes(claim),
   {consentAuthorized:true,audienceAllowed:true});
  assert.equal(published.ok,true,JSON.stringify(published));
@@ -107,8 +111,10 @@ try{
  try{
   assert.equal(db.prepare('SELECT count(*) AS n FROM admissions').get().n,0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM public_rewards').get().n,0);
+  assert.equal(db.prepare('SELECT count(DISTINCT causal_digest) AS n FROM private_verification').get().n,1);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM private_verification').get().n,3);
  }finally{db.close();}
- console.log('PASS_COMPILED_LOCAL_AND_TWO_PEERS_PRIVATE_GATE_PUBLIC_UNVERIFIED');
+ console.log('PASS_COMPILED_TWO_PEERS_MATCH_BUT_COPIED_ORIGIN_DISPUTED_PUBLIC_UNVERIFIED');
 }finally{
  provisional?.close();peers?.close();admission?.close();
  await closeHarness();
