@@ -1,7 +1,7 @@
 import {openDownhillRunTrace} from "./downhill-run-strip.js";
 // Static browser-safe snapshot of SIM_REVISION in replay/ruleset.js.
 // Its parity is enforced by tests; do not import the game engine into this local tool.
-const SIM_REVISION = 9;
+export const MUSEUM_CURRENT_SIM_REVISION = 9;
 
 export const MAX_GALLERY_FILES = 8;
 export const MAX_GALLERY_BYTES = 8 * 1024 * 1024;
@@ -19,7 +19,7 @@ function boundedCommentary() {
   return "Local recorded pose trace. Geometry only; no provenance, scoring or authenticity claims.";
 }
 
-export function openMuseumEntry(json, {name = "Untitled", currentRevision = SIM_REVISION} = {}) {
+export function openMuseumEntry(json, {name = "Untitled", currentRevision = MUSEUM_CURRENT_SIM_REVISION} = {}) {
   if (typeof json !== "string") {
     throw new TypeError("Museum entry must be a JSON text file");
   }

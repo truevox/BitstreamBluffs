@@ -1,6 +1,6 @@
 {
   "name": "bitstream-bluffs",
-  "version": "2.25.38",
+  "version": "2.26.0",
   "type": "module",
   "description": "2D side-scrolling infinite sledder game",
   "scripts": {
