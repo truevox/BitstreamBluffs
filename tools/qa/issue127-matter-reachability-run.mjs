@@ -83,12 +83,23 @@ async function main(){
  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  if(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim())
   throw Error('Must COMMIT exact source before measuring original Matter courses');
- const required=['tools/qa/issue127-matter-reachability-core.mjs',
+ const sourceGlobs=['biomes','chunks','hazards','powerups','terrainMods'];
+ const JSON_CONTENT=sourceGlobs.flatMap(group=>readdirSync(join(root,'src/data',group))
+  .filter(f=>f.endsWith('.json')).sort().map(f=>`src/data/${group}/${f}`));
+ const required=[...new Set([
+  'tools/qa/issue127-matter-reachability-core.mjs',
   'tools/qa/issue127-matter-reachability-client.mjs',
   'tools/qa/issue127-matter-reachability-run.mjs',
   'tools/qa/issue127-matter-reachability.html',
   'tools/lab/qa-real-physics-runner.mjs',
-  'src/scenes/RunScene.js','src/systems/TerrainGenerator.js'];
+  'tools/lab/qa-real-physics-clock.mjs',
+  'tools/lab/qa-real-physics-fake-phaser.mjs',
+  'tools/lab/qa-real-physics-policy.mjs',
+  'src/scenes/RunScene.js','src/systems/TerrainGenerator.js',
+  'src/systems/HazardMotion.js','src/systems/Rng.js',
+  'src/systems/replay/fingerprintCapture.js','src/constants.js',
+  ...JSON_CONTENT,
+ ])].sort();
  const digest=createHash('sha256');
  for(const f of required){const b=await readFile(join(root,f));digest.update(f+'\n').update(b);}
  const sourceSha256=digest.digest('hex');
@@ -137,7 +148,7 @@ async function main(){
    const observed=identical[0],interpretation=classifyReachabilityTrial(observed);
    const row={caseId:c.id,seed:c.seed,biomeMask:c.biomeMask,policy,
     target:c.target,geometry:c.originGeometry,repeatCount:identical.length,
-    repeatEqual:true,interpretation,run:observed};
+    repeatEqual:true,replicateRuns:identical,interpretation,run:observed};
    entries.push(row);
    console.error('ISSUE127_MEASURED',JSON.stringify({caseId:c.id,policy,
     status:interpretation.status,tick:observed.tick,distanceM:observed.distanceM,

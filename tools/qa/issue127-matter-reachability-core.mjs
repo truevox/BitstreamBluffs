@@ -12,8 +12,9 @@ export {VALID_STATUS};
 export function classifyReachabilityTrial(trial){
  if(!trial||!trial.target||trial.realEngine!=='production-RunScene-PhaserMatter-120Hz'||
   trial.recorderFailures!==0||!Array.isArray(trial.checkpoints)||
-  trial.checkpoints.some(p=>!Number.isSafeInteger(p.tick)||p.tick%120!==0||
+  trial.checkpoints.some((p,i)=>p.tick!==120*(i+1)||
    !/^xxh32x2:[0-9a-f]{16}$/.test(p.combined))||
+  trial.checkpoints.length!==Math.floor(trial.tick/120)||
   !Number.isSafeInteger(trial.tick)||trial.tick<1||
   !Number.isSafeInteger(trial.ticksRequested)||trial.tick>trial.ticksRequested||
   !Number.isFinite(trial.endX)||!Number.isFinite(trial.maxX)||
@@ -21,10 +22,13 @@ export function classifyReachabilityTrial(trial){
   throw new TypeError('INVALID_REAL_MATTER_CAUSAL_TRIAL');
  const targetSpotted=Boolean(trial.observedTarget&&
   trial.observedTarget.id===trial.target.id&&
+  trial.observedTarget.chunk===trial.target.chunk&&
   Math.abs(trial.observedTarget.spawnX-trial.target.x)<.01);
  const base={observedTarget:targetSpotted,physicalClearanceWitness:false,
   noImpossibilityOrHumanFairnessClaim:true};
  if(trial.clearanceTick!==null){
+  if(trial.maxX<=trial.target.x+trial.target.clearancePx)
+   throw TypeError('UNWITNESSED_CLEARANCE_POSITION');
   if(!Number.isSafeInteger(trial.clearanceTick)||trial.clearanceTick<0||
    trial.clearanceTick>trial.tick)throw TypeError('UNTRUSTED_CLEARANCE_TICK');
   if(!targetSpotted)return {...base,status:'unverified-target-passed-position'};
@@ -35,7 +39,7 @@ export function classifyReachabilityTrial(trial){
  }
  const nearCrash=trial.crashed&&trial.crashInfo?.hazardId===trial.target.id&&
   Math.abs(trial.endX-trial.target.x)<240;
- if(nearCrash)return {...base,status:'died-near-pinned-target'};
+ if(nearCrash&&targetSpotted)return {...base,status:'died-near-pinned-target'};
  if(trial.crashed)return {...base,status:'died-before-clearance'};
  if(trial.tick===trial.ticksRequested)
   return {...base,status:'horizon-ended-before-clearance'};
