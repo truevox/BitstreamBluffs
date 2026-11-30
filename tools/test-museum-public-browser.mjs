@@ -1,6 +1,7 @@
 /** Real compiled-game Museum entry and local-only GhostTape browser acceptance. */
 import assert from 'node:assert/strict';
 import {Buffer} from 'node:buffer';
+import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
 let server,browser;
@@ -18,6 +19,8 @@ try {
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:960,height:540}});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const museumRequests=[];
+ page.on('request',r=>museumRequests.push({method:r.method(),url:r.url()}));
  const boot=async()=>{
   await page.goto(origin+base+'index.html',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
@@ -44,6 +47,36 @@ try {
  await page.keyboard.press('m');
  await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
  assert.match(await page.title(),/Museum of Bad Physics/);
+ await page.waitForFunction(()=>document.querySelectorAll('#historical-gallery .historical-card').length===9||
+  document.getElementById('historical-status').dataset.tone==='error',null,{timeout:15000});
+ const archiveStatus=await page.locator('#historical-status').innerText();
+ assert.equal(await page.locator('#historical-status').getAttribute('data-tone'),'ok',archiveStatus);
+ assert.match(archiveStatus,/Current simulator SIM9/);
+ const historical=await page.locator('#historical-gallery .historical-card').evaluateAll(cards=>cards.map(card=>({
+  id:card.dataset.fixtureId,revision:card.dataset.simRevision,provenance:card.dataset.provenance,
+  scoreVisible:card.dataset.scoreVisible,title:card.querySelector('h2')?.textContent,
+  text:card.textContent,scoreLabels:[...card.querySelectorAll('.metric strong')].map(x=>x.textContent).filter(x=>/^Score:/i.test(x)),
+  image:card.querySelector('img')?.getAttribute('src'),
+ })));
+ assert.equal(historical.length,9);
+ assert.ok(historical.every(card=>card.revision==='6'&&card.provenance==='source-pinned'&&
+  card.scoreVisible==='false'&&card.scoreLabels.length===0&&card.image?.startsWith('blob:')));
+ assert.ok(historical.some(card=>card.id==='bsod-pursuit-catch'&&card.text.includes('v2.19.21')&&
+  card.text.includes('35ad8ac36d4f05a5866a81bf305aee2d600544cc')));
+ assert.ok(historical.every(card=>card.text.includes('Synthetic conformance diagnostic')&&
+  card.text.includes('Not displayed or converted')));
+ for(let index=0;index<9;index++){
+  await page.locator('#historical-gallery .historical-card img').nth(index).scrollIntoViewIfNeeded();
+  await page.waitForFunction(i=>{
+   const image=document.querySelectorAll('#historical-gallery .historical-card img')[i];
+   return !!image&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0;
+  },index,{timeout:5000});
+ }
+ pass('all nine historical pose traces decode as visible images');
+ assert.equal(museumRequests.some(r=>/cross-engine-sim6|\.tape\.json|provenance-v1|ruleset\/archive/.test(r.url)),false,
+  'historical source bytes must be bundled and verified, not fetched at runtime');
+ pass('nine source-pinned SIM6 diagnostics remain distinct from current SIM9; no score rendering/conversion',
+  {count:historical.length,fixtureIds:historical.map(x=>x.id),networkTapeFetches:0});
  const back=page.getByRole('link',{name:'Return to Bitstream Bluffs game'});
  assert.equal(await back.count(),1);pass('keyboard M opens compiled public Museum route');
  await page.evaluate(()=>{const revoke=URL.revokeObjectURL.bind(URL);window.__museumRevoked=[];
@@ -51,22 +84,33 @@ try {
  const requests=[];page.on('request',r=>{if(!r.url().startsWith('blob:'))requests.push({method:r.method(),url:r.url()});});
  const input=page.locator('#file-input');
  await input.setInputFiles(fixture('Recorded Glitch.json'));
- await page.waitForFunction(()=>document.querySelectorAll('.gallery-card').length===1,null,{timeout:8000});
- assert.match(await page.locator('.gallery-card').innerText(),/current revision claim/i);
- assert.match(await page.locator('.gallery-card img').getAttribute('src'),/^blob:/);
- assert.equal(await page.locator('.gallery-card svg').count(),0);
+ await page.waitForFunction(()=>document.querySelectorAll('#gallery .gallery-card').length===1,null,{timeout:8000});
+ assert.match(await page.locator('#gallery .gallery-card').innerText(),/current revision claim/i);
+ assert.match(await page.locator('#gallery .gallery-card img').getAttribute('src'),/^blob:/);
+ assert.equal(await page.locator('#gallery .gallery-card svg').count(),0);
  pass('local GhostTape renders static image-backed SVG');
+ const oldSim6=await readFile(new URL('./conformance/fixtures/cross-engine-sim6/bsod-pursuit-catch.tape.json',import.meta.url));
+ await input.setInputFiles(fixture('Old SIM6 claim.json',oldSim6));
+ await page.waitForFunction(()=>document.querySelectorAll('#gallery .gallery-card').length===2,null,{timeout:8000});
+ const oldLocal=page.locator('#gallery .gallery-card').nth(1);
+ assert.match(await oldLocal.locator('.badge').innerText(),/LOCAL \/ UNVERIFIED.*historical revision claim/i);
+ assert.equal(await oldLocal.getAttribute('data-provenance'),null);
+ assert.equal(await page.locator('#historical-gallery .historical-card').count(),9,
+  'an imported old-revision tape must never be promoted into the pinned archive');
+ pass('old self-declared SIM6 import remains LOCAL / UNVERIFIED, not source-pinned');
  await input.setInputFiles(fixture('<script>alert(1)</script>.json'));
- await page.waitForFunction(()=>document.querySelectorAll('.gallery-card').length===2,null,{timeout:8000});
- assert.equal(await page.locator('.gallery-card script').count(),0);
- assert.equal(await page.locator('.gallery-card').nth(1).locator('h2').innerText(),'Untitled');
+ await page.waitForFunction(()=>document.querySelectorAll('#gallery .gallery-card').length===3,null,{timeout:8000});
+ assert.equal(await page.locator('#gallery .gallery-card script').count(),0);
+ assert.equal(await page.locator('#gallery .gallery-card').nth(2).locator('h2').innerText(),'Untitled');
  pass('malicious filename inert');
  await page.locator('#clear-all').click();
- await page.waitForFunction(()=>document.querySelectorAll('.gallery-card').length===0,null,{timeout:8000});
- assert.equal(await page.evaluate(()=>window.__museumRevoked.length),2);
+ await page.waitForFunction(()=>document.querySelectorAll('#gallery .gallery-card').length===0,null,{timeout:8000});
+ assert.equal(await page.locator('#historical-gallery .historical-card').count(),9,
+  'clearing local imports must not clear the built-in historical archive');
+ assert.equal(await page.evaluate(()=>window.__museumRevoked.length),3);
  await input.setInputFiles(fixture('invalid.json','{not-json'));
  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('not valid JSON'),null,{timeout:8000});
- assert.equal(await page.locator('.gallery-card').count(),0);
+ assert.equal(await page.locator('#gallery .gallery-card').count(),0);
  assert.deepEqual(requests,[],'selected files must generate zero HTTP requests');
  pass('clear revokes URLs, bad JSON rejected and zero file-upload requests');
  await back.click();
@@ -80,7 +124,8 @@ try {
  });
  await page.mouse.click(target.x,target.y);
  await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
- pass('pointer click on Museum chip opens public route');
+ await page.waitForFunction(()=>document.querySelectorAll('#historical-gallery .historical-card').length===9,null,{timeout:15000});
+ pass('pointer click on Museum chip opens public route and historical archive');
  assert.deepEqual(errors,[],'browser runtime errors');pass('compiled game acceptance',{pageErrors:0,offline,base});
  await context.close();
 }finally{await browser?.close();await server?.httpServer?.close();}
