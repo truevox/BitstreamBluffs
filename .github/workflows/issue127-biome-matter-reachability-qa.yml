@@ -44,7 +44,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Execute actual Matter with two identical replays for each candidate
         env:
-          EVIDENCE_OUT: ${{ runner.temp }}/issue127-reachability-ci.json
+          # QA runner intentionally accepts only /tmp/*.json to avoid accidental repo mutations.
+          EVIDENCE_OUT: /tmp/issue127-reachability-ci.json
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/qa/issue127-matter-reachability-run.mjs \
@@ -68,6 +69,6 @@ jobs:
         if: always()
         with:
           name: issue127-real-matter-advisory
-          path: ${{ runner.temp }}/issue127-reachability-ci.json
+          path: /tmp/issue127-reachability-ci.json
           retention-days: 14
           if-no-files-found: ignore
