@@ -284,6 +284,7 @@ try{
 	// Reduced motion: keep the menu static, but leave an explicit, operable PLAY DEMO control.
 	const reduced=await browser.newContext({viewport:{width:960,height:540},
 		reducedMotion:'reduce',serviceWorkers:'block'});
+	let pending;
 	try{
 		const rp=await reduced.newPage();rp.on('pageerror',e=>errors.push(e.message));
 		await waitForTitle(rp);
@@ -304,11 +305,20 @@ try{
 		});
 		assert.equal(still1.reduced,true,'OS reduced-motion preference ignored');
 		assert.deepEqual(still2,still1,'reduced-motion menu/rider should remain static with explicit demo control');
+		pending=await rp.evaluate(()=>{
+			const g=window.__bbGame,s=g.scene.getScene('TitleScene');
+			s._exitAttract();
+			const intent={kind:'qa-pending-postcard-share'};
+			g.registry.set('postcardAutoShareIntent',intent);
+			s._enterAttract();
+			return {button:!!s.attractDemoButton,preserved:g.registry.get('postcardAutoShareIntent')===intent};
+		});
+		assert.deepEqual(pending,{button:false,preserved:true},'attract demo must not discard a pending postcard share intent');
 	}finally{await reduced.close();}
 	assert.deepEqual(errors,[],'real compiled game browser errors');
 	console.log('PASS_COMPILED_PLAYABLE_ATTRACT_DEMO',JSON.stringify({
 		first,before,after,woken,keyboardLive,liveControl,noSave,
-		touchLive,touchNoSave,padLive,freshPad,padNoSave,
+		touchLive,touchNoSave,padLive,freshPad,padNoSave,pending,
 	}));
 }finally{
 	await browser?.close();
