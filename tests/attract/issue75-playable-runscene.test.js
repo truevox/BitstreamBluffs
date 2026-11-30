@@ -2,12 +2,13 @@ import { jest, describe, expect, test } from '@jest/globals';
 import demoTape from '../../src/data/attractDemoTape.json';
 const H = await import('../src/takeoverHarness.js');
 const { buildAttractDemoDescriptor } = await import('../../src/systems/replay/AttractDemo.js');
+const { PlayableAttractRunScene } = await import('../../src/scenes/PlayableAttractRunScene.js');
 
 const TICK_MS = 1000 / 120;
 function createAttractDemoScene() {
 	const built = buildAttractDemoDescriptor(demoTape, { rulesetId: demoTape.rulesetId });
 	if (!built.ok) throw new Error('source-locked attract tape must be takeover-eligible in its current ruleset');
-	class T extends H.RunScene {
+	class T extends PlayableAttractRunScene {
 		create() {
 			this.__events = [];
 			const emit = this.game.events.emit.bind(this.game.events);
@@ -56,7 +57,10 @@ describe('P1 #75 playable attract handoff', () => {
 		expect(scene.__starts).toEqual([]);
 		const states = scene.__events.filter(row => row[0] === H.EVT.TAKEOVER_STATE).map(row => row[1]);
 		expect(states[0]).toMatchObject({ phase: 'seeking', source: 'attract-demo' });
-		expect(states.at(-1)).toMatchObject({ phase: 'live', source: 'attract-demo' });
+		// The inherited core RunScene LIVE event intentionally preserves its historical payload.
+		// Provenance belongs to the unranked descriptor and the attract-only SEEKING event.
+		expect(states.at(-1)).toMatchObject({ phase: 'live' });
+		expect(scene.takeover.descriptor.source).toBe('attract-demo');
 	});
 
 	test('display cadence changes the work per frame, not the 120Hz simulation rate', () => {

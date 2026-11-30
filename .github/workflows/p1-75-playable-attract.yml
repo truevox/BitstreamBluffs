@@ -1,4 +1,4 @@
-name: P1 #75 playable attract exact-head acceptance
+name: 'P1 #75 playable attract exact-head acceptance'
 
 on:
   pull_request:

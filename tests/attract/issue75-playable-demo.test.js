@@ -11,6 +11,13 @@ import { createPlaytestRecorder } from '../../src/systems/PlaytestTelemetry.js';
 import { EVT } from '../../src/events.js';
 
 describe('P1 #75 source-locked playable attract demo', () => {
+	test('builds a descriptor against the running build ruleset by default', () => {
+		const result = buildAttractDemoDescriptor(demoTape);
+		expect(result.ok).toBe(true);
+		expect(result.descriptor.source).toBe(ATTRACT_DEMO_SOURCE);
+		expect(result.descriptor.tick).toBe(ATTRACT_DEMO_HANDOFF_TICK);
+	});
+
 	test('builds one exact, current-ruleset, checkpoint-covered takeover descriptor', () => {
 		const before = JSON.stringify(demoTape);
 		const result = buildAttractDemoDescriptor(demoTape, { rulesetId: demoTape.rulesetId });
@@ -50,6 +57,7 @@ describe('P1 #75 source-locked playable attract demo', () => {
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', suspendClaimCheckable: true })).toBe(false);
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', modalOpen: true })).toBe(false);
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', starting: true })).toBe(false);
+		expect(canLaunchAttractDemo({ suspendStatus: 'empty', pendingOneShot: true })).toBe(false);
 	});
 
 	test('attract demo and its takeover suffix never enter playtest telemetry', () => {

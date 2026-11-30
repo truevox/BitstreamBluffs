@@ -53,9 +53,9 @@ try {
 		}finally{router.poll=original;}
 		const recorder=scene.ghostRecorder;
 		if(recorder.fingerprintErrorCount)throw Error(`fingerprint capture failed ${recorder.fingerprintErrorCount}`);
-		const tape=recorder.finish({runId:'attract-demo-compiled-matter-v1',distanceM:scene.score.distanceM,score:scene.score.getTotal(),cause:'attract-demo',endedAt:Date.UTC(2026,10,28)+3333});
-		tape.startedAt=Date.UTC(2026,10,28);
-		tape.endedAt=Date.UTC(2026,10,28)+3333;
+		const tape=recorder.finish({runId:'attract-demo-compiled-matter-v1',distanceM:scene.score.distanceM,score:scene.score.getTotal(),cause:'attract-demo',endedAt:Date.UTC(2026,10,30)+3333});
+		tape.startedAt=Date.UTC(2026,10,30);
+		tape.endedAt=Date.UTC(2026,10,30)+3333;
 		return {tape,tick:scene.simClock.tick,crashed:scene.crashed,score:scene.score.getTotal(),distance:scene.score.distanceM,
 			worldGravity:scene.matter.world.engine.gravity,positionIterations:scene.matter.world.engine.positionIterations};
 	});

@@ -55,6 +55,7 @@ import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
 import { showTakeoverNotice } from '../ui/TakeoverNotice.js';
 import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
 import {consumePostcardLink} from '../systems/replay/PostcardLink.js';
+import { POSTCARD_AUTO_SHARE_KEY } from '../systems/replay/PostcardAutoShare.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
@@ -867,6 +868,7 @@ export class TitleScene extends Phaser.Scene {
       suspendClaimCheckable: this._suspendClaimCheckable,
       modalOpen: !!this.view,
       starting: this.starting,
+      pendingOneShot: !!this.registry?.get?.(POSTCARD_AUTO_SHARE_KEY),
     })) return false;
     const built = buildAttractDemoDescriptor(attractDemoTape);
     if (!built.ok) {
@@ -906,6 +908,7 @@ export class TitleScene extends Phaser.Scene {
       suspendClaimCheckable: this._suspendClaimCheckable,
       modalOpen: !!this.view,
       starting: this.starting,
+      pendingOneShot: !!this.registry?.get?.(POSTCARD_AUTO_SHARE_KEY),
     });
     const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
     if (demo.ok) {

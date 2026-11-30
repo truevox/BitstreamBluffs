@@ -9,7 +9,7 @@
  "biomeMask": 3,
  "simRevision": 9,
  "rulesetId": "sha256:86d186164725e10080ecdda97283ebb41e39d4c9e568b0d0755da37fa4ab2d83",
- "buildId": "sha256:da128b51ec541f1d49af3f94ca40efecc4aa3f0213e1ee1f94e8121ca15a4ca8",
+ "buildId": "sha256:355765db39bcc8979144888cbe200e5bf8d5469607b9c9a059812e2e95112590",
  "mode": "normal",
  "dailyRuleId": "slickLines",
  "dailyRuleSource": "seed-date",
@@ -44,12 +44,12 @@
   "visualFx": 2892740859,
   "visualCamera": 2261356275
  },
- "startedAt": 1795824000000,
+ "startedAt": 1795996800000,
  "runId": "attract-demo-compiled-matter-v1",
  "distanceM": 16.300255059176052,
  "score": 60,
  "cause": "attract-demo",
- "endedAt": 1795824003333,
+ "endedAt": 1795996803333,
  "endTick": 400,
  "inputs": [
   [

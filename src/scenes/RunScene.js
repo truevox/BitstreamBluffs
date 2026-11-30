@@ -52,7 +52,6 @@ import { resolveReplaySetup } from '../systems/replay/manifest.js';
 import { scheduleRunEvidence, RULESET_KEY, BUILD_ID_KEY } from '../systems/replay/evidenceCapture.js';
 import { SIM_REVISION } from '../systems/replay/ruleset.js';
 import { CURRENT_RULESET_ID } from '../systems/replay/currentRulesetId.js';
-import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 import { magnetStrength, pullStep, magnetSpawn, magnetHolePos, magnetsDropFor } from '../systems/ShardMagnet.js';
 import { kodiaksEnabledFor, kodiakEncounter, spawnKodiakPack, stepKodiakPack, kodiakBox, kodiakHits, kodiakKnockback, KODIAK_KNOCK, KODIAK_VERSION, KODIAK_DEFS } from '../systems/Kodiaks.js';
 import { KodiakRider } from '../entities/KodiakRider.js';
@@ -608,7 +607,6 @@ export class RunScene extends Phaser.Scene {
       gym: this.bsodGym === true, // Gym READY remains an independent mode
       practice: this.unrankedPractice === true, // explicitly unranked: suppress mission/award toasts
       ...(this.takeover ? { takeover: true } : {}), // #72: UNRANKED PRACTICE / TAS
-      attractDemo: this.takeover?.descriptor?.source === ATTRACT_DEMO_SOURCE,
     });
   }
 
@@ -2973,43 +2971,16 @@ export class RunScene extends Phaser.Scene {
     if (!t || this._leaving) return;
     if (t.phase === 'seeking') {
       const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const attractDemo = t.descriptor.source === ATTRACT_DEMO_SOURCE;
-      // The attract intro is a visible real-time RunScene replay, not a hidden fast seek. Keep its fixed-tick
-      // cadence at 120Hz across 30/60/120Hz displays, while preserving the normal bounded fast-seek path.
-      let maxTicks = SEEK_MAX_TICKS_PER_FRAME;
-      let demoTickMs = 0;
-      if (attractDemo) {
-        demoTickMs = Number.isFinite(this.simClock?.tickMs) && this.simClock.tickMs > 0 ? this.simClock.tickMs : (1000 / 120);
-        t.demoSeekAccumulatorMs = (Number.isFinite(t.demoSeekAccumulatorMs) ? t.demoSeekAccumulatorMs : 0)
-          + clamp(Number.isFinite(this._frameDt) ? this._frameDt : 16.7, 0, 50);
-        maxTicks = Math.min(6, Math.floor(t.demoSeekAccumulatorMs / demoTickMs));
-        if (maxTicks < 1) { this.renderFrame(0); return; }
-        t.demoSeekAccumulatorMs -= maxTicks * demoTickMs;
-      }
       // #67: a postcard has no checkpoints / trace to verify against; its authority is the fingerprint compared in _finishSeek.
       const fpOnly = t.descriptor.coverage === COVERAGE_FINGERPRINT_ONLY;
-      const r = this.seekTo(t.targetTick, { maxTicks, budgetMs: SEEK_BUDGET_MS, ...(fpOnly ? { verify: false } : {}) });
-      if (attractDemo && Number.isFinite(r.steps) && r.steps < maxTicks) t.demoSeekAccumulatorMs += (maxTicks - r.steps) * demoTickMs;
+      const r = this.seekTo(t.targetTick, { maxTicks: SEEK_MAX_TICKS_PER_FRAME, budgetMs: SEEK_BUDGET_MS, ...(fpOnly ? { verify: false } : {}) });
       t.seekMs += (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
       t.seekTicks += r.steps;
       t.seekFrames++;
       if (r.desync) { this._abortTakeover('desync', r); return; }
       if (r.crashed) { this._abortTakeover('prefix-crash', r); return; }
-      if (attractDemo) {
-        // Draw the actual Matter/RunScene state each frame. Input during the intro is intentionally drained;
-        // clearForHandoff below prevents a held start gesture becoming the first live hop/trick.
-        this.renderFrame(0);
-        try { if (this.inputRouter) this.inputRouter.poll(); } catch (e) { /* input is only drained */ }
-      }
-      if (r.done) {
-        this._finishSeek();
-        if (attractDemo && this.takeover?.phase === 'ready') this._takeoverGo();
-        return;
-      }
-      this.game.events.emit(EVT.TAKEOVER_STATE, {
-        phase: 'seeking', tick: r.tick, target: t.targetTick,
-        pct: Math.floor(100 * r.tick / t.targetTick), source: t.descriptor.source,
-      });
+      if (r.done) { this._finishSeek(); return; }
+      this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'seeking', tick: r.tick, target: t.targetTick, pct: Math.floor(100 * r.tick / t.targetTick) });
       return;
     }
     if (t.phase !== 'ready') return;
@@ -3082,7 +3053,7 @@ export class RunScene extends Phaser.Scene {
     this.game.events.emit(EVT.DISTANCE_CHANGED, { meters: Math.floor(this.score.distanceM) });
     try { this.game.events.emit(EVT.HUD_RESYNC, this.hudSnapshot()); } catch (e) { console.warn('HUD resync failed; continuing', e); }
     if (this.bsodState) this.publishBsodState(this.bsodState);
-    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'ready', tick: this.simClock.tick, target: t.targetTick, pct: 100, source: t.descriptor.source });
+    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'ready', tick: this.simClock.tick, target: t.targetTick, pct: 100 });
   }
 
   /**
@@ -3093,9 +3064,6 @@ export class RunScene extends Phaser.Scene {
   _takeoverGo() {
     const t = this.takeover;
     if (!t || t.phase !== 'ready') return;
-    if (t.descriptor.source === ATTRACT_DEMO_SOURCE) {
-      try { this.inputRouter?.clearForHandoff?.(); } catch (e) { /* input reset is defensive; _takeoverGo still drains below */ }
-    }
     try {
       this.ghostRecorder = createTakeoverRecorder(t.descriptor);
     } catch (e) { console.warn('Takeover recorder failed', e); this._abortTakeover('recorder', null); return; }
@@ -3109,7 +3077,7 @@ export class RunScene extends Phaser.Scene {
     // #67: a postcard is a bounded challenge: survive until N + windowTicks, or crash inside it. Ordinary takeovers have no window.
     const pw = t.descriptor.postcard;
     if (pw && Number.isSafeInteger(pw.windowTicks)) { t.windowTicks = pw.windowTicks; t.windowEndTick = t.targetTick + pw.windowTicks; }
-    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'live', tick: this.simClock.tick, target: t.targetTick, pct: 100, source: t.descriptor.source });
+    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'live', tick: this.simClock.tick, target: t.targetTick, pct: 100 });
   }
 
   /** Keep the live suffix tape in MEMORY ONLY (REG.LAST_TAKEOVER_TAPE). Never GhostLibrary, IDB, localStorage or evidence. */

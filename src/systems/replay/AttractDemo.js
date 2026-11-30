@@ -29,17 +29,19 @@ export function buildAttractDemoDescriptor(tape, { rulesetId = CURRENT_RULESET_I
 	}
 }
 
-/** Never let the attract flow cover a resumable, held, damaged, or unknown save. */
+/** Never let attract cover a resumable/unknown save, modal, or pending one-shot run/share intent. */
 export function canLaunchAttractDemo({
 	suspendStatus,
 	suspendReady = false,
 	suspendClaimCheckable = false,
 	modalOpen = false,
 	starting = false,
+	pendingOneShot = false,
 } = {}) {
 	return suspendStatus === 'empty' &&
 		!suspendReady &&
 		!suspendClaimCheckable &&
 		!modalOpen &&
-		!starting;
+		!starting &&
+		!pendingOneShot;
 }

@@ -211,7 +211,7 @@ testing are still pending; automated tests establish logic, not fun.
 |---|---|
 | **Foundation (frozen, change only additively)** | `main.js`, `events.js`, `constants.js`, `services.js`, `data/index.js`, `data/schemas.js`, `ARCHITECTURE.md`, root `index.html`, `tests/src/contract.test.js` |
 | **Core-logic** (NO Phaser imports) | `systems/Rng.js`, `systems/TerrainGenerator.js`, `systems/ScoreManager.js`, `systems/TrickTracker.js`, `systems/SaveStore.js`, `systems/DailyPatch.js`, `data/chunks/*.json`, `data/terrainMods/*.json`, `tests/src/**` (except `contract.test.js`) |
-| **Gameplay** | `scenes/RunScene.js`, `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
+| **Gameplay** | `scenes/RunScene.js`, `scenes/PlayableAttractRunScene.js` (presentation-only subclass registered as `SCENES.RUN` in `main.js`, preserves exact source-locked `RunScene.js`), `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
 | **Input/audio/glitch** | `systems/InputRouter.js`, `systems/VirtualPad.js`, `systems/AudioSynth.js`, `systems/GlitchDirector.js` (no Phaser imports), `shaders/glitch.frag`, `shaders/GlitchPipeline.js` |
 | **UI** | `scenes/PreloadScene.js`, `TitleScene.js`, `UIScene.js`, `PauseScene.js`, `GameOverScene.js`, `data/palettes.json`, `ui/*` (`ui/Palette.js` exists and works; extend, don't rename) |
 
@@ -350,7 +350,7 @@ only gameplay emitter.
 | `SETTINGS_CHANGED` | `updateSetting()` | AudioSynth, InputRouter, UIScene, RunScene (screenShake), anything cached from palette |
 | `INPUT_ACTION` | InputRouter | Title/Pause/GameOver scenes (menus), AudioSynth (unlock on first) |
 
-`RUN_START.attractDemo === true` marks the source-locked Title demo and its unranked takeover suffix; PlaytestTelemetry ignores that entire run through `RUN_ABORT`/`RUN_END`. It is not a player sample.
+`PlayableAttractRunScene` is the additive registered subclass used at runtime; authoritative `RunScene.js` remains byte-for-byte unchanged for historical source-pinned evidence. `PlaytestTelemetry` uses the active scene's source-locked attract descriptor to classify `RUN_START` as a synthetic demo without changing the historical event payload. It ignores that demo through `RUN_ABORT`/`RUN_END`; it is not a player sample.
 
 Gameplay input is **polled**: `inputRouter.poll()` once per frame in `RunScene.update` (it consumes one-shot edges).
 Since #115 the poll result also carries a non-enumerable `timeline` (timestamped hold changes since the last poll);
