@@ -1,0 +1,48 @@
+# Steam Coming Soon — December 31, 2026 wishlist launch packet
+
+**Status at November 29, 2026:** Product copy and **five illustrative, source-pinned screenshots** are prepared in GitHub main by [PR #514](https://github.com/truevox/BitstreamBluffs/pull/514). This is NOT a Steamworks submission, Steamworks application, fee payment, Valve approval, or published Coming Soon page. The following is an owner-facing action list, not proof tasks have happened.
+
+## What counts as success
+
+By **December 31, 2026 (America/New_York)**, a publicly accessible Steam store page for *Bitstream Bluffs* visibly says **Coming Soon** and has an enabled **Wishlist** action. Do NOT confuse a saved Steamworks draft with a public page or a wishlist URL. Record canonical Steam store app URL and App ID only **after** actual Steamworks registration; never invent either.
+
+## Immediate critical path (no Lab dependency)
+
+| Item | Owner / responsibility | Evidence of completion |
+| --- | --- | --- |
+| Steamworks partner onboarding | **Marvin** controls legal entity, identity, tax and bank steps | Steamworks partner dashboard showing authorized publishing entity |
+| Steam Direct app fee / application | **Marvin** controls $100 fee and agreements, app creation | Real Steam App ID / active Steamworks application |
+| Choose public display name / searchable subtitle | **Marvin** controls branding decision | Explicit approved title, optionally no subtitle for initial page |
+| Short and full store copy | Development team; owner publication review | Truthful Ride-first text from [STORE-COPY-EN.md](./STORE-COPY-EN.md), no fabricated Lab/Cloud/Multiplayer claims |
+| 5 **actual gameplay** screenshots | Art/release team, from source-bound build; owner review | At least 5 compelling 1920×1080 real-play images (sled, incoming BSOD, airborne trick, ghost/daily, distinctive biome). The five checked-in pinned/staged captures are **candidates only** and should be replaced before Steam upload |
+| Store capsule/logo assets | Art/release team; owner approval | Real approved design at Steam's required pixel sizes with legible branding and rights-safe provenance; no placeholder AI-generated gameplay representation |
+| Rights and content survey | Asset owner / release team | Marketing-specific image/brand rights provenance and accurate Valve AI-pre-generated-content disclosures; **do not** require the entire 33-song commercial release receipts before merely posting a media-safe wishlist page |
+| Steam store review and publication | Steamworks authorized owner account plus Valve approval | Valve approved Coming Soon store page; public URL actually loads with Wishlist |
+| Final read-only public smoke | QA | Public page is accessible logged out; correct app title/screenshots and wishlist action; no fake release price/date or unshipped mode promise |
+
+**Owner action required first:** If Steamworks onboarding/app creation/payment are not already complete, initiate them **now**. Valve says onboarding may take up to ~30 days; this December goal has very little slack. Do not ask the assistant to enter banking/tax identity or pay without explicit user actions and authorized systems. Steam Direct fee is normally $100 USD per product. Verify account-specific state in Steamworks; it is currently unknown to this repository.
+
+## What is NOT on this critical path
+
+- AI Lab 27/30 reliable-learning proof, simulator model ABI, local brain import, training UI, Steam Cloud and synced save UI.
+- Playable Windows/Linux/Steam Deck desktop executable, Steam depots and full offline 33-song package. These are release gates before delivering a paid game, not before collecting wishlists.
+- February Steam Next Fest. If we are not ready with a truly playable demo and needed marketing by Feb 2027, defer to the next eligible festival.
+- Final music or melody mastering and 16 separate speculative audio auditions. Owner accepted current original-stem arrangements as good-enough and approved bounded +50% unconfirmed character presets on Nov 29. Future polish is allowed but not a wishlist blocker.
+- Monetized CrazyGames build, ad targeting SDK, public peer/dual-proof verification, Brain Bazaar or school services. They must not delay a truthful Coming Soon page.
+
+## Safety and truthful-marketing boundaries
+
+- Store visuals must be the **actual game** or clearly non-gameplay marketing artwork, not a fake trained AI or fantasy capabilities.
+- Steam Early Access and full content release still require actual platform quality and **commercial license/AI disclosure evidence** for shipped assets (#448).
+- Do not choose a final price, publish a store page, pay a fee, select Next Fest or promise a release date without owner action.
+- Leave existing free Ride and its player data unchanged while the store is being prepared.
+- Current [commercial launch epic #440](https://github.com/truevox/BitstreamBluffs/issues/440) and [P0 #447](https://github.com/truevox/BitstreamBluffs/issues/447) own follow-through; [milestone 1](https://github.com/truevox/BitstreamBluffs/milestone/1) tracks this one date.
+
+## Source reference
+
+- [Steam's Coming Soon instructions](https://partner.steamgames.com/doc/store/coming_soon): a store page can be reviewed and published once branding, screenshots, copy and setup are ready; the playable game build is not a prerequisite for a wishlist-only page.
+- [Steam Direct](https://partner.steamgames.com/steamdirect): fee, partner onboarding and account requirements.
+- [Valve's standard store asset specifications](https://partner.steamgames.com/doc/store/assets/standard).
+- [February Next Fest details](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/feb_2027), now a **possible later event** rather than the current primary deadline.
+
+**Provenance:** This prioritization is Gal Friday's workplan based on Marvin's direct Nov 29, 2026 decision. It does not imply Valve has agreed to any schedule or that an owner's Steamworks account was inspected.
