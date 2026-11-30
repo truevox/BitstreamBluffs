@@ -73,14 +73,14 @@ jobs:
         run: |
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Install Playwright Chromium (required by Heavy diagnostics too)
+        run: npx playwright install --with-deps chromium
       - name: Focused camera, replay, and canary unit suites
         run: npm test -- --runInBand tests/src/camera-zoom.test.js tests/src/pulp-camera-intent.test.js tests/src/bsod-camera-reveal.test.js tests/determinism/telegraph-camera-independence.test.js tests/determinism/runscene-runtime-kit.test.js tests/determinism/sim-math-boundary.test.js tests/canaries/compare.test.js tests/canaries/stall.test.js
       - name: Strict Heavy capture and restore diagnostics
         run: npm run gate:heavy
       - name: Build production game
         run: npm run build
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
       - name: Production Settings, replay camera, and 4x CPU-throttle proxy
         run: node tools/qa/issue155-pulp-camera-browser.mjs
       - name: Full #117 canary matrix in Less, Original, and Drone plus real tape replay
