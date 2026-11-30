@@ -1,0 +1,70 @@
+{
+  "kind": "PHASE0_563_HOP_LANDING_ACTION_ABLATION_V1",
+  "researchOnly": true,
+  "notOwnerSelected": true,
+  "issue": 563,
+  "original543Receipt": "docs/lab/evidence/phase0-risk543-20261129.json.gz",
+  "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "originalSource": "7551a2c77d070c8aeb0fc55ab5ce9c8c854227d1",
+  "rulesetRevision": 9,
+  "dailyUtcDate": "2026-11-29",
+  "salt": "5b0c7f893c3849eaf983c20d0c806af4",
+  "pilotOnly": true,
+  "pilotStarts": [
+    0,
+    1
+  ],
+  "pilotCoursesPerStart": 4,
+  "pilotTicks": 7200,
+  "pilotEpisodeBudget": 56,
+  "pilotSeedOrigin": "Use already exposed original #543 actual generation-0 TRAIN courses, never original #543/#554 blind or new prospective blind",
+  "arms": [
+    "stock",
+    "stock-gate",
+    "stock-gate-land",
+    "risk",
+    "risk-gate",
+    "risk-gate-land",
+    "heuristic"
+  ],
+  "gate": {
+    "etaMinMs": 300,
+    "etaMaxMs": 570,
+    "forwardMaxPx": 1000,
+    "cooldownTicks": 90,
+    "oneOverridePerHazard": true,
+    "onlyGroundCrashHazard": true,
+    "requiresGrounded": true,
+    "noOverrideOnNativeHop": true
+  },
+  "landing": {
+    "onlyAirborne": true,
+    "onlyNearLandingWithinMs": 450,
+    "minTiltErrorDeg": 8,
+    "maxTiltErrorDeg": 65,
+    "minAbsAngularVelocity": 0.05,
+    "closedLoopOrientation": "reduce predicted angular difference to scene.sled.airSlopeDeg; do not disable/replace physical collision",
+    "allowedTilt": [
+      -1,
+      0,
+      1
+    ]
+  },
+  "heuristic": {
+    "push": true,
+    "useGate": true,
+    "useLanding": true,
+    "notClaimedHumanStrength": true
+  },
+  "pilotSuccessToJustifyFutureBlind": {
+    "mustTriggerAtLeastOneGroundGate": true,
+    "mustShowAtLeastOneActualHazardFatalityRescueWithoutBadLandingOrTerrainSwap": true,
+    "mustNotHaveGreaterTotalFatalitiesThanMatchingFrozenBaseline": true,
+    "mustNotReduceMeanDistanceAcrossPilotByMoreThanPercent": 10
+  },
+  "interpretation": "No blind opened in pilot. A pilot success only justifies a NEW separate source-locked prospective blind trial with independent starts/seeds and full original 27/30 gate; not player success, learning, or shipping.",
+  "noTrainerOrWeightChange": true,
+  "noProductionPhysicsOrRewardChange": true,
+  "noAiDemonstrationTraining": true,
+  "noFakeEpisodes": true
+}
