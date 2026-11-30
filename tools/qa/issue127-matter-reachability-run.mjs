@@ -156,6 +156,18 @@ async function main(){
     crash:observed.crashInfo,hops:observed.hops.length}));
   }
   assert.deepEqual(browserErrors,[]);
+  // Optional native GhostTape proof is additional evidence, not a replacement
+  // for the already complete negative-inclusive repeated source trials.
+  const nativeReplay=process.env.ISSUE127_TAPE_REPLAY==='1'?
+   await page.evaluate(arg=>window.__issue127NativeTapeTrial(arg),{
+    seed:cases[0].seed,biomeMask:cases[0].biomeMask,
+    target:cases[0].target,ticks:cases[0].ticks,
+    policy:opt.policies.includes('go-response-150')?'go-response-150':opt.policies[0]}):null;
+  if(nativeReplay){
+   assert.equal(nativeReplay.kind,'issue127-native-GhostRecorder-TapePlayer-Matter-verified');
+   assert(nativeReplay.checked>0&&nativeReplay.inputEdges>0);
+   assert.deepEqual(nativeReplay.original,nativeReplay.reproduced);
+  }
   assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),head);
   assert.equal(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim(),'');
   const summary=Object.fromEntries([...new Set(entries.map(x=>x.interpretation.status))]
@@ -163,7 +175,8 @@ async function main(){
   const report={kind:'ISSUE127_DEV_ONLY_REAL_MATTER_REACHABILITY_ADVISORY',
    sourceCommit:head,sourceSha256,sourceFiles:required,sourceDirty:false,
    simRevision:SIM_REVISION,qaRuleDateUTC:'2026-11-29',cases,policies:opt.policies,
-   repeats:opt.repeats,entries,summary,wallMs:performance.now()-started,
+   repeats:opt.repeats,entries,summary,
+   ...(nativeReplay?{nativeReplay}:{}),wallMs:performance.now()-started,
    browserErrors,safety:{noImpossibilityClaim:true,noHumanReactionProof:true,
     oracleHopIsScripted:true,noPlayerRewards:true,noRankedTapeClaim:true,
     noTerrainOrPhysicsChanges:true,noBranchReachabilityProven:true,

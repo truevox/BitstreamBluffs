@@ -47,6 +47,7 @@ jobs:
         env:
           # QA runner intentionally accepts only /tmp/*.json to avoid accidental repo mutations.
           EVIDENCE_OUT: /tmp/issue127-reachability-ci.json
+          ISSUE127_TAPE_REPLAY: '1'
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/qa/issue127-matter-reachability-run.mjs \
@@ -65,6 +66,10 @@ jobs:
             }
             assert(r.entries.every(e=>e.repeatEqual===true&&e.repeatCount===2));
             assert.deepEqual(r.browserErrors,[]);
+            assert.equal(r.nativeReplay.kind,"issue127-native-GhostRecorder-TapePlayer-Matter-verified");
+            assert.equal(r.nativeReplay.noPlayerRewards,true);
+            assert(r.nativeReplay.checked>0&&r.nativeReplay.inputEdges>0);
+            assert.deepEqual(r.nativeReplay.original,r.nativeReplay.reproduced);
             assert.equal(r.safety.noImpossibilityClaim,true);
             assert.equal(r.safety.noHumanReactionProof,true);
             console.log("ISSUE127_REAL_MATTER_REACHABILITY_PROTOCOL_PASS",r.summary);

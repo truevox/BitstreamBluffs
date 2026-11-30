@@ -4,6 +4,8 @@
  */
 import {runPhysicsEpisode} from '../lab/qa-real-physics-runner.mjs';
 import {EVT} from '../../src/events.js';
+import {REG} from '../../src/constants.js';
+import {TapePlayer} from '../../src/systems/ghost/GhostTape.js';
 const MAX_TICKS=12000;
 const POLICIES=Object.freeze({
  'stock-push':null,
@@ -18,7 +20,7 @@ const POLICIES=Object.freeze({
  'go-response-150':Object.freeze({cue:'go',ms:150}),
  'go-response-250':Object.freeze({cue:'go',ms:250}),
 });
-function test({seed,biomeMask,target,ticks,policy}){
+function test({seed,biomeMask,target,ticks,policy,includeTape=false}){
  if(typeof seed!=='string'||!seed||seed.length>64||
   !Number.isSafeInteger(biomeMask)||biomeMask<0||biomeMask>2047||
   !Number.isSafeInteger(ticks)||ticks<1||ticks>MAX_TICKS||
@@ -97,7 +99,18 @@ function test({seed,biomeMask,target,ticks,policy}){
  };
  const raw=runPhysicsEpisode({seed,biomeMask,ticks,policy:'neutral',
   experimentalPad:pad,stubRender:true,dailyRuleUtcDate:'2026-11-29'});
+ // The authoritative recorder is read IN MEMORY, never from a public save,
+ // ranked GhostLibrary or fabricated test tape. Failed runs still have a real
+ // causal input trace; never modify a tape to make a witness pass.
+ const nativeTape=includeTape?
+  (sceneRef.registry.get(REG.LAST_GHOST_TAPE)||
+   sceneRef.ghostRecorder?.finish({runId:'issue127:private-qa',
+    score:raw.score,distanceM:raw.distance})):null;
+ if(includeTape&&(!nativeTape||nativeTape.endTick!==raw.tick||
+  !Array.isArray(nativeTape.inputs)||!nativeTape.inputs.length))
+  throw Error('ISSUE127_REAL_GHOST_RECORDER_MISSING');
  return {seed,biomeMask,ticksRequested:ticks,policy,target,
+  ...(includeTape?{nativeTape}:{}),
   realEngine:'production-RunScene-PhaserMatter-120Hz',
   tick:raw.tick,crashed:raw.crashed,crashInfo:sceneRef?.crashInfo??null,
   score:raw.score,distanceM:raw.distance,initialX:sceneRef?.startX??null,
@@ -113,3 +126,42 @@ function test({seed,biomeMask,target,ticks,policy}){
   recorderFailures:raw.recorderFailures};
 }
 window.__issue127RealTrial=test;
+
+/** A genuine GhostRecorder input tape is re-applied to fresh real Matter via
+ * the game's own TapePlayer, then every native sled checkpoint and independently
+ * captured subsystem fingerprint is compared. Does not publish or rank it.
+ */
+window.__issue127NativeTapeTrial=arg=>{
+ const recorded=test({...arg,includeTape:true});
+ const tape=recorded.nativeTape;
+ const player=new TapePlayer(tape);
+ let replayScene=null;
+ const replay=runPhysicsEpisode({seed:arg.seed,biomeMask:arg.biomeMask,
+  ticks:recorded.tick,policy:'neutral',stubRender:true,
+  dailyRuleUtcDate:'2026-11-29',
+  experimentalPad:(scene,tick)=>{
+   if(replayScene&&tick>1&&(tick-1)%120===0)player.check(tick-1,replayScene);
+   replayScene=scene;
+   return player.padAt(tick);
+  }});
+ if(replayScene&&replayScene.simClock.tick%120===0)
+  player.check(replayScene.simClock.tick,replayScene);
+ const original={tick:recorded.tick,crashed:recorded.crashed,
+  score:recorded.score,distanceM:recorded.distanceM,
+  fingerprints:recorded.checkpoints};
+ const reproduced={tick:replay.tick,crashed:replay.crashed,
+  score:replay.score,distanceM:replay.distance,
+  fingerprints:replay.checkpoints.map(p=>({tick:p.tick,combined:p.combined}))};
+ if(player.desync||player.checked!==tape.checkpoints.length||
+  tape.checkpoints.length!==recorded.checkpoints.length||
+  JSON.stringify(original)!==JSON.stringify(reproduced)||
+  replay.recorderFailures!==0)
+  throw Error('ISSUE127_REAL_GHOST_TAPE_REPLAY_DESYNC: '+JSON.stringify({
+   playerDesync:player.desync,checked:player.checked,
+   expected:tape.checkpoints.length,original,reproduced}));
+ return {kind:'issue127-native-GhostRecorder-TapePlayer-Matter-verified',
+  source:'production-RunScene-PhaserMatter-120Hz',
+  noPlayerRewards:true,noHumanFairnessClaim:true,
+  checked:player.checked,inputEdges:tape.inputs.length,
+  original,reproduced,tape};
+};
