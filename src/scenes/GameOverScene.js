@@ -138,6 +138,9 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create() {
+    // Phaser reuses the same Scene instance on a later death. Never let a
+    // cosmetic camera shake from the previous life touch this new reveal.
+    this._clearSeededShake(false);
     this.leaving = false;
     this.alive = true;
     this.entry = null;
@@ -221,6 +224,9 @@ export class GameOverScene extends Phaser.Scene {
     };
     this.input.on('pointerdown', this._onPointer);
     this.events.once('shutdown', () => {
+      // A Retry/Title during the 220ms shake must restore the base scroll
+      // before Phaser reuses this Scene (even if it never ticked to zero).
+      this._clearSeededShake();
       this.jukebox?.destroy();this.jukebox=null;
       this.alive = false;
       this.input.off('pointerdown', this._onPointer);
@@ -1619,6 +1625,15 @@ export class GameOverScene extends Phaser.Scene {
       this.seedText.setColorKey('lime');
     });
     if (!ok) this.footer.setText(`CLIPBOARD BLOCKED - SEED: ${String(shareableSeed(this.rec) || '').toUpperCase()}`);
+  }
+
+  /** Drop presentation-only shake; do not apply an OLD camera's saved scroll
+   * to a NEW Phaser camera when the same GameOverScene is recreated.
+   */
+  _clearSeededShake(restoreCamera = true) {
+    const shake = this._seededShake;
+    if (restoreCamera && shake) this.cameras?.main?.setScroll(shake.x, shake.y);
+    this._seededShake = null;
   }
 
   update(time, delta) {
