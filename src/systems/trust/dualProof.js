@@ -235,10 +235,14 @@ function adjudicateDualProofCore(input = {}) {
  */
 const MAX_TRUST_BYTES = 256 * 1024;
 
-// Some native objects retain non-JSON internal slots after their prototype is
-// replaced with Object.prototype (or null). A prototype-only plain-object
-// test would silently turn a Map, Date or typed array into an ordinary {}.
-// Native brand probes bypass user methods/accessors and do not mutate values.
+// #388: DELIMITED internal-slot checks, not a promise to reject EVERY native
+// object disguised as a plain object. We detect Date, Map, Set, WeakMap,
+// WeakSet, ArrayBuffer, SharedArrayBuffer (where supported), and views via
+// ArrayBuffer.isView. Other branded objects (boxed primitives, Promise,
+// WeakRef, FinalizationRegistry) may snapshot as {} after prototype-swizzling;
+// their internal slots are never serialized or consulted by trust decisions.
+// Probes bypass own getters and do not mutate the inspected value. Do not add
+// new native-brand probes without separate side-effect/Proxy/realm analysis.
 const TRUST_BRAND_PROBES = Object.freeze([
   o=>Date.prototype.getTime.call(o),
   o=>Map.prototype.has.call(o,null),
