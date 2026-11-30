@@ -1,6 +1,6 @@
 # #447 — diverse real-gameplay Steam screenshot review candidates
 
-**Candidate-only. Not approved for Steam upload.** This is a new, separate six-image review set that supplements the five newer varied natural-play candidates (the original Debutmont-only set is preserved separately under `pulp155-recapture/`). It closes the evidence gap (varied real biomes and an actual BSOD approach), not the P0 issue or the owner approval gates.
+**Candidate-only. Not approved for Steam upload.** This is a new, separate six-image review set that supplements the five newer varied natural-play candidates (the original Debutmont-only set is preserved separately under [`../pulp155-recapture/`](../pulp155-recapture/)). It closes the evidence gap (varied real biomes and an actual BSOD approach), not the P0 issue or the owner approval gates.
 
 ## What was captured
 

@@ -1,6 +1,6 @@
 # Steam Coming Soon — December 31, 2026 wishlist launch packet
 
-**Status at November 30, 2026:** Product copy and **five varied, source-pinned native RunScene/Matter scripted-QA screenshot candidates** plus four clean-cropped capsule draft compositions are prepared locally for review. The original storefront packet and owner-action checklist remain merged in [PR #514](https://github.com/truevox/BitstreamBluffs/pull/514) and [PR #542](https://github.com/truevox/BitstreamBluffs/pull/542). New candidates are not yet merged, owner-approved, rights-cleared, or captured from a packaged Steam build. This is NOT a Steamworks submission, application, fee payment, Valve approval, or published Coming Soon page.
+**Status at November 30, 2026:** Product copy and **five varied source-pinned native RunScene/Matter scripted-QA screenshots, six independent supplemental real-physics screenshots** and four clean-cropped capsule draft compositions are prepared locally for review. The original storefront packet and owner-action checklist remain merged in [PR #514](https://github.com/truevox/BitstreamBluffs/pull/514) and [PR #542](https://github.com/truevox/BitstreamBluffs/pull/542). These are repository review candidates, not yet owner-approved, rights-cleared or captured from a packaged Steam build. This is NOT a Steamworks submission, application, fee payment, Valve approval, or published Coming Soon page.
 
 ## What counts as success
 
@@ -29,7 +29,7 @@ recapture passes 5/5. The set visibly includes a TrickTracker-confirmed
 backflip, the Featherweight Daily Rule and a real BSOD pursuit (461 px gap,
 1.42 s estimated impact). **These are scripted QA captures, not human-play
 proof or a packaged Steam build; they remain candidates, not approved uploads.**
-The older staged biome captures remain separately inventoried and unapproved.
+The original five Debutmont-only captures remain preserved as historical source-pinned evidence under `pulp155-recapture/`; six additional diverse-biome/BSOD screenshots remain in [`DIVERSE-REAL-PLAY-REVIEW.md`](./screenshots/DIVERSE-REAL-PLAY-REVIEW.md). All remain unapproved.
 
 **Marketing-only asset rights inventory (Nov 30):** [The separate
 storefront review gate](./MARKETING-ONLY-RIGHTS-GATE.md) explicitly catalogs

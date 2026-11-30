@@ -1,6 +1,6 @@
 # Real RunScene screenshot candidates — owner review only
 
-> **2026-11-30 integration:** These five varied original-physics captures replace the previous five Debutmont-only candidates. The older five are retained under `pulp155-recapture/` as historically source-pinned evidence. A separate six-image biome + real BSOD review set remains intact in [DIVERSE-REAL-PLAY-REVIEW.md](DIVERSE-REAL-PLAY-REVIEW.md). Neither set is a Steam shipping-build or human-play capture; none has owner/rights approval.
+> **2026-11-30 integration:** These five varied original-physics captures replace the previous five Debutmont-only candidates. The older five are retained under [`../pulp155-recapture/`](../pulp155-recapture/) as historically source-pinned evidence. A separate six-image biome + real BSOD review set remains intact in [DIVERSE-REAL-PLAY-REVIEW.md](DIVERSE-REAL-PLAY-REVIEW.md). Neither set is a Steam shipping-build or human-play capture; none has owner/rights approval.
 
 **Status: genuine scripted QA captures; NOT approved for Steam upload.**
 
