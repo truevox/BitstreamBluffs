@@ -1,4 +1,4 @@
-name: P0 #122 real RunScene crash-recorder evidence parity
+name: "P0 #122 real RunScene crash-recorder evidence parity"
 on:
   pull_request:
     paths:
