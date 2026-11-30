@@ -12,6 +12,11 @@ on:
       - 'src/systems/savestate/**'
       - 'tools/canaries/**'
       - 'tools/qa/issue155-*'
+      - 'tools/store/check-steam-natural-play-pulp155.mjs'
+      - 'tools/store/check-steam-natural-play.mjs'
+      - 'tests/store/steam-natural-play-candidates.test.js'
+      - 'tools/store/verify-steam-natural-browser-pulp155.mjs'
+      - 'docs/store/steam/pulp155-recapture/**'
       - 'tools/savestate-experiment/game-state-kit.js'
       - 'tests/src/camera-zoom.test.js'
       - 'tests/src/pulp-camera-intent.test.js'
@@ -35,6 +40,11 @@ on:
       - 'src/systems/savestate/**'
       - 'tools/canaries/**'
       - 'tools/qa/issue155-*'
+      - 'tools/store/check-steam-natural-play-pulp155.mjs'
+      - 'tools/store/check-steam-natural-play.mjs'
+      - 'tests/store/steam-natural-play-candidates.test.js'
+      - 'tools/store/verify-steam-natural-browser-pulp155.mjs'
+      - 'docs/store/steam/pulp155-recapture/**'
       - 'tools/savestate-experiment/game-state-kit.js'
       - 'tests/src/camera-zoom.test.js'
       - 'tests/src/pulp-camera-intent.test.js'
@@ -55,6 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact PR head, not synthetic merge
@@ -81,6 +92,10 @@ jobs:
         run: npm run gate:heavy
       - name: Build production game
         run: npm run build
+      - name: Verify current-source Pulp screenshot provenance without touching marketing assets
+        run: |
+          node tools/store/check-steam-natural-play-pulp155.mjs
+          node tools/store/verify-steam-natural-browser-pulp155.mjs
       - name: Production Settings, replay camera, and 4x CPU-throttle proxy
         run: node tools/qa/issue155-pulp-camera-browser.mjs
       - name: Full #117 canary matrix in Less, Original, and Drone plus real tape replay

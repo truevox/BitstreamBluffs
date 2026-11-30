@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "purpose": "#447 independent honest actual-game screenshot review; NOT final Steam store image approval",
+  "captureCommand": "node tools/sim/shots.mjs steamNatural <new-out-dir> '<JSON content under options>'",
+  "options": {
+    "seeds": ["steam-real-a", "steam-real-c", "steam-real-e"],
+    "frames": 2850,
+    "policy": "hazard-aware-qa-hop-with-rare-push",
+    "captureAt": {
+      "steam-real-a": [240],
+      "steam-real-c": [360, 1500],
+      "steam-real-e": [600, 2700]
+    }
+  },
+  "notes": "Scripted QA inputs and fixed-date real Daily Rule, not human play; no teleport, setPose, invulnerability, screenshot compositing, fake HUD or course relocation. All five are from the opening Debutmont biome. Owner must select stronger final five and clear marketing rights before Steam upload."
+}

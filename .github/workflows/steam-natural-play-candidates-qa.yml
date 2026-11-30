@@ -8,6 +8,7 @@ on:
       - 'tools/sim/shots-page.js'
       - 'tools/sim/shots-steam-natural.js'
       - 'docs/store/steam/natural-play-*'
+      - 'docs/store/steam/pulp155-recapture/**'
       - 'docs/store/steam/screenshots/natural-play-candidates/**'
       - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
       - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
@@ -25,6 +26,7 @@ on:
       - 'tools/sim/shots-page.js'
       - 'tools/sim/shots-steam-natural.js'
       - 'docs/store/steam/natural-play-*'
+      - 'docs/store/steam/pulp155-recapture/**'
       - 'docs/store/steam/screenshots/natural-play-candidates/**'
       - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
       - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
@@ -42,6 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Exact triggering commit
@@ -63,8 +66,8 @@ jobs:
       - name: Reject forged store approval, missing art, stale source and fabricated captures
         run: |
           npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js
-          node tools/store/check-steam-natural-play.mjs
+          node tools/store/check-steam-natural-play.mjs --historical
       - name: Install actual Chromium
         run: npx playwright install --with-deps chromium
       - name: Independently replay five real RunScene/Matter screenshot witnesses
-        run: node tools/store/verify-steam-natural-browser.mjs
+        run: node tools/store/verify-steam-natural-browser.mjs --historical

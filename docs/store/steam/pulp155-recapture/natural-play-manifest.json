@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "sourceGitHead": "4d8783ffff9504320325a08da560dab112dea724",
+  "sourceBuild": "local Vite/dev with Pulp-capable RunScene, PULP default ORIGINAL; actual RunScene/Matter; NOT Steam desktop production",
+  "captureHarness": "tools/sim/shots.mjs steamNatural",
+  "recipeSha256": "9c77557e14853ea3aab77532edc1c000033aa8cf87a94c5672adb4fb2ae46d15",
+  "status": "genuine-scripted-run-nonteleported-candidates-NOT-upload-approved",
+  "humanPlayed": false,
+  "usesFixedDateRealDailyRule": true,
+  "syntheticGameplay": false,
+  "allBiomesRepresented": false,
+  "screenshots": [
+    {
+      "file": "01-real-opening-airborne.png",
+      "label": "Opening airborne downhill",
+      "seed": "steam-real-a",
+      "captureAtFrame": 240,
+      "meta": {
+        "seed": "steam-real-a",
+        "tick": 484,
+        "ms": 4033,
+        "xPx": 1346,
+        "worldXMeters": 67.32,
+        "runDistanceMeters": 65.12,
+        "grounded": false,
+        "crashed": false,
+        "score": 65,
+        "biome": "debutmont",
+        "speedPxS": 586,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "sha256": "9c6e67343f373edc585e309fbd098dcaa54fe27581cb78da3bc6f76fd9cb5b22",
+      "uploadApproved": false
+    },
+    {
+      "file": "02-real-shard-rush.png",
+      "label": "Gaining speed and collecting shards",
+      "seed": "steam-real-c",
+      "captureAtFrame": 360,
+      "meta": {
+        "seed": "steam-real-c",
+        "tick": 724,
+        "ms": 6033,
+        "xPx": 2629,
+        "worldXMeters": 131.45,
+        "runDistanceMeters": 129.25,
+        "grounded": true,
+        "crashed": false,
+        "score": 129,
+        "biome": "debutmont",
+        "speedPxS": 529,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "sha256": "4d6e162dfae8ba32611bf4d9572dd3c49f9ee86d8d7c00328944b7ee6e92653b",
+      "uploadApproved": false
+    },
+    {
+      "file": "03-real-midrun-airborne.png",
+      "label": "Airborne over a slope",
+      "seed": "steam-real-e",
+      "captureAtFrame": 600,
+      "meta": {
+        "seed": "steam-real-e",
+        "tick": 1204,
+        "ms": 10033,
+        "xPx": 4480,
+        "worldXMeters": 224,
+        "runDistanceMeters": 221.8,
+        "grounded": false,
+        "crashed": false,
+        "score": 221,
+        "biome": "debutmont",
+        "speedPxS": 604,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "sha256": "730e702a71b82a2bfd28cd2820a9ad025779c1db7e2db1b1b2330b1a37f8124b",
+      "uploadApproved": false
+    },
+    {
+      "file": "04-real-late-run-pickup.png",
+      "label": "Moving through a longer downhill",
+      "seed": "steam-real-c",
+      "captureAtFrame": 1500,
+      "meta": {
+        "seed": "steam-real-c",
+        "tick": 3006,
+        "ms": 25050,
+        "xPx": 11116,
+        "worldXMeters": 555.82,
+        "runDistanceMeters": 553.62,
+        "grounded": true,
+        "crashed": false,
+        "score": 878,
+        "biome": "debutmont",
+        "speedPxS": 365,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "sha256": "81facb0c8274b0f2a0eb71971e3d237c3f0dfc6638b757fb8127fc09d11b7745",
+      "uploadApproved": false
+    },
+    {
+      "file": "05-real-late-run-aerial.png",
+      "label": "Airborne later in a run",
+      "seed": "steam-real-e",
+      "captureAtFrame": 2700,
+      "meta": {
+        "seed": "steam-real-e",
+        "tick": 5406,
+        "ms": 45050,
+        "xPx": 19962,
+        "worldXMeters": 998.08,
+        "runDistanceMeters": 995.88,
+        "grounded": false,
+        "crashed": false,
+        "score": 1180,
+        "biome": "debutmont",
+        "speedPxS": 480,
+        "bsodProximity": 0,
+        "generatedBy": "native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x"
+      },
+      "sha256": "18408b2a5432664acf6e58582dc51f55cf505914158df404629706ef35e285e6",
+      "uploadApproved": false
+    }
+  ],
+  "captureSourceDigests": {
+    "tools/sim/shots.mjs": "63da222b17be59acd0b8b8a6213f4baf159f5529da345636454d07cfae94d404",
+    "tools/sim/shots-page.js": "069860303f8bdc350f8d903a28680cde123dec4884e7cc603d0c33a7d2f318fc",
+    "tools/sim/shots-steam-natural.js": "209fe74cbed7b9922e0ac934b35ea5c14c64fc6c232e531131b7a62e24922649",
+    "src/scenes/RunScene.js": "896c4ba6a706f0c44c6968248b6d56ec482fc28c5ee53ddbf195dc4de432fbb5",
+    "src/constants.js": "81ce8f067105c14c1f15ccc29304983dd6e4cfa0e46a89c173b13198173338fa",
+    "src/systems/DailyPatch.js": "220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c"
+  },
+  "recapture": {
+    "reason": "Exact-source recapture after Pulp #155 presentation-only RunScene changes; original unmodified-source candidates remain in Git history at 7e1b2884.",
+    "sourceCommit": "4d8783ffff9504320325a08da560dab112dea724",
+    "recordedAt": "2026-11-30",
+    "captures": 5,
+    "ownerApprovalRequired": true,
+    "storeUploadReady": false
+  }
+}
