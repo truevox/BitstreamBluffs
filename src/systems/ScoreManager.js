@@ -37,6 +37,21 @@ export function rotationFactor(count) {
 }
 
 /**
+ * VELOCITY BONUS tier for a speed (SCORING.speedStyle). Pure.
+ * @param {number} speedPxS horizontal speed |vx| in px/s.
+ * @returns {{index:number, label:string, mul:number}|null} highest tier whose minPxS <= speedPxS; null below the first
+ *   tier or for a non-finite speed.
+ */
+export function speedTier(speedPxS) {
+  if (!Number.isFinite(speedPxS)) return null;
+  const tiers = SCORING.speedStyle;
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    if (speedPxS >= tiers[i].minPxS) return { index: i, label: tiers[i].label, mul: tiers[i].mul };
+  }
+  return null;
+}
+
+/**
  * @param {number} airtimeMs
  * @returns {number} 1..2
  */
