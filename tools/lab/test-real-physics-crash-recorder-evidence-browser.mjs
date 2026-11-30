@@ -27,8 +27,9 @@ try{
  const dirty=execFileSync('git',['status','--porcelain','--untracked-files=all'],{cwd:root,encoding:'utf8'}).trim();
  assert.equal(dirty,'','source tree must be clean for attributable QA');
  const sourceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
- const pinnedRunnerDiff=execFileSync('git',['diff','HEAD','--','tools/lab/qa-real-physics-runner.mjs'],{cwd:root,encoding:'utf8'});
- assert.equal(pinnedRunnerDiff,'','historically source-pinned physics runner must remain unchanged');
+ const baseSha=execFileSync('git',['merge-base','HEAD','origin/main'],{cwd:root,encoding:'utf8'}).trim();
+ const pinnedRunnerDiff=execFileSync('git',['diff',baseSha,'HEAD','--','tools/lab/qa-real-physics-runner.mjs'],{cwd:root,encoding:'utf8'});
+ assert.equal(pinnedRunnerDiff,'','historically source-pinned physics runner must remain unchanged from main');
  await build({configFile:false,root,publicDir:false,
   resolve:{alias:[{find:/^phaser$/,replacement:resolve(root,'tools/lab/qa-real-physics-fake-phaser.mjs')}]},
   build:{outDir:dist,emptyOutDir:true,rollupOptions:{input:{qa:resolve(root,'tools/lab/qa-real-physics-evidence.html')}}}});

@@ -63,14 +63,14 @@ and 141 **observable** GhostRecorder checkpoints on surviving episodes. It exerc
 biome bits independently, and the all-known-bits mask (`0x7ff`), alternating
 both existing neutral and trick input policies. Every Worker report matched
 its main-thread counterpart byte-for-byte, including every checkpoint
-subsystem fingerprint and final tick/crash/score/distance. GhostRecorder
-receipts are checked **only when observable**; the source-locked QA runner
-clears its recorder on Game Over. Crash-ending episodes' terminal recorder
-fingerprints are **unobserved**, not verified as zero-error. The report exposes
-crashRecorderUnobserved, recorderVerifiedEpisodes and per-episode
-recorderObserved instead of silently counting missing receipts as PASS.
-The original three pinned golden witnesses and 1/2/4 Worker throughput test
-still run in the same browser gate.
+subsystem fingerprint and final tick/crash/score/distance. In the original
+PR #591 milestone, crash-ending recorder receipts were explicitly reported
+as unobserved because the source-pinned QA runner reads `scene.ghostRecorder`
+after production Game Over clears that scene reference. The follow-up
+non-mutating recorder adapter and its new exact-head gate are documented
+below; they now reconcile all 28 crash-ending receipts rather than treating
+missing references as zero-error. The original three pinned golden witnesses
+and 1/2/4 Worker throughput test still run in the original browser gate.
 
 This is **aggregate episode exposure**, not one uninterrupted 300-second
 ride: 28 episodes ended in their genuine game-over state and the next episode
@@ -104,3 +104,47 @@ are preserved and all production code remains unmodified. Browser main thread
 and Worker use the same pin; the independent Jest harness uses the same
 scoped adapter. Never regenerate goldens to hide UTC-day changes. Phase 0
 spikes separately pin their observed UTC day in their evidence.
+
+## 2026-11-30 crash-ending GhostRecorder receipt recovery
+
+A separate QA-only adapter now closes the **crash-recorder observability gap**
+without editing or re-pinning `tools/lab/qa-real-physics-runner.mjs`, which is
+part of the historical Phase-0 legal-action source witness. The adapter wraps
+the existing production `RunScene.prototype._saveGhostTape` method, retains
+the actual `GhostRecorder` object before the production method clears
+`scene.ghostRecorder`, invokes the original method unchanged, and reads the
+finished tape from the same scene's `REG.LAST_GHOST_TAPE`. It then fails closed
+unless the recorder's zero-error fingerprints reconcile one-for-one with the
+finished tape's native checkpoint ticks and `endTick`.
+
+The new compiled Chromium gate reruns the **same** 36,000-tick / 43-episode
+main-thread-versus-real-Worker workload and compares the complete deterministic
+finished-tape payload (header fields, input rows, sled checkpoints and trace)
+as well as causal fingerprints and terminal outcomes. Volatile run IDs and
+wall-clock timestamps are intentionally excluded from equality. Exact local
+compiled-browser result: **36,000 ticks / 300 aggregate simulated
+seconds; 43 episodes; 28 natural crashes; 28/28 crash tapes finalized and
+matched; zero unobserved crash recorders; 292 causal checkpoints; 292 recorder
+fingerprints; 151 crash-tape checkpoints; 953 tape input rows; 75,744 base64
+trace characters; all 13 biome masks and both input policies**. Every main
+thread result matched its genuine Worker result, including the full finished
+tape. The 15 non-crash episodes retained their live recorder evidence and were
+not falsely marked as finalized tapes.
+
+The adapter's focused Jest suite is **4/4 PASS**, including deliberate missing-
+tape failure and restoration of the original method after exceptions. The
+existing real-RunScene worker golden and native 300-second render-on/off
+aggregate suites also pass (**8/8 tests across 3 suites**); production build,
+ruleset source tripwire, build identity and `git diff --check` pass. The new
+`real-runscene-crash-recorder-evidence-qa.yml` repeats the focused test and full
+Chromium/Worker aggregate at the exact triggering head. This is a test-only
+QA/evidence correction: no production gameplay, score/Metric, physics,
+SIM_REVISION, save schema, player version, training authority or rewards were
+changed.
+
+**Still not a #122 closure:** the 300 seconds remain aggregate across 43 fresh
+RunScene episodes, not one uninterrupted five-minute player ride. Production
+SimWorld/trainer-pool integration, actual in-biome transition coverage within
+a single ride, low-end Chromebook foreground responsiveness, background-tab
+behavior, per-worker memory/thermals and real trained-policy acceptance remain
+open. No player AI training is authorized by this evidence.
