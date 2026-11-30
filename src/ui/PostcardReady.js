@@ -13,6 +13,7 @@ import { PostcardView } from './PostcardView.js';
 import { shareFromReady, DEFAULT_WINDOW_SEC } from '../systems/replay/PostcardShare.js';
 import { describeChallenge } from '../systems/replay/PostcardChallenge.js';
 import { POSTCARD_SOURCE } from '../systems/replay/Takeover.js';
+import {consumePostcardOnReady,POSTCARD_AUTO_SHARE_KEY} from '../systems/replay/PostcardAutoShare.js';
 
 /** Pad button used at READY: LB (index 4). Free there: the sim is frozen and READY reads only hop / confirm / pause. */
 export const POSTCARD_PAD_BUTTON = 4;
@@ -63,6 +64,14 @@ export class PostcardReady {
       }
       show(true);
       this.count.setVisible(false);
+      // H on Game Over is one deliberate CREATE action. The real Matter
+      // prefix has now completed and this scene is frozen at READY; open the
+      // ordinary PostcardView automatically, never clipboard, network or GO.
+      if(d.source!==POSTCARD_SOURCE&&consumePostcardOnReady(this.scene.registry,d)){
+        Promise.resolve().then(()=>{
+          if(this.ready&&this.run()===run&&run.takeover?.phase==='ready')this.open();
+        });
+      }
     } else if (p.phase === 'window') {
       show(false);
       this.count.setText(`${(p.remainingTicks / 120).toFixed(1)} S`);
@@ -109,6 +118,9 @@ export class PostcardReady {
   }
 
   destroy() {
+    // A desync, quit or scene transition before READY must not leave a stale
+    // one-click request behind for an unrelated game session.
+    this.scene?.registry?.remove?.(POSTCARD_AUTO_SHARE_KEY);
     this.generation++;
     this.opening = false;
     if (this._on) this.scene.game?.events?.off(EVT.TAKEOVER_STATE, this._on);

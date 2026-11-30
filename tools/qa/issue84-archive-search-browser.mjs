@@ -1,12 +1,14 @@
 /** Browser proof: actual native Shop and DOM search, local sharing, no deletion. */
 import assert from 'node:assert/strict';
-import {createServer} from 'vite';
+import {createServer,preview} from 'vite';
 import {chromium} from 'playwright';
 
-const vite=await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
+const compiled=process.env.BSB84_PRODUCTION==='1';
+const vite=compiled?await preview({preview:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'error'})
+ :await createServer({server:{host:'127.0.0.1',port:0,strictPort:true}});
 let browser;
 try {
-  await vite.listen();
+  if(!compiled)await vite.listen();
   const origin=`http://127.0.0.1:${vite.httpServer.address().port}`;
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl']});
   const ctx=await browser.newContext({viewport:{width:1100,height:720},permissions:['clipboard-read','clipboard-write']});
@@ -18,15 +20,22 @@ try {
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   await page.evaluate(async()=>{
     const g=window.__bbGame,s=g.scene.getScene('TitleScene');
-    const {ShopView}=await import('/src/ui/Views.js');
-    const {courseKey}=await import('/src/systems/ghost/GhostTape.js');
-    const courses=[['ALPHA-GAP',7],['SAFE-LINE',0],['GAMMA-GAP',15]];
+    // Use the shipped Title->PROFILE->SHARD SHOP construction path,
+    // which exists inside the actual minified production bundle; no Vite
+    // source-only dynamic import or mock Shop class can prove this UI.
+    const profileItem=s.menu.items.find(i=>i.label==='PROFILE');
+    if(!profileItem)throw Error('Real Title PROFILE entry missing');
+    profileItem.onSelect();
+    if(!s.view?._openShop)throw Error('Real Profile has no Shop entry');
+    s.view._openShop();
+    if(!s.view?._openArchiveManager)throw Error('Real Shop has no archive manager');
+    const courseKey=(seed,mask)=>seed+'|'+(mask>>>0).toString(16).padStart(8,'0');
+    const courses=[['GAP-BASE',2047],['safe-RUN',2047],['GAMMA-GAP',2047]];
     // The normal archive read API remains wired, but this test supplies a
     // detached read-only fixture without changing the user's saved archives.
     const records=courses.map(([seed,biomeMask])=>({key:courseKey(seed,biomeMask),seed,biomeMask,
-      favorites:seed==='SAFE-LINE'?['owned-favorite',null,null]:[null,null,null],lastPlayedAt:1}));
-    const view=new ShopView(s,s.theme,{onClose:()=>s._closeView()});
-    s._openView(view);
+      favorites:seed==='safe-RUN'?['owned-favorite',null,null]:[null,null,null],lastPlayedAt:1}));
+    const view=s.view;
     view._archiveLibrary=()=>({listArchiveCourses:async()=>records,deleteArchiveCourse:()=>{throw new Error('Unexpected deletion');}});
     await view._openArchiveManager();
   });
@@ -75,10 +84,10 @@ try {
       header:v._layout.rows.find(r=>r.key==='archiveHeader')?.label};
   });
   assert.equal(filtered.rows.length,2);
-  assert.ok(filtered.rows.some(r=>r.includes('ALPHA-GAP')));
+  assert.ok(filtered.rows.some(r=>r.includes('GAP-BASE')));
   assert.ok(filtered.rows.some(r=>r.includes('GAMMA-GAP')));
   assert.match(filtered.header,/2\/3/);
-  await clickRow('archiveEntry','ALPHA-GAP');
+  await clickRow('archiveEntry','GAP-BASE');
   await page.waitForFunction(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     return !!v._layout.rows.find(r=>r.kind==='archiveShare');
@@ -92,7 +101,7 @@ try {
   assert.match(selected.confirm,/CONFIRM DELETE/);
   await clickRow('archiveShare');
   await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.archiveNotice.includes('COPIED'),null,{timeout:5000});
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'ALPHA-GAP@7');
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'GAP-BASE@2047');
   await clickRow('archivePager');
   await page.locator('input[aria-label="SEED / @MASK / #FAV"]').fill('#fav');
   await page.locator('input[aria-label="SEED / @MASK / #FAV"]').press('Enter');
@@ -102,9 +111,51 @@ try {
       confirm:v._layout.rows.some(r=>r.kind==='archiveConfirm')};
   });
   assert.equal(fav.rows.length,1);
-  assert.match(fav.rows[0],/SAFE-LINE/);
+  assert.match(fav.rows[0],/safe-RUN/);
   assert.equal(fav.confirm,false);
+
+  // #84 final acceptance: original generated first-2km geometry from the
+  // actual installed content, matching exact canonical existing archives.
+  // The on-demand index must be COMPLETE, no fabricated safety judgments.
+  const filterTrait=async(text)=>{
+    await clickRow('archivePager');
+    const field=page.locator('input[aria-label="SEED / @MASK / #FAV"]');
+    await field.fill(text);
+    await field.press('Enter');
+    await page.waitForFunction(text=>{
+      const v=window.__bbGame.scene.getScene('TitleScene')?.view;
+      return v?.archiveQuery===text&&v.archiveTraits instanceof Map&&
+       v.archiveTraits.size===v.archives.length&&
+       v.archiveNotice.includes('GENERATED GEOMETRY');
+    },text,{timeout:12000});
+    return page.evaluate(()=>{
+      const v=window.__bbGame.scene.getScene('TitleScene').view;
+      return {query:v.archiveQuery,rows:v._layout.rows.filter(r=>r.kind==='archiveEntry').map(r=>r.label),
+        notice:v.archiveNotice,traits:[...v.archiveTraits].map(([key,row])=>({key,tags:row.tags,windowM:row.windowM})),
+        saved:v.archives.length,selected:v.archiveSelected};
+    });
+  };
+  const gap=await filterTrait('#gap');
+  assert.deepEqual(gap.rows,['GAP-BASE']);
+  assert.equal(gap.traits.length,3);
+  assert.ok(gap.traits.every(t=>t.windowM===2000));
+  assert.equal(gap.selected,null);
+  await clickRow('archiveEntry','GAP-BASE');
+  await clickRow('archiveShare');
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.archiveNotice.includes('COPIED'),null,{timeout:5000});
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'GAP-BASE@2047');
+  const pyramid=await filterTrait('#biome:pyramid-peak');
+  assert.deepEqual(pyramid.rows,['GAP-BASE']);
+  const air=await filterTrait('#biome:sky-jellyfish-mountain');
+  assert.deepEqual(air.rows,['safe-RUN']);
+  const shatter=await filterTrait('#hazard:shatterwall');
+  assert.deepEqual(shatter.rows,['GAMMA-GAP']);
+  const noBigGap=await filterTrait('#biggap');
+  assert.deepEqual(noBigGap.rows,[]);
+  // By design, zero computed matches cannot leave a prior selection armed
+  // for deletion or copying (even if a previous query matched that course).
+  assert.equal(await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').view._layout.rows.some(r=>r.kind==='archiveConfirm')),false);
   assert.deepEqual(writes,[]);
   assert.deepEqual(errors,[]);
-  console.log('REAL_COURSE_ARCHIVE_SEARCH_PASS',JSON.stringify({starting,filtered,selected,fav}));
-} finally {await browser?.close();await vite.close();}
+  console.log('REAL_COURSE_ARCHIVE_TRAITS_FIRST_2KM_AND_SHARE_PASS',JSON.stringify({compiled,starting,filtered,selected,fav,gap,pyramid,air,shatter,noBigGap}));
+} finally {await browser?.close();if(compiled)await new Promise(resolve=>vite.httpServer.close(resolve));else await vite.close();}

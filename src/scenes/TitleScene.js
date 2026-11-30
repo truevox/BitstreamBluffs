@@ -26,6 +26,7 @@ import packageInfo from '../../package.json';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
 import { rankableOnly } from '../systems/Ranking.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -38,7 +39,7 @@ import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
 import { buildTitleMissionList } from '../ui/MissionsUi.js';
-import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, titleMenuLayout, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
 import { artImage, hasArt, mixColor } from '../ui/MenuArt.js';
@@ -59,12 +60,12 @@ import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterrupte
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
 
-/** Spare narrow chip in the center column, above Museum/Postcard/Help.
- * The main six-row cabinet menu stays unchanged. Readonly peek NEVER
+/** Safe save actions now sit beside START RUN in the left cabinet column,
+ * rather than blocking the animated rider in the centre. Readonly peek NEVER
  * claims a save or exposes stored bytes.
  */
-const RESUME_CHIP=Object.freeze({x:226,y:186,w:80,h:14});
-const BACKUP_CHIP=Object.freeze({x:226,y:168,w:80,h:14});
+const RESUME_CHIP=TITLE_SAVE_ACTIONS.resume;
+const BACKUP_CHIP=TITLE_SAVE_ACTIONS.backup;
 
 /** Idle time before attract mode. */
 export const ATTRACT_MS = 20000;
@@ -273,9 +274,9 @@ export class TitleScene extends Phaser.Scene {
     // through the control hint. ACHIEVEMENTS and the SHARD SHOP therefore live in PROFILE, and the controls
     // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
-      { kind: 'action', label: 'START RUN', color: 'lime', onSelect: () => this.startRun(randomSeed()) },
-      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(this.daily.rule ? this.daily.rule.name.toUpperCase() : '', 76), onSelect: () => this._openDailyModes() },
-      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'SEED / GHOST LINK', onSelect: () => this._openSeed() },
+      { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
+      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
+      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: () => this._openSeed() },
       {
         kind: 'action',
         label: 'PROFILE',
@@ -298,6 +299,10 @@ export class TitleScene extends Phaser.Scene {
     // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the
     // whole Title screen at boot.
     const geo = titleMenuLayout(items.length);
+    const copy = titleMenuTextLayout(items);
+    if (copy.some(r => r.sub && overlaps(r.label, r.sub, 5))) {
+      throw new Error('Title menu label overlaps its sub-label');
+    }
     if (!geo.fits) {
       // Fail visibly in development rather than shipping a row under the hint: the menu is full.
       console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}, band ends at ${TITLE_BANDS.menu.y + TITLE_BANDS.menu.h}`);
@@ -473,6 +478,10 @@ export class TitleScene extends Phaser.Scene {
   _applyDaily() {
     const rule = this.daily.rule || { name: '-', description: '', id: '' };
     const name = rule.name.toUpperCase();
+    // Personal goals are an additive presentation only: today's original
+    // rule, biome mask, seed and competitive lanes NEVER change.
+    const event = dailyEventForDateKey(this.daily.dateKey);
+    if (this.dailyHeadText) this.dailyHeadText.setText(event ? 'DAILY EVENT' : 'DAILY PATCH');
     if (this.dailyDateText) {
       // MM-DD: the year is noise on a daily card, and the full key is on the DAILY RUN screen
       this.dailyDateText.setText(`${String(this.daily.dateKey).slice(5)} UTC`);
@@ -484,10 +493,10 @@ export class TitleScene extends Phaser.Scene {
       this.dailyRuleText.setScale(big ? 2 : 1);
       this.dailyRuleText.y = TITLE_CARD.sections.ruleName + (big ? 0 : 4);
     }
-    this.dailyDesc = rule.description || idToLabel(rule.id);
+    this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
     if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TITLE_CARD_INNER_W, 2));
     const row = this.menu && this.menu.rows[1];
-    if (row && row.sub) row.sub.setText(ellipsize(name, 76));
+    if (row && row.sub) row.sub.setText(ellipsize(event ? event.name : name, 76));
     if (this.cardG) this._paintCard(this.theme.pal);
   }
 
@@ -910,6 +919,9 @@ export class TitleScene extends Phaser.Scene {
    */
   _openDailyModes(){
     const openChoices=()=>this._openView(new DailyModesView(this,this.theme,{
+      // Re-read UTC when opening the modal, not from the stale Title card.
+      // Daily launch itself still recomputes date/seed/mask at the gesture.
+      event:dailyEventForDate(new Date()),
       onClose:()=>this._closeView(),
       onClassic:()=>this._startDaily('classic'),
       onDraft:()=>this._startDaily('draft'),

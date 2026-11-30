@@ -29,6 +29,14 @@ rights-approved Steam uploads.** Use them to review authentic riding moments,
 then capture a stronger varied five from the real Steam candidate. Neither
 these images nor the older staged biome captures are implicitly approved.
 
+**Marketing-only asset rights inventory (Nov 30):** [The separate
+storefront review gate](./MARKETING-ONLY-RIGHTS-GATE.md) explicitly catalogs
+current logos/screenshots/capsule drafts without requiring 33-song paid-game
+receipts for the wishlist page. Its **inventory audit passes, but strict
+owner-upload approval fails** until genuinely selected images, marketing
+rights, Steam AI content survey and owner signoff are reviewed. This is not
+evidence of a published Steam page.
+
 **Owner action required first:** If Steamworks onboarding/app creation/payment are not already complete, initiate them **now**. Valve says onboarding may take up to ~30 days; this December goal has very little slack. Do not ask the assistant to enter banking/tax identity or pay without explicit user actions and authorized systems. Steam Direct fee is normally $100 USD per product. Verify account-specific state in Steamworks; it is currently unknown to this repository.
 
 ## What is NOT on this critical path

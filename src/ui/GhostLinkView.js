@@ -45,9 +45,50 @@ export function sameGuestCourse(guest,local){
   (guest.dailyRuleId||'')===(local.dailyRuleId||'')&&
   (guest.dailyRuleSource||'')===(local.dailyRuleSource||'');
 }
+/** A valid seed/version is NOT necessarily a comparable race: upgraded
+ * loadouts and Kodiak rules can change acceleration, hazards and physics.
+ * Missing or malformed equipment is not silently treated as stock.
+ * This is DISPLAY compatibility, not authentication/Verified authority.
+ */
+export function sameGuestLoadout(a,b){
+ try{
+  const valid=t=>t&&Number.isSafeInteger(t.syncLevel)&&t.syncLevel>=1&&
+   Array.isArray(t.boosts)&&t.boosts.length<=32&&
+   t.boosts.every(v=>typeof v==='string')&&
+   (t.upgradeRanks===null||(t.upgradeRanks&&typeof t.upgradeRanks==='object'&&
+    !Array.isArray(t.upgradeRanks)&&Object.keys(t.upgradeRanks).length<=60&&
+    Object.values(t.upgradeRanks).every(v=>Number.isSafeInteger(v)&&v>=0)))&&
+   typeof t.magnetsDrop==='boolean'&&typeof t.kodiaksOn==='boolean'&&
+   (!t.kodiaksOn||['same','mixed'].includes(t.kodiakPackMode));
+  if(!valid(a)||!valid(b))return false;
+  const rank=t=>t.upgradeRanks===null?null:Object.keys(t.upgradeRanks).sort()
+   .map(k=>[k,t.upgradeRanks[k]]);
+  const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  return a.syncLevel===b.syncLevel&&a.magnetsDrop===b.magnetsDrop&&
+   a.kodiaksOn===b.kodiaksOn&&
+   (!a.kodiaksOn||a.kodiakPackMode===b.kodiakPackMode)&&
+   (!a.kodiaksOn||a.kodiakVersion===b.kodiakVersion)&&
+   eq([...a.boosts].sort(),[...b.boosts].sort())&&eq(rank(a),rank(b));
+ }catch{return false;}
+}
+
+/** Returns a fail-closed, specific display reason. A changed loadout may
+ * still be watched or used for explicitly unranked guest practice, but its
+ * visual position gap is NOT compared to a different local rider. */
+export function guestLocalComparison(guest,candidates){
+ const all=Array.isArray(candidates)?candidates.filter(g=>g?.tape):[];
+ if(!all.length)return {compatible:false,reason:'no-local'};
+ if(!all.some(g=>sameGuestCourse(guest,g.tape)))
+  return {compatible:false,reason:'course-or-rules'};
+ if(!all.some(g=>sameGuestCourse(guest,g.tape)&&sameGuestLoadout(guest,g.tape)))
+  return {compatible:false,reason:'loadout'};
+ return {compatible:true,reason:null};
+}
+
 /** Prefer meaningful current local roles, not a stale favorite masquerading as Latest. */
 export function comparableLocalGhost(guest, candidates){
- const matching=Array.isArray(candidates)?candidates.filter(g=>g?.tape&&sameGuestCourse(guest,g.tape)):[];
+ const matching=Array.isArray(candidates)?candidates.filter(g=>g?.tape&&
+  sameGuestCourse(guest,g.tape)&&sameGuestLoadout(guest,g.tape)):[];
  const has=(g,role)=>Array.isArray(g.roles)&&g.roles.includes(role);
  const chosen=matching.find(g=>has(g,'best'))||matching.find(g=>has(g,'latest'))||
   matching.find(g=>Array.isArray(g.roles)&&g.roles.some(r=>/^fav[012]$/.test(r)));
@@ -65,6 +106,7 @@ export function visualGuestGapM(guest,local,tick){
 function messageFor(e){
  if(!(e instanceof GhostLinkError))return 'INVALID OR UNSUPPORTED GHOST DATA';
  if(e.code==='url-too-long'||e.code==='oversize')return 'GHOST LINK TOO LARGE - NOT IMPORTED';
+ if(e.code==='invalid-loadout')return 'UNSUPPORTED GHOST LOADOUT - NOT IMPORTED';
  if(e.code==='unsupported-ruleset'||e.code==='unsupported-tape'||e.code==='unsupported-link')
   return 'INCOMPATIBLE GHOST OR GAME VERSION';
  if(e.code==='corrupt-link'||e.code==='corrupt-file'||e.code==='bad-gzip'||e.code==='invalid-json')
@@ -166,14 +208,14 @@ export class GhostLinkView extends View {
    // This is a READ of the player's existing locally saved GhostLibrary.
    // A matching SIM9 course may have an authentic personal BEST/LATEST trace,
    // but the shared tape must NEVER be written into that library.
-   let comparator=null,localRulesDiffer=false;
+   let comparator=null,localComparison={compatible:false,reason:'no-local'};
    try{
     const library=this.scene.registry.get(REG.GHOSTS);
     const all=await library?.ghostsFor(parsed.tape.seed,parsed.tape.biomeMask,{},{
      simRevision:parsed.tape.simRevision,
     });
     const chosen=comparableLocalGhost(parsed.tape,all);
-    localRulesDiffer=Boolean(all?.length&&!chosen);
+    localComparison=guestLocalComparison(parsed.tape,all);
     if(chosen)comparator={model:guestPreview(chosen.tape),role:chosen.role};
    }catch{ /* optional local comparison never blocks guest viewing */ }
    if(!this.alive||token!==this.token)return;
@@ -184,8 +226,9 @@ export class GhostLinkView extends View {
    this.practiceBtn.setDisabled(!this.onPractice||!guestPracticeEligible(parsed.tape));
    this.status.setText(this.localPreview
     ?'UNVERIFIED GUEST VS LOCAL '+this.localRole
-    :localRulesDiffer?'UNVERIFIED GUEST - LOCAL RULES DIFFER'
-    :'UNVERIFIED GUEST - READ-ONLY PREVIEW');
+    :localComparison.reason==='loadout'?'UNVERIFIED GUEST - LOCAL LOADOUT DIFFERS'
+    :localComparison.reason==='course-or-rules'?'UNVERIFIED GUEST - LOCAL RULES DIFFER'
+    :'UNVERIFIED GUEST - NO MATCHING LOCAL GHOST');
    this.meta.setText(ellipsize(parsed.tape.seed.toUpperCase()+' MASK '+parsed.tape.biomeMask+
     '  '+Math.floor(parsed.tape.distanceM)+'M'+
     (this.localPreview?'  GUEST MAGENTA / LOCAL CYAN':''),372));

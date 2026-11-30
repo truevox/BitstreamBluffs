@@ -24,13 +24,112 @@ try {
   }else{
     // The sender is the existing audited real-RunScene browser harness.
     const {P:sender,info}=await recordRun();
-    const tick=info.tape.endTick-1100;
-    await launchTakeoverInPage(sender.page,buildTakeoverDescriptor({tape:info.tape,tick,source:'last-run'}));
-    assert.equal(await seekToReady(sender.page),'ready');
-    await key(sender.page,'KeyP','p');
+    if(process.env.BSB_HIGHLIGHT_AUTOSHARE==='1'){
+      // The first Game Over frame can precede the asynchronous original
+      // leaderboard/initials qualification. Do NOT fake an instantaneous
+      // decision in this positive path: wait for the actual awaited answer.
+      await sender.page.waitForFunction(()=>{
+        const g=window.__tk?.g;
+        return !!g&&g.scene.isActive('GameOverScene')&&
+          g.scene.getScene('GameOverScene')._reportBoardPending===false;
+      },null,{timeout:20000});
+      const state=await sender.page.evaluate(()=>{
+        const g=window.__tk.g,go=g.scene.getScene('GameOverScene');
+        go.skipReveal();if(go.entry)go.skipEntry();
+        window.__tk.step(2);
+        return {button:!!go.highlightBtn,enabled:!go.highlightBtn?.disabled,
+          hasTape:!!g.registry.get('lastGhostTape'),entry:!!go.entry,active:g.scene.isActive('GameOverScene')};
+      });
+      pass('Game Over exposes a one-action H POSTCARD for this finished run',
+        state.button&&state.enabled&&state.hasTape&&!state.entry&&state.active);
+      // NEGATIVE CONTROL: emulate a slow asynchronous leaderboard resolution.
+      // H must not set scene.leaving before _loadBoard has decided whether to
+      // offer earned ranked initials. This is an actual physical/keyboard
+      // refusal gate, not a test of faked score entitlement.
+      const pending=await sender.page.evaluate(()=>{
+        const tk=window.__tk,go=tk.g.scene.getScene('GameOverScene');
+        go._reportBoardPending=true;
+        tk.step(2); // force the real button's update sync
+        return {disabled:go.highlightBtn.disabled,leaving:go.leaving,entry:!!go.entry};
+      });
+      pass('H SHARE starts disabled while ranked initials decision is pending',
+        pending.disabled&&!pending.leaving&&!pending.entry);
+      await key(sender.page,'KeyH','h');
+      await sender.page.evaluate(()=>window.__tk.step(2));
+      const noEarly=await sender.page.evaluate(()=>{
+        const tk=window.__tk,g=tk.g,go=g.scene.getScene('GameOverScene');
+        return {leaving:go.leaving,pending:go._reportBoardPending,
+          active:g.scene.isActive('GameOverScene'),
+          intent:g.registry.get('postcardAutoShareIntent')||null};
+      });
+      pass('keyboard H cannot preempt delayed ranked initials or create takeover intent',
+        !noEarly.leaving&&noEarly.pending&&noEarly.active&&noEarly.intent===null,noEarly);
+      const deniedCoord=await sender.page.evaluate(()=>{
+        const g=window.__tk.g,z=g.scene.getScene('GameOverScene').highlightBtn.zone;
+        const pt=z.getWorldTransformMatrix().transformPoint(z.width/2,z.height/2);
+        const rect=g.canvas.getBoundingClientRect();
+        return {x:rect.left+pt.x/g.scale.gameSize.width*rect.width,
+          y:rect.top+pt.y/g.scale.gameSize.height*rect.height};
+      });
+      await sender.page.mouse.click(deniedCoord.x,deniedCoord.y);
+      await sender.page.evaluate(()=>window.__tk.step(2));
+      const noPointer=await sender.page.evaluate(()=>{
+        const tk=window.__tk,g=tk.g,go=g.scene.getScene('GameOverScene');
+        return {leaving:go.leaving,pending:go._reportBoardPending,
+          disabled:go.highlightBtn.disabled,active:g.scene.isActive('GameOverScene'),
+          intent:g.registry.get('postcardAutoShareIntent')||null};
+      });
+      pass('physical H tap is equally inert while a ranked initials decision is pending',
+        !noPointer.leaving&&noPointer.pending&&noPointer.disabled&&
+        noPointer.active&&noPointer.intent===null,noPointer);
+      await sender.page.evaluate(()=>{
+        const tk=window.__tk,go=tk.g.scene.getScene('GameOverScene');
+        go._reportBoardPending=false;tk.step(2);
+      });
+      // Physical pointer hit on the rendered button, not direct method invocation.
+      const click=await sender.page.evaluate(()=>{
+        const g=window.__tk.g,z=g.scene.getScene('GameOverScene').highlightBtn.zone;
+        const pt=z.getWorldTransformMatrix().transformPoint(z.width/2,z.height/2);
+        const rect=g.canvas.getBoundingClientRect();
+        return {x:rect.left+pt.x/g.scale.gameSize.width*rect.width,
+          y:rect.top+pt.y/g.scale.gameSize.height*rect.height};
+      });
+      await sender.page.mouse.click(click.x,click.y);
+      // This real-Matter harness deliberately sleeps Phaser's browser RAF so
+      // that headlessStep owns fixed ticks. Process the real pointer event in
+      // the next Phaser frame; production RAF processes it automatically.
+      await sender.page.evaluate(()=>window.__tk.step(3));
+      await sender.page.waitForFunction(()=>{
+        const g=window.__tk.g,r=g.scene.getScene('RunScene');
+        return g.scene.isActive('RunScene')&&r?.takeover?.phase==='seeking';
+      },null,{timeout:10000});
+      pass('one physical Game Over click launches only original-tape unranked prefix verification',
+        await sender.page.evaluate(()=>{
+          const r=window.__tk.g.scene.getScene('RunScene');
+          return r.unrankedPractice===true&&!!window.__tk.g.registry.get('postcardAutoShareIntent');
+        }));
+      assert.equal(await seekToReady(sender.page),'ready');
+    }else{
+      const tick=info.tape.endTick-1100;
+      await launchTakeoverInPage(sender.page,buildTakeoverDescriptor({tape:info.tape,tick,source:'last-run'}));
+      assert.equal(await seekToReady(sender.page),'ready');
+      await key(sender.page,'KeyP','p');
+    }
     await sender.page.waitForFunction(()=>!!window.__tk.g.scene.getScene('UIScene').postcardReady?.view?.share?.code,
       null,{timeout:15000});
     code=await sender.page.evaluate(()=>window.__tk.g.scene.getScene('UIScene').postcardReady.view.share.code);
+    if(process.env.BSB_HIGHLIGHT_AUTOSHARE==='1'){
+      const result=await sender.page.evaluate(()=>{
+        const g=window.__tk.g,r=g.scene.getScene('RunScene'),v=g.scene.getScene('UIScene').postcardReady.view;
+        return {phase:r.takeover.phase,practice:r.unrankedPractice,autoShare:g.registry.get('postcardAutoShareIntent')||null,
+          controls:!!v.linkBtn,source:r.takeover.descriptor.source,runEnd:window.__tk.events.filter(e=>e.name==='runEnd').length,
+          linkUrl:v.link?.url||null,viewOpen:!!v.share,storeRunCount:g.registry.get('saveStore')?.runs?.length};
+      });
+      pass('one action prepares exact-state playable postcard; no GO, auto-copy, upload or ranked run',
+        result.phase==='ready'&&result.practice===true&&result.autoShare===null&&
+        result.source==='last-run'&&result.controls&&result.viewOpen&&result.runEnd===1&&result.storeRunCount>=1);
+      console.log('ONE_ACTION_SENDER_PASS',JSON.stringify(result));
+    }
     writeFileSync('/tmp/bsb74-captured-postcard.txt',code);
     await sender.close();
   }
