@@ -1,0 +1,46 @@
+{
+  "kind": "PHASE0_554_FROZEN_MULTISTART_20S_60S_PREREG_V1",
+  "ownerDecision": "No. Gal Friday engineering diagnostic; neither a player success gate nor owner approval of model or architecture",
+  "utcDailyRule": "2026-11-29",
+  "simRevision": 9,
+  "sourceIssue": 554,
+  "sourceFrozenStudy": 543,
+  "originalArchivedReceipt": "docs/lab/evidence/phase0-risk543-20261129.json.gz",
+  "originalArchivedReceiptSha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "originalTrainSource": "7551a2c77d070c8aeb0fc55ab5ce9c8c854227d1",
+  "originalPreregSource": "b77167bdfe979a75ab728c6ba63557b956f2cf5e",
+  "salt": "28dc8a2ae7054cd7d284f059a91df9e5",
+  "populations": 30,
+  "freshCoursesPerPopulation": 4,
+  "horizonTicks": [
+    2400,
+    7200
+  ],
+  "arms": [
+    "reference",
+    "stock",
+    "risk"
+  ],
+  "episodeBudget": 720,
+  "noRetraining": true,
+  "useOnlyFrozenFinalFromArchived543": true,
+  "passRule": {
+    "minimumDistanceGainM": 10,
+    "minimumPositiveCourses": 3,
+    "maxAdditionalCrashesPerStart": 0,
+    "minimumPassingStarts": 27
+  },
+  "inputControls": "All 27 weights frozen in original archived #543 receipt; 4 unique courses/start, different from all #543 and #526 labels; each arm and horizon on same course seed. No policy changes, no demonstration or AI distillation",
+  "predeclaredAnalyses": [
+    "Independent passing starts and mean distance delta at each horizon, crashes, survival after 20s and 60s by arm",
+    "For same course and arm, if crashed before tick 2400, long and short records must be identical; otherwise 20s checkpoint hash equals the 2400th checkpoint of 60s run",
+    "Actual executed ticks by horizon and arm; unequal steps are explicitly measured",
+    "Pair rescues/harm, distance-positive courses, crash differences, sensitivity to strong scripted QA baseline; do not pool same starts across horizons",
+    "Exploratory: survival after 20s conditional on survived 20s; no causal claim for policy learning because frozen brains only"
+  ],
+  "failureInterpretation": "If <=26 of 30 starts meet original combined gate at a horizon, broad product reliability remains unproven. Even 27/30 would not prove real-time first two-minute training, human skill or physical Chromebook. Original 10s failure stands.",
+  "noPostBlindTuning": true,
+  "noGameplayChange": true,
+  "noPlayerRewards": true,
+  "preregTimestampDescription": "2026-11-29 ET (not inference code execution clock); commit this plan and all evaluation algorithm before opening any fresh study courses"
+}
