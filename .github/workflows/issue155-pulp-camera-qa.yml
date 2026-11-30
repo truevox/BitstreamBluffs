@@ -1,0 +1,110 @@
+name: P1 #155 Pulp camera acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue155-pulp-camera-qa.yml'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/PulpCameraIntent.js'
+      - 'src/systems/CameraZoom.js'
+      - 'src/ui/Views.js'
+      - 'src/systems/SaveStore.js'
+      - 'src/systems/replay/**'
+      - 'src/systems/savestate/**'
+      - 'tools/canaries/**'
+      - 'tools/qa/issue155-*'
+      - 'tools/qa/build-issue155-pulp-device-benchmark.mjs'
+      - 'tests/qa/issue155-pulp-device-benchmark.test.js'
+      - 'tools/store/check-steam-natural-play-pulp155.mjs'
+      - 'tools/store/check-steam-natural-play.mjs'
+      - 'tests/store/steam-natural-play-candidates.test.js'
+      - 'tools/store/verify-steam-natural-browser-pulp155.mjs'
+      - 'docs/store/steam/pulp155-recapture/**'
+      - 'tools/savestate-experiment/game-state-kit.js'
+      - 'tests/src/camera-zoom.test.js'
+      - 'tests/src/pulp-camera-intent.test.js'
+      - 'tests/src/bsod-camera-reveal.test.js'
+      - 'tests/determinism/telegraph-camera-independence.test.js'
+      - 'tests/determinism/runscene-runtime-kit.test.js'
+      - 'tests/determinism/sim-math-boundary.test.js'
+      - 'tests/canaries/compare.test.js'
+      - 'tests/canaries/stall.test.js'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/issue155-pulp-camera-qa.yml'
+      - 'src/scenes/RunScene.js'
+      - 'src/systems/PulpCameraIntent.js'
+      - 'src/systems/CameraZoom.js'
+      - 'src/systems/SaveStore.js'
+      - 'src/ui/Views.js'
+      - 'src/systems/replay/**'
+      - 'src/systems/savestate/**'
+      - 'tools/canaries/**'
+      - 'tools/qa/issue155-*'
+      - 'tools/qa/build-issue155-pulp-device-benchmark.mjs'
+      - 'tests/qa/issue155-pulp-device-benchmark.test.js'
+      - 'tools/store/check-steam-natural-play-pulp155.mjs'
+      - 'tools/store/check-steam-natural-play.mjs'
+      - 'tests/store/steam-natural-play-candidates.test.js'
+      - 'tools/store/verify-steam-natural-browser-pulp155.mjs'
+      - 'docs/store/steam/pulp155-recapture/**'
+      - 'tools/savestate-experiment/game-state-kit.js'
+      - 'tests/src/camera-zoom.test.js'
+      - 'tests/src/pulp-camera-intent.test.js'
+      - 'tests/src/bsod-camera-reveal.test.js'
+      - 'tests/determinism/telegraph-camera-independence.test.js'
+      - 'tests/determinism/runscene-runtime-kit.test.js'
+      - 'tests/determinism/sim-math-boundary.test.js'
+      - 'tests/canaries/compare.test.js'
+      - 'tests/canaries/stall.test.js'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pulp-camera:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact PR head, not synthetic merge
+        env:
+          EXACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXACT_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Verify deterministic ruleset and build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Install Playwright Chromium (required by Heavy diagnostics too)
+        run: npx playwright install --with-deps chromium
+      - name: Focused camera, replay, and canary unit suites
+        run: npm test -- --runInBand tests/qa/issue155-pulp-device-benchmark.test.js tests/src/camera-zoom.test.js tests/src/pulp-camera-intent.test.js tests/src/bsod-camera-reveal.test.js tests/determinism/telegraph-camera-independence.test.js tests/determinism/runscene-runtime-kit.test.js tests/determinism/sim-math-boundary.test.js tests/canaries/compare.test.js tests/canaries/stall.test.js
+      - name: Strict Heavy capture and restore diagnostics
+        run: npm run gate:heavy
+      - name: Build production game
+        run: npm run build
+      - name: Stamp device benchmark with exact source SHA
+        run: npm run qa:pulp-device-page
+      - name: Browser-test raw device benchmark instrumentation
+        run: node tools/qa/issue155-pulp-device-benchmark-browser.mjs
+      - name: Verify current-source Pulp screenshot provenance without touching marketing assets
+        run: |
+          node tools/store/check-steam-natural-play-pulp155.mjs
+          node tools/store/verify-steam-natural-browser-pulp155.mjs
+      - name: Production Settings, replay camera, and 4x CPU-throttle proxy
+        run: node tools/qa/issue155-pulp-camera-browser.mjs
+      - name: Full #117 canary matrix in Less, Original, and Drone plus real tape replay
+        run: node tools/qa/issue155-pulp-canary-gate.mjs
