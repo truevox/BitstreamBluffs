@@ -3,33 +3,35 @@ on:
   pull_request:
     paths:
       - '.github/workflows/real-runscene-crash-recorder-evidence-qa.yml'
+      - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/qa-real-physics-evidence-*'
       - 'tools/lab/test-real-physics-crash-recorder-evidence-browser.mjs'
       - 'tools/lab/qa-real-physics-runner.mjs'
       - 'src/scenes/RunScene.js'
-      - 'src/systems/ghost/GhostTape.js'
-      - 'src/systems/replay/**'
+      - 'src/constants.js'
+      - 'src/systems/**'
       - 'src/entities/**'
-      - 'src/systems/TerrainGenerator.js'
       - 'src/data/**'
       - 'package*.json'
       - 'tests/replay/real-runscene-crash-recorder-evidence.test.js'
+      - 'tests/replay/headlessRun.js'
       - 'docs/determinism/issue122-real-runscene-worker-physics-qa.md'
   push:
     branches: [main]
     paths:
       - '.github/workflows/real-runscene-crash-recorder-evidence-qa.yml'
+      - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/qa-real-physics-evidence-*'
       - 'tools/lab/test-real-physics-crash-recorder-evidence-browser.mjs'
       - 'tools/lab/qa-real-physics-runner.mjs'
       - 'src/scenes/RunScene.js'
-      - 'src/systems/ghost/GhostTape.js'
-      - 'src/systems/replay/**'
+      - 'src/constants.js'
+      - 'src/systems/**'
       - 'src/entities/**'
-      - 'src/systems/TerrainGenerator.js'
       - 'src/data/**'
       - 'package*.json'
       - 'tests/replay/real-runscene-crash-recorder-evidence.test.js'
+      - 'tests/replay/headlessRun.js'
       - 'docs/determinism/issue122-real-runscene-worker-physics-qa.md'
   workflow_dispatch:
 permissions:

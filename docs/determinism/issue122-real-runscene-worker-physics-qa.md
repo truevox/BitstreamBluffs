@@ -131,10 +131,13 @@ thread result matched its genuine Worker result, including the full finished
 tape. The 15 non-crash episodes retained their live recorder evidence and were
 not falsely marked as finalized tapes.
 
-The adapter's focused Jest suite is **4/4 PASS**, including deliberate missing-
-tape failure and restoration of the original method after exceptions. The
+The adapter's focused Jest suite is **6/6 PASS**, including deliberate missing-
+tape failure, future-field preservation, and restoration of the original
+method after exceptions. The adapter also reconciles each recorder fingerprint
+against the independent episode causal checkpoint and verifies the tape score
+and floored distance against the production RunRecord rounding contract. The
 existing real-RunScene worker golden and native 300-second render-on/off
-aggregate suites also pass (**8/8 tests across 3 suites**); production build,
+aggregate suites also pass (**10/10 tests across 3 suites**); production build,
 ruleset source tripwire, build identity and `git diff --check` pass. The new
 `real-runscene-crash-recorder-evidence-qa.yml` repeats the focused test and full
 Chromium/Worker aggregate at the exact triggering head. This is a test-only

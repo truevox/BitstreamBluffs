@@ -16,20 +16,16 @@ import {RunScene} from '../../src/scenes/RunScene.js';
 import {REG} from '../../src/constants.js';
 import {runPhysicsEpisode} from './qa-real-physics-runner.mjs';
 
-const TAPE_FIELDS = Object.freeze([
-  'format','version','physicsVersion','simTickHz','runRandomVersion','edgeRows',
-  'seed','biomeMask','simRevision','rulesetId','buildId','mode','dailyRuleId',
-  'dailyRuleSource','syncLevel','bsod','controlLayout','boosts','upgradeRanks',
-  'magnetsDrop','kodiaksOn','kodiakPackMode','kodiakVersion','startPose','random',
-  'endTick','distanceM','score','cause','inputs','checkpoints','trace',
-]);
+const VOLATILE_TAPE_FIELDS = new Set(['runId','startedAt','endedAt']);
 let active = false;
 
 function stableTapeEvidence(tape) {
   if (!tape || typeof tape !== 'object') return null;
   const out = {};
-  for (const field of TAPE_FIELDS) {
-    if (Object.prototype.hasOwnProperty.call(tape, field)) out[field] = tape[field];
+  // Include every current and future deterministic field automatically. Only
+  // session identifiers and wall-clock timestamps vary between twins.
+  for (const [field, value] of Object.entries(tape)) {
+    if (!VOLATILE_TAPE_FIELDS.has(field)) out[field] = value;
   }
   return out;
 }
@@ -65,12 +61,22 @@ export function runPhysicsEpisodeWithRecorderEvidence(spec) {
       if (!tape) throw new Error('Crash ended but production _saveGhostTape did not publish a finished tape');
       if (!Array.isArray(recorder.fingerprints) || !Array.isArray(tape.checkpoints) ||
           recorder.fingerprintErrorCount !== 0 ||
+          !Array.isArray(recorder.fingerprintErrors) || recorder.fingerprintErrors.length !== 0 ||
           recorder.fingerprints.length !== tape.checkpoints.length ||
           recorder.fingerprints.some((fp, i) => fp.tick !== tape.checkpoints[i]?.[0])) {
         throw new Error('Crash-ending GhostRecorder fingerprints do not reconcile with the finished production tape');
       }
       if (!Number.isSafeInteger(tape.endTick) || tape.endTick !== recorder.lastTick || tape.endTick > report.tick) {
         throw new Error('Crash-ending GhostRecorder terminal tick does not reconcile with the finished production tape');
+      }
+      // RunRecord intentionally stores integer metres; score is already the
+      // same nonnegative rounded total returned by ScoreManager.getTotal().
+      if (tape.score !== report.score || tape.distanceM !== Math.floor(report.distance)) {
+        throw new Error('Finished crash GhostTape score/distance do not reconcile with the RunRecord rounding contract');
+      }
+      const causalByTick = new Map((report.checkpoints || []).map(fp => [fp.tick, fp.combined]));
+      if (recorder.fingerprints.some(fp => causalByTick.get(fp.tick) !== fp.combined)) {
+        throw new Error('GhostRecorder fingerprints do not match the independent RunScene causal checkpoints');
       }
       recorderFingerprints = recorder.fingerprints.map(fp => ({
         tick: fp.tick, combined: fp.combined,

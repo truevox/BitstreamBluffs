@@ -116,6 +116,7 @@ try{
     tapeEndTick:main.tapeEvidence?.endTick??null,tapeInputRows:main.tapeEvidence?.inputs.length??0});
   }
   if(actualTicks!==targetTicks)throw Error('long-haul actual tick total mismatch');
+  if(episodes!==43||crashes!==28)throw Error('fixed 300s episode/crash schedule changed unexpectedly');
   if(JSON.stringify([...observedMasks].sort((a,b)=>a-b))!==JSON.stringify([...masks].sort((a,b)=>a-b)))
    throw Error('long-haul did not cover every biome-mask configuration');
   if(observedPolicies.size!==2)throw Error('long-haul did not exercise both fixed input policies');
@@ -129,6 +130,8 @@ try{
    policies:[...observedPolicies].sort(),samples};
  },{targetTicks:36000,masks:[0,1,2,4,8,16,32,64,128,256,512,1024,2047]});
  assert.equal(longHaul.actualTicks,36000);
+ assert.equal(longHaul.episodes,43);
+ assert.equal(longHaul.crashes,28);
  assert.equal(longHaul.simulatedSeconds,300);
  assert.equal(longHaul.biomeMasks.length,13);
  assert.deepEqual(longHaul.policies,['neutral','tricks']);
