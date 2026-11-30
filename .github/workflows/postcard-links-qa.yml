@@ -7,11 +7,16 @@ on:
       - 'src/ui/PostcardView.js'
       - 'src/ui/PostcardOpenView.js'
       - 'src/systems/replay/PostcardLink.js'
+      - 'src/systems/replay/HighlightMoments.js'
+      - 'src/ui/TakeoverPicker.js'
       - 'src/systems/replay/Postcard.js'
       - 'src/systems/replay/PostcardShare.js'
       - 'tests/src/postcard-link.test.js'
+      - 'tests/src/highlight-moments.test.js'
+      - 'tests/src/takeover-ui.test.js'
       - 'tests/src/postcard-share.test.js'
       - 'tools/test-postcard-link-browser.mjs'
+      - 'tools/test-takeover-browser.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +42,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
         run: npm ci --no-audit --no-fund
       - name: Bounded URL grammar and existing postcard replay integrity
-        run: npm test -- --runInBand tests/src/postcard-link.test.js tests/src/postcard-share.test.js
+        run: npm test -- --runInBand tests/src/postcard-link.test.js tests/src/postcard-share.test.js tests/src/highlight-moments.test.js tests/src/takeover-ui.test.js
       - name: Verify unchanged ruleset/build identity
         run: |
           node tools/ruleset/build-ruleset.mjs --check
@@ -55,3 +60,11 @@ jobs:
         run: |
           CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
             node tools/test-postcard-link-browser.mjs
+      - name: Recorded highlight suggestions and unranked takeover in compiled Chromium
+        env:
+          BSB_TAKEOVER_DIST: dist
+          BSB_TAKEOVER_QUICK: '1'
+          BSB_TAKEOVER_ONLY: ui
+        run: |
+          CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
+            node tools/test-takeover-browser.mjs

@@ -39,3 +39,30 @@ Still open under #74: automated selection and naming of interesting tricks,
 crashes or escapes from recorded replay highlights, challenge discovery,
 friend-result comparison UI, and any future wider compatibility policy.
 Do not falsely label this a universal or official competition link.
+
+## Follow-up: evidence-derived replay suggestions
+
+The existing Game Over **T = TAKEOVER** picker now opens on a suggestion
+computed exclusively from the last original GhostTape: final five seconds,
+strongest recorded checkpoint angular velocity (HIGH ROTATION) and highest
+recorded checkpoint velocity magnitude (FAST SECTION). **NEXT MOMENT** cycles
+up to three distinct suggestions. The original arrow/key scrub still works;
+when a player moves manually, its label becomes MANUAL and makes no claim
+that the chosen tick is an automatically identified event. The algorithm is
+bounded (<=1200 checkpoints, <=10-minute tape), pure/deterministic, never
+uses network/storage, and never infers unseen hazards, stunts or survival
+from pose-only traces. Suggested labels are *hints*, not verified trick
+awards, a guaranteed escapable hazard, score or leaderboard authority.
+
+The player still explicitly chooses TAKE CONTROL, after which the original
+#72 engine replays the actual recorded inputs and checks state; READY `P`
+opens the existing #67 postcard maker and COPY LINK. A replay-derived
+suggestion is not a snapshot or TAS-assisted normal run. Rankable runs,
+checkpoint storage, physics and GhostTape wire format are unchanged.
+
+Dedicated selector tests, real recorded-tape takeover eligibility tests,
+and the compiled Chromium #72 Game Over UI check are wired into the exact
+commit postcard workflow. The remaining broader issue #74 request—true
+automatic event detection from actual hazard/trick telemetry and one-gesture
+challenge creation—is still open. This is a practical discovery step, not
+a claim that any exciting trick is recognized without source evidence.
