@@ -31,7 +31,9 @@ test('all original physical source screenshot packets are from nonteleported run
  for(const source of ['opening','pickup','late']){
   assert(raw.sourceFiles[source].path.includes('natural-play-candidates'));
  }
- assert.equal(raw.sourceGitHead,'821d1d799ffe3dfdbaeedc028a38d8d9a2390384');
+ assert.match(raw.sourceGitHead,/^[a-f0-9]{40}$/);
+ const game=JSON.parse(readFileSync(join(root,'docs/store/steam/natural-play-manifest.json'),'utf8'));
+ assert.equal(raw.sourceGitHead,game.sourceGitHead);
  assert(raw.excludedSourceRegions.some(x=>x.name==='bottom-qa-seed-and-controls'));
 });
 for(const [description,modify] of [

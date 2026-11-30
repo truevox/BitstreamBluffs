@@ -15,9 +15,9 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const assets=Object.freeze({
  first:'public/assets/menu/logo-bitstream-fill.svg',
  second:'public/assets/menu/logo-bluffs-fill.svg',
- opening:'docs/store/steam/screenshots/natural-play-candidates/01-real-opening-airborne.png',
- pickup:'docs/store/steam/screenshots/natural-play-candidates/02-real-shard-rush.png',
- late:'docs/store/steam/screenshots/natural-play-candidates/05-real-late-run-aerial.png',
+ opening:'docs/store/steam/screenshots/natural-play-candidates/01-real-backflip.png',
+ pickup:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',
+ late:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',
 });
 const expected=Object.freeze({
  header:{width:920,height:430,source:'late',roi:[230,0,1340,626],scene:[0,0,920,430],logo:[462,60,428]},
@@ -40,7 +40,7 @@ export function verifyCleanCapsules(m,root=repo){
  m.title!=='Bitstream Bluffs'||m.noSyntheticGameplay!==true||m.noNaturalHumanPlayClaim!==true||
  m.notGameplayScreenshot!==true||m.originalDraftsRemainUnchanged!==true)
   errors.push('unauthorized-approval-publication-or-misleading-gameplay-claim');
- if(m.sourceGitHead!=='821d1d799ffe3dfdbaeedc028a38d8d9a2390384'||
+ if(!/^[a-f0-9]{40}$/.test(m.sourceGitHead||'')||
  m.inputStatus!=='genuine-scripted-run-nonteleported-candidates-NOT-upload-approved'||
  JSON.stringify(m.sourceImageDimensions)!=='[1920,1080]'||
  !String(m.composition).includes('Cropped original real RunScene frame')||
@@ -68,10 +68,11 @@ export function verifyCleanCapsules(m,root=repo){
   if(id==='first'||id==='second'){
    if(!data.toString('utf8').includes('<svg'))errors.push('not-the-original-svg-logo:'+id);
   }else{
-   const names={opening:'01-real-opening-airborne.png',pickup:'02-real-shard-rush.png',late:'05-real-late-run-aerial.png'};
+   const names={opening:'01-real-backflip.png',pickup:'02-real-candy-cane.png',late:'05-real-crystal-cavern.png'};
    const match=game?.screenshots?.find(s=>s.file===names[id]);
    if(match?.sha256!==row.sha256||match?.uploadApproved!==false||
-     match?.meta?.crashed!==false||match?.meta?.biome!=='debutmont'||
+     match?.meta?.crashed!==false||match?.meta?.sceneBiomeMask!==match?.biomeMask||
+     match?.meta?.terrainBiomeMask!==match?.biomeMask||typeof match?.meta?.biomeLabel!=='string'||
      JSON.stringify(pngDimensions(data))!=='[1920,1080]')
     errors.push('source-real-play-manifest-or-pixels-mismatch:'+id);
   }

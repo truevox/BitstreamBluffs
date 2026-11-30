@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/** #447: audit GENUINE RUNNING-GAME SCRIPTED QA screenshots for owner review.
- * Pass means only authentic-shaped provenance and exact committed pixels.
- * This never grants permission to publish/submit to Steam.
+/** #447: audit genuine native-RunScene scripted QA screenshots for owner review.
+ * A pass proves exact, replayable game frames and source provenance only. It
+ * never claims human play, a shipping Steam build, rights clearance or upload approval.
  */
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -11,6 +11,13 @@ import {inspectPng} from './check-steam-candidates.mjs';
 const gameRoot=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const base=resolve(gameRoot,'docs/store/steam');
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const BIOMES=new Set(['debutmont','arcade-bridge','garbage-dump-glacier','pyramid-peak',
+ 'underwater-mountain','crystal-cavern','candy-cane-canyon','sky-jellyfish-mountain',
+ 'space-mountain','steampunk-slopes','micro-mountain','vertigo-vents']);
+const ROLES=new Set(['opening','arcade-bridge','biome','trick','bsod-chase']);
+const GENERATED_BY='native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x';
+const finiteOrNull=x=>x===null||Number.isFinite(x);
+
 export function verifySteamNaturalReview(manifest,dir=base){
  const errors=[];
  const reviewDir=resolve(dir,'screenshots/natural-play-candidates');
@@ -21,16 +28,15 @@ export function verifySteamNaturalReview(manifest,dir=base){
   manifest.usesFixedDateRealDailyRule!==true||manifest.allBiomesRepresented!==false)
   errors.push('refuse-fake-player-or-final-marketing-claim');
  const sources=manifest.captureSourceDigests;
- if(!sources||typeof sources!=='object'||Array.isArray(sources)||
-  Object.keys(sources).length!==6)errors.push('missing-pinned-game-source-hashes');
+ if(!sources||typeof sources!=='object'||Array.isArray(sources)||Object.keys(sources).length!==6)
+  errors.push('missing-pinned-game-source-hashes');
  else for(const [name,digest] of Object.entries(sources)){
-  if(!['tools/sim/shots.mjs','tools/sim/shots-page.js',
-   'tools/sim/shots-steam-natural.js','src/scenes/RunScene.js',
-   'src/constants.js','src/systems/DailyPatch.js'].includes(name)||
+  if(!['tools/sim/shots.mjs','tools/sim/shots-page.js','tools/sim/shots-steam-natural.js',
+   'src/scenes/RunScene.js','src/constants.js','src/systems/DailyPatch.js'].includes(name)||
    !/^[a-f0-9]{64}$/.test(digest)){
    errors.push('invalid-pinned-source:'+name);continue;
   }
-  try {if(hash(readFileSync(resolve(gameRoot,name)))!==digest)
+  try{if(hash(readFileSync(resolve(gameRoot,name)))!==digest)
     errors.push('game-source-drift-recapture-required:'+name);
   }catch{errors.push('missing-source:'+name);}
  }
@@ -39,12 +45,26 @@ export function verifySteamNaturalReview(manifest,dir=base){
   typeof manifest.sourceBuild!=='string'||!manifest.sourceBuild.includes('NOT Steam'))
   errors.push('untrusted-capture-source');
  let recipe;
- try{const bytes=readFileSync(resolve(dir,'natural-play-recipe.json'));
+ try{
+  const bytes=readFileSync(resolve(dir,'natural-play-recipe.json'));
   if(hash(bytes)!==manifest.recipeSha256)errors.push('capture-recipe-sha256-changed');
   recipe=JSON.parse(bytes.toString());
  }catch{errors.push('missing-capture-recipe');}
+ const opts=recipe?.options||{};
+ const courses=opts.courses;
+ if(!Array.isArray(courses)||!courses.length||!Number.isSafeInteger(opts.frames)||
+  !opts.expectedDailyRuleId)errors.push('invalid-real-game-capture-recipe');
+ const courseMap=new Map();
+ for(const course of courses||[]){
+  if(!course||typeof course.id!=='string'||!/^[a-z0-9-]{1,48}$/.test(course.id)||
+   typeof course.seed!=='string'||!/^[a-z0-9-]{1,48}$/.test(course.seed)||
+   !Number.isSafeInteger(course.biomeMask)||course.biomeMask<0||
+   !Array.isArray(course.captureAt)||!course.captureAt.length||
+   courseMap.has(course.id))errors.push('invalid-or-duplicate-course-in-recipe');
+  else courseMap.set(course.id,course);
+ }
  if(manifest.screenshots.length!==5)errors.push('exactly-five-real-run-candidates-required');
- const seen=new Set(),deltas=new Set();
+ const seen=new Set(),deltas=new Set(),roles=new Set();
  for(const c of manifest.screenshots){
   const filename=c?.file;
   if(typeof filename!=='string'||!/^[0-9]{2}-real-[a-z0-9-]+\.png$/.test(filename)||seen.has(filename)){
@@ -52,29 +72,60 @@ export function verifySteamNaturalReview(manifest,dir=base){
   }
   seen.add(filename);
   if(c.uploadApproved!==false)errors.push('cannot-claim-upload-approved:'+filename);
+  if(!ROLES.has(c.captureRole))errors.push('missing-or-invalid-capture-role:'+filename);
+  else roles.add(c.captureRole);
   if(typeof c.label!=='string'||c.label.length<10||c.label.length>90)
    errors.push('missing-accurate-candidate-label:'+filename);
-  if(!recipe?.options?.seeds?.includes(c.seed)||
-   !recipe.options.captureAt?.[c.seed]?.includes(c.captureAtFrame)||
-   !Number.isSafeInteger(c.captureAtFrame))errors.push('not-in-pinned-real-game-capture-recipe:'+filename);
+  const course=courseMap.get(c.captureId);
+  if(!course){errors.push('capture-not-in-pinned-course-recipe:'+filename);continue;}
+  const frames=Number.isSafeInteger(course.frames)?course.frames:opts.frames;
+  const expectedPolicy=course.policy||'hazard-aware-qa-hop';
+  const expectedPush=course.pushWhenSlow!==false;
+  const expectedBrake=Number.isSafeInteger(course.brakeAfterFrame)?course.brakeAfterFrame:null;
+  const expectedSpeedTargetAfter=Number.isSafeInteger(course.speedTargetAfterFrame)?course.speedTargetAfterFrame:null;
+  const expectedSpeedTarget=Number.isFinite(course.speedTargetPxS)?course.speedTargetPxS:null;
+  const expectedFlipHold=expectedPolicy==='hop-flip'?(Number.isSafeInteger(course.flipHoldMs)?course.flipHoldMs:
+   Number.isSafeInteger(opts.flipHoldMs)?opts.flipHoldMs:420):null;
+  if(c.seed!==course.seed||c.biomeMask!==course.biomeMask||
+   !course.captureAt.includes(c.captureAtFrame)||!Number.isSafeInteger(c.captureAtFrame)||
+   c.captureAtFrame<0||c.captureAtFrame>=frames)
+   errors.push('not-in-pinned-real-game-capture-recipe:'+filename);
   const m=c.meta;
-  if(!m||m.seed!==c.seed||m.crashed!==false||
-   m.generatedBy!=='native RunScene with actual fixed-date daily physics / scripted inputs / nonteleported / 960x540 canvas @ 2x'||
-   typeof m.grounded!=='boolean'||!Number.isSafeInteger(m.tick)||m.tick<2||
-   !Number.isFinite(m.ms)||m.ms<=0||!Number.isFinite(m.runDistanceMeters)||m.runDistanceMeters<=0||
-   !Number.isFinite(m.worldXMeters)||m.worldXMeters<=0||
-   !Number.isFinite(m.score)||m.score<0||m.biome!=='debutmont'||
-   !Number.isFinite(m.bsodProximity)||m.bsodProximity<0||m.bsodProximity>1)
+  if(!m||m.id!==c.captureId||m.seed!==c.seed||m.biomeMask!==c.biomeMask||
+   m.sceneBiomeMask!==c.biomeMask||m.terrainBiomeMask!==c.biomeMask||
+   m.dailyRuleId!==opts.expectedDailyRuleId||m.crashed!==false||
+   m.generatedBy!==GENERATED_BY||typeof m.grounded!=='boolean'||
+   !Number.isSafeInteger(m.tick)||m.tick<2||!Number.isFinite(m.ms)||m.ms<=0||
+   !Number.isFinite(m.runDistanceMeters)||m.runDistanceMeters<=0||
+   !Number.isFinite(m.worldXMeters)||m.worldXMeters<=0||!Number.isFinite(m.score)||m.score<0||
+   !Number.isSafeInteger(m.completedFlips)||m.completedFlips<0||
+   !Number.isFinite(m.airtimeMs)||m.airtimeMs<0||!BIOMES.has(m.biomeLabel)||
+   (m.biomeLabel==='arcade-bridge'?m.biome!==null:m.biome!==m.biomeLabel)||
+   !Number.isFinite(m.speedPxS)||m.speedPxS<0||
+   !Number.isFinite(m.bsodProximity)||m.bsodProximity<0||m.bsodProximity>1||
+   !finiteOrNull(m.bsodGapPx)||!finiteOrNull(m.bsodWallSpeedPxS)||!finiteOrNull(m.bsodTimeToImpactMs))
    errors.push('invalid-or-fabricated-gameplay-state:'+filename);
-  if(m?.tick!==undefined)deltas.add(`${c.seed}:${m.tick}`);
+  const control=m?.controlProfile;
+  if(!control||control.policy!==expectedPolicy||control.pushWhenSlow!==expectedPush||
+   control.brakeAfterFrame!==expectedBrake||control.speedTargetAfterFrame!==expectedSpeedTargetAfter||
+   control.speedTargetPxS!==expectedSpeedTarget||control.flipHoldMs!==expectedFlipHold)
+   errors.push('control-profile-not-source-pinned:'+filename);
+  if(c.captureRole==='arcade-bridge'&&m?.biomeLabel!=='arcade-bridge')
+   errors.push('arcade-bridge-role-mismatch:'+filename);
+  if(c.captureRole==='trick'&&!(m?.completedFlips>=1&&m?.grounded===false&&
+   m?.airtimeMs>0&&m?.controlProfile?.policy==='hop-flip'))
+   errors.push('trick-shot-not-physically-completed:'+filename);
+  if(c.captureRole==='bsod-chase'&&!(m?.bsodProximity>=0.8&&m?.bsodGapPx<=500&&
+   Number.isFinite(m?.bsodTimeToImpactMs)&&m.bsodTimeToImpactMs<=2000))
+   errors.push('bsod-chase-not-physically-visible:'+filename);
+  if(m?.tick!==undefined)deltas.add(`${c.captureId}:${m.tick}`);
   const full=resolve(reviewDir,filename);
   if(!full.startsWith(reviewDir+sep)){errors.push('path-traversal:'+filename);continue;}
   try{
    const bytes=readFileSync(full);
    if(bytes.length>16*1024*1024)errors.push('oversized-capture:'+filename);
    const image=inspectPng(bytes);
-   if(!image.ok||image.width!==1920||image.height!==1080)
-    errors.push('bad-gameplay-png:'+filename);
+   if(!image.ok||image.width!==1920||image.height!==1080)errors.push('bad-gameplay-png:'+filename);
    if(hash(bytes)!==c.sha256)errors.push('modified-gameplay-image:'+filename);
   }catch{errors.push('missing-gameplay-png:'+filename);}
  }
@@ -84,11 +135,19 @@ export function verifySteamNaturalReview(manifest,dir=base){
   if(present.join('|')!==[...seen].sort().join('|'))errors.push('unreviewed-extra-or-missing-image');
  }catch{errors.push('cannot-read-image-directory');}
  const airborne=manifest.screenshots.filter(x=>x.meta?.grounded===false).length;
+ const representedBiomes=[...new Set(manifest.screenshots.map(x=>x.meta?.biomeLabel))];
+ const nonHomeBiomes=representedBiomes.filter(x=>x!=='debutmont').length;
+ const bsodChaseCandidates=manifest.screenshots.filter(x=>x.captureRole==='bsod-chase').length;
+ const trickCandidates=manifest.screenshots.filter(x=>x.captureRole==='trick'&&x.meta?.completedFlips>=1).length;
  if(airborne<2)errors.push('no-action-variety-airborne');
- return {ok:errors.length===0,errors,candidates:seen.size,airborne,
-  representedBiomes:[...new Set(manifest.screenshots.map(x=>x.meta?.biome))],
-  storeUploadReady:false,ownerApprovalRequired:true,
-  note:'One opening biome only, scripted controls, fixed-date Daily Rule; visual/legal owner signoff required.'};
+ if(representedBiomes.length<4||nonHomeBiomes<3)errors.push('insufficient-real-biome-variety');
+ if(bsodChaseCandidates!==1)errors.push('exactly-one-source-verified-bsod-chase-candidate-required');
+ if(trickCandidates!==1)errors.push('exactly-one-source-verified-airborne-trick-required');
+ if(!roles.has('biome')||!roles.has('trick')||!roles.has('bsod-chase'))
+  errors.push('missing-required-showcase-scenario');
+ return {ok:errors.length===0,errors,candidates:seen.size,airborne,representedBiomes,
+  bsodChaseCandidates,trickCandidates,storeUploadReady:false,ownerApprovalRequired:true,
+  note:'Multiple real generated biome frames, one completed airborne flip and one physical BSOD chase; scripted QA input, fixed-date Daily Rule, local Vite build, not human play or Steam production. Rights and owner approval remain pending.'};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  const manifest=JSON.parse(readFileSync(resolve(base,'natural-play-manifest.json')));

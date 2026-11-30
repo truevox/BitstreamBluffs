@@ -21,7 +21,7 @@
     lastSource: 'keyboard', pressed: { hop: false, reset: false, pause: false, airBrake: false, parachute: false, confirm: false },
   });
 
-  async function boot(seed, { preserveDailyRule = false } = {}) {
+  async function boot(seed, { preserveDailyRule = false, biomeMask = undefined } = {}) {
     const M = await loadMods();
     const { EVT, REG } = M;
     const game = window.__bbGame;
@@ -34,6 +34,9 @@
     const store = game.registry.get(REG.SAVE_STORE);
     if (store && Array.isArray(store.runs)) store.runs.length = 0;
     game.registry.set(REG.SEED, seed);
+    // #447 store-capture QA may opt into a specific real generated biome course.
+    // Undefined preserves the caller's existing registry; an explicit mask is set before RunScene.create().
+    if (Number.isSafeInteger(biomeMask) && biomeMask >= 0) game.registry.set(REG.BIOME_MASK, biomeMask >>> 0);
     const env = { M, game, pad: newPad(), scene: null, t: 0, hints: [] };
     const stub = { poll: () => env.pad, setEnabled() {} };
     game.events.once(EVT.RUN_START, () => {

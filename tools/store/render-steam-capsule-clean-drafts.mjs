@@ -16,14 +16,14 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const screenshotManifest=JSON.parse(await readFile(join(store,'natural-play-manifest.json'),'utf8'));
 if(screenshotManifest.status!=='genuine-scripted-run-nonteleported-candidates-NOT-upload-approved'||
  screenshotManifest.humanPlayed!==false||screenshotManifest.syntheticGameplay!==false||
- screenshotManifest.sourceGitHead!=='821d1d799ffe3dfdbaeedc028a38d8d9a2390384')
+ !/^[a-f0-9]{40}$/.test(screenshotManifest.sourceGitHead||''))
  throw Error('CLEAN_CAPSULE_SOURCE_NOT_GENUINE_UNAPPROVED_PIECE');
 const assets={
  first:{path:'public/assets/menu/logo-bitstream-fill.svg',mime:'image/svg+xml'},
  second:{path:'public/assets/menu/logo-bluffs-fill.svg',mime:'image/svg+xml'},
- opening:{path:'docs/store/steam/screenshots/natural-play-candidates/01-real-opening-airborne.png',mime:'image/png',manifestIndex:0},
- pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-shard-rush.png',mime:'image/png',manifestIndex:1},
- late:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-late-run-aerial.png',mime:'image/png',manifestIndex:4},
+ opening:{path:'docs/store/steam/screenshots/natural-play-candidates/01-real-backflip.png',mime:'image/png',manifestIndex:0},
+ pickup:{path:'docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png',mime:'image/png',manifestIndex:1},
+ late:{path:'docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png',mime:'image/png',manifestIndex:4},
 };
 const sourceFiles={};
 for(const [key,asset] of Object.entries(assets)){
@@ -34,7 +34,8 @@ for(const [key,asset] of Object.entries(assets)){
  if(asset.manifestIndex!==undefined){
   const row=screenshotManifest.screenshots[asset.manifestIndex];
   if(row.file!==asset.path.split('/').at(-1)||row.sha256!==asset.hash||row.uploadApproved!==false||row.meta?.crashed!==false||
-    row.meta?.biome!=='debutmont')throw Error('CLEAN_CAPSULE_GAMEPLAY_SOURCE_WITNESS_MISMATCH:'+key);
+    row.meta?.sceneBiomeMask!==row.biomeMask||row.meta?.terrainBiomeMask!==row.biomeMask||
+    typeof row.meta?.biomeLabel!=='string')throw Error('CLEAN_CAPSULE_GAMEPLAY_SOURCE_WITNESS_MISMATCH:'+key);
  }else if(!raw.toString('utf8').includes('<svg'))throw Error('CLEAN_CAPSULE_NOT_ORIGINAL_SVG_LOGO');
 }
 // Each known real-game screenshot has gameplay HUD at top left (score), top
