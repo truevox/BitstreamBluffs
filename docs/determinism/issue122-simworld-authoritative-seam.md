@@ -18,11 +18,17 @@ file**; the strict bounded pad validator prevents unknown inputs but isn't a
 sandbox for arbitrary JavaScript callbacks. Pause/reset deliberately refuse
 an atomic Lab tick; those belong to the owning game lifecycle.
 
-The factory has no writable public fields. `step` clones only known bounded
-controls into a fresh null-prototype pad; input poll override is restored even
-on error. `run` advances at most 1200 fixed ticks per call, with guarded
-reentrancy and immediate honest stop on a native crash. A terminal `step`
-returns `advanced:false` and does not restart the scene or award anything.
+The factory has no writable public fields. `step` validates a raw gameplay pad from one own-descriptor snapshot and
+clones bounded controls into a fresh null-prototype pad. The existing
+`RunScene.normalizePad` computes held brake, analog tilt, hop, corkscrew,
+divebomb and layout-derived booleans. No derived-only fields are accepted.
+The input poll override is restored even on error. `run` advances at most 1200 fixed ticks per call, with guarded
+reentrancy and immediate honest stop on a native crash. A terminal `step` returns `advanced:false` and does not restart the scene
+or award anything. Exclusive scene ownership disallows a second wrapper,
+preexisting queued input, replay/TapePlayer, Gym, or takeover prelude. Each
+batch commits a prefix of successful ticks; a thrown callback or native
+`update` invalidates the entire instance until the host constructs a fresh
+scene. No rollback/atomic-batch claim is made.
 
 The mandatory `real-runscene-worker-physics-qa.yml` now runs
 `tests/replay/simworld-authoritative.test.js` alongside existing pinned
@@ -30,7 +36,7 @@ Node+Chromium+real-Worker parity. A matched baseline (`RunScene.update`
 through its original input router) vs SimWorld checks each tick's actual
 score, distance, terminal state and native recorder checkpoints, plus every
 120-tick full causal fingerprint, across render-on/off and biome masks,
-including the original Vertigo real fatal crash at tick 618. Malformed pads,
-getter-backed inputs, oversized/reentrant batches and terminal no-resume
-are rejected. Source-locked Phase-0 QA runner and historical training receipts
+including the original Vertigo real fatal crash at tick 618. Malformed, hidden non-enumerable and getter-backed pads,
+queued reset input, replay/Gym modes, oversized/reentrant batches, native
+partial-failure invalidation and terminal no-resume are rejected. Source-locked Phase-0 QA runner and historical training receipts
 are unchanged. There is **no assertion of end-to-end Lab learning** here.
