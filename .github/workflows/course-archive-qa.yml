@@ -10,6 +10,10 @@ on:
       - 'src/ui/Views.js'
       - 'src/ui/ShopLayout.js'
       - 'tests/src/course-archive-capacity.test.js'
+      - 'tests/src/course-user-traits.test.js'
+      - 'tests/src/course-archive-search.test.js'
+      - 'tests/src/course-archive-search-ui.test.js'
+      - 'tools/qa/issue84-archive-search-browser.mjs'
       - 'tools/test-course-archive-browser.mjs'
   push:
     branches: [main]
@@ -22,6 +26,10 @@ on:
       - 'src/ui/Views.js'
       - 'src/ui/ShopLayout.js'
       - 'tests/src/course-archive-capacity.test.js'
+      - 'tests/src/course-user-traits.test.js'
+      - 'tests/src/course-archive-search.test.js'
+      - 'tests/src/course-archive-search-ui.test.js'
+      - 'tools/qa/issue84-archive-search-browser.mjs'
       - 'tools/test-course-archive-browser.mjs'
 permissions:
   contents: read
@@ -32,7 +40,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Verify exact submitted source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -42,8 +55,17 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: Pure price, purchase, migration, Ghost integrity and Shop regressions
         run: npm test -- --runInBand tests/src/course-archive-capacity.test.js tests/src/ghost-tapes.test.js tests/src/ghost-runid-immutable.test.js tests/src/permanent-upgrades.test.js tests/src/shop-layout.test.js tests/src/shop-paging.test.js
+      - name: Exact source/build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Canonical seed identity, user-labelled tags, source-derived mask traits, Share/UI and adversarial local storage
+        run: npm test -- --runInBand tests/src/course-user-traits.test.js tests/src/course-archive-search.test.js tests/src/course-archive-search-ui.test.js
       - name: Install actual Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
       - name: Two-tab serializable last-slot race and real Shop confirmation
         run: |
           npx vite --host 127.0.0.1 --port 18791 --strictPort >/tmp/course-archive-vite.log 2>&1 &
@@ -52,3 +74,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18791/ >/dev/null && break; sleep 1; done
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";process.stdout.write(chromium.executablePath())')"
           GAME_URL=http://127.0.0.1:18791/ node tools/test-course-archive-browser.mjs
+      - name: 'Real Phaser archive: physical user tag, computed mix, share and no delete/upload'
+        run: |
+          CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')" \
+            node tools/qa/issue84-archive-search-browser.mjs

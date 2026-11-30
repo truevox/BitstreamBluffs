@@ -1,3 +1,4 @@
+import {biomeMaskBitCount,readCourseUserTrait} from '../systems/ghost/CourseUserTraits.js';
 /**
  * W4 shop — the SHOP view's layout, kept Phaser-free so it can be overlap-tested in Jest.
  *
@@ -360,11 +361,15 @@ export function courseArchiveManagerLayout(o={}) {
     const seed=String(course.seed||'?');
     const mask=Number.isSafeInteger(course.biomeMask)?course.biomeMask:0;
     const favoriteCount=Array.isArray(course.favorites)?course.favorites.filter(Boolean).length:0;
+    const userTag=readCourseUserTrait(o.traitStorage,key);
+    const variety=biomeMaskBitCount(mask);
     rows.push({kind:'archiveEntry',key:'entry-'+key,archiveKey:key,
       label:(selected===key?'[SELECTED] ':'')+seed.slice(0,23),
-      state:`MASK ${mask.toString(16).toUpperCase()} F${favoriteCount}`});
+      state:`MASK ${mask.toString(16).toUpperCase()} B${variety} F${favoriteCount}${userTag?' U:'+userTag.toUpperCase():''}`});
   }
   if(selected && archives.some(c=>c.key===selected)){
+    rows.push({kind:'archiveTag',key:'archiveTag',archiveKey:selected,
+      label:'CYCLE YOUR TAG (UNVERIFIED)',state:(readCourseUserTrait(o.traitStorage,selected)||'NONE').toUpperCase()});
     rows.push({kind:'archiveShare',key:'archiveShare',archiveKey:selected,
       label:'COPY SELECTED SEED + MASK',state:'SHARE'});
     rows.push({kind:'archiveConfirm',key:'archiveConfirm',archiveKey:selected,

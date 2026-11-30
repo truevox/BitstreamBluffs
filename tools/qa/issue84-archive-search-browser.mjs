@@ -47,7 +47,8 @@ try {
     await page.waitForTimeout(100);
     const coords=await page.evaluate(({kind,labelPart})=>{
       const g=window.__bbGame,v=g.scene.getScene('TitleScene').view;
-      const i=v._layout.rows.findIndex(r=>r.kind===kind||r.key===kind);
+      const i=v._layout.rows.findIndex(r=>(r.kind===kind||r.key===kind)&&
+        (!labelPart||r.label?.includes(labelPart)));
       if(i<0)throw new Error('No row '+kind);
       if(labelPart&&!v._layout.rows[i].label?.includes(labelPart))throw new Error('Wrong row');
       const z=v.menu.rows[i].zone;
@@ -62,9 +63,9 @@ try {
   assert.equal(starting.length,3);
   assert.match(starting.pager,/FIND SEED/);
   await clickRow('archivePager');
-  await page.waitForSelector('input[aria-label="SEED / @MASK / #FAV"]',{timeout:5000});
-  await page.locator('input[aria-label="SEED / @MASK / #FAV"]').fill('gap');
-  await page.locator('input[aria-label="SEED / @MASK / #FAV"]').press('Enter');
+  await page.waitForSelector('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]',{timeout:5000});
+  await page.locator('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]').fill('gap');
+  await page.locator('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]').press('Enter');
   await page.waitForFunction(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     return v.archiveQuery==='gap' && !v.archiveSearchBox;
@@ -94,8 +95,8 @@ try {
   await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.archiveNotice.includes('COPIED'),null,{timeout:5000});
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'ALPHA-GAP@7');
   await clickRow('archivePager');
-  await page.locator('input[aria-label="SEED / @MASK / #FAV"]').fill('#fav');
-  await page.locator('input[aria-label="SEED / @MASK / #FAV"]').press('Enter');
+  await page.locator('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]').fill('#fav');
+  await page.locator('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]').press('Enter');
   const fav=await page.evaluate(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     return {query:v.archiveQuery,rows:v._layout.rows.filter(r=>r.kind==='archiveEntry').map(r=>r.label),
@@ -104,7 +105,67 @@ try {
   assert.equal(fav.rows.length,1);
   assert.match(fav.rows[0],/SAFE-LINE/);
   assert.equal(fav.confirm,false);
+  const queryArchive=async(query)=>{
+    await clickRow('archivePager');
+    const box=page.locator('input[aria-label="SEED / @MASK / #FAV / #B2 / #TAG:JUMPS"]');
+    await box.fill(query);await box.press('Enter');
+    await page.waitForFunction(query=>{
+      const v=window.__bbGame.scene.getScene('TitleScene').view;
+      return v.archiveQuery===query&&!v.archiveSearchBox;
+    },query,{timeout:6000});
+    return page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').view._layout.rows
+      .filter(r=>r.kind==='archiveEntry').map(r=>({name:r.label,state:r.state})));
+  };
+  const variety=await queryArchive('#b3');
+  assert.equal(variety.length,1);
+  assert.match(variety[0].name,/ALPHA-GAP/);
+  assert.match(variety[0].state,/B3/);
+  const mixed=await queryArchive('#mix');
+  assert.equal(mixed.length,2);
+  assert.ok(mixed.every(r=>/B[34]/.test(r.state)));
+  const none=await queryArchive('');
+  assert.equal(none.length,3);
+  await clickRow('archiveEntry','GAMMA-GAP');
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene')
+    .view._layout.rows.some(r=>r.kind==='archiveTag'));
+  const button=await page.evaluate(()=>{
+    const v=window.__bbGame.scene.getScene('TitleScene').view;
+    return v._layout.rows.find(r=>r.kind==='archiveTag');
+  });
+  assert.match(button.label,/CYCLE YOUR TAG \(UNVERIFIED\)/);
+  assert.equal(button.state,'NONE');
+  await clickRow('archiveTag');
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view
+    ._layout.rows.find(r=>r.kind==='archiveTag')?.state==='JUMPS');
+  const tagged=await page.evaluate(async()=>{
+    const v=window.__bbGame.scene.getScene('TitleScene').view;
+    const {courseKey}=await import('/src/systems/ghost/GhostTape.js');
+    const {COURSE_TAG_PREFIX}=await import('/src/systems/ghost/CourseUserTraits.js');
+    const key=courseKey('GAMMA-GAP',15);
+    return {value:localStorage.getItem(COURSE_TAG_PREFIX+encodeURIComponent(key)),
+      notice:v.archiveNotice,state:v._layout.rows.find(r=>r.kind==='archiveEntry'&&r.archiveKey===key)?.state};
+  });
+  assert.equal(tagged.value,'jumps');
+  assert.match(tagged.state,/U:JUMPS/);
+  assert.match(tagged.notice,/YOUR LABEL/);
+  const onlyTagged=await queryArchive('#tag:jumps');
+  assert.equal(onlyTagged.length,1);
+  assert.match(onlyTagged[0].name,/GAMMA-GAP/);
+  await clickRow('archiveEntry','GAMMA-GAP');
+  await clickRow('archiveShare');
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.archiveNotice.includes('COPIED'));
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'GAMMA-GAP@15');
+  const hidden=await queryArchive('#tag:hazards');
+  assert.deepEqual(hidden,[]);
+  const final=await page.evaluate(async()=>{
+    const {courseKey}=await import('/src/systems/ghost/GhostTape.js');
+    const {COURSE_TAG_PREFIX}=await import('/src/systems/ghost/CourseUserTraits.js');
+    const a=courseKey('ALPHA-GAP',7),b=courseKey('GAMMA-GAP',15);
+    return {alpha:localStorage.getItem(COURSE_TAG_PREFIX+encodeURIComponent(a)),
+      gamma:localStorage.getItem(COURSE_TAG_PREFIX+encodeURIComponent(b))};
+  });
+  assert.deepEqual(final,{alpha:null,gamma:'jumps'});
   assert.deepEqual(writes,[]);
   assert.deepEqual(errors,[]);
-  console.log('REAL_COURSE_ARCHIVE_SEARCH_PASS',JSON.stringify({starting,filtered,selected,fav}));
+  console.log('REAL_COURSE_ARCHIVE_SEARCH_PASS',JSON.stringify({starting,filtered,selected,fav,variety,mixed,tagged,onlyTagged,hidden,final}));
 } finally {await browser?.close();await vite.close();}

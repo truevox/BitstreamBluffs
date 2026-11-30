@@ -5,12 +5,16 @@ jest.unstable_mockModule('../../src/data/index.js',()=>({content:{},loadContent:
 const {ShopView, AchievementsView, TitlesView}=await import('../../src/ui/Views.js');
 const {View}=await import('../../src/ui/View.js');
 const {courseKey}=await import('../../src/systems/ghost/GhostTape.js');
+const {readCourseUserTrait}=await import('../../src/systems/ghost/CourseUserTraits.js');
 const proto=ShopView.prototype;
 const archive=(seed,biomeMask=0)=>({seed,biomeMask,key:courseKey(seed,biomeMask),favorites:[]});
 function ctx(){
-  return {alive:true,archivePage:true,archiveBusy:false,archiveQuery:'',archivePageIndex:3,
+  const c={alive:true,archivePage:true,archiveBusy:false,archiveQuery:'',archivePageIndex:3,
     archives:[archive('alpha',7),archive('beta',0)],archiveSelected:courseKey('alpha',7),
     _closeArchiveSearch:jest.fn(),_build:jest.fn()};
+  c._archiveTraitStorage=()=>window.localStorage;
+  c._matchingArchiveCourses=()=>proto._matchingArchiveCourses.call(c);
+  return c;
 }
 
 test('new query clears selection and resets paging, never calls delete',()=>{
@@ -99,4 +103,61 @@ test('ShopView teardown still cleans the search overlay', () => {
   } finally {
     baseDestroy.mockRestore();
   }
+});
+
+
+test('explicit archive trait action persists one user label without touching/delete/copy of course',()=>{
+  const c=ctx(),key=c.archiveSelected,storage=window.localStorage;
+  c._archiveTraitStorage=()=>storage;
+  c.archiveNotice='';
+  try{
+    expect(readCourseUserTrait(storage,key)).toBeNull();
+    proto._cycleArchiveUserTrait.call(c);
+    expect(readCourseUserTrait(storage,key)).toBe('jumps');
+    expect(c.archiveNotice).toContain('USER TAG');
+    expect(c.archiveNotice).toContain('NOT PHYSICS-PROVEN');
+    expect(c._build).toHaveBeenCalledTimes(1);
+  }finally{
+    const name='bb-course-user-tag-v1/'+encodeURIComponent(key);
+    storage.removeItem(name);
+  }
+});
+
+test('successful authoritative archive delete clears only the matching local user tag, never other identities',async()=>{
+  const c=ctx(),storage=window.localStorage,original=c.archiveSelected;
+  const other=courseKey('alpha',8);
+  c._loadArchiveCourses=jest.fn(async()=>{});
+  c._archiveLibrary=()=>({deleteArchiveCourse:jest.fn(async()=>true)});
+  const prefix='bb-course-user-tag-v1/';
+  storage.setItem(prefix+encodeURIComponent(original),'danger');
+  storage.setItem(prefix+encodeURIComponent(other),'safe');
+  try{
+    await proto._deleteSelectedArchive.call(c);
+    expect(readCourseUserTrait(storage,original)).toBeNull();
+    expect(readCourseUserTrait(storage,other)).toBe('safe');
+    expect(c.archiveNotice).toContain('TAG CLEARED');
+    expect(c.archiveSelected).toBeNull();
+    expect(c._loadArchiveCourses).toHaveBeenCalledTimes(1);
+  }finally{
+    storage.removeItem(prefix+encodeURIComponent(original));
+    storage.removeItem(prefix+encodeURIComponent(other));
+  }
+});
+
+test('failed archive delete preserves user label and course identity; denied tagging never reports persistence',async()=>{
+  const c=ctx(),storage=window.localStorage,key=c.archiveSelected;
+  const prefix='bb-course-user-tag-v1/';
+  storage.setItem(prefix+encodeURIComponent(key),'danger');
+  c._loadArchiveCourses=jest.fn(async()=>{});
+  c._archiveLibrary=()=>({deleteArchiveCourse:jest.fn(async()=>false)});
+  try{
+    await proto._deleteSelectedArchive.call(c);
+    expect(readCourseUserTrait(storage,key)).toBe('danger');
+    expect(c.archiveNotice).toContain('DELETE FAILED');
+    c.archiveSelected=key;
+    c._archiveTraitStorage=()=>({getItem:()=> 'danger',setItem:()=>{throw Error('Quota');}});
+    proto._cycleArchiveUserTrait.call(c);
+    expect(c.archiveNotice).toContain('TAG NOT SAVED');
+    expect(storage.getItem(prefix+encodeURIComponent(key))).toBe('danger');
+  }finally{storage.removeItem(prefix+encodeURIComponent(key));}
 });

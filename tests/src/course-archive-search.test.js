@@ -53,6 +53,7 @@ test('filtered layout retains separate share and DELETE confirmation, no overflo
   const withoutSelection=courseArchiveManagerLayout({archives:hits,selected:null});
   expect(withoutSelection.rows.some(r=>r.kind==='archiveConfirm')).toBe(false);
   expect(withoutSelection.rows.some(r=>r.kind==='archiveShare')).toBe(false);
+  expect(out.rows.find(r=>r.kind==='archiveTag').label).toContain('UNVERIFIED');
   expect(out.rows.at(-1).y+8).toBeLessThanOrEqual(out.h-22);
   for (let i=0;i<out.texts.length;i++)for (let j=i+1;j<out.texts.length;j++){
     const a=out.texts[i],b=out.texts[j];

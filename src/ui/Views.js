@@ -19,6 +19,7 @@ import { DomTextBox } from './DomTextBox.js';
 import { copyText } from './Clipboard.js';
 import { shareableSeed } from './Format.js';
 import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
+import {readCourseUserTrait,writeCourseUserTrait,nextCourseUserTrait} from '../systems/ghost/CourseUserTraits.js';
 import { uiSfx } from './Sound.js';
 import { transitionIn, transitionOut } from './Motion.js';
 import { ellipsize, measureText } from './PixelFont.js';
@@ -1919,6 +1920,8 @@ export class ShopView extends View {
         onSelect:()=>this._openArchiveSearch()};
       if(r.kind==='archiveEntry')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
         onSelect:()=>this._selectArchive(r.archiveKey)};
+      if(r.kind==='archiveTag')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
+        onSelect:()=>this._cycleArchiveUserTrait()};
       if(r.kind==='archiveShare')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
         onSelect:()=>this._copySelectedArchive()};
       if(r.kind==='archiveConfirm')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
@@ -2006,7 +2009,8 @@ export class ShopView extends View {
 
   _build() {
     const layout = this.archivePage ? courseArchiveManagerLayout({profile:this._profile(),
-      archives:searchArchiveCourses(this.archives,this.archiveQuery),totalArchives:this.archives.length,
+      archives:searchArchiveCourses(this.archives,this.archiveQuery,{storage:this._archiveTraitStorage()}),
+      totalArchives:this.archives.length,traitStorage:this._archiveTraitStorage(),
       query:this.archiveQuery,page:this.archivePageIndex,selected:this.archiveSelected,notice:this.archiveNotice})
       : this.gymSetupPage ? gymSetupLayout({profile:this._profile()})
       : this.upgradePage ? upgradeShopLayout({ profile: this._profile() })
@@ -2115,6 +2119,36 @@ export class ShopView extends View {
 
   _archiveLibrary(){return this.scene.registry.get(REG.GHOSTS);}
 
+  /** Tags are device-local voluntary labels, never on a GhostTape or server. */
+  _archiveTraitStorage(){
+    try{return typeof localStorage!=='undefined'?localStorage:null;}catch{return null;}
+  }
+
+  _matchingArchiveCourses(){
+    return searchArchiveCourses(this.archives,this.archiveQuery,{storage:this._archiveTraitStorage()});
+  }
+
+  _cycleArchiveUserTrait(){
+    if(!this.archivePage||this.archiveBusy||!this.archiveSelected||!this.alive)return;
+    const key=this.archiveSelected;
+    if(!this._matchingArchiveCourses().some(c=>c.key===key))return;
+    const store=this._archiveTraitStorage();
+    const prior=readCourseUserTrait(store,key);
+    const next=nextCourseUserTrait(prior);
+    if(!writeCourseUserTrait(store,key,next)){
+      this.archiveNotice='TAG NOT SAVED: LOCAL STORAGE DENIED';
+      this._build();return;
+    }
+    // A selected entry can leave its current #tag filter after a toggle.
+    if(!this._matchingArchiveCourses().some(c=>c.key===key))this.archiveSelected=null;
+    this.archivePageIndex=0;
+    this.archiveNotice=next
+      ?`USER TAG: ${next.toUpperCase()} (YOUR LABEL; NOT PHYSICS-PROVEN)`
+      :'YOUR LOCAL TAG CLEARED; NO COURSE DATA CHANGED';
+    this._build();
+    uiSfx(this.scene,'uiMove');
+  }
+
   async _openArchiveManager(){
     this.gymSetupPage=false;this.upgradePage=false;this.archivePage=true;
     this.archivePageIndex=0;this.archiveSelected=null;this.archiveQuery='';
@@ -2130,21 +2164,21 @@ export class ShopView extends View {
     this.archiveNotice=Array.isArray(list)
       ?(this.archiveNotice.startsWith('ARCHIVE DELETED')?this.archiveNotice:'SELECT COURSE, THEN CONFIRM DELETE')
       :'STORAGE UNAVAILABLE; NO DELETE';
-    const visible=searchArchiveCourses(this.archives,this.archiveQuery);
+    const visible=this._matchingArchiveCourses();
     if(this.archiveSelected&&!visible.some(c=>c.key===this.archiveSelected))this.archiveSelected=null;
     this.archivePageIndex=Math.min(this.archivePageIndex,Math.max(0,Math.ceil(visible.length/7)-1));
     this._build();
   }
 
   _turnArchivePage(dir){
-    const count=Math.max(1,Math.ceil(searchArchiveCourses(this.archives,this.archiveQuery).length/7));
+    const count=Math.max(1,Math.ceil(this._matchingArchiveCourses().length/7));
     this.archivePageIndex=(this.archivePageIndex+(dir<0?-1:1)+count)%count;
     this.archiveSelected=null;
     this._build();
   }
 
   _selectArchive(key){
-    if(!this.archivePage||!searchArchiveCourses(this.archives,this.archiveQuery).some(c=>c.key===key))return;
+    if(!this.archivePage||!this._matchingArchiveCourses().some(c=>c.key===key))return;
     this.archiveSelected=key;
     this.archiveNotice='TO DELETE, SELECT SEPARATE CONFIRM ROW';
     this._build();
@@ -2161,15 +2195,15 @@ export class ShopView extends View {
     }).setDepth(701);
     const text=(y,value,color='text')=>this.archiveSearchPanel.add(
       new NeonText(this.scene,this.theme,14,y,value,{color,outline:'none'}));
-    text(29,'SEED SUBSTRING, @DECIMAL MASK OR #FAV','cyan');
-    text(40,'NO GAMEPLAY TRAITS GUESSED; LOCAL ONLY.');
+    text(29,'SEED / @MASK / #FAV / #B0..#B32 / #MIX','cyan');
+    text(40,'#TAG:JUMPS|DANGER|SAFE|TRICKS|GATES = YOUR LABEL');
     const control=(x,label,fn)=>{
       const b=new Button(this.scene,this.theme,{x,y:82,w:90,h:17,label,color:'lime',onClick:fn});
       this.archiveSearchPanel.add(b);
     };
     this.archiveSearchBox=new DomTextBox(this.scene,this.theme,{
       x:72,y:126,w:336,h:20,value:this.archiveQuery,maxLength:48,
-      placeholder:'SEED / @MASK / #FAV',onSubmit:value=>this._applyArchiveSearch(value),
+      placeholder:'SEED / @MASK / #FAV / #B2 / #TAG:JUMPS',onSubmit:value=>this._applyArchiveSearch(value),
       onCancel:()=>this._closeArchiveSearch(),
     });
     control(14,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
@@ -2196,7 +2230,7 @@ export class ShopView extends View {
   async _copySelectedArchive() {
     const key=this.archiveSelected;
     if(!this.archivePage||this.archiveBusy||!key||!this.alive)return;
-    const entry=searchArchiveCourses(this.archives,this.archiveQuery).find(c=>c.key===key);
+    const entry=this._matchingArchiveCourses().find(c=>c.key===key);
     if(!entry)return;
     const code=shareableSeed({seed:entry.seed,biomeMask:entry.biomeMask});
     const ok=await copyText(code);
@@ -2214,7 +2248,11 @@ export class ShopView extends View {
     const result=await this._archiveLibrary()?.deleteArchiveCourse(key);
     this.archiveBusy=false;this.archiveSelected=null;
     if(!this.archivePage||!this.alive)return;
-    this.archiveNotice=result?'ARCHIVE DELETED; PROTECTED EVIDENCE UNTOUCHED':'DELETE FAILED; NOTHING REMOVED';
+    if(result){
+      const tagCleared=writeCourseUserTrait(this._archiveTraitStorage(),key,null);
+      this.archiveNotice=tagCleared?'ARCHIVE DELETED; YOUR TAG CLEARED; EVIDENCE SAFE'
+        :'ARCHIVE DELETED; LOCAL USER TAG CLEANUP UNAVAILABLE';
+    }else this.archiveNotice='DELETE FAILED; NOTHING REMOVED';
     await this._loadArchiveCourses();
   }
 
