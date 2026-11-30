@@ -5,7 +5,7 @@
   "description": "2D side-scrolling infinite sledder game",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/verify-no-production-sourcemaps.mjs dist",
     "preview": "vite preview",
     "sim": "node tools/sim/run.mjs",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",

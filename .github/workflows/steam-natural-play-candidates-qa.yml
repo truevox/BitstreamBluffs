@@ -9,8 +9,11 @@ on:
       - 'tools/sim/shots-steam-natural.js'
       - 'docs/store/steam/natural-play-*'
       - 'docs/store/steam/pulp155-recapture/**'
+      - 'docs/store/steam/diverse-natural-play-manifest.json'
       - 'docs/store/steam/screenshots/natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/diverse-natural-play-candidates/**'
       - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/screenshots/DIVERSE-REAL-PLAY-REVIEW.md'
       - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
       - 'tests/store/**'
       - 'src/scenes/RunScene.js'
@@ -27,8 +30,11 @@ on:
       - 'tools/sim/shots-steam-natural.js'
       - 'docs/store/steam/natural-play-*'
       - 'docs/store/steam/pulp155-recapture/**'
+      - 'docs/store/steam/diverse-natural-play-manifest.json'
       - 'docs/store/steam/screenshots/natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/diverse-natural-play-candidates/**'
       - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/screenshots/DIVERSE-REAL-PLAY-REVIEW.md'
       - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
       - 'tests/store/**'
       - 'src/scenes/RunScene.js'
@@ -40,7 +46,7 @@ permissions:
 jobs:
   real-gameplay-captures:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,9 +71,12 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Reject forged store approval, missing art, stale source and fabricated captures
         run: |
-          npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js
+          npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js tests/store/steam-diverse-natural.test.js
           node tools/store/check-steam-natural-play.mjs --historical
+          node tools/store/check-steam-diverse-natural.mjs
       - name: Install actual Chromium
         run: npx playwright install --with-deps chromium
-      - name: Independently replay five real RunScene/Matter screenshot witnesses
+      - name: Independently replay the original five source-pinned historical RunScene/Matter witnesses
         run: node tools/store/verify-steam-natural-browser.mjs --historical
+      - name: Independently replay six current-source diverse-biome and BSOD RunScene/Matter witnesses
+        run: node tools/store/verify-steam-diverse-natural-browser.mjs

@@ -13,7 +13,7 @@ The #117 corpus has a few test-only `startX` teleports used to reach distant gen
 
 ## Performance limitation
 
-The 4× CPU-throttled Chromium measurement is a conservative browser-side proxy for the additional camera work, not a physical Chromebook certification. `tools/qa/issue155-pulp-chromebook-benchmark.html` is a one-click, foreground-tab device check. After building, run `npm run qa:pulp-device-page`, then `npm run preview -- --host 0.0.0.0 --port 8317 --strictPort`; open `http://<this-host>[:8317]/pulp-camera-benchmark.html` on the Chromebook (use the host’s Tailscale IP when testing over the tailnet). The current tailnet-only preview URL has been shared directly with the owner; do not publish the private address in repository documentation. It runs four fresh-game trials in counterbalanced Original→Drone→Drone→Original order, with the same seed in each trial and each trial ending at game over or 12 seconds, then reports raw wall-clock frame intervals (measured with `performance.now()` between actual RunScene callbacks), Phaser's smoothed delta separately, RunScene update cost, and camera-only cost. The copied JSON includes the exact source SHA and ChromeOS/platform metadata; fill the model/version fields if the browser does not expose them. Final closure still requires that physical run on the representative Chromebook baseline. Do not describe the desktop proxy as a device test.
+The 4× CPU-throttled Chromium measurement is a conservative browser-side proxy for the additional camera work, not a physical Chromebook certification. `tools/qa/issue155-pulp-chromebook-benchmark.html` is a one-click, foreground-tab device check. After building, run `npm run qa:pulp-device-page`, then `npm run preview -- --host 0.0.0.0 --port 8317 --strictPort`; open `http://<this-host>[:8317]/pulp-camera-benchmark.html` on the Chromebook (use the host’s Tailscale IP when testing over the tailnet). The current tailnet-only preview URL has been shared directly with the owner; do not publish the private address in repository documentation. It runs four fresh-game trials in counterbalanced Original→Drone→Drone→Original order, with the same seed in each trial and each trial ending at game over or 12 seconds, then reports raw wall-clock frame intervals (measured with `performance.now()` between actual RunScene callbacks), Phaser's smoothed delta separately, RunScene update cost, and camera-only cost. The copied JSON includes the exact source SHA and ChromeOS/platform metadata; fill the model/version fields if the browser does not expose them. The owner explicitly accepted the Chromebook performance criterion for this iteration on 2026-11-30; this is an owner acceptance/waiver of the physical-device gate, **not** a claim that the representative Chromebook was tested. Do not describe the desktop proxy as a physical device test.
 
 The one-click page was also smoke-tested on headless Chromium: it produced real RunScene frame/update/camera samples for both modes and recorded the same terminal tick. That validates the measurement harness only; it is not Chromebook evidence.
 
@@ -50,8 +50,8 @@ The Pulp implementation changes `RunScene.js`; therefore source-pinned repositor
 
 ## Remaining closure gates
 
-1. A representative physical Chromebook/Kompanio Original-versus-Drone benchmark using the corrected page.
-2. Independent adversarial review of the final exact PR head.
-3. Exact-head GitHub CI green after the final evidence/docs commit.
+1. **Owner device gate accepted for this iteration (2026-11-30)** despite no verified physical Chromebook result. Keep the corrected physical benchmark available for future QA; do not fabricate device evidence.
+2. Independent adversarial review of the current integrated code, specifically input/physics/camera separation, replay and save invariants, source-provenance checks and smooth mode handoffs.
+3. Exact-head GitHub CI green **after integration with subsequent main changes**, then actual merge and verified issue closure.
 
-Until those gates pass, **PR #507 stays draft and issue #155 stays open**. The camera work and local evidence are not being counted as closure by themselves.
+Until those remaining gates pass, **PR #507 and issue #155 stay open**. Code-quality and historical test results are not completion by themselves.
