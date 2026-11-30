@@ -19,6 +19,7 @@ import { DomTextBox } from './DomTextBox.js';
 import { copyText } from './Clipboard.js';
 import { shareableSeed } from './Format.js';
 import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
+import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
 import { uiSfx } from './Sound.js';
 import { transitionIn, transitionOut } from './Motion.js';
 import { ellipsize, measureText } from './PixelFont.js';
@@ -1886,6 +1887,10 @@ export class ShopView extends View {
     this.archiveNotice = '';
     this.archiveBusy = false;
     this.archiveQuery = '';
+    // Ephemeral original-generator geometry observations. Never saved to a
+    // profile/IDB/ghost tape or computed until the player searches a trait.
+    this.archiveTraits = null;
+    this.archiveTraitEpoch = 0;
     this.archiveSearchBox = null;
     this.archiveSearchPanel = null;
     this.archiveSearchDim = null;
@@ -2006,7 +2011,7 @@ export class ShopView extends View {
 
   _build() {
     const layout = this.archivePage ? courseArchiveManagerLayout({profile:this._profile(),
-      archives:searchArchiveCourses(this.archives,this.archiveQuery),totalArchives:this.archives.length,
+      archives:this._filteredArchives(),totalArchives:this.archives.length,
       query:this.archiveQuery,page:this.archivePageIndex,selected:this.archiveSelected,notice:this.archiveNotice})
       : this.gymSetupPage ? gymSetupLayout({profile:this._profile()})
       : this.upgradePage ? upgradeShopLayout({ profile: this._profile() })
@@ -2043,6 +2048,7 @@ export class ShopView extends View {
 
   /** Change only this shop panel, keeping the title/profile ownership and Back semantics. */
   _showUpgrades() {
+    ++this.archiveTraitEpoch; // in-flight terrain scan may not re-open a closed modal
     this.archivePage = false;
     this.gymSetupPage = false;
     this.upgradePage = true;
@@ -2067,6 +2073,7 @@ export class ShopView extends View {
   }
 
   _showShop() {
+    ++this.archiveTraitEpoch;
     this.archivePage = false;
     this.gymSetupPage = false;
     this.upgradePage = false;
@@ -2115,9 +2122,63 @@ export class ShopView extends View {
 
   _archiveLibrary(){return this.scene.registry.get(REG.GHOSTS);}
 
+  /** A query over original generated traits only sees a COMPLETE successful
+   * snapshot of all archived canonical courses; partial results fail closed. */
+  _filteredArchives(){
+    return searchArchiveCourses(this.archives,this.archiveQuery,{
+      terrainTraits:this.archiveTraits,
+    });
+  }
+
+  /** Explicit, bounded, cooperative scan; no background worker, persistent
+   * index, network, user identity, or change to the terrain generator.
+   * Every course yields one event-loop turn on low-end Chromebooks. When a
+   * request is replaced/closed/deleted, the prior snapshot is discarded.
+   */
+  async _scanArchiveTraits(){
+    const epoch=++this.archiveTraitEpoch;
+    this.archiveTraits=null;
+    if(!isTerrainTraitQuery(this.archiveQuery)||!this.archivePage||!this.alive)return;
+    const content=this.scene.registry.get(REG.CONTENT);
+    if(!content?.chunks?.length||!content.hazards||!content.powerups||
+       !content.terrainMods||!content.biomes){
+      this.archiveNotice='TERRAIN CONTENT UNAVAILABLE; NO TRAITS CLAIMED';
+      this._build();return;
+    }
+    // Match the existing archive's canonical identity filter: a corrupt
+    // legacy row is never a search candidate and must not poison otherwise
+    // valid saved courses. Only genuine canonical rows are scanned.
+    const entries=searchArchiveCourses(this.archives,'');
+    const observed=new Map();
+    this.archiveNotice=`SCANNING GENERATED FIRST 2KM 0/${entries.length}`;
+    this._build();
+    for(let i=0;i<entries.length;i++){
+      // Yield before each computation so an immediate BACK/changed query
+      // cancels cleanly. Do not process the next entry after disappearance.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(epoch!==this.archiveTraitEpoch||!this.archivePage||!this.alive)return;
+      const traits=generatedTerrainTraits(entries[i],content);
+      if(!traits){
+        this.archiveNotice='TERRAIN TAG SCAN UNAVAILABLE; NO FALSE MATCHES';
+        this._build();return;
+      }
+      observed.set(traits.key,traits);
+      if((i+1)%4===0&&i+1<entries.length){
+        this.archiveNotice=`SCANNING GENERATED FIRST 2KM ${i+1}/${entries.length}`;
+        this._build();
+      }
+    }
+    if(epoch!==this.archiveTraitEpoch||!this.archivePage||!this.alive)return;
+    this.archiveTraits=observed;
+    this.archiveNotice='GENERATED GEOMETRY ONLY; NOT SAFE-RIDE PROOF';
+    this.archiveSelected=null;this.archivePageIndex=0;
+    this._build();
+  }
+
   async _openArchiveManager(){
     this.gymSetupPage=false;this.upgradePage=false;this.archivePage=true;
     this.archivePageIndex=0;this.archiveSelected=null;this.archiveQuery='';
+    this.archiveTraits=null;++this.archiveTraitEpoch;
     this.archiveNotice='READING LOCAL COURSES...';
     this._build();
     await this._loadArchiveCourses();
@@ -2130,21 +2191,25 @@ export class ShopView extends View {
     this.archiveNotice=Array.isArray(list)
       ?(this.archiveNotice.startsWith('ARCHIVE DELETED')?this.archiveNotice:'SELECT COURSE, THEN CONFIRM DELETE')
       :'STORAGE UNAVAILABLE; NO DELETE';
-    const visible=searchArchiveCourses(this.archives,this.archiveQuery);
+    // Course list can change across tabs. Never keep old computed traits
+    // over a new IDB snapshot or a successfully deleted canonical course.
+    ++this.archiveTraitEpoch;this.archiveTraits=null;
+    if(isTerrainTraitQuery(this.archiveQuery)){this._scanArchiveTraits();return;}
+    const visible=this._filteredArchives();
     if(this.archiveSelected&&!visible.some(c=>c.key===this.archiveSelected))this.archiveSelected=null;
     this.archivePageIndex=Math.min(this.archivePageIndex,Math.max(0,Math.ceil(visible.length/7)-1));
     this._build();
   }
 
   _turnArchivePage(dir){
-    const count=Math.max(1,Math.ceil(searchArchiveCourses(this.archives,this.archiveQuery).length/7));
+    const count=Math.max(1,Math.ceil(this._filteredArchives().length/7));
     this.archivePageIndex=(this.archivePageIndex+(dir<0?-1:1)+count)%count;
     this.archiveSelected=null;
     this._build();
   }
 
   _selectArchive(key){
-    if(!this.archivePage||!searchArchiveCourses(this.archives,this.archiveQuery).some(c=>c.key===key))return;
+    if(!this.archivePage||!this._filteredArchives().some(c=>c.key===key))return;
     this.archiveSelected=key;
     this.archiveNotice='TO DELETE, SELECT SEPARATE CONFIRM ROW';
     this._build();
@@ -2161,8 +2226,8 @@ export class ShopView extends View {
     }).setDepth(701);
     const text=(y,value,color='text')=>this.archiveSearchPanel.add(
       new NeonText(this.scene,this.theme,14,y,value,{color,outline:'none'}));
-    text(29,'SEED SUBSTRING, @DECIMAL MASK OR #FAV','cyan');
-    text(40,'NO GAMEPLAY TRAITS GUESSED; LOCAL ONLY.');
+    text(29,'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
+    text(40,'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
     const control=(x,label,fn)=>{
       const b=new Button(this.scene,this.theme,{x,y:82,w:90,h:17,label,color:'lime',onClick:fn});
       this.archiveSearchPanel.add(b);
@@ -2183,8 +2248,10 @@ export class ShopView extends View {
     this.archiveQuery=normalizeArchiveSearch(value);
     this.archiveSelected=null;this.archivePageIndex=0;
     this._closeArchiveSearch();
+    ++this.archiveTraitEpoch;this.archiveTraits=null;
     this.archiveNotice=this.archiveQuery?'FILTER ACTIVE; SELECT COURSE BEFORE DELETE':'SELECT COURSE, THEN CONFIRM DELETE';
     this._build();
+    if(isTerrainTraitQuery(this.archiveQuery))this._scanArchiveTraits();
   }
 
   _closeArchiveSearch() {
@@ -2196,7 +2263,7 @@ export class ShopView extends View {
   async _copySelectedArchive() {
     const key=this.archiveSelected;
     if(!this.archivePage||this.archiveBusy||!key||!this.alive)return;
-    const entry=searchArchiveCourses(this.archives,this.archiveQuery).find(c=>c.key===key);
+    const entry=this._filteredArchives().find(c=>c.key===key);
     if(!entry)return;
     const code=shareableSeed({seed:entry.seed,biomeMask:entry.biomeMask});
     const ok=await copyText(code);
@@ -2333,6 +2400,8 @@ export class ShopView extends View {
   }
 
   destroy() {
+    ++this.archiveTraitEpoch;
+    this.archiveTraits=null;
     this._closeArchiveSearch();
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
