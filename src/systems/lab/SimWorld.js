@@ -59,6 +59,7 @@ function assertAdmissible(scene,clock,owner){
   (scene.takeover&&scene.takeover.phase!=='live')||scene.bsodGym||
   scene.gymReadyMs>0||scene.gymBeatWaitMs>0||
   scene.sys?.isActive?.()!==true||scene.sys?.isPaused?.()===true||
+  scene._manualPausePending===true||
   clock._edges!==null||clock._timeline!==null||scene._leaving)
   throw new Error('SimWorld refuses nonexclusive/stale/queued/live-mode scene');
 }

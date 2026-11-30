@@ -152,3 +152,14 @@ test('SimWorld old wrapper loses ownership on genuine RunScene restart',()=>{
  expect(freshWorld.step({push:true}).tick).toBe(1);
  expect(()=>createSimWorld(scene)).toThrow('unowned');
 });
+
+
+test('SimWorld refuses the real queued manual-pause transition before Phaser processes it',()=>{
+ const scene=fresh('SIMWORLD-PAUSE-QUEUED',0,true),sim=createSimWorld(scene);
+ scene._manualPausePending=true;
+ expect(scene.sys.isActive()).toBe(true);
+ expect(()=>sim.step({push:true})).toThrow('SimWorld refuses nonexclusive');
+ expect(scene.simClock.tick).toBe(0);
+ scene._manualPausePending=false;
+ expect(sim.step({push:true}).tick).toBe(1);
+});
