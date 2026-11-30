@@ -80,9 +80,54 @@ try{
   // installed before RunScene.create reads the run's immutable biome mask.
   window.__bbGame.registry.set(REG.BIOME_MASK,mask);
   const defs=Object.values(window.__bbGame.registry.get(REG.CONTENT).biomes||{});
+  if(options.mode==='bsod'){
+   const seed=options.seeds[0],env=await window.__shots.boot(seed,{preserveDailyRule:true});
+   const scene=env.scene,st={lastHop:-1e9},frames=options.frames;
+   const accelerateFrames=Number.isSafeInteger(options.accelerateFrames)?options.accelerateFrames:120;
+   const target=Number.isFinite(options.targetProximity)?options.targetProximity:0.55;
+   let capture=null,crashedAt=null,highestProximity=0;
+   const observations=[];
+   for(let i=0;i<frames;i++){
+    window.__shots.hopPolicy(env,st);
+    env.pad.push=i<accelerateFrames;
+    env.pad.brake=i>=accelerateFrames;
+    window.__shots.frame(env,false);
+    const sled=scene.sled;
+    if(!sled)throw Error('Native sled disappeared before BSOD witness');
+    const bs=scene.bsodState||{};
+    const obs={seed,tick:scene.simClock.tick,ms:Math.round(scene.runTimeMs),
+     runDistanceMeters:+scene.score.distanceM.toFixed(2),xPx:Math.round(sled.x),
+     grounded:!!sled.grounded,crashed:!!scene.crashed,score:scene.score.getTotal(),
+     biome:scene.terrain.biomeAtX(sled.x),speedPxS:Math.round(sled.speed),
+     bsodGapPx:Number.isFinite(bs.gapPx)?Math.round(bs.gapPx):null,
+     bsodProximity:+(bs.proximity01||0).toFixed(3),
+     bsodTimeToImpactMs:Number.isFinite(bs.timeToImpactMs)?Math.round(bs.timeToImpactMs):null};
+    highestProximity=Math.max(highestProximity,obs.bsodProximity);
+    if(i%60===0)observations.push(obs);
+    if(obs.bsodProximity>=target&&!scene.crashed){
+     window.__shots.frame(env,true);
+     const now={...obs,tick:scene.simClock.tick,ms:Math.round(scene.runTimeMs),
+      runDistanceMeters:+scene.score.distanceM.toFixed(2),xPx:Math.round(scene.sled.x),
+      grounded:!!scene.sled.grounded,crashed:!!scene.crashed,score:scene.score.getTotal(),
+      biome:scene.terrain.biomeAtX(scene.sled.x),speedPxS:Math.round(scene.sled.speed),
+      bsodGapPx:Number.isFinite(scene.bsodState?.gapPx)?Math.round(scene.bsodState.gapPx):null,
+      bsodProximity:+(scene.bsodState?.proximity01||0).toFixed(3),
+      bsodTimeToImpactMs:Number.isFinite(scene.bsodState?.timeToImpactMs)?
+       Math.round(scene.bsodState.timeToImpactMs):null,
+      generatedBy:'native RunScene + actual Phaser Matter / fixed-date Daily Rule / legal pad inputs / nonteleported / 960x540 canvas @ 2x'};
+     const file='steam-bsod-'+seed;
+     await window.__shot(file,now);
+     capture={file:file+'.png',meta:now};
+     break;
+    }
+    if(scene.crashed){crashedAt=obs;break;}
+   }
+   return {mode:'bsod',biomeMask:mask,seed,frames,accelerateFrames,targetProximity:target,
+    highestProximity,observations,capture,crashedAt,
+    method:'actual RunScene/Matter, ordinary push/brake/hop pad inputs, no teleport or pose edits'};
+  }
   const run=await window.__shotsSteamNatural.run(options);
-  return {biomeMask:mask,enabledBiomeIds:defs.filter(d=>(mask&d.bit)!==0).map(d=>d.id),
-   ...run};
+  return {mode:'natural-biome',biomeMask:mask,enabledBiomeIds:defs.filter(d=>(mask&d.bit)!==0).map(d=>d.id),...run};
  },{mask,options});
  if(errors.length)throw Error('Browser errors: '+errors.join('\n'));
  const captures=result.records.flatMap(r=>r.captures);
