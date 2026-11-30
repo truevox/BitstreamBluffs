@@ -5,6 +5,8 @@ on:
       - '.github/workflows/real-runscene-worker-physics-qa.yml'
       - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/test-physics-worker-browser.mjs'
+      - 'tools/lab/test-crash-recorder-worker-browser.mjs'
+      - 'docs/determinism/issue122-crash-recorder-worker-parity.md'
       - 'docs/determinism/issue134-real-physics-worker-throughput.md'
       - 'docs/determinism/issue122-main-vs-worker-throughput.md'
       - 'tests/replay/real-physics-throughput-main.test.js'
@@ -23,6 +25,8 @@ on:
       - '.github/workflows/real-runscene-worker-physics-qa.yml'
       - 'tools/lab/qa-real-physics-*'
       - 'tools/lab/test-physics-worker-browser.mjs'
+      - 'tools/lab/test-crash-recorder-worker-browser.mjs'
+      - 'docs/determinism/issue122-crash-recorder-worker-parity.md'
       - 'docs/determinism/issue134-real-physics-worker-throughput.md'
       - 'docs/determinism/issue122-main-vs-worker-throughput.md'
       - 'tests/replay/real-physics-throughput-main.test.js'
@@ -74,3 +78,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/test-physics-worker-browser.mjs
+      - name: Verify production crash-ending GhostRecorder receipts and exact TapePlayer replay
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/test-crash-recorder-worker-browser.mjs
