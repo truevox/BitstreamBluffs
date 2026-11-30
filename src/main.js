@@ -8,7 +8,7 @@ import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
-import { RunScene } from './scenes/RunScene.js';
+import { PlayableAttractRunScene as RunScene } from './scenes/PlayableAttractRunScene.js';
 import { UIScene } from './scenes/UIScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
