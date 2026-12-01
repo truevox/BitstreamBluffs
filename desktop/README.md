@@ -10,6 +10,7 @@ CSP, allowed network destinations and streamed response integrity.
 an Xvfb virtual display on Linux. Do **not** use `--no-sandbox` to hide failed
 security QA. Smoke mode creates and deletes a disposable profile.
 
-This is a first P0 #442 technical gate: it intentionally has no native IPC,
-Steamworks, Steam Cloud, signing or real-money features. See
+This is a first P0 #442 technical gate: it intentionally has no native IPC beyond the
+three-channel `bbNativeSave` bridge (`preload.cjs`/`saveBridge.cjs`, #443),
+no Steamworks, Steam Cloud, signing or real-money features. See
 `../docs/platform/steam-electron-foundation.md` for shipped-vs-unshipped scope.
