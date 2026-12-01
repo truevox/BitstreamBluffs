@@ -80,6 +80,12 @@ Marvin (owner) supplied these answers; they are now reflected in
   **yes**, store art **yes**; live-generated game content **no**. The Lab's
   "AI riders" are small learning programs trained on the game's own physics,
   not generative AI. Every candidate image is recorded as `aiOrigin: yes`.
+- **What `aiOrigin: yes` means here:** AI-made game art appears in the image.
+  It does **not** mean the image was generated. Authenticity is recorded
+  separately. The 16 screenshots are genuine captures of the running game
+  (`syntheticGameplay: false` in their screenshot manifests), made in
+  scripted QA runs (`humanPlayed: false`). The capsules, logos and previews
+  are composites or art, not screenshots.
 
 Draft "describe your AI use" text for Steamworks (owner to confirm before submitting):
 
@@ -90,13 +96,19 @@ Draft "describe your AI use" text for Steamworks (owner to confirm before submit
 > Maxi, was created with Suno; Maxi's voice is fully synthetic and not
 > modelled on any real person. The game does not generate AI content while
 > you play; the Lab's "AI riders" are small learning programs trained on the
-> game's own physics, not generative AI.
+> game's own physics, not generative AI. Every screenshot on this page is
+> captured directly from the game itself. None are AI-generated, painted
+> over or retouched. The capsule artwork is assembled from the game's own art.
 
 Still open for the Dec 31 page (bookkeeping, not a doubt about the answers above):
 
 - Submit the survey in Steamworks. Then set `aiDisclosureReviewed` and
   `matureContentReviewed` to true and add a `private-register:` reference.
-- Choose the final 5 screenshots and 4 capsules. Mark each one cleared,
+- Choose the final 5 screenshots **only from the screenshot manifests**
+  (`syntheticGameplay: false`), never capsule composites, so "captured from
+  the actual game" stays true. Optional: recapture from your own play if you
+  want to say "real play sessions"; today's captures are scripted runs.
+- Pick the 4 capsules too. Mark all 9 final images cleared,
   selected and approved, with a `private-register:` reference to where you
   keep proof (for example the Suno Pro receipt).
 - Add the owner sign-off record.

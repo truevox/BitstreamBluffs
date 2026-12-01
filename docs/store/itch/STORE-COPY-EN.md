@@ -35,6 +35,8 @@ The music reacts to your run and the changing world.
 Bitstream Bluffs is made by a solo developer working with AI tools. The code,
 art and soundtrack were created with Claude, ChatGPT, Kie.ai and Suno, then
 selected, edited and assembled by the developer.
+Every screenshot on this page is captured directly from the game itself. None
+are AI-generated, painted over or retouched.
 
 **Pre-alpha:** this is the playable Ride. The Evolution Lab and Autopilot are
 planned, not part of this build.
