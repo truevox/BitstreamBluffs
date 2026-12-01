@@ -15,9 +15,11 @@ import {KODIAK_VERSION} from '../../src/systems/Kodiaks.js';
 
 const d=c=>'sha256:'+c.repeat(64);
 const roles=['simulation','authorization','consent'];
-const cur=JSON.parse(readFileSync(new URL('../../tools/ruleset/current.json',import.meta.url)));
-const trustedRuleset={rulesetId:cur.rulesetId,
-  ruleset:JSON.parse(readFileSync(new URL('../../'+cur.archivePath,import.meta.url)))};
+// The scripted peer fixture is an archived SIM9 tape; verify it against the ruleset it was recorded under (versioned replay), not whatever is current.
+const fixtureRulesetId=parseCanonical(readFileSync(new URL('../fixtures/trust/peer-scripted-evidence.json',import.meta.url))).manifest.causal.sim.rulesetId;
+const cur={rulesetId:fixtureRulesetId};
+const trustedRuleset={rulesetId:fixtureRulesetId,
+  ruleset:JSON.parse(readFileSync(new URL('../../tools/ruleset/archive/'+fixtureRulesetId.slice(7)+'.json',import.meta.url)))};
 const stock={upgradeRanks:{},boosts:[],magnetsDrop:false,
   kodiak:{enabled:false,packMode:'same',version:KODIAK_VERSION},
   syncLevel:1,dailyRuleId:'none',dailyRuleSource:'clock-at-start'};
