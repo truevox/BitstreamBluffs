@@ -1575,7 +1575,7 @@ export class RunScene extends Phaser.Scene {
       this._hudMs = 0;
       // flow fields resync the HUD meter (timeout drains in run-clock time, which slow-mo stretches)
       this.game.events.emit(HUD_SPEED_EVENT, {
-        speedPxS: this.sled.speed, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
       });
     }
 

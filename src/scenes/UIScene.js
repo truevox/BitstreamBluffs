@@ -123,6 +123,9 @@ const fmtShort = (n) => String(Math.round(n * 100) / 100);
 /** Speed readout colour per VELOCITY BONUS tier index (-1 = none). Palette keys only (DESIGN.md 3.2). */
 const SPEED_TIER_COLORS = ['lime', 'amber', 'magenta'];
 const speedTierColor = (index) => SPEED_TIER_COLORS[index] || 'cyan';
+/** Speed callouts: only tiers from this index up shout, and at most once per cooldown (run-clock ms). */
+const SPEED_CALLOUT_MIN_TIER = 1;
+const SPEED_CALLOUT_COOLDOWN_MS = 4000;
 
 /** The named-combo bank line (the payoff) is its own big line; the small popups stack under it. */
 const BANK_Y = 80;
@@ -912,11 +915,15 @@ export class UIScene extends Phaser.Scene {
     this.exactSpeedUntil = this.nowMs + 600;
     this.speedMs = (p.speedPxS || 0) / PIXELS_PER_METER;
     this.speedText.setText(`${fmtInt(this.speedMs * 3.6)} KM/H`);
-    const tier = hudTierStep(this.speedTierIndex, p.speedPxS);
+    // VELOCITY BONUS tiers are scored on HORIZONTAL speed, so the readout uses vx when RunScene sends it (a steep
+    // fall must not shout BLAZING when the trick would not get it).
+    const tierSpeed = Number.isFinite(p.vxPxS) ? Math.abs(p.vxPxS) : p.speedPxS;
+    const tier = hudTierStep(this.speedTierIndex, tierSpeed);
     if (tier.index !== this.speedTierIndex) this._setSpeedTier(tier.index);
-    if (tier.rose) {
-      const label = SCORING.speedStyle[tier.index].label;
-      this._popup(`${label}!`, speedTierColor(tier.index));
+    // FAST is common (about a third of tricks) so it only tints; higher tiers get a callout, at most one per cooldown.
+    if (tier.rose && tier.index >= SPEED_CALLOUT_MIN_TIER && this.nowMs >= (this.speedCalloutUntil || 0)) {
+      this.speedCalloutUntil = this.nowMs + SPEED_CALLOUT_COOLDOWN_MS;
+      this._popup(`${SCORING.speedStyle[tier.index].label}!`, speedTierColor(tier.index));
     }
     // flow resync (also covers a missed FLOW_* event and a timeout refresh at the x3.0 cap)
     if (p.flow != null) {
