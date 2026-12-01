@@ -11,12 +11,15 @@
  *                A TrickEvent reports the CUMULATIVE count of rotations so far (a double flip arrives as count 1
  *                and then count 2), so addTrick() pays only the increase over what that trick type was already
  *                worth in this combo (never double pays).
+ *   velocity     VELOCITY BONUS: when the trick event carries a finite speedPxS (horizontal |vx|), its worth is also
+ *                multiplied by the SCORING.speedStyle tier mul (FAST / BLAZING / LUDICROUS; none below the first
+ *                tier). Applied to the cumulative worth, so the pay-only-the-increase model is unchanged.
  *   combo        x1, +0.25 per UNIQUE flip / helicopter type (SCORING.comboStepTypes; air brake and parachute keep
  *                their points but do not step) before landing; applies to all pending trick points when the landing
  *                banks them; resets on landing.
  *   flow         run-level multiplier x1.0..x3.0 that survives landings. A perfect (+0.25) / good (+0.15) landing after
  *                >= 1 combo-step trick (flip / helicopter; air brake or parachute alone do not count) raises it. ANY
- *                perfect / good landing refreshes the timeout (SCORING.flowTimeoutMs, 9 s of run time fed through
+ *                perfect / good landing refreshes the timeout (`flowTimeoutMs` option, default SCORING.flowTimeoutMs, 9 s of run time fed through
  *                tick()). Sloppy after tricks halves the bonus above 1.0; a shield-absorbed hit halves it
  *                (onShieldHit); the timeout halves it and restarts the timer (cleared, i.e. lost, once the bonus is
  *                below SCORING.flowClearBelow); crash / Shift reset clear it. It multiplies banked trick points (on top
@@ -34,6 +37,21 @@ import pmath from './pmath.js';
 export function rotationFactor(count) {
   const n = Math.max(1, Math.min(8, Math.floor(count) || 1));
   return pmath.pow(2, n) - 1;
+}
+
+/**
+ * VELOCITY BONUS tier for a speed (SCORING.speedStyle). Pure.
+ * @param {number} speedPxS horizontal speed |vx| in px/s.
+ * @returns {{index:number, label:string, mul:number}|null} highest tier whose minPxS <= speedPxS; null below the first
+ *   tier or for a non-finite speed.
+ */
+export function speedTier(speedPxS) {
+  if (!Number.isFinite(speedPxS)) return null;
+  const tiers = SCORING.speedStyle;
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    if (speedPxS >= tiers[i].minPxS) return { index: i, label: tiers[i].label, mul: tiers[i].mul };
+  }
+  return null;
 }
 
 /**
@@ -139,9 +157,22 @@ export function comboName(tricks, maxChars = SCORING.comboNameMaxChars) {
 }
 
 export class ScoreManager {
-  /** @param {{pxPerMeter?:number}} [options] */
+  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number, extraComboStepTypes?:string[]}} [options]
+   *   `extraComboStepTypes` (KICKFLIP, R5 airbrake): trick types that count as combo steps in addition to
+   *   SCORING.comboStepTypes (default none). */
   constructor(options = {}) {
-    this.options = options;
+    // Run CONFIG (not mutable state): upgrade tracks lengthen the flow timeout (FLOW KEEPER) and, at the SOFT LANDING
+    // milestone, let a sloppy landing keep all flow. Timeouts and shield hits always halve at SCORING.flowSloppyKeep.
+    // Resolved values live inside `options` (a savestate-schema field) so a restored scene keeps them.
+    const t = options && options.flowTimeoutMs, k = options && options.flowSloppyKeep;
+    const extra = options && Array.isArray(options.extraComboStepTypes)
+      ? [...new Set(options.extraComboStepTypes.filter((x) => typeof x === 'string'))] : [];
+    this.options = {
+      ...options,
+      flowTimeoutMs: Number.isFinite(t) && t > 0 ? t : SCORING.flowTimeoutMs,
+      flowSloppyKeep: Number.isFinite(k) && k >= 0 && k <= 1 ? k : SCORING.flowSloppyKeep,
+      extraComboStepTypes: extra,
+    };
     /** @type {Object<string,number>} points already paid this combo, per trick type. */
     this.paid = {};
     this.reset();
@@ -178,26 +209,35 @@ export class ScoreManager {
     return Math.floor(meters) > before;
   }
 
+  /** True for a combo-step trick: SCORING.comboStepTypes plus the run's `extraComboStepTypes` option (KICKFLIP). */
+  _isComboStep(type) {
+    return SCORING.comboStepTypes.includes(type) || this.options.extraComboStepTypes.includes(type);
+  }
+
   /**
    * Register a trick performed mid-air (from TrickTracker). Provisional until landing.
-   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number}} trick TrickEvent from TrickTracker.
-   * @returns {{value:number, isNew:boolean, multiplier:number}} value = provisional points ADDED by this event,
-   *   before the combo multiplier. isNew = this type raised the multiplier (false for air brake / parachute).
+   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number,speedPxS?:number}} trick TrickEvent from
+   *   TrickTracker; additive `speedPxS` = horizontal speed |vx| px/s when the trick fired (VELOCITY BONUS; absent or
+   *   non-finite = no bonus).
+   * @returns {{value:number, isNew:boolean, multiplier:number, speedTier:(string|null)}} value = provisional points
+   *   ADDED by this event, before the combo multiplier. isNew = this type raised the multiplier (false for air brake /
+   *   parachute). speedTier = additive: label of the velocity tier applied, or null.
    */
   addTrick(trick) {
     const base = SCORING.trickBase[trick.type] || 0;
     const firstOfType = !this.comboTricks.includes(trick.type);
     if (firstOfType) this.comboTricks.push(trick.type);
-    const isNew = firstOfType && SCORING.comboStepTypes.includes(trick.type);
+    const isNew = firstOfType && this._isComboStep(trick.type);
     this.counts[trick.type] = Math.max(this.counts[trick.type] || 0, Math.floor(trick.count) || 1);
-    const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs);
+    const tier = speedTier(trick.speedPxS);
+    const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs) * (tier ? tier.mul : 1);
     const before = this.paid[trick.type] || 0;
     const value = Math.max(0, Math.round(worth - before));
     this.paid[trick.type] = before + value;
     this.pending += value;
     const multiplier = this.getMultiplier();
     if (multiplier > this.bestCombo) this.bestCombo = multiplier;
-    return { value, isNew, multiplier };
+    return { value, isNew, multiplier, speedTier: tier ? tier.label : null };
   }
 
   /**
@@ -223,7 +263,10 @@ export class ScoreManager {
       return { banked: 0, bonus: 0, multiplierUsed, flowUsed, flowChange: this._clearFlow('crash'), comboName: name };
     }
     const hadTricks = this.comboTricks.length > 0;
-    const hadStep = this.comboTricks.some((t) => SCORING.comboStepTypes.includes(t));
+    // KICKFLIP's extra step types never farm flow from a micro-touch (a short AirBrake touchdown pays no boost either).
+    const microTouch = !!(landing && landing.shortAirBrakeTouchdown);
+    const hadStep = this.comboTricks.some((t) => SCORING.comboStepTypes.includes(t)
+      || (!microTouch && this.options.extraComboStepTypes.includes(t)));
     const q = landing && landing.quality;
     const clean = q === 'perfect' || q === 'good';
     let flowChange;
@@ -232,7 +275,8 @@ export class ScoreManager {
       flowChange = this._setFlow(Math.min(SCORING.flowMax, this.flow + step), 'gain');
     } else if (q === 'sloppy' && hadTricks && this.flow > SCORING.flowStart) {
       // the halving applies after this landing banks (the sloppy jump is still paid at the flow it was flown with)
-      flowChange = null;
+      // SOFT LANDING (flowSloppyKeep 1) keeps flow untouched: not halved, not lost.
+      flowChange = this.options.flowSloppyKeep >= 1 ? this._flowChange(this.flow, 'none') : null;
     } else {
       flowChange = this._flowChange(this.flow, 'none');
     }
@@ -243,10 +287,10 @@ export class ScoreManager {
     this.trickPoints += banked + bonus;
     this._clearCombo();
     if (!flowChange) {
-      flowChange = this._halveFlow('halved');
+      flowChange = this._halveFlow('halved', this.options.flowSloppyKeep);
     }
     if (clean && this.flow > SCORING.flowStart) {
-      this.flowRemainingMs = SCORING.flowTimeoutMs;
+      this.flowRemainingMs = this.options.flowTimeoutMs;
       flowChange.timeoutFrac = 1;
     }
     return { banked, bonus, multiplierUsed, flowUsed, flowChange, comboName: name, zoneMul };
@@ -265,7 +309,7 @@ export class ScoreManager {
       if (this.flowRemainingMs <= 0) {
         const change = this._halveFlow('timeout');
         if (!change.lost) {
-          this.flowRemainingMs = SCORING.flowTimeoutMs;
+          this.flowRemainingMs = this.options.flowTimeoutMs;
           change.timeoutFrac = 1;
         }
         return change;
@@ -315,6 +359,21 @@ export class ScoreManager {
     return out;
   }
 
+  /**
+   * FLOW FEED (rev 10): add `ms` to the flow timeout while flow is above 1. The timer never goes above its full
+   * `options.flowTimeoutMs`. Pure bookkeeping: no event, no change to the flow multiplier itself.
+   * @param {number} ms
+   * @returns {boolean} true when the remaining timeout changed
+   */
+  feedFlow(ms) {
+    const add = Number(ms);
+    if (!(add > 0) || !(this.flow > SCORING.flowStart)) return false;
+    const next = Math.min(this.options.flowTimeoutMs, this.flowRemainingMs + add);
+    if (!(next > this.flowRemainingMs)) return false;
+    this.flowRemainingMs = next;
+    return true;
+  }
+
   /** @returns {number} current flow multiplier. */
   getFlow() {
     return this.flow;
@@ -323,7 +382,7 @@ export class ScoreManager {
   /** @returns {number} remaining flow timeout 0..1 (0 when flow is 1). */
   getFlowTimeoutFraction() {
     if (this.flow <= SCORING.flowStart) return 0;
-    return Math.max(0, Math.min(1, this.flowRemainingMs / SCORING.flowTimeoutMs));
+    return Math.max(0, Math.min(1, this.flowRemainingMs / this.options.flowTimeoutMs));
   }
 
   /** @returns {string} display name of the pending combo ('' if empty). */
@@ -364,7 +423,7 @@ export class ScoreManager {
 
   /** @returns {number} current multiplier = 1 + 0.25 * unique flip / helicopter types (SCORING.comboStepTypes). */
   getMultiplier(trickTypes = this.comboTricks) {
-    const steps = trickTypes.filter((t) => SCORING.comboStepTypes.includes(t)).length;
+    const steps = trickTypes.filter((t) => this._isComboStep(t)).length;
     return SCORING.comboStart + SCORING.comboStep * steps;
   }
 
@@ -436,8 +495,8 @@ export class ScoreManager {
   }
 
   /** Halve the bonus above 1.0; a bonus left below SCORING.flowClearBelow clears flow to 1.0 (lost) instead. */
-  _halveFlow(reason) {
-    const bonus = (this.flow - SCORING.flowStart) * SCORING.flowSloppyKeep;
+  _halveFlow(reason, keep = SCORING.flowSloppyKeep) {
+    const bonus = (this.flow - SCORING.flowStart) * keep;
     if (bonus < SCORING.flowClearBelow) return this._clearFlow(reason);
     return this._setFlow(SCORING.flowStart + bonus, reason);
   }
