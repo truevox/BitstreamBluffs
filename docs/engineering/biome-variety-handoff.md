@@ -1,6 +1,6 @@
 # Biome variety (v2.29.0, SIM11): handoff
 
-Written 2026-12-01 by CC Friday (foreman) on `cc-friday/eager-keller-s0agyu`, so another agent could finish the work. **Finished on `cc-friday/admiring-fermat-e3cejp`** (see "Second session" below); `eager-keller` is left at the handoff commit.
+Written 2026-12-01 by CC Friday (foreman) on `cc-friday/eager-keller-s0agyu`, so another agent could finish the work. **Finished on `cc-friday/admiring-fermat-e3cejp`, draft PR https://github.com/truevox/BitstreamBluffs/pull/632** (see "Second session" below); `eager-keller` is left at the handoff commit.
 
 ## The ask (Marvin, 2026-12-01)
 - More variety between biomes, in looks and in **slope feel**: cliffs, dips, steepness, jumps, odd features.
