@@ -309,6 +309,50 @@ const biomeChance = (d, cap = BIOME_SPAWN_MAX_CHANCE) => clamp(
   d.spawn && Number.isFinite(d.spawn.baseChance) ? d.spawn.baseChance : BIOME_SPAWN_DEFAULT_CHANCE, 0, cap,
 );
 
+const TERRAIN_TEXTURES = ['washboard', 'ripple', 'terrace', 'facet', 'pebble'];
+const TEXTURE_DEFAULT_WAVELENGTH_PX = { washboard: 96, ripple: 520, terrace: 240, facet: 260, pebble: 64 };
+const TEXTURE_DEFAULT_AMP_PX = 8;
+const num = (v, def, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def);
+const numOrNull = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : null);
+
+/**
+ * Normalise a biome's optional `terrain` feel block (see BiomeDef in data/schemas.js). Pure.
+ * @param {{terrain?: object}|null|undefined} def biome def.
+ * @returns {Readonly<object>|null} frozen, clamped profile, or null when `def` has no `terrain` object (the generator
+ *   then runs its original code path, bit for bit). Unset overrides are null, not defaults, so "no override" stays visible.
+ */
+export function resolveBiomeTerrain(def) {
+  const t = def && def.terrain;
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+  const lim = t.limits && typeof t.limits === 'object' ? t.limits : {};
+  const jmp = t.jump && typeof t.jump === 'object' ? t.jump : {};
+  let texture = null;
+  const tx = t.texture;
+  if (tx && typeof tx === 'object' && TERRAIN_TEXTURES.includes(tx.kind)) {
+    texture = Object.freeze({
+      kind: tx.kind,
+      ampPx: num(tx.ampPx, TEXTURE_DEFAULT_AMP_PX, 0, 28),
+      wavelengthPx: num(tx.wavelengthPx, TEXTURE_DEFAULT_WAVELENGTH_PX[tx.kind], 48, 1200),
+    });
+  }
+  return Object.freeze({
+    amplitude: num(t.amplitude, 1, 0.6, 1.6),
+    jumpChance: num(t.jumpChance, 1, 0, 2),
+    noiseWeightMul: num(t.noiseWeightMul, 1, 0, 3),
+    limits: Object.freeze({
+      downDeg: numOrNull(lim.downDeg, 8, 46),
+      crestDeg: numOrNull(lim.crestDeg, 2, 10),
+      noiseDownDeg: numOrNull(lim.noiseDownDeg, 8, 42),
+    }),
+    jump: Object.freeze({
+      betaDeg: numOrNull(jmp.betaDeg, 30, 46),
+      approachPx: num(jmp.approachPx, JUMP_APPROACH_PX, 600, 1400),
+      lipUpDeg: num(jmp.lipUpDeg, MAX_UP_DEG, 8, 18),
+    }),
+    texture,
+  });
+}
+
 /** 1-D smooth value noise in [-1,1]. */
 function vnoise(x, seed) {
   const xi = Math.floor(x);
@@ -476,6 +520,12 @@ export class TerrainGenerator {
     /** Biome defs (W3, additive): drives sector assignment, palettes and biome chunk preference. */
     this.biomeDefs = toList(options.biomeDefs).sort(byId);
     this.biomeMask = Number.isFinite(options.biomeMask) ? options.biomeMask >>> 0 : 0;
+    /** @type {Map<string, Readonly<object>>} biome id -> resolved terrain feel profile (only biomes that declare one). */
+    this.biomeTerrain = new Map();
+    for (const d of this.biomeDefs) {
+      const tp = d && resolveBiomeTerrain(d);
+      if (tp) this.biomeTerrain.set(d.id, tp);
+    }
 
     /** @type {Map<number, import('../data/schemas.js').TerrainChunk>} */
     this.active = new Map();
@@ -920,8 +970,16 @@ export class TerrainGenerator {
     if (index === 0) return JUMP_DEF; // gentle opening: speed-building run into one easy jump
     const breather = this._isBreather(index, b);
     if (!breather && b.pos >= b.packSize) {
-      const noise = this._eligible(this.noiseDefs, distM);
-      const pick = plan.weighted(noise, (d) => (d.weight || 1) * diff.noiseWeightMul);
+      let noise = this._eligible(this.noiseDefs, distM);
+      const tp = biomeDef ? this.biomeTerrain.get(biomeDef.id) : null;
+      if (tp) {
+        // profiled biome only: prefer its own noise templates (fall back to all noise when none is eligible)
+        const ids = biomeDef.chunks || [];
+        const own = noise.filter((d) => ids.includes(d.id));
+        if (own.length) noise = own;
+      }
+      const nMul = tp ? tp.noiseWeightMul : 1;
+      const pick = plan.weighted(noise, (d) => (d.weight || 1) * diff.noiseWeightMul * nMul);
       if (pick) return pick;
     }
     let cand = this._eligible(this.splineDefs, distM);
@@ -937,9 +995,18 @@ export class TerrainGenerator {
       const calm = cand.filter((d) => d.tags && d.tags.some((t) => t === 'recover' || t === 'cruise' || t === 'roller' || t === 'intro'));
       if (calm.length) cand = calm;
     } else {
+      const tp = biomeDef ? this.biomeTerrain.get(biomeDef.id) : null;
       const p = clamp((b.sinceLaunch - 300) / 500, 0, 1);
-      if (!b.prevJump && b.prevKind !== 'bridge' && plan.chance(p)) return JUMP_DEF;
-      if (index >= 2 && b.prevKind !== 'bridge') cand = cand.concat(this._eligible(this.bridgeDefs, distM));
+      if (!b.prevJump && b.prevKind !== 'bridge' && plan.chance(tp ? clamp(p * tp.jumpChance, 0, 1) : p)) return JUMP_DEF;
+      if (index >= 2 && b.prevKind !== 'bridge') {
+        let bridges = this._eligible(this.bridgeDefs, distM);
+        if (tp) {
+          // profiled biome only: when it lists any bridge template, only those bridges may appear in its sectors
+          const ids = biomeDef.chunks || [];
+          if (this.bridgeDefs.some((d) => ids.includes(d.id))) bridges = bridges.filter((d) => ids.includes(d.id));
+        }
+        cand = cand.concat(bridges);
+      }
     }
     const pick = plan.weighted(cand, (d) => d.weight || 1);
     if (pick) return pick;
@@ -961,6 +1028,7 @@ export class TerrainGenerator {
     const shape = crng.fork('shape');
     const biome = this._biomeForChunk(b, index);
     const biomeDef = biome ? this.biomeDefs.find((d) => d.id === biome) : null;
+    const tp = biomeDef ? this.biomeTerrain.get(biomeDef.id) || null : null;
     const def = this._pickDef(index, b, distM, diff, plan, biomeDef);
     const kind = def.kind === 'noise' || def.kind === 'bridge' ? def.kind : 'spline';
     const isJump = def === JUMP_DEF;
@@ -975,13 +1043,23 @@ export class TerrainGenerator {
     const limits = kind === 'noise'
       ? { down: MAX_NOISE_DOWN_DEG, up: MAX_NOISE_UP_DEG, turn: MAX_NOISE_TURN_DEG, crest: NOISE_CREST_TURN_DEG }
       : { down: MAX_DOWN_DEG, up: MAX_UP_DEG, turn: MAX_TURN_DEG, crest: sharp ? MAX_TURN_DEG : CREST_TURN_DEG };
+    if (tp && !isJump) {
+      if (kind === 'noise') {
+        if (tp.limits.noiseDownDeg != null) limits.down = tp.limits.noiseDownDeg;
+      } else if (kind === 'spline') {
+        if (tp.limits.downDeg != null) limits.down = tp.limits.downDeg;
+        if (tp.limits.crestDeg != null && !sharp) limits.crest = tp.limits.crestDeg;
+      }
+    }
+    // texture overlay: spline and noise chunks only, never the opener, a jump, a bridge or a breather
+    const textured = tp && tp.texture && tp.texture.ampPx > 0 && !isJump && !breather && index > 0 && kind !== 'bridge';
 
     const variance = index === 0 ? 0.6 : diff.slopeVariance;
     let gi0 = -1;
     let gi1 = -1;
     let endAng;
     if (isJump) {
-      const ja = this._jumpAngles(index, b, distM, shape);
+      const ja = this._jumpAngles(index, b, distM, shape, tp);
       n = ja.length;
       L = n * SPACING_PX;
       this._ensureScratch(n + 2);
@@ -992,10 +1070,12 @@ export class TerrainGenerator {
       ys = jy;
     } else if (kind === 'noise') {
       this._noiseProfile(def, shape, n, L, variance);
+      if (textured) this._applyTexture(raw, n, L, b.startX, tp.texture, crng.fork('biomeShape'));
       this._limitRise(raw, n, b);
       endAng = this._finishSafe(raw, n, b, limits, ys);
     } else {
-      this._bezierProfile(def, shape, n, L, variance, index === 0 ? 0.6 : L / def.lengthPx);
+      this._bezierProfile(def, shape, n, L, variance, (index === 0 ? 0.6 : L / def.lengthPx) * (tp && index > 0 ? tp.amplitude : 1));
+      if (textured) this._applyTexture(raw, n, L, b.startX, tp.texture, crng.fork('biomeShape'));
       if (kind !== 'bridge') this._limitRise(raw, n, b);
       if (kind === 'bridge') {
         const br = def.bridge || { gapPx: 176, bounceBoost: 420 };
@@ -1120,11 +1200,12 @@ export class TerrainGenerator {
    * ramp, three-segment lip, sharp fall-away onto a long down-slope landing ramp (length sized for the expected speed
    * so the trajectory lands ON it, 1.0-1.6 s of air at cruise), then a smooth runout. The whole chunk is hazard free.
    */
-  _jumpAngles(index, b, distM, shape) {
+  _jumpAngles(index, b, distM, shape, tp = null) {
     const first = index === 0;
     const vExp = expectedSpeedPxS(distM);
-    const alpha = MAX_UP_DEG;
-    const beta = first ? 36 : 36 + 6 * Math.min(1, distM / 1500);
+    const alpha = tp && !first ? tp.jump.lipUpDeg : MAX_UP_DEG;
+    let beta = first ? 36 : 36 + 6 * Math.min(1, distM / 1500);
+    if (tp && !first && tp.jump.betaDeg != null) beta = tp.jump.betaDeg;
     const approach = first ? 24 : JUMP_APPROACH_DEG + shape.range(-1, 1);
     const angs = [];
     let cur = b.startAngDeg;
@@ -1140,7 +1221,7 @@ export class TerrainGenerator {
       for (let i = 0; i < k; i++) angs.push(cur);
     };
     move(approach, CREST_TURN_DEG, MAX_TURN_DEG);
-    const approachPx = first ? JUMP_APPROACH_FIRST_PX : JUMP_APPROACH_PX + shape.range(0, 100);
+    const approachPx = first ? JUMP_APPROACH_FIRST_PX : (tp ? tp.jump.approachPx : JUMP_APPROACH_PX) + shape.range(0, 100);
     hold(Math.max(0, approachPx - angs.length * SPACING_PX));
     move(-alpha, 0, 10); // compression ramp
     hold(4 * SPACING_PX); // lip (the first one is long: the mesh rounds the crest, so a short lip launches flat)
@@ -1319,6 +1400,60 @@ export class TerrainGenerator {
     }
     const yEnd = ys[n] - y0;
     return { peakDx: n * SPACING_PX - peakX, peakDy: peakY - yEnd, valDy: valY - yEnd };
+  }
+
+  /**
+   * Biome texture overlay on this._raw[0..n] (raw[0] stays 0: the envelope is 0 at both ends). A pure function of world x
+   * plus a per-chunk phase drawn from `rng` (the chunk's own 'biomeShape' fork, so no existing stream moves). Runs BEFORE
+   * _limitRise / _finishSafe, so every slope, turn, crest and net-descent clamp still governs the result.
+   * @param {Float64Array} raw
+   * @param {number} n segments
+   * @param {number} L chunk length px
+   * @param {number} startX world x of the chunk
+   * @param {{kind:string, ampPx:number, wavelengthPx:number}} tx
+   * @param {Rng} rng
+   */
+  _applyTexture(raw, n, L, startX, tx, rng) {
+    const TAU = Math.PI * 2;
+    const ph1 = rng.next() * TAU;
+    const ph2 = rng.next() * TAU;
+    const nseed = (rng.next() * 4294967296) >>> 0;
+    const A = tx.ampPx;
+    const w = tx.wavelengthPx;
+    const fade = Math.min(128, L * 0.25);
+    for (let i = 1; i <= n; i++) {
+      const x = i * SPACING_PX;
+      const env = smooth(clamp(x / fade, 0, 1)) * smooth(clamp((L - x) / fade, 0, 1));
+      if (env <= 0) continue;
+      const X = startX + x;
+      let off = 0;
+      switch (tx.kind) {
+        case 'washboard':
+          off = A * pmath.sin((TAU * X) / w + ph1);
+          break;
+        case 'ripple':
+          off = A * (0.6 * pmath.sin((TAU * X) / w + ph1) + 0.4 * pmath.sin((TAU * X) / (w * 1.7) + ph2));
+          break;
+        case 'terrace': {
+          // quantize toward flats joined by smoothstep risers; blended so the turn limits can follow
+          const s = Math.max(4, A);
+          const u = raw[i] / s + ph1 / TAU;
+          const fl = Math.floor(u);
+          const stepped = (fl + smooth(clamp((u - fl - 0.5) / 0.5, 0, 1)) - ph1 / TAU) * s;
+          off = 0.85 * (stepped - raw[i]);
+          break;
+        }
+        case 'facet': {
+          // triangle wave: straight facets about one wavelength long, alternately steeper and flatter
+          const f = (X / (2 * w) + ph1 / TAU) % 1;
+          off = A * (2 * Math.abs(2 * f - 1) - 1);
+          break;
+        }
+        default: // pebble
+          off = A * (0.7 * vnoise(X / w, nseed) + 0.3 * vnoise((X * 2.3) / w, nseed + 7));
+      }
+      raw[i] += env * off;
+    }
   }
 
   /** Fill this._raw[0..n] with a noise-zone profile: mean slope + fbm value noise, faded in/out at the ends. */
