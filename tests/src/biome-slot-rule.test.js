@@ -71,7 +71,7 @@ describe('slot rule: base streams untouched', () => {
     // Masks without Micro are byte-identical with the shipped content too (the swell only touches dewSwell zones)...
     for (const mask of [1, 2, 8, 64]) expect(digestOf(mask, content.terrainMods)).toBe(PINNED[mask]);
     // ...and the ALL mask with the shipped (swelled) content, recorded after audit T2.
-    expect(digestOf(ALL, content.terrainMods)).toBe('6ed38294c7a8466d'); // re-pinned for #65: Debutmont base + arcade bridges (on the #121 pmath build)
+    expect(digestOf(ALL, content.terrainMods)).toBe('e8d7a92189ffca9d'); // re-pinned for package 4b (was 6ed38294c7a8466d, #65 + #121): biome regions of 1500 m, longer bridges
   });
 
   test('the slot keeps a fixed draw count: BIOME_SLOT_DRAWS is still 5', () => {

@@ -129,8 +129,8 @@ describe('RunScene._updateLook: the generator-owed repaints are unchanged, the d
     // Since #140 refreshPalette repaints graphics only (colliders are never touched), so a call is always collider-safe.
     s.refreshPalette = function refresh() { calls.push({ x: this.sled.x, look: this._lookId }); };
     const veils = [];
-    // 12000 m: biome regions are 1500 m (package 4b; was 500 m sectors walked to 2800 m), so the walk must be longer to cross >2 changes
-    for (let x = 0; x < 12000 * 20; x += 20) {
+    // 40000 m in 5 m steps: biome regions are 1500 m (package 4b; was 500 m sectors walked to 2800 m in 1 m steps), so the walk must be longer to cross >2 changes
+    for (let x = 0; x < 40000 * 20; x += 100) {
       s.sled.x = x;
       const biomeNow = gen.biomeAtX(x);
       const changed = s._biomeId !== biomeNow;

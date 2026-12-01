@@ -139,8 +139,8 @@
  * Biome def (src/data/biomes/*.json). W3 batch 1; additive to the content set.
  *
  * A biome is a masked sector of ordinary terrain with one signature mechanic, a palette tint and a
- * background motif. It is not a separate generator: `biomeForSector` decides which biome (if any) owns a
- * sector, and the sector is then built from the normal chunk templates plus this biome's mod zone.
+ * background motif. It is not a separate generator: `biomeForRegion` decides which biome (if any) owns a
+ * region (BIOME_REGION_M), and the region is then built from the normal chunk templates plus this biome's mod zone.
  *
  * @typedef {Object} BiomeDef
  * @property {string} id            kebab-case, e.g. 'garbage-dump-glacier'.

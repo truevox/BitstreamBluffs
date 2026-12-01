@@ -1335,7 +1335,7 @@ Decision 3: "Biome discovery means actually encountering the biome; track unlock
 - **Completed:** the sled rode one of that biome's sectors from its start to its end (`SECTOR_M`, 500 m), and the run's crash is not inside that sector. Only the run-ending crash counts. A crash absorbed by a Hashed Backup, or an opening-grace recovery, does not void completion, because the run went on. Completed implies encountered.
 
 **Detection** is the pure `BiomeDiscovery.detectBiomeVisits({biomeAt, furthestX, crashX, pxPerMeter})` (`biomeAt` is the run's `terrain.biomeAtX`; each sector 0..furthest is probed once), which returns `{encountered, completed}` in canonical `BIOME_IDS` order.
-- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `sectorOfX(furthestX)` was entered. Sector `s` was crossed to its end if and only if the furthest sector is past `s`.
+- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `regionOfX(furthestX)` was entered (package 4b: biome regions of BIOME_REGION_M metres replaced 500 m sectors here). Region `s` was crossed to its end if and only if the furthest sector is past `s`.
 - `BIOME_IDS` is a static list, pinned by a test to `src/data/biomes` and to `levels.json` `biomeOrder`. The sanitizer must not depend on the level table it is handed: the fallback table's empty `biomeOrder` would erase every encounter on the next save.
 
 **Data flow.**
