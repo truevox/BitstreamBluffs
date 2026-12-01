@@ -314,6 +314,8 @@ export class GameOverScene extends Phaser.Scene {
     const trickCount = Object.values(rec.tricks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const shards = Number(rec.shards) || 0;
     const near = Number(rec.nearMisses) || 0;
+    // STYLE DIVIDEND (economy track): shards this run's trick points paid, from the credit result (never the record).
+    const dividend = Math.max(0, Math.floor(Number((this.registry.get(REG.LAST_AWARDS) || {}).styleDividend) || 0));
     const bonus = Number(rec.bonusPoints) || 0;
     // Shift resets are not stored in the record: whatever is left between the score and its parts is the reset penalty,
     // so the listed point rows always add up to the score (DISTANCE + TRICKS + BONUSES - RESET PENALTY).
@@ -331,6 +333,7 @@ export class GameOverScene extends Phaser.Scene {
       { pri: 5, row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
       chase.streak > 0 && { pri: 6, row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
       shards > 0 && { pri: 7, row: ['SHARDS', fmtInt(shards), ''] },
+      dividend > 0 && { pri: 7, row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
       near > 0 && { pri: 8, row: ['NEAR MISSES', fmtInt(near), ''] },
       { pri: 9, row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
       { pri: 10, row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
@@ -1120,7 +1123,7 @@ export class GameOverScene extends Phaser.Scene {
     const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
     this.montageBest = false;
     if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
-    this.montageBtn = new Button(this, this.theme, { x: 14, y: 36, w: 74, h: 14, label: 'MONTAGE  M', color: 'lime', onClick: () => this._openMontage() });
+    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'MONT M', color: 'lime', onClick: () => this._openMontage() });
   }
 
   /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
@@ -1262,7 +1265,7 @@ export class GameOverScene extends Phaser.Scene {
     this._at(delay, () => {
       if (!panel.scene) return;
       if (this._skipping) { panel.setAlpha(1).setScale(1, 1); return; }
-      const t = transitionIn(this, panel, { w: panel.w, h: panel.h, color: this.theme.color(color), duration: 240 });
+      const t = transitionIn(this, panel, { w: panel.frameWidth, h: panel.h, color: this.theme.color(color), duration: 240 });
       if (t) (this._rt = this._rt || []).push(t);
     });
   }
@@ -1286,7 +1289,7 @@ export class GameOverScene extends Phaser.Scene {
     const panels = [this.left, this.right];
     if (this.reduced) {
       for (const o of quiet) { o.setAlpha(0); this._fadeIn(o, motionMs(200, true), 0); }
-      for (const pn of panels) transitionIn(this, pn, { w: pn.w, h: pn.h, duration: 120 });
+      for (const pn of panels) transitionIn(this, pn, { w: pn.frameWidth, h: pn.h, duration: 120 });
       this.revealDone = true;
       return;
     }
@@ -1456,17 +1459,17 @@ export class GameOverScene extends Phaser.Scene {
         if (!g.scene) return;
         g.clear();
         const k = reduced ? 1 - raw : (0.5 + 0.5 * Math.sin(raw * Math.PI * 6 - Math.PI / 2)) * (1 - raw * 0.6);
-        glowRectPx(g, panel.x, panel.y, panel.w, panel.h, color, 1 + 5 * k);
+        glowRectPx(g, panel.x, panel.y, panel.frameWidth, panel.h, color, 1 + 5 * k);
         g.lineStyle(1, color, 0.5 * k);
-        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.w + 1, panel.h + 1);
+        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.frameWidth + 1, panel.h + 1);
       },
       onComplete: () => { if (g.scene) g.destroy(); },
     });
     if (reduced) return;
-    if (kind === 'rank') this._sparkBurst(panel.x + panel.w / 2, panel.y + 70, 34);
+    if (kind === 'rank') this._sparkBurst(panel.x + panel.frameWidth / 2, panel.y + 70, 34);
     else {
       this._sparkBurst(panel.x + 56, panel.y + 52, 26);
-      this._sparkBurst(panel.x + panel.w - 30, panel.y + 24, 18);
+      this._sparkBurst(panel.x + panel.frameWidth - 30, panel.y + 24, 18);
     }
   }
 

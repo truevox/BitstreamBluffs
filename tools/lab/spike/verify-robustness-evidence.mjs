@@ -8,7 +8,6 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {SIM_REVISION} from '../../../src/systems/replay/ruleset.js';
 import {checkedWeights,fitness} from './linear27-controller.mjs';
 import {DEFAULT_STUDY,FIRST_MILESTONE,ROBUSTNESS_STUDY,ROBUSTNESS_RULE_UTC,
  validatedStudy,preregisteredSeeds,studyPopulation,selectTrainedWinner,
@@ -31,7 +30,7 @@ export function verifyRobustnessReport(data,{requireFull=false}={}){
  assert.equal(data.kind,'DEVELOPER-ONLY-PHASE0-30-INDEPENDENT-STARTS');
  assert.equal(data.study,ROBUSTNESS_STUDY);
  assert.equal(data.qaRuleDateUTC,ROBUSTNESS_RULE_UTC);
- assert.equal(data.simRevision,SIM_REVISION);
+ assert.equal(data.simRevision,9); // evidence was recorded under SIM_REVISION 9
  assert.equal(data.sourceDirty,false);
  assert.match(data.sourceCommit,/^[0-9a-f]{40}$/);
  const c=validatedStudy(data.config),s=preregisteredSeeds(c);

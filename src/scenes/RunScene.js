@@ -21,11 +21,11 @@
 import Phaser from 'phaser';
 import {
   SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, PHYSICS, STORAGE, TIMING,
-  TERRAIN,
+  TERRAIN, SCORING,
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
-import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs } from '../systems/PermanentUpgrades.js';
+import { upgradeLoadoutForRun, upgradeEffects, ECONOMY_UPGRADE_IDS, canopyBluffRecoveryMs, thermalRefundedFuelMs, THERMAL_ROTATION_TYPES } from '../systems/PermanentUpgrades.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from '../systems/DailyDraft.js';
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
@@ -326,6 +326,7 @@ export class RunScene extends Phaser.Scene {
     if (replay) {
       // The recorded upgrade ranks and boosts, exactly; nothing from the live profile.
       const ranks = replay.upgradeRanks && typeof replay.upgradeRanks === 'object' ? { ...replay.upgradeRanks } : {};
+      for (const id of ECONOMY_UPGRADE_IDS) delete ranks[id]; // economy tracks never enter a run, even from a foreign tape
       this.upgradeRun = { enabled: Object.keys(ranks).length > 0, ranks, effects: upgradeEffects(ranks) };
       const boosts = Array.isArray(replay.boosts) ? replay.boosts : [];
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };
@@ -359,7 +360,14 @@ export class RunScene extends Phaser.Scene {
     // when a Gym attempt restarts at its ORIGINAL launch position.
     this.terrain = this.createTerrainGenerator();
     this.heightFn = (x) => this.terrain.heightAt(x); // allocated once; reads this.terrain at call time
-    this.score = new ScoreManager({ pxPerMeter: PIXELS_PER_METER });
+    this.score = new ScoreManager({
+      pxPerMeter: PIXELS_PER_METER,
+      // FLOW KEEPER: longer flow timeout; SOFT LANDING: sloppy landings keep flow. Config only, never saved state.
+      flowTimeoutMs: SCORING.flowTimeoutMs * (this.upgradeFx?.flowTimeoutMul || 1),
+      flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
+      // KICKFLIP (R5 airbrake): the AirBrake kick counts as a combo-step trick. Config, not saved run state.
+      extraComboStepTypes: this.upgradeFx?.kickflip ? ['airBrake'] : [],
+    });
     this.score.reset();
     this.tricks = new TrickTracker();
     this.glitch = new GlitchDirector({ seed: this.seed });
@@ -506,6 +514,11 @@ export class RunScene extends Phaser.Scene {
       this.shieldCharges = (this.shieldCharges || 0) + this.boostFx.shieldCharges;
     }
     if (this.boostFx.speedFactor !== 1) this.sled.scaleVelocity(this.boostFx.speedFactor);
+    // LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+    // magnets drop. Applied here, once per run start (like the boosts): a savestate restore overwrites magnetMs/
+    // magnetEff/magnetId from its snapshot, and resetBsodGym (Gym / practice retry) never re-enters create(), so it is
+    // not granted again. The HUD pickup event is emitted below, once the HUD scene is up.
+    const lodestoneEvent = this.grantLodestone();
     // An actual Gym attempt starts at a prepared launch pose. After that,
     // NORMAL sled physics, boosts, aero, progression and pursuer acceleration
     // are authoritative. Never override an upgrade or rank-12 refill rule.
@@ -601,6 +614,7 @@ export class RunScene extends Phaser.Scene {
     } catch { /* a throwing audio engine must not stop the run from starting (issue #140) */ }
     this._initGhosts();
     if (this.coachSim||this._suspendStageActive) return; // suppress all observers until stage COMMIT
+    if (lodestoneEvent) this.game.events.emit(EVT.POWERUP_COLLECTED, lodestoneEvent);
     this.game.events.emit(EVT.RUN_START, {
       runId: this.runId, seed: this.seed, dailyRuleId: this.dailyRuleId, startedAt: this.startedAt,
       dailyOfficial: this.dailyOfficial, // additive (decision 2): lets the HUD tell the Daily from practice
@@ -1336,7 +1350,7 @@ export class RunScene extends Phaser.Scene {
     } else if (eff.kind === 'magnet') {
       // Shard Magnet: pulls shards in for durationMs. Strength = def x MAGNET PULL upgrade (never time).
       // MAGNET MEASURE stretches the duration.
-      durationMs = Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+      durationMs = this.magnetDurationFor(eff);
       this.magnetMs = durationMs;
       this.magnetEff = eff;
       this.magnetId = def.id;
@@ -1575,7 +1589,8 @@ export class RunScene extends Phaser.Scene {
       this._hudMs = 0;
       // flow fields resync the HUD meter (timeout drains in run-clock time, which slow-mo stretches)
       this.game.events.emit(HUD_SPEED_EVENT, {
-        speedPxS: this.sled.speed, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        flowTimeoutMs: this.score.options.flowTimeoutMs, // non-causal HUD sync: FLOW KEEPER lengthens the drain
       });
     }
 
@@ -1960,6 +1975,8 @@ export class RunScene extends Phaser.Scene {
         * openingSpeedMul(this.opening, this.bsodGym
           ? this.runTimeMs - this.gymAttemptStartTimeMs : this.runTimeMs),
       upgradeEffects: this.upgradeFx,
+      sledVx: sled.vx,
+      bsodDanger: !!(this.bsodState?.active && this.bsodState.proximity01 > 0),
       timeMs: this.runTimeMs,
       parachute: !!pad.parachute && !sled.grounded && (sled.parachuteFuelMs ?? PHYSICS.parachuteDurationMs) > 0,
       airBrake: !!pad.airBrake && !sled.grounded,
@@ -1999,6 +2016,40 @@ export class RunScene extends Phaser.Scene {
     if (this.magnetMs > 0) this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.magnetId, reason });
     this._resetBiomeEffects();
     this.updateBlindOverlay();
+  }
+
+  /**
+   * LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+   * magnets drop (`magnetsDrop`). Called once, from create() at the run's spawn (like the boosts). Returns the
+   * POWERUP_COLLECTED payload for the caller to emit once the HUD is up, or null when nothing was granted.
+   */
+  grantLodestone() {
+    const def = this.content?.powerups?.shardMagnet;
+    const ms = this.upgradeFx?.lodestoneMs;
+    if (!(ms > 0) || this.magnetsDrop !== true || !def?.effect) return null;
+    this.magnetMs = ms;
+    this.magnetEff = def.effect;
+    this.magnetId = def.id;
+    // `granted`: a perk, not a pickup. The HUD and SFX treat it like one; missions must not count it (MissionsService).
+    return { id: def.id, durationMs: ms, charges: 0, granted: true };
+  }
+
+  /** A magnet's full duration (ms) for its effect: the timer onPowerUp sets, and the cap AFTERGLOW never exceeds. */
+  magnetDurationFor(eff) {
+    return Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+  }
+
+  /**
+   * Magnet perks (rev 10) for one shard collected while a magnet is active. Stateless: reads only current state.
+   * FLOW FEED feeds the flow timer (SCORING flow stays above 1 only); AFTERGLOW extends the magnet, never above its full duration.
+   */
+  onMagnetShardCollected() {
+    const fx = this.upgradeFx;
+    if (fx?.flowFeedMs > 0) this.score?.feedFlow?.(fx.flowFeedMs);
+    if (fx?.afterglowMs > 0 && this.magnetEff) {
+      const full = this.magnetDurationFor(this.magnetEff);
+      this.magnetMs = Math.max(this.magnetMs, Math.min(full, this.magnetMs + fx.afterglowMs));
+    }
   }
 
   /** B0 timers (real time, like the other effects). */
@@ -2129,7 +2180,9 @@ export class RunScene extends Phaser.Scene {
   /** Grade once at the actual contact, before a later pickup can change tolerance. */
   gradeLanding(landing) {
     if (!landing) return null;
-    let l = resolveLanding(landing, this.stabilizeMs > 0 ? this.stabilizeDeg : 0, TUNING);
+    // STICK IT (R5 flip) adds its degrees to the Gravity Stabilizer tolerance (0 when none); resolveLanding clamps.
+    const tolDeg = (this.stabilizeMs > 0 ? this.stabilizeDeg : 0) + (this.upgradeFx?.stickItToleranceDeg || 0);
+    let l = resolveLanding(landing, tolDeg, TUNING);
     if (l.shortAirBrakeTouchdown && l.quality === 'perfect') l = { ...l, quality: 'good' };
     return l;
   }
@@ -2224,11 +2277,22 @@ export class RunScene extends Phaser.Scene {
 
   handleTricksAndLanding(upd, fs, options = {}) {
     for (const t of upd.tricks || []) {
-      const r = this.score.addTrick(t);
+      // VELOCITY BONUS: horizontal speed at the moment the trick event fires (no bonus when the state has no vx)
+      const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
+      const r = this.score.addTrick({ ...t, speedPxS });
       const n = Math.max(1, t.count || 1);
+      // THERMAL (R5 canopy): each rotation TrickEvent that arrives while airborne with the chute closed refunds canopy
+      // fuel (clamped to full). Events are consumed exactly once here (the ledger path commits through this loop too);
+      // the contact frame of a touchdown is grounded, so no refund there (the tank refills on touchdown anyway).
+      if (this.upgradeFx?.thermalRefund > 0 && THERMAL_ROTATION_TYPES.includes(t.type) && fs && !fs.grounded
+          && !(fs.input && fs.input.parachute)) {
+        const sl = this.sled;
+        sl.parachuteFuelMs = thermalRefundedFuelMs(sl.parachuteFuelMs, sl.canopyFuelFullMs, this.upgradeFx.thermalRefund);
+      }
       this.trickCounts[t.type] = (this.trickCounts[t.type] || 0) + n;
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
+        speedTier: r.speedTier,
       });
       this._airTricks += n;
       if (/flip$/i.test(t.type)) this.tutDoneId('flip');
@@ -2307,21 +2371,29 @@ export class RunScene extends Phaser.Scene {
       sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
+    // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
+    const boostMul = this.upgradeFx?.landingBoostMul || 1;
+    const boostCap = TUNING.boostCapPxS * boostMul;
+    // METEOR (R5 divebomb): a clean landing with divebomb held at touchdown boosts as if one trick was landed. The held
+    // state is the sled's last applied pad (fingerprinted/saved input), never UI.
+    if (this.upgradeFx?.meteor && sled._lastPad?.divebomb && (l.quality === 'good' || l.quality === 'perfect')) {
+      nTricks = Math.max(nTricks, 1);
+    }
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));
       if (l.quality === 'perfect') amt *= TUNING.boostPerfectMul;
-      amt = Math.min(TUNING.boostCapPxS, amt);
+      amt = Math.min(boostCap, amt * boostMul);
     } else if (l.quality === 'perfect') {
-      amt = TUNING.boostPerfectNoTrickPxS;
+      amt = TUNING.boostPerfectNoTrickPxS * boostMul;
     }
     if (amt <= 0) return;
     sled.addForwardSpeed(amt);
-    sled.boostMs = TUNING.boostDragMs;
+    sled.boostMs = TUNING.boostDragMs * (this.upgradeFx?.boostDragMul || 1);
     this.lastBoost = { amountPxS: Math.round(amt), t: this.runTimeMs };
     const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks };
     if (publish) this.emitIf(EVT.LANDING_BOOST, event);
-    const k = amt / TUNING.boostCapPxS;
+    const k = Math.min(1, amt / boostCap);
     const sp = sled.speed || 1;
     const bx = fs.x - (sled.vx / sp) * 18;
     const by = fs.y - (sled.vy / sp) * 18 + 6;
@@ -2384,6 +2456,7 @@ export class RunScene extends Phaser.Scene {
         this.emitIf(EVT.SHARD_COLLECTED, { chain: this.shardChain, points, total: this.shardTotal, count: this.shardCount, x: sh.x, y: sh.y });
         this.fx.ring(sh.x, sh.y, this.palette.lime, 16 + Math.min(14, this.shardChain * 2), 260);
         this.fx.sparks(sh.x, sh.y, this.palette.lime, 6 + Math.min(8, this.shardChain), 150);
+        if (this.magnetMs > 0) this.onMagnetShardCollected();
       }
     }
 

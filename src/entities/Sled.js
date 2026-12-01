@@ -391,6 +391,22 @@ export class Sled {
       this._playerHopActive = !!pad.variableHop;
       this._playerHopElapsedMs = 0;
     }
+    // DOUBLE HOP (R5 hop perk, phys.doubleHopFrac > 0): ONE extra hop per flight, once genuinely airborne beyond coyote
+    // time and at/after the apex. It shares `airBrakeKickUsed` with the AirBrake kick, so using either spends both; the
+    // flag re-arms only on genuine contact / respawn (already wired). A press that would land within the hop buffer is
+    // left in the buffer so the ordinary landing hop is never eaten. Not while the canopy is open.
+    else if (phys.doubleHopFrac > 0 && this.hopBufferMs > 0 && !grounded && !chute && !this.airBrakeKickUsed
+      && this.msSinceContact >= TUNING.hopCoyoteMs && vy >= 0 && !(this.airEtaMs <= TUNING.hopBufferMs)) {
+      const want = TUNING.hopPxS * (phys.hopMul || 1) * phys.doubleHopFrac;
+      if (-vy < want) vy = -want;
+      this.airBrakeKickUsed = true;
+      this.hopBufferMs = 0;
+      this.hopPulse = 1;
+      this._sinceLaunchMs = 0;
+      this._protectedHopExtraVyPxS = 0;
+      this._playerHopActive = !!pad.variableHop;
+      this._playerHopElapsedMs = 0;
+    }
     if (this._playerHopActive) {
       this._playerHopElapsedMs += stepMs;
       if (!pad.hop && this._playerHopElapsedMs >= TUNING.hopMinimumHoldMs) {

@@ -27,7 +27,7 @@ import { ellipsize, measureText } from './PixelFont.js';
 import { profileLayout, toggleLabel } from './ProfileLayout.js';
 import { achievementsLayout, clampPage } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
-import { shopLayout, upgradeShopLayout, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
+import { shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
 import { StemMusicDirector } from '../systems/music/StemMusicDirector.js';
@@ -38,6 +38,8 @@ import { AttemptHistoryView } from './AttemptHistoryView.js';
 import { GhostLinkView } from './GhostLinkView.js';
 import { freshLabLevels,applyLabStemLevels,LAB_STEMS } from '../systems/music/LabStemMix.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,DRAFT_UPGRADES,draftCost,changeDraftRank,sanitizeDraftRanks} from '../systems/DailyDraft.js';
+import {upgradePrereqMet} from '../systems/PermanentUpgrades.js';
+import {DRAFT_PANEL_Y,DRAFT_PANEL_H,DRAFT_ROW0_Y,DRAFT_ROW_GAP,DRAFT_FOOT_Y,DRAFT_CHIP_RIGHT} from './DraftLayout.js';
 import { BIOME_IDS, HOME_BIOME } from '../systems/music/BiomeVoices.js';
 import { resolveMusicAsset } from '../systems/music/MusicPack.js';
 import { validateMusicReviewQueue } from '../systems/music/MusicReviewQueue.js';
@@ -1811,13 +1813,19 @@ function chipStyle(r) {
       return r.locked ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' } : null;
     case 'upgradeItem':
       if (!r.state) return null;
+      // Locked until the parent track reaches its prerequisite rank: a dim padlock chip, never the shard price.
+      if (r.locked) return { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' };
       return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
         : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'gym':
       return r.disabled ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' }
         : String(r.state).startsWith('LOCKED') ? { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'lock' }
           : { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
+    case 'archiveBuy':
+      return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
+        : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'upgradeLink':
+    case 'archiveLink':
     case 'gymSetupLink':
       return { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
     default:
@@ -1838,6 +1846,7 @@ function dressShopItems(items, rows) {
     if (r.kind === 'header') { it.heading = true; it.color = 'magenta'; return; }
     const st = chipStyle(r);
     if (st && it.sub) { it.subColor = st.text; it.subAlpha = st.alpha; }
+    if (st && it.note) { it.noteColor = st.text; it.noteAlpha = st.alpha; }
     if (r.equipped) it.tint = 'lime';
   });
   return items;
@@ -1855,7 +1864,8 @@ const SHOP_PAGE_COUNT = 4;
 function paintShopDeco(g, pal, layout) {
   const { band, rowH } = layout;
   const edge = band.x + band.w - 8; // where MenuList right-aligns sub text
-  for (const r of layout.rows) {
+  // The upgrade page keeps BANK out of its rows (it shares the BACK TO SHOP row), so it hands the head over separately.
+  for (const r of layout.head ? [layout.head, ...layout.rows] : layout.rows) {
     if (r.kind === 'head') {
       const t = r.texts && r.texts[0];
       if (t) paintPattern(g, t.x - 9, r.y + 1, SHARD_GLYPH, pal.amber, 1);
@@ -1959,7 +1969,7 @@ export class ShopView extends View {
   /** The panel's single source of truth: layout rows + menu items, rebuilt together every time. */
   _menuItems(layout) {
     if (this.archivePage) return layout.rows.map((r) => {
-      if(r.kind==='archiveBack')return {kind:'action',label:r.label,onSelect:()=>this._showUpgrades()};
+      if(r.kind==='archiveBack')return {kind:'action',label:r.label,onSelect:()=>this._showShop()};
       if(r.kind==='archivePager')return {kind:'action',rowKind:'archivePager',label:r.label,sub:r.state,
         onSelect:()=>this._openArchiveSearch()};
       if(r.kind==='archiveEntry')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
@@ -2002,18 +2012,20 @@ export class ShopView extends View {
       };
       if (r.kind === 'upgradeItem') return {
         kind: 'action', id: r.id, label: r.label, sub: r.state,
+        // Own text, right-aligned left of the chip (ShopLayout.noteInset), never part of the sub string.
+        note: r.note || '', noteInset: r.noteInset || 0,
         disabled: r.disabled === true, onSelect: () => this._buyUpgrade(r.id),
       };
-      if (r.kind === 'archiveBuy') return {kind:'action',id:'archiveBuy',label:r.label,sub:r.state,
-        disabled:r.disabled===true,onSelect:()=>this._buyArchiveSlot()};
-      if (r.kind === 'archiveLink') return {kind:'action',id:'archiveLink',label:r.label,sub:r.state,
-        onSelect:()=>this._openArchiveManager()};
       return { kind: 'static', label: r.label, disabled: true };
     });
     return shopMenuItems(layout).map((m) => {
       if (m.rowKind === 'upgradeLink') return {
         kind: 'action', label: m.label, sub: m.sub, onSelect: () => this._showUpgrades(),
       };
+      if (m.rowKind === 'archiveBuy') return {kind:'action',rowKind:'archiveBuy',label:m.label,sub:m.sub,
+        disabled:m.disabled===true,onSelect:()=>this._buyArchiveSlot()};
+      if (m.rowKind === 'archiveLink') return {kind:'action',rowKind:'archiveLink',label:m.label,sub:m.sub,
+        onSelect:()=>this._openArchiveManager()};
       if (m.rowKind === 'page') {
         // Confirm or a click turns the page forward; left/right are handled in handleAction. An action
         // row, not a choice row: MenuList repaints a choice row after its setter runs, and the setter here
@@ -2076,7 +2088,7 @@ export class ShopView extends View {
     // The BANK line is a right-aligned value in the list, not a separate static string, so it refreshes
     // with everything else. MenuList would draw it as a label, so it is rendered beside the list at the
     // head row's own y.
-    const head = layout.rows.find((r) => r.kind === 'head');
+    const head = layout.head || layout.rows.find((r) => r.kind === 'head');
     if (head && head.texts) {
       for (const t of head.texts) {
         const txt = new NeonText(this.scene, this.theme, t.x, t.y, t.text, { color: t.color });
@@ -2620,18 +2632,19 @@ export class DailyModesView extends View {
   }
 }
 
-/** Every actual game upgrade (ten in rules v2), priced by the same cumulative curve but
+/** Every actual game upgrade (twelve in rules v3, the same tree as the shop), priced by the same cumulative curve but
  * purchased only in non-transferable Draft credits, never profile BANK.
  * Keyboard/gamepad: Up/Down choose, Left/Right remove/add, Enter add.
  * Pointer: independent -/+ buttons on each row.
  */
 export class DailyDraftEditorView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:248,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:10});
+    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y});
     this.store=scene.registry.get(REG.PROGRESSION)?.store;
     this.onPlay=o.onPlay;
     this.selected=0;
     this.itemRows=[];
+    this.lockedIds=new Set();
     // Under everything else: the budget gauge, the selected row's band and each row's rank pips.
     this.deco=scene.add.graphics();
     this.panel.add(this.deco);
@@ -2649,35 +2662,40 @@ export class DailyDraftEditorView extends View {
         onClick:()=>this._adjust(i,-1)});
       const plus=new Button(scene,theme,{x:336,y:y-4,w:26,h:15,label:'+',color:'lime',
         onClick:()=>this._adjust(i,1)});
-      this.panel.add(name);this.panel.add(value);this.panel.add(minus);this.panel.add(plus);
-      this.itemRows.push({name,value,minus,plus,id:spec.id});
+      // Locked rows swap the rank controls for the shop's `NEEDS <PARENT> R3` chip (text painted here, chip in deco).
+      const lockText=upgradeLockText(spec.id);
+      const need=new NeonText(scene,theme,DRAFT_CHIP_RIGHT-3,y+1,lockText,{anchor:'right',color:'text',outline:'none'});
+      this.panel.add(name);this.panel.add(value);this.panel.add(minus);this.panel.add(plus);this.panel.add(need);
+      this.itemRows.push({name,value,minus,plus,need,id:spec.id,lockText});
     });
-    this.resetBtn=new Button(scene,theme,{x:14,y:204,w:96,h:17,label:'RESET DRAFT',color:'amber',
+    this.resetBtn=new Button(scene,theme,{x:14,y:DRAFT_FOOT_Y,w:96,h:16,label:'RESET DRAFT',color:'amber',
       onClick:()=>this._reset()});
-    this.playBtn=new Button(scene,theme,{x:134,y:204,w:108,h:17,label:'PLAY DRAFT',color:'lime',
+    this.playBtn=new Button(scene,theme,{x:134,y:DRAFT_FOOT_Y,w:108,h:16,label:'PLAY DRAFT',color:'lime',
       onClick:()=>this.onPlay()});
     this.panel.add(this.resetBtn);this.panel.add(this.playBtn);
     this._paint();
   }
-  /** Row baseline: 19 px apart while seven fit; tighter (>= 15 px) so ten rows end above the buttons at 204. */
-  _rowY(i){
-    const gap=Math.max(15,Math.min(19,Math.floor(135/Math.max(1,DRAFT_UPGRADES.length-1))));
-    return 51+i*gap;
-  }
+  /** Row baseline: DRAFT_ROW_GAP px apart from DRAFT_ROW0_Y; see draftEditorLayout() for the fit proof. */
+  _rowY(i){return DRAFT_ROW0_Y+i*DRAFT_ROW_GAP;}
+  _locked(id){return !upgradePrereqMet(id,this._ranks());}
   _ranks(){return this.store?.profile?.dailyDraft?.ranks||{};}
   _adjust(i,delta){
     const id=this.itemRows[i]?.id;
     if(!id)return;
     const changed=changeDraftRank(this._ranks(),id,delta);
     if(!changed.ok){
-      this.errorText.setText(changed.reason==='over-budget'?'DRAFT LIMIT REACHED - REMOVE A RANK FIRST':'MINIMUM RANK 0');
+      this.errorText.setText(changed.reason==='over-budget'?'DRAFT LIMIT REACHED - REMOVE A RANK FIRST'
+        :changed.reason==='locked'?upgradeLockText(id):'MINIMUM RANK 0');
       this.errorText.setColorKey('amber');return;
     }
     const stored=this.store?.setDailyDraftRanks(changed.ranks);
     if(!stored?.ok){this.errorText.setText('COULD NOT SAVE DRAFT');this.errorText.setColorKey('magenta');return;}
     this.scene.registry.set(REG.PROFILE,stored.profile);
-    this.errorText.setText('DRAFT SAVED - YOU MAY REBUILD AT ANY TIME');
-    this.errorText.setColorKey('cyan');
+    const cleared=changed.cleared||[];
+    this.errorText.setText(cleared.length
+      ?'CLEARED '+cleared.map(k=>DRAFT_UPGRADES.find(u=>u.id===k)?.label||k).join(', ')
+      :'DRAFT SAVED - YOU MAY REBUILD AT ANY TIME');
+    this.errorText.setColorKey(cleared.length?'amber':'cyan');
     uiSfx(this.scene,'uiSelect');
     this._paint();
   }
@@ -2692,13 +2710,18 @@ export class DailyDraftEditorView extends View {
     const ranks=this._ranks();
     this.remaining.setText(`DRAFT ${DRAFT_BUDGET}  SPENT ${draftCost(ranks)}  LEFT ${DRAFT_BUDGET-draftCost(ranks)}`);
     this.itemRows.forEach((row,i)=>{
+      const locked=this._locked(row.id);
       row.name.setColorKey(i===this.selected?'lime':'text');
+      row.name.setAlpha(locked?0.55:1);
       row.value.setText(`R${ranks[row.id]||0}`);
+      row.value.setVisible(!locked);row.minus.setVisible(!locked);row.plus.setVisible(!locked);
+      row.need.setVisible(locked);
     });
     // Mouse and keyboard/gamepad deserve the same visible selection cue.
-    this.resetBtn.setHover(this.selected===7);
-    this.playBtn.setHover(this.selected===8);
-    this.back.setHover(this.selected===9);
+    const n=this.itemRows.length;
+    this.resetBtn.setHover(this.selected===n);
+    this.playBtn.setHover(this.selected===n+1);
+    this.back.setHover(this.selected===n+2);
     this._paintDeco();
   }
   _paintDeco(){
@@ -2714,6 +2737,12 @@ export class DailyDraftEditorView extends View {
       if(i===this.selected){
         g.fillStyle(pal.lime,0.1);g.fillRect(10,y-4,356,15);
         g.fillStyle(pal.lime,1);g.fillRect(10,y-4,2,15);
+      }
+      if(this._locked(row.id)){
+        // Same dim padlock chip as a locked shop row (chipStyle), not a rank gauge.
+        const st=chipStyle({kind:'upgradeItem',state:row.lockText,locked:true});
+        paintStateChip(g,pal,{right:DRAFT_CHIP_RIGHT,y:y,textW:measureText(row.lockText),colorKey:st.key,mode:st.mode,glyph:st.glyph});
+        return;
       }
       const r=Math.min(8,ranks[row.id]||0);
       for(let k=0;k<8;k++){
@@ -2732,15 +2761,17 @@ export class DailyDraftEditorView extends View {
   handleAction(action){
     if(action==='cancel'){this.close();return true;}
     if(action==='up'||action==='down'){
-      this.selected=(this.selected+(action==='up'?-1:1)+10)%10;
+      const slots=this.itemRows.length+3;
+      this.selected=(this.selected+(action==='up'?-1:1)+slots)%slots;
       this._paint();uiSfx(this.scene,'uiMove');return true;
     }
-    if(this.selected<7 && (action==='left'||action==='right'||action==='confirm')){
+    const n=this.itemRows.length;
+    if(this.selected<n && (action==='left'||action==='right'||action==='confirm')){
       this._adjust(this.selected,action==='left'?-1:1);return true;
     }
     if(action==='confirm'){
-      if(this.selected===7)this._reset();
-      else if(this.selected===8)this.onPlay();
+      if(this.selected===n)this._reset();
+      else if(this.selected===n+1)this.onPlay();
       else this.close();
       return true;
     }
