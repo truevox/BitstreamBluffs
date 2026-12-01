@@ -213,6 +213,8 @@ export const RULESET_SOURCES = Object.freeze([
       FLOW_KEEPER_SOFT_LANDING_RANK: inc('constants.permanentUpgrades.FLOW_KEEPER_SOFT_LANDING_RANK'),
       NITRO_TAIL_DRAG_MUL: inc('constants.permanentUpgrades.NITRO_TAIL_DRAG_MUL'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
+      UPGRADE_PREREQS: exc('shop purchase gating only: runs record ranks and never read prerequisites; Draft ignores them'),
+      UPGRADE_PREREQ_RANK: exc('shop purchase gating only: runs record ranks and never read prerequisites; Draft ignores them'),
     },
   },
   {

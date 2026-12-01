@@ -1808,6 +1808,8 @@ function chipStyle(r) {
       return r.locked ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' } : null;
     case 'upgradeItem':
       if (!r.state) return null;
+      // Locked until the parent track reaches its prerequisite rank: a dim padlock chip, never the shard price.
+      if (r.locked) return { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' };
       return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
         : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'gym':

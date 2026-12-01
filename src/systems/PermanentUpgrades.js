@@ -146,11 +146,43 @@ export function upgradeLoadoutForRun(profile, { daily = false } = {}) {
   return { enabled, ranks: enabled ? ranks : {}, effects: upgradeEffects(enabled ? ranks : {}) };
 }
 
+/**
+ * Shop purchase gating ONLY. A child track stays locked until the player owns `UPGRADE_PREREQ_RANK` ranks of its
+ * parent. Runs never read these: a run records ranks and `upgradeEffects` applies whatever is owned, so an old save
+ * that already holds a gated rank keeps its effect. Daily Draft ignores them too.
+ */
+export const UPGRADE_PREREQ_RANK = 3;
+export const UPGRADE_PREREQS = Object.freeze({
+  afterburner: Object.freeze({ id: 'speed', rank: UPGRADE_PREREQ_RANK }),
+  bsodGrace: Object.freeze({ id: 'speed', rank: UPGRADE_PREREQ_RANK }),
+  flip: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
+  airbrake: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
+  divebomb: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
+  flowKeeper: Object.freeze({ id: 'flip', rank: UPGRADE_PREREQ_RANK }),
+  magnetMeasure: Object.freeze({ id: 'magnetMagnitude', rank: UPGRADE_PREREQ_RANK }),
+  magnetMyriad: Object.freeze({ id: 'magnetMagnitude', rank: UPGRADE_PREREQ_RANK }),
+});
+
+/** `{id, rank}` of the parent a track must reach before it can be bought, or null for a root / unknown track. */
+export function upgradePrereq(id) {
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(UPGRADE_PREREQS, id)) return null;
+  const p = UPGRADE_PREREQS[id];
+  return { id: p.id, rank: p.rank };
+}
+
+/** True when the rank sheet satisfies the track's prerequisite. Roots and unknown tracks are always met. */
+export function upgradePrereqMet(id, ranksInput) {
+  const p = upgradePrereq(id);
+  if (!p) return true;
+  return sanitizeUpgradeRanks(ranksInput)[p.id] >= p.rank;
+}
+
 /** Atomic pure transaction: return original identity on any refusal. */
 export function purchaseUpgrade(profile, id) {
   if (!profile || typeof profile !== 'object' || !byId[id]) return profile;
   const ranks = sanitizeUpgradeRanks(profile.upgrades);
   const rank = ranks[id];
+  if (!upgradePrereqMet(id, ranks)) return profile;
   if (!Number.isSafeInteger(profile.bank) || profile.bank < 0) return profile;
   if (!Number.isSafeInteger(rank + 1)) return profile;
   const price = nextUpgradePrice(id, rank);

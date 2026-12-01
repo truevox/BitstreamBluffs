@@ -177,7 +177,8 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(upgradeMilestoneNote('canopy',0)).toBe('');
     expect(upgradeMilestoneNote('canopy',12)).toBe('');
     expect(upgradeMilestoneNote('speed',9)).toBe('');
-    const p={...defaultProfile(),bank:1000,upgrades:{...emptyUpgradeRanks(),flowKeeper:123,afterburner:4,canopy:12}};
+    // speed:3 and flip:3 are the prerequisite ranks (UPGRADE_PREREQS) so the gated afterburner / flowKeeper rows are unlocked.
+    const p={...defaultProfile(),bank:1000,upgrades:{...emptyUpgradeRanks(),flowKeeper:123,afterburner:4,canopy:12,speed:3,flip:3}};
     const layout=upgradeShopLayout({profile:p});
     const row=layout.rows.find(r=>r.id==='afterburner');
     expect(row.note).toBe('NEXT R5 NITRO TAIL');

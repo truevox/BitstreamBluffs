@@ -17,7 +17,7 @@
  * list, so rebuilding after a purchase redraws all of it.
  */
 import { measureText } from './PixelFont.js';
-import { UPGRADE_CATALOG, UPGRADE_MILESTONES, nextUpgradeMilestone, sanitizeUpgradeRanks, nextUpgradePrice } from '../systems/PermanentUpgrades.js';
+import { UPGRADE_CATALOG, UPGRADE_MILESTONES, UPGRADE_PREREQ_RANK, nextUpgradeMilestone, sanitizeUpgradeRanks, nextUpgradePrice, upgradePrereq, upgradePrereqMet } from '../systems/PermanentUpgrades.js';
 import {archiveCapacity,nextArchiveSlotPrice} from '../systems/ghost/CourseArchiveCapacity.js';
 import { BSOD_GYM_PRICE, gymVisible, gymOwned, gymAdvanced, gymSetupForProfile, GYM_SETUP_OPTIONS } from '../systems/BsodGym.js';
 import { SHOP_ITEMS, isOwned } from '../systems/ProfileStore.js';
@@ -296,14 +296,27 @@ export function upgradeShopLayout(o = {}) {
     { kind: 'upgradeToggle', key: 'upgradeToggle', label: 'UPGRADE MODE', state: profile.upgradesEnabled === true ? 'ON' : 'OFF' },
     { kind: 'header', key: 'header', label: 'PURCHASE PERMANENT RANKS' },
   ];
+  const labelOf = (id) => (UPGRADE_CATALOG.find(u => u.id === id) || { label: upper(id) }).label;
   for (const spec of UPGRADE_CATALOG) {
     const rank = ranks[spec.id];
     const price = nextUpgradePrice(spec.id, rank);
+    // A child track is shown but locked until its parent reaches UPGRADE_PREREQ_RANK. The locked state is the
+    // word, not only the colour: it names the parent the player has to raise (purchaseUpgrade refuses it too).
+    const prereq = upgradePrereq(spec.id);
+    const locked = prereq !== null && !upgradePrereqMet(spec.id, ranks);
+    if (locked) {
+      rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
+        label: spec.label + ' R' + rank,
+        state: `NEEDS ${labelOf(prereq.id)} R${UPGRADE_PREREQ_RANK}`,
+        note: '', locked: true, disabled: true,
+      });
+      continue;
+    }
     rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
       label: spec.label + ' R' + rank,
       state: price == null ? 'UNAVAILABLE' : '' + price,
       note: upgradeMilestoneNote(spec.id, rank),
-      disabled: price == null,
+      locked: false, disabled: price == null,
     });
   }
   // The Gym remains entirely absent until the first legitimately scored
@@ -342,7 +355,7 @@ export function upgradeShopLayout(o = {}) {
         const stateText = row.note ? row.note + '  ' + row.state : row.state;
         const w = measureText(stateText);
         row.texts.push({ key: row.key + '-state', text: stateText,
-          x: SHOP_PANEL.w - PAD - 6 - w, y, w, h: GLYPH_H, color: 'amber' });
+          x: SHOP_PANEL.w - PAD - 6 - w, y, w, h: GLYPH_H, color: row.locked ? 'text' : 'amber' });
       }
     }
     texts.push(...row.texts);
