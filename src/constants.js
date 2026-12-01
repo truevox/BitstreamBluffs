@@ -228,6 +228,11 @@ export const TIMING = Object.freeze({
  */
 export const MODDED_RUNS_RANKED = false;
 
+/** Maxi's launch soundtrack playlist (owner's own YouTube channel). The ONLY
+ * external URL the desktop shell will hand to the system browser; it is
+ * mirrored and pinned in desktop/externalLinks.cjs. */
+export const MAXI_SOUNDTRACK_URL = 'https://www.youtube.com/playlist?list=PLKp-4GRgvkqk';
+
 /** Persistence names. */
 export const STORAGE = Object.freeze({
   settingsKey: 'bb.settings',

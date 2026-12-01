@@ -18,6 +18,7 @@ import { LeaderboardTable } from './LeaderboardTable.js';
 import { DomTextBox } from './DomTextBox.js';
 import { GamepadTextEntry } from './GamepadTextEntry.js';
 import { copyText } from './Clipboard.js';
+import { openMaxiSoundtrack } from './ExternalLink.js';
 import { shareableSeed } from './Format.js';
 import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
 import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
@@ -393,7 +394,9 @@ export class SongLibraryView extends View {
       }),
     })),
     {kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
-    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)}];
+    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)},
+    // Credit Maxi (virtual artist) and link her launch soundtrack playlist.
+    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}];
     if(!this.pageText){
       this.pageText=new NeonText(this.scene,this.theme,12,21,'',{color:'amber',outline:'none'});
       this.panel.add(this.pageText);

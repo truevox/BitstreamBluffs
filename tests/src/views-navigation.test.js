@@ -870,3 +870,21 @@ test('Offline Music is capability-gated and requires a separate explicit confirm
   off.menu.items[0].onSelect();expect(controller.start).not.toHaveBeenCalled();expect(off.menu.items[1].disabled).toBe(false);expect(texts(off.panel).join(' ')).toContain('4.00 MB');
   off.menu.items[1].onSelect();await flush();expect(controller.start).toHaveBeenCalledWith({consent:true});off.close();expect(v.offlineView).toBeNull();expect(controller.cancel).not.toHaveBeenCalled();v.destroy();
 });
+
+test('Music Library credits Maxi and opens only her soundtrack playlist, changing no settings',async()=>{
+  const {MAXI_SOUNDTRACK_URL}=await import('../../src/constants.js');
+  const settings={musicEnabledSongs:{a:false}};
+  const t=makeScene(null,{[REG.PROFILE]:defaultProfile(),[REG.SETTINGS]:settings});
+  const v=new SongLibraryView(t,new Theme(t),{onClose:()=>{}});
+  const row=v.menu.items.find(i=>i.label==='SOUNDTRACK BY MAXI - YOUTUBE');
+  expect(row).toBeTruthy();
+  expect(row.kind).toBe('action');
+  expect(v.menu.items.indexOf(row)).toBe(v.menu.items.length-1);
+  expect(MAXI_SOUNDTRACK_URL).toBe('https://www.youtube.com/playlist?list=PLKp-4GRgvkqk');
+  const realOpen=window.open;const open=jest.fn(()=>null);window.open=open;
+  try{row.onSelect();}finally{window.open=realOpen;}
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith(MAXI_SOUNDTRACK_URL,'_blank','noopener,noreferrer');
+  expect(t.registry.get(REG.SETTINGS)).toEqual({musicEnabledSongs:{a:false}});
+  v.destroy();
+});
