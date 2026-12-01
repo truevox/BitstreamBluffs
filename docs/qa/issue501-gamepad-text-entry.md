@@ -1,6 +1,6 @@
 # #501 — Gamepad-only seed, guest link, and leaderboard initials
 
-**Scope:** Player-facing controller accessibility in v2.27.1. No physics, scoring, SaveStore, GhostTape, RNG, leaderboard eligibility, Steam SDK, or profile entitlement changes. All player data still uses the existing validators and SaveStore.
+**Scope:** Player-facing controller accessibility on the existing v2.27.0 build identity (no revision bump). No physics, scoring, SaveStore, GhostTape, RNG, leaderboard eligibility, Steam SDK, or profile entitlement changes. All player data still uses the existing validators and SaveStore.
 
 The shared `GamepadTextEntry` retains the true focusable DOM `<input>`/`<textarea>` for physical keyboard, paste, touch/OS keyboard and accessibility. On the first real controller directional/confirm action, a compact on-screen A–Z/0–9 editor appears. D-pad/stick navigates; A selects; B closes only the keyboard overlay, then backs out of the view. SPACE/BACKSPACE/CLEAR/SHIFT/DONE are explicit. Extra keys `- _ . : / # ? = + % & @` and SHIFT lowercase support the actual `#bbghost=` URLs, encoded links and `seed@mask`. Controller typing writes to the same DOM value and invokes the same existing validators; it is not a shortcut to ranking, Verified or shared ghost import.
 
