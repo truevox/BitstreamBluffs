@@ -7,7 +7,7 @@
   "background": "brass-pipes",
   "mod": "conveyorBelt",
   "chunks": ["piston-steps", "gear-teeth", "step-down", "plateau-cruise"],
-  "terrain": {"jumpChance": 0.1, "texture": {"kind": "terrace", "ampPx": 8}},
+  "terrain": {"hazardSpacingMul": 2.1, "jumpChance": 0.3, "texture": {"kind": "terrace", "ampPx": 8}},
   "palettes": {
     "default": { "bg": "#0c1414", "bgAlt": "#16302c", "cyan": "#ffb36b", "magenta": "#3fd2b4", "lime": "#c8e88a", "amber": "#ffe0a0", "text": "#fff6e8" },
     "colorblind": { "bg": "#0c1414", "bgAlt": "#16302c", "cyan": "#e0b48f", "magenta": "#8fc4b6", "lime": "#c8dca0", "amber": "#e8d4b0", "text": "#fbf4ea" }

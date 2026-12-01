@@ -350,6 +350,7 @@ export function resolveBiomeTerrain(def) {
     amplitude: num(t.amplitude, 1, 0.6, 1.6),
     jumpChance: num(t.jumpChance, 1, 0, 2),
     noiseWeightMul: num(t.noiseWeightMul, 1, 0, 3),
+    hazardSpacingMul: num(t.hazardSpacingMul, 1, 1, 2.5),
     limits: Object.freeze({
       downDeg: numOrNull(lim.downDeg, 8, 46),
       crestDeg: numOrNull(lim.crestDeg, 2, 10),
@@ -1199,7 +1200,7 @@ export class TerrainGenerator {
       }
       landEnd = Math.max(landEnd, l.zoneEnd);
     }
-    this._placeHazards(target, crng.fork('haz'), distM, diff, kind, b, isJump, breather, lips);
+    this._placeHazards(target, crng.fork('haz'), distM, diff, kind, b, isJump, breather, lips, tp ? tp.hazardSpacingMul : 1);
     this._placePowerups(target, crng.fork('pu'), distM);
     this._placeShards(target, crng.fork('shard'), distM, lips);
     this._placeAirHazard(target, crng.fork('air'), distM, isJump, breather, lips);
@@ -1657,7 +1658,14 @@ export class TerrainGenerator {
     chunk.zones.push({ modId: m.id, x0, x1: x0 + len });
   }
 
-  _placeHazards(chunk, rng, distM, diff, kind, b, noHazards, breather, lips) {
+  /**
+   * Base ground hazards of one chunk. Past the first sector the nominal mean gap is far below HAZARD_MIN_SPACING_PX, so
+   * the spacing, not the density, sets the count, and flat ground (which passes the flat-enough test at nearly every
+   * slot) fills up. `spacingMul` is the chunk biome's profile `hazardSpacingMul` (1 outside profiled biomes, so their
+   * hazards are bit-identical); it widens the minimum gap so flat, low-amplitude biomes keep a crash-hazard count per km
+   * in line with the others (2026-12-01 retune, Steampunk / Underwater).
+   */
+  _placeHazards(chunk, rng, distM, diff, kind, b, noHazards, breather, lips, spacingMul = 1) {
     if (!this.hazardList.length || kind === 'bridge' || noHazards) return;
     // smooth ramp-in: 35 % of the nominal density at 75 m, full density from 600 m
     const rampIn = clamp(0.35 + (0.65 * (distM - 75)) / 525, 0.35, 1);
@@ -1670,7 +1678,7 @@ export class TerrainGenerator {
     const retry = distM >= HAZARD_RETRY_FROM_M;
     while (x <= xEnd) {
       let placed = false;
-      const gapX = Math.max(HAZARD_MIN_SPACING_PX, rng.range(0.6, 1.4) * mean);
+      const gapX = Math.max(HAZARD_MIN_SPACING_PX * spacingMul, rng.range(0.6, 1.4) * mean);
       x = Math.round(x);
       let free = x >= HAZARD_MIN_X_PX && x >= HAZARD_SOFT_PX && x >= b.noHazX && !(breather && x < chunk.startX + BREATHER_CALM_PX);
       if (free) for (const l of lips) if (x >= l.x - 40 && x <= l.zoneEnd) free = false;

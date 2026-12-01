@@ -46,9 +46,9 @@ const PINNED = {
     'swell': '5edc75fa86b3f9d0'
   },
   '8': {
-    'alpha': '6031c1c039e40840',
-    'beta': '1d1304aed0702934',
-    'swell': '9b1d527f3471e52a'
+    'alpha': '1491f6be67927c4f',
+    'beta': 'db272d1c59d5de52',
+    'swell': 'a4b3fd472f3b3796'
   },
   '16': {
     'alpha': 'e6c8e69fecc3c8ac',
@@ -71,9 +71,9 @@ const PINNED = {
     'swell': '240725e8b86d2d54'
   },
   '256': {
-    'alpha': '7be0dab1f4f51785',
-    'beta': '3de37f4afbb95012',
-    'swell': '2261dde3103db08b'
+    'alpha': 'e9005abf8f562ad5',
+    'beta': '3ec1977d87f66c3d',
+    'swell': '60ee67e1847d838c'
   },
   '1024': {
     'alpha': '74ae2e833bc5b92d',

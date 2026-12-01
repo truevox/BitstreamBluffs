@@ -171,6 +171,9 @@
  * @property {number} [amplitude=1]       [0.6,1.6] multiplies the spline/bridge profile height scale.
  * @property {number} [jumpChance=1]      [0,2] multiplies the generated-jump chance (still one draw).
  * @property {number} [noiseWeightMul=1]  [0,3] multiplies noise-chunk weights at a pack end.
+ * @property {number} [hazardSpacingMul=1] [1,2.5] multiplies HAZARD_MIN_SPACING_PX for base ground hazards (only
+ *                                  sparser, never denser). Geometry is untouched. Flat biomes pass the flat-enough slot
+ *                                  test nearly everywhere, so this keeps their hazards per km in line (Steampunk, Underwater).
  * @property {{downDeg?:number, crestDeg?:number, noiseDownDeg?:number}} [limits]  max descent for spline chunks
  *                                  (<=46), crest turn for non-sharp spline chunks [2,10], max descent for noise (<=42).
  * @property {{betaDeg?:number, approachPx?:number, lipUpDeg?:number}} [jump]  generated-jump shape: fall-away angle

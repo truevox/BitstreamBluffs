@@ -48,6 +48,7 @@ describe('resolveBiomeTerrain', () => {
     expect(r.amplitude).toBe(1);
     expect(r.jumpChance).toBe(1);
     expect(r.noiseWeightMul).toBe(1);
+    expect(r.hazardSpacingMul).toBe(1);
     expect(r.limits).toEqual({ downDeg: null, crestDeg: null, noiseDownDeg: null });
     expect(r.jump).toEqual({ betaDeg: null, approachPx: 900, lipUpDeg: 12 });
     expect(r.texture).toBeNull();
@@ -57,24 +58,24 @@ describe('resolveBiomeTerrain', () => {
   it('clamps every field', () => {
     const hi = resolveBiomeTerrain({
       terrain: {
-        amplitude: 9, jumpChance: 9, noiseWeightMul: 9,
+        amplitude: 9, jumpChance: 9, noiseWeightMul: 9, hazardSpacingMul: 9,
         limits: { downDeg: 80, crestDeg: 99, noiseDownDeg: 80 },
         jump: { betaDeg: 80, approachPx: 5000, lipUpDeg: 80 },
         texture: { kind: 'washboard', ampPx: 99, wavelengthPx: 99999 },
       },
     });
-    expect(hi).toMatchObject({ amplitude: 1.6, jumpChance: 2, noiseWeightMul: 3 });
+    expect(hi).toMatchObject({ amplitude: 1.6, jumpChance: 2, noiseWeightMul: 3, hazardSpacingMul: 2.5 });
     expect(hi.limits).toEqual({ downDeg: 46, crestDeg: 10, noiseDownDeg: 42 });
     expect(hi.jump).toEqual({ betaDeg: 46, approachPx: 1400, lipUpDeg: 18 });
     expect(hi.texture).toEqual({ kind: 'washboard', ampPx: 28, wavelengthPx: 1200 });
     const lo = resolveBiomeTerrain({
       terrain: {
-        amplitude: -1, jumpChance: -1, noiseWeightMul: -1,
+        amplitude: -1, jumpChance: -1, noiseWeightMul: -1, hazardSpacingMul: 0.2,
         limits: { crestDeg: 0 }, jump: { betaDeg: 1, approachPx: 1, lipUpDeg: 1 },
         texture: { kind: 'pebble', ampPx: -4, wavelengthPx: 1 },
       },
     });
-    expect(lo).toMatchObject({ amplitude: 0.6, jumpChance: 0, noiseWeightMul: 0 });
+    expect(lo).toMatchObject({ amplitude: 0.6, jumpChance: 0, noiseWeightMul: 0, hazardSpacingMul: 1 });
     expect(lo.limits.crestDeg).toBe(2);
     expect(lo.jump).toEqual({ betaDeg: 30, approachPx: 600, lipUpDeg: 8 });
     expect(lo.texture).toEqual({ kind: 'pebble', ampPx: 0, wavelengthPx: 48 });
@@ -262,6 +263,32 @@ describe('template preference in profiled biomes', () => {
     expect(withP).not.toContain('wireless-bridge');
     const plain = ids(gen(null, 'bridge', { chunks }));
     expect(plain).toContain('wireless-bridge');
+  });
+});
+
+describe('hazard spacing', () => {
+  const BASE = new Set(Object.values(loadContent().hazards).filter((h) => !h.biome && h.placement !== 'air').map((h) => h.id));
+  const baseHaz = (c) => c.hazards.filter((h) => BASE.has(h.defId));
+
+  it('hazardSpacingMul 1 is the identity: same chunks as the profile without it', () => {
+    expect(snap(gen({ hazardSpacingMul: 1 }, 'hsp'))).toEqual(snap(gen({}, 'hsp')));
+  });
+
+  it('hazardSpacingMul changes only hazards: terrain points are identical and base ground hazards get sparser', () => {
+    const a = snap(gen({}, 'hsp'));
+    const b = snap(gen({ hazardSpacingMul: 2 }, 'hsp'));
+    let na = 0;
+    let nb = 0;
+    for (let i = 0; i < a.length; i++) {
+      expect(b[i].points).toEqual(a[i].points);
+      if (!inBiome(a[i])) continue;
+      na += baseHaz(a[i]).length;
+      nb += baseHaz(b[i]).length;
+      // within a chunk, consecutive base ground hazards keep at least the widened minimum gap
+      const xs = baseHaz(b[i]).map((h) => h.x).sort((p, q) => p - q);
+      for (let k = 1; k < xs.length; k++) expect(xs[k] - xs[k - 1]).toBeGreaterThanOrEqual(2 * 480 - 1);
+    }
+    expect(nb).toBeLessThan(na * 0.8);
   });
 });
 

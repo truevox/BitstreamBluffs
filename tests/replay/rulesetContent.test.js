@@ -160,6 +160,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
         '[].id',
         '[].mod',
         '[].terrain.amplitude',
+        '[].terrain.hazardSpacingMul',
         '[].terrain.jump.approachPx',
         '[].terrain.jump.betaDeg',
         '[].terrain.jump.lipUpDeg',
