@@ -5,6 +5,7 @@ on:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
       - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -21,6 +22,7 @@ on:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
       - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -95,6 +97,15 @@ jobs:
           # Neither replay nor diagnostic restores are accepted as controls.
           node tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs dist-biome-qa --mask=1
           node tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs dist-biome-qa --mask=3
+      - name: Pinned 481 and 936 exact-tick original-vs-offline-resumed terminal parity in real Matter
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Complement prior normal-time baseline (#612) with the original
+          # specified exact capture ticks, a fixed historical gameplay rule
+          # and 16 complete 13-channel causal checkpoints at terminal.
+          for tick in 481 936; do
+            node tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs dist-biome-qa "$tick"
+          done
       - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
