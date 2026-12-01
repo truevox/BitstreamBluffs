@@ -1,0 +1,66 @@
+/** Isolated real RunScene/Matter presentation host for bounded lab simulations.
+ * Does not clone physics or modify canonical QA runner. The browser build MUST
+ * replace Phaser scene-graph only using the dedicated QA Vite alias.
+ * No real wallet/save/verified/trainer permission attached.
+ */
+import Phaser from 'phaser';
+import {RunScene} from '../../src/scenes/RunScene.js';
+import {REG} from '../../src/constants.js';
+import {loadContent} from '../../src/data/index.js';
+const Matter=Phaser.Physics.Matter.Matter;
+function inert(){
+ const fn=function(){return proxy;};
+ const proxy=new Proxy(fn,{
+  get(_t,prop){if(prop==='then')return undefined;
+   if(prop===Symbol.toPrimitive)return()=>0;
+   if(prop==='length')return 0;return proxy;},
+  set(){return true;},apply(){return proxy;},construct(){return proxy;},
+ });
+ return proxy;
+}
+class Emitter{
+ constructor(){this._h={};}
+ on(k,fn){(this._h[k] ||= []).push(fn);return this;}
+ once(k,fn){return this.on(k,fn);}
+ off(k,fn){this._h[k]=(this._h[k]||[]).filter(f=>f!==fn);return this;}
+ emit(k,...args){for(const fn of (this._h[k]||[]).slice())fn(...args);return true;}
+}
+class World extends Emitter{
+ constructor(){super();this.Matter=Matter;this.engine=Matter.Engine.create();
+  this.localWorld=this.engine.world;this.autoUpdate=false;
+  Matter.Events.on(this.engine,'collisionStart',e=>this.emit('collisionstart',e));
+  Matter.Events.on(this.engine,'collisionActive',e=>this.emit('collisionactive',e));}
+ add(b){Matter.Composite.add(this.localWorld,b);return b;}
+ remove(b){Matter.Composite.remove(this.localWorld,b,true);return b;}
+ step(delta){Matter.Engine.update(this.engine,delta);}
+}
+const PALETTE=new Proxy({}, {get:(_t,k)=>typeof k==='string'?0x123456:undefined});
+export function createIsolatedRunScene({seed,biomeMask=0,level=1,stubRender=true}={}){
+ if(typeof seed!=='string'||seed.length<1||seed.length>200||
+  !Number.isSafeInteger(biomeMask)||biomeMask<0||biomeMask>2047||
+  !Number.isSafeInteger(level)||level<1||level>50||typeof stubRender!=='boolean')
+  throw new TypeError('Invalid isolated RunScene spec');
+ const registryMap=new Map([
+  [REG.CONTENT,loadContent()],[REG.SEED,seed],[REG.PROFILE,{level}],
+  [REG.SETTINGS,{}],...(biomeMask?[[REG.BIOME_MASK,biomeMask]]:[]),
+ ]);
+ const registry={get:k=>registryMap.get(k),set:(k,v)=>{registryMap.set(k,v);return registry;},
+  remove:k=>registryMap.delete(k)};
+ const scene=new RunScene(),events=new Emitter();
+ Object.assign(scene,{
+  registry,add:new Proxy({}, {get:()=>()=>inert()}),
+  matter:{world:new World()},cameras:{main:inert()},
+  scene:{stop(){},launch(){},get:()=>null,start(){},pause(){},resume(){},isActive:()=>true},
+  events,game:{registry,events:new Emitter(),canvas:inert(),config:{},renderer:inert()},
+  input:inert(),sound:inert(),tweens:inert(),time:inert(),textures:inert(),
+  scale:inert(),sys:{isActive:()=>true,settings:{}},make:inert(),load:inert(),
+  anims:inert(),plugins:inert(),
+ });
+ if(stubRender){scene.renderFrame=()=>{};scene.refreshPalette=()=>{};
+  scene.updateCamera=()=>{};scene.snapCamera=()=>{};}
+ Object.defineProperty(scene,'_palette_stub',{value:PALETTE});
+ // Must freeze current-day non-Daily modifiers at RunScene.create, without
+ // changing clocks, session IDs or production physics.
+ scene.create();
+ return scene;
+}
