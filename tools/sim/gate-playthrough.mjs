@@ -3126,7 +3126,18 @@ async function main() {
                     res.pu.chip = !!chip;
                     res.pu.chipCharges = chip ? chip.charges : null;
                     res.pu.charges = run.shieldCharges - q0;
-                    res.pu.sledShield = run.sled.shield;
+                    // The shipped sled no longer has a mirrored `shield` field. Confirm
+                    // the LIVE renderer actually receives shield:true from
+                    // RunScene.renderFrame, not merely an untrusted charge number.
+                    const draw = run.sled.render;
+                    let actualRenderedShield = null;
+                    run.sled.render = function (dt, options) {
+                      actualRenderedShield = options?.shield === true;
+                      return draw.call(this, dt, options);
+                    };
+                    try { run.renderFrame(16); }
+                    finally { run.sled.render = draw; }
+                    res.pu.sledShield = actualRenderedShield;
                     crashes.length = 0;
                     expired.length = 0;
                     live();
@@ -3189,7 +3200,7 @@ async function main() {
           else if (pu.wardHits !== 0 || pu.wardPeak !== 0 || pu.wardScrambled !== false || pu.wardTilt !== 1) fail(puName, `hits while warded: ${pu.wardHits} HAZARD_HIT, overlay peak ${pu.wardPeak}, scrambled ${pu.wardScrambled}, tilt ${pu.wardTilt}`);
           else if (pu.expired.join() !== 'timeout' || pu.afterHits !== 1 || !(pu.afterOpacity > 0.3)) fail(puName, `after 6 s: expired ${pu.expired}, ${pu.afterHits} hits, opacity ${pu.afterOpacity}`);
           else pass(puName, `${run}: at ${pu.m} m; active blind ${pu.preOpacity.toFixed(2)} + scramble cut to 0 / tilt 1; warded hits: 0 HAZARD_HIT, overlay 0, not scrambled (${pu.wardMs} ms left); after 6 s blind acts again (${pu.afterOpacity.toFixed(2)})`);
-        } else if (pu.charges !== 1 || !pu.sledShield || pu.chipCharges !== 1) fail(puName, `pickup gave ${pu.charges} charges, sled.shield ${pu.sledShield}, chip x${pu.chipCharges}`);
+        } else if (pu.charges !== 1 || !pu.sledShield || pu.chipCharges !== 1) fail(puName, `pickup gave ${pu.charges} charges, rendered shield ${pu.sledShield}, chip x${pu.chipCharges}`);
         else if (pu.queued !== 'packetSpike') fail(puName, `the spike queued no crash (${pu.queued})`);
         else if (pu.crashed || !pu.inWorld || pu.crashEvents.join() !== 'packetSpike:negated') fail(puName, `crash not negated: crashed ${pu.crashed}, CRASH ${pu.crashEvents}`);
         else if (pu.expired.join() !== 'heatShield:consumed' || pu.chipAfter || pu.chargesAfter !== 0) fail(puName, `expired ${pu.expired}, chip left ${pu.chipAfter}, charges ${pu.chargesAfter}`);

@@ -1120,7 +1120,7 @@ export class GameOverScene extends Phaser.Scene {
     const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
     this.montageBest = false;
     if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
-    this.montageBtn = new Button(this, this.theme, { x: 14, y: 36, w: 74, h: 14, label: 'MONTAGE  M', color: 'lime', onClick: () => this._openMontage() });
+    this.montageBtn = new Button(this, this.theme, { x: 174, y: 36, w: 74, h: 14, label: 'MONTAGE  M', color: 'lime', onClick: () => this._openMontage() });
   }
 
   /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
