@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.28.0 — Biome slope personalities, longer biomes and bridges, per-biome ground and skies (2026-12-01)
+
+### ✨ Added
+- Every biome except Debutmont now rides differently. Each has its own terrain feel profile (amplitude, jump frequency and shape, slope limits, surface texture) and two biome-exclusive signature chunk templates. The biomes: washboard Garbage Dump Glacier, terrace-stair Pyramid Peak, rippled floaty Underwater Mountain, faceted hoppy Crystal Cavern, crater and orbit-ramp Space Mountain, steep Candy Cane Canyon chutes, cloud-hop Sky Jellyfish, mechanical Steampunk steps, pebbly Micro Mountain, and cliff-drop Vertigo Vents. A new biome-feel fingerprint test requires every pair of biomes to differ by at least 20% on at least two rider-facing geometry metrics.
+- Debutmont's geometry is unchanged (owner decision). Its mask-0 terrain is byte-identical, so existing Daily and leaderboard courses at mask 0 are unaffected.
+- Biomes are now at least twice as long: 1500 m biome regions replace the 500 m sectors. Arcade bridges between biomes run about 3.5× longer (300–440 m, capped at 660 m). Biome discovery now completes per region, so Debutmont counts as completed at 1500 m instead of 500 m.
+- Each biome draws its own ground: snow cap, junk specks, brick strata, wavy contours and bubbles, crystal spikes, craters, candy stripes, jellyfish scallops, rivets and seams, grass blades, and ember cracks. Hazard and zone telegraphs are unchanged, and colours come from the palette only.
+- Pyramid Peak, Underwater Mountain and Crystal Cavern backdrops gain decor: pyramids and obelisks, kelp and bubbles, and stalactite crystals. Skies vary per biome, with no sun underwater or in the cavern, a moon in space, and an ember glow at the vents. The Steampunk, Micro, Vertigo and Space palettes now sit further from their look-alikes.
+- Simulation revision SIM10. Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+
 ## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
 
 ### ✨ Added

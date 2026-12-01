@@ -86,6 +86,13 @@ Current code uses the accents roughly like this. Adopt it for new screens so mea
 **Colour is never the only signal.** Any state shown by colour (rented, locked, stale, error) also
 gets an icon or a word, so it survives the colour-blind palette.
 
+### 3.4 Biome ground styles and skies
+
+- `src/entities/GroundStyles.js` holds a frozen per-biome table drawn by `TerrainMesh._drawChunk`: contour pattern, grid motif and edge decoration. It is draw-only, uses palette keys only, and places decoration with a deterministic x-hash (never RNG). Decoration alpha stays at or below 0.6 and stays under the edge stroke.
+- Arcade bridge chunks keep the original look. Telegraphs (fill, zone tints, edge, markers, gaps, pads) never vary by biome.
+- `SKY_PRESETS` in `src/entities/Background.js` sets, per motif, the band alpha, star count and sun style (`striped`, `none`, `moon` or `glow`). The default is the original sky.
+- New biome art must follow §3.2.
+
 ## 4. Typography
 
 - **Font:** runtime-generated 5×7 bitmap font, no image assets (`src/ui/PixelFont.js`).
