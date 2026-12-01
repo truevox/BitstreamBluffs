@@ -190,7 +190,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // Input is live immediately; nothing below waits on async work.
     // retryAction: Space and pad RB also send 'retry', which retries even from inside the shop (decision 7).
-    this.input_ = new MenuInput(this, (a) => this._onAction(a), { retryAction: true });
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { retryAction: true });
     installTakeoverHook(this, theme); // #72: T = Replay Takeover (unranked practice / TAS); all of it lives in ui/TakeoverHook.js
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
@@ -1504,7 +1504,7 @@ export class GameOverScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ actions
 
-  _onAction(action) {
+  _onAction(action, source) {
     if (this.takeoverPicker || this.coachView) return; // each modal owns its own MenuInput
     // Any input fast-forwards the results reveal to its final state, then still does what it always did.
     if (typeof this.skipReveal === 'function') this.skipReveal();
@@ -1548,8 +1548,8 @@ export class GameOverScene extends Phaser.Scene {
     }
     if (this.entry) {
       // gamepad / touch routed actions while entering initials
-      if (action === 'cancel' && !this.entry.handleAction('cancel')) this.skipEntry();
-      else if (action !== 'cancel') this.entry.handleAction(action);
+      if (action === 'cancel' && !this.entry.handleAction('cancel', source)) this.skipEntry();
+      else if (action !== 'cancel') this.entry.handleAction(action, source);
       return;
     }
     if (action === 'shop') {

@@ -16,6 +16,7 @@ import { Button } from './Button.js';
 import { MenuList } from './MenuList.js';
 import { LeaderboardTable } from './LeaderboardTable.js';
 import { DomTextBox } from './DomTextBox.js';
+import { GamepadTextEntry } from './GamepadTextEntry.js';
 import { copyText } from './Clipboard.js';
 import { shareableSeed } from './Format.js';
 import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
@@ -1121,7 +1122,7 @@ export class SeedView extends View {
       paintRule(this.slot, 12, this.w - 12, this.h - 30, pal.lime, 0.5);
     });
     this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':'SHARE A SEED, OR OPEN A FRIENDS GHOST LINK.'), { color: 'text', outline: 'none' }).setAlpha(0.7));
-    this.box = new DomTextBox(scene, theme, {
+    this.box = new GamepadTextEntry(scene, theme, {
       x: px + 12, y: py + 40, w: 316, h: 20, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
       color: 'lime', onSubmit: () => this.submit(), onCancel: () => this.close(),
       onShortcut: (e) => {
@@ -1148,7 +1149,8 @@ export class SeedView extends View {
     if (this.alive) this.onSubmit(this.box.getValue().trim());
   }
 
-  handleAction(action) {
+  handleAction(action, source) {
+    if (this.box.handleAction(action, source)) return true;
     if (action === 'cancel') this.close();
     else if (action === 'confirm') this.submit();
     else if (action === 'alt' && this.onGhostLink) this.onGhostLink();

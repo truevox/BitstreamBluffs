@@ -10,6 +10,7 @@ import Phaser from 'phaser';
 import { NeonText, strokeRectPx, glowRectPx } from './Neon.js';
 import { Button } from './Button.js';
 import { uiSfx } from './Sound.js';
+import { GamepadTextEntry } from './GamepadTextEntry.js';
 
 export const INITIALS_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
@@ -67,6 +68,18 @@ export class InitialsEntry extends Phaser.GameObjects.Container {
       onClick: () => this.submit(),
     });
     this.add(this.saveBtn);
+    // #501: a separate gamepad-only A-Z/0-9 editor keeps the proven
+    // keyboard/touch arcade slots and all previous storage semantics intact.
+    this.padEntry = new GamepadTextEntry(scene, theme, {dom:false, maxLength:this.slots,
+      value:this.getValue(),
+      onRandomName:()=>['ACE','BOB','FOX','HEX','ICE','JET','MAX','NIX','OWL','RAY','SKI','ZAP'][Math.floor(Math.random()*12)],
+      onSubmit:value=>{
+        this.chars=[...value.toUpperCase().replace(/[^A-Z0-9]/g,'').padEnd(this.slots,'A').slice(0,this.slots)];
+        this.submit();
+      }, onChange:value=>{
+        this.chars=[...value.toUpperCase().replace(/[^A-Z0-9]/g,'').padEnd(this.slots,'A').slice(0,this.slots)];
+        this.refresh();
+      }});
     this.contentH = this.slotY + this.slotH + 34;
     scene.add.existing(this);
     if (o.parent) o.parent.add(this);
@@ -106,7 +119,11 @@ export class InitialsEntry extends Phaser.GameObjects.Container {
    * @param {string} action MenuInput action
    * @returns {boolean} consumed
    */
-  handleAction(action) {
+  handleAction(action, source) {
+    if (source === 'gamepad') {
+      if (!this.padEntry.visible) this.padEntry.setValue(this.getValue());
+      if (this.padEntry.handleAction(action, source)) return true;
+    }
     switch (action) {
       case 'up': this.cycle(1); return true;
       case 'down': this.cycle(-1); return true;
@@ -178,6 +195,7 @@ export class InitialsEntry extends Phaser.GameObjects.Container {
   }
 
   destroy(fromScene) {
+    this.padEntry?.destroy(); this.padEntry=null;
     if (this._unbind) this._unbind();
     this._unbind = null;
     super.destroy(fromScene);

@@ -1,0 +1,63 @@
+name: P1 #501 actual gamepad-only text entry
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue501-gamepad-text-qa.yml'
+      - 'src/ui/GamepadTextEntry.js'
+      - 'src/ui/InitialsEntry.js'
+      - 'src/ui/GhostLinkView.js'
+      - 'src/ui/Views.js'
+      - 'src/scenes/TitleScene.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'tests/src/gamepad-text-entry*.test.js'
+      - 'tests/src/initials-entry-gamepad.test.js'
+      - 'tests/src/gameover-shop-buy.test.js'
+      - 'tools/qa/issue501-gamepad-text-browser.mjs'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/issue501-gamepad-text-qa.yml'
+      - 'src/ui/GamepadTextEntry.js'
+      - 'src/ui/InitialsEntry.js'
+      - 'src/ui/GhostLinkView.js'
+      - 'src/ui/Views.js'
+      - 'src/scenes/TitleScene.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'tools/qa/issue501-gamepad-text-browser.mjs'
+permissions:
+  contents: read
+jobs:
+  real-gamepad-text:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact checked commit
+        env:
+          EXACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXACT_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Frozen gamepad contract and Game Over regression
+        run: npm test -- --runInBand tests/src/gamepad-text-entry.test.js tests/src/gamepad-text-entry-links.test.js tests/src/gamepad-text-entry-wiring.test.js tests/src/initials-entry-gamepad.test.js tests/src/gameover-shop-buy.test.js tests/src/ghost-link.test.js tests/src/ghost-link-preview.test.js tests/src/title-hierarchy-slice.test.js
+      - name: Deterministic source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Build the actual production game
+        run: npm run build
+      - name: Install Chromium for native input test
+        run: npx playwright install --with-deps chromium
+      - name: Verify Gamepad API controller routing, real DOM field, Ghost Link and initials in Chromium
+        run: node tools/qa/issue501-gamepad-text-browser.mjs
