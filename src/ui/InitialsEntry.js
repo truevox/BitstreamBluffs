@@ -11,6 +11,7 @@ import { NeonText, strokeRectPx, glowRectPx } from './Neon.js';
 import { Button } from './Button.js';
 import { uiSfx } from './Sound.js';
 import { GamepadTextEntry } from './GamepadTextEntry.js';
+import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 
 export const INITIALS_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
@@ -72,7 +73,7 @@ export class InitialsEntry extends Phaser.GameObjects.Container {
     // keyboard/touch arcade slots and all previous storage semantics intact.
     this.padEntry = new GamepadTextEntry(scene, theme, {dom:false, maxLength:this.slots,
       value:this.getValue(),
-      onRandomName:()=>['ACE','BOB','FOX','HEX','ICE','JET','MAX','NIX','OWL','RAY','SKI','ZAP'][Math.floor(Math.random()*12)],
+      onRandomName:()=>['ACE','BOB','FOX','HEX','ICE','JET','MAX','NIX','OWL','RAY','SKI','ZAP'][cosmeticRandom('ui/gamepad-initials').int(0,11)],
       onSubmit:value=>{
         this.chars=[...value.toUpperCase().replace(/[^A-Z0-9]/g,'').padEnd(this.slots,'A').slice(0,this.slots)];
         this.submit();
