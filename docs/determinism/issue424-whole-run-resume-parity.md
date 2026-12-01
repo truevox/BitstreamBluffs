@@ -39,16 +39,16 @@ tick <= terminal-N. Ticks where `hitStopMs<0` are skipped (see finding below).
     node tools/pwa/build-pages-site.mjs / dist-parity-qa
     export CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome   # local only
     node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
-    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,late150' [--no-control]
+    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,neg900,late150' [--no-control]
 
 Workflow: `.github/workflows/compiled-resume-whole-run-parity-qa.yml` (path filtered, no deploy).
 
-## Observed (local Chromium 1243, build index sha256 6a5d17b5..., ~165 s)
+## Observed (local Chromium 1243, build index sha256 3f108c21..., ~167 s, after the validator fix)
 
 | seed | mask | reference terminal | resumed K (airborne?) | suffix | result |
 |---|---|---|---|---|---|
 | whole-run-parity-424 | 1 | 1256 (score/dist 219, crash) | 485 (yes), 1151 (yes) | 771, 105 | tape/record/evidence digests identical |
-| whole-run-parity-b | 3 | 1231 (score 256, crash) | 700 (yes), 786 (no) | 531, 445 | identical |
+| whole-run-parity-b | 3 | 1231 (score 256, crash) | 701 (air), 901 (grounded, hitStop -5.000000000000009), 1081 (grounded, hitStop -5.000000000000009) | 530, 330, 150 | identical |
 
 Reference tape digests (causal, 12 hex): 424/1 `f40df68954bb`, b/3 `2f4e29845af2`; record digests `7152109a82ad`, `c3c15eb9b358`;
 10 checkpoints each. Negative control (K=485, tilt perturbed from tick 575 for 40 ticks): tapeDigest
@@ -57,20 +57,32 @@ evidenceCoreDigest, endTick, score, distanceM, inputRows. Zero page errors, no n
 (GET of the remote audio catalog is blocked by the route and only logged).
 K values vary by a tick between executions because airborne samples are frame-aligned; each run re-derives K from its own reference.
 
-## Finding: Suspend refused after a hit-stop timer undershoot
+## Finding (FIXED in this branch): Suspend refused after any spent hit-stop
 
-In seed `whole-run-parity-b`, mask 3, from about tick 786 to the crash at 1231 (observed refusals at ticks 1080
-and 1081) the production Suspend click fails with `SUSPEND FAILED: SUSPEND REFUSED`. The
-validator error is `scene-remainder:timer-range` (`src/systems/savestate/sceneRemainderState.js`,
-`relations()` requires every listed timer >= 0); the live `RunScene.hitStopMs` was `-5.000000000000009`
-(floating-point undershoot, not clamped). Fail-closed (slot untouched, run still paused), so no corruption, but
-a legitimate stock run cannot be saved while that timer stays negative. Not fixed here (no production change);
-the test skips such ticks so the rest of the matrix stays valid. Candidate fix: clamp `hitStopMs` at 0 in the sim
-or tolerate the residual in the validator, then add a regression to this script.
+Root cause: `RunScene.simTick` does `if(this.hitStopMs>0){this.hitStopMs-=dt;simDt=0;}` with no clamp, and a
+landing sets it via `Math.max(hitStopMs,TUNING.hitStopLandingMs)`. The last subtraction overshoots, so after a landing the
+value rests slightly negative (observed `-5.000000000000009`) until the next landing. The scene-remainder
+validator (`sceneRemainderState.js relations()`) required every timer `>=0`, so the production Suspend click
+failed with `SUSPEND FAILED: SUSPEND REFUSED` (internal `scene-remainder:timer-range`; fail-closed, slot untouched) for the
+rest of the run. Seen at ticks 901, 1080/1081 of seed `whole-run-parity-b` mask 3; not seed specific.
+
+Fix (validator only, no sim change): `hitStopMs` alone may be finite and `> -SIM_TICK_MS` (one fixed tick, 8.33 ms, the
+largest `dt` the fixed-step loop can subtract); every other timer stays `>= 0`. Validator rather than sim because every
+read of `hitStopMs` is `>0` or `Math.max`, so negative behaves exactly as 0, while clamping in RunScene would alter live
+sim state values that feed replay fingerprints (`hitStopMs` is an f64 fingerprint field). The exact negative float
+round-trips through the f64 codec unchanged. Unit tests (`tests/determinism/savestate-scene-remainder.test.js`):
+-5.000000000000009 accepted and byte-exact on re-encode; `-SIM_TICK_MS` and -100/-1e6 refused; NaN/+-Infinity refused;
+negative `blinkMs` still refused.
+
+Evidence: the browser script's `neg900` arm saves at ticks where live `hitStopMs===-5.000000000000009`
+(K=901 and K=1081, both grounded), resumes offline and matches the uninterrupted reference through the terminal (tick 1231,
+tape digest `2f4e29845af2...`). Before the fix those same ticks were refused.
+
+Related, NOT changed: `RunScene` has the same unclamped pattern for `blinkMs` (`if(blinkMs>0){blinkMs-=dt;...}`), which the
+validator still rejects when negative. Worth confirming whether a stock blink can leave it negative (not observed here).
 
 ## Remaining for #424
 
 Upgraded/magnet/Kodiak native restore (refused by design today); more hazard types and later-biome contacts;
-Chromebook hardware, OS storage-pressure/eviction and real power loss; optional old-build importer; the hit-stop
-refusal above; saves within the last ~100 ticks and mid-hazard-effect states under a tape; a real Pause key press
+Chromebook hardware, OS storage-pressure/eviction and real power loss; optional old-build importer; same-pattern `blinkMs` check; saves within the last ~100 ticks and mid-hazard-effect states under a tape; a real Pause key press
 (Pause is still invoked through the test hook for exact-tick K).

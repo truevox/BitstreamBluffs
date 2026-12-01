@@ -26,10 +26,10 @@ const args=process.argv.slice(2);
 const root=resolve(args.find(a=>!a.startsWith('--'))||'dist');
 const opt=name=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3);
 // Scenario = seed:mask:K-list. A K token is an integer tick, `airN` (first tick >= N at which the reference sled
-// is AIRBORNE) or `lateN` (last sampled tick <= terminal-N). Ticks whose hitStopMs is already <0 are skipped
-// (known Suspend refusal, see docs: scene-remainder:timer-range). Defaults differ from #612 (seed compiled-biome-mask,
+// is AIRBORNE) or `lateN` (last sampled tick <= terminal-N). `negN` = first sampled tick >= N where live
+// RunScene.hitStopMs is already negative (spent hit-stop residual; Suspend was refused here before the fix). Defaults differ from #612 (seed compiled-biome-mask,
 // masks 1/3, saves at ticks ~181): other seeds/masks, deep and airborne saves.
-const scenarios=(opt('scenarios')||'whole-run-parity-424:1:air420,air900;whole-run-parity-b:3:air700,late150')
+const scenarios=(opt('scenarios')||'whole-run-parity-424:1:air420,air900;whole-run-parity-b:3:air700,neg900,late150')
  .split(';').map(x=>{const [seed,mask,k]=x.split(':');return {seed,mask:Number(mask),ks:k.split(',')};});
 const noControl=args.includes('--no-control');
 for(const sc of scenarios)assert(Number.isSafeInteger(sc.mask)&&sc.mask>0&&sc.mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -107,7 +107,7 @@ try{
    if(!proto.__origPadsFor)proto.__origPadsFor=proto.padsFor;
    proto.padsFor=function(pad,ticks){
     const r=window.__bbGame.scene.getScene('RunScene'),out=[];
-    if(ticks>0&&window.__air&&r.sled)window.__air.push([this.tick,r.sled.grounded===false?1:0,r.hitStopMs>=0?1:0]);
+    if(ticks>0&&window.__air&&r.sled)window.__air.push([this.tick,r.sled.grounded===false?1:0,r.hitStopMs<0?1:0]);
     for(let i=0;i<ticks;i++){
      const t=this.tick+1+i;
      if(window.__stopAt!=null&&t>window.__stopAt)break;
@@ -182,9 +182,10 @@ try{
  const end=A.tape.endTick;
  const ks=sc.ks.map(tok=>{
   if(/^\d+$/.test(tok))return Number(tok);
-  const n=Number(tok.replace(/^(air|late)/,''));
-  const pick=tok.startsWith('air')?air.find(([t,a,ok])=>t>=n&&a&&ok&&t+100<end)
-   :[...air].reverse().find(([t,a,ok])=>t<=end-n&&t>=180&&ok);
+  const n=Number(tok.replace(/^(air|late|neg)/,''));
+  const pick=tok.startsWith('air')?air.find(([t,a])=>t>=n&&a&&t+100<end)
+   :tok.startsWith('neg')?air.find(([t,a,neg])=>t>=n&&neg&&t+100<end)
+   :[...air].reverse().find(([t])=>t<=end-n&&t>=180);
   assert(pick,`no sampled tick for ${tok}`);return pick[0];
  });
  for(const K of ks)assert(K>=180&&K+60<=end,`K=${K} outside run (terminal ${end})`);
@@ -204,6 +205,7 @@ try{
     checkpoints:JSON.parse(JSON.stringify(r.ghostRecorder?.checkpoints||[]))};
   });
   assert.equal(before.tick,K,'source did not pause at exactly tick K');
+  const hitStopAtK=await src.evaluate(()=>window.__bbGame.scene.getScene('RunScene').hitStopMs);
   const airborneAtK=await src.evaluate(()=>window.__bbGame.scene.getScene('RunScene').sled.grounded===false);
   assert(!before.crashed,'source already crashed before K');
   assert.deepEqual(A.tape.inputs.slice(0,before.inputs.length),before.inputs,'source input prefix differs from reference');
@@ -258,7 +260,7 @@ try{
   const R=await results(cold);
   assert.equal(await slot(cold),null,'slot reappeared');
   await ctx.close();
-  return {R,saved,before,started,airborneAtK,sum:summarize(R)};
+  return {R,saved,before,started,airborneAtK,hitStopAtK,sum:summarize(R)};
  };
  const fields=['tapeDigest','recordDigest','evidenceCoreDigest','endTick','score','distanceM','cause','inputRows','checkpoints'];
  const diff=(a,b)=>fields.filter(f=>a[f]!==b[f]);
@@ -269,10 +271,11 @@ try{
   assert.deepEqual(d,[],`K=${K}: resumed run diverged from uninterrupted original in ${d.join(',')}`);
   assert.deepEqual(causalTape(B.R.tape),causalTape(A.tape),`K=${K}: causal GhostTape not deep-equal`);
   assert.deepEqual(causalRecord(B.R.record),causalRecord(A.record),`K=${K}: RunRecord not deep-equal`);
+  if(sc.ks[arms.length].startsWith('neg'))assert(B.hitStopAtK<0,'neg arm did not save at hitStopMs<0: '+B.hitStopAtK);
   assert.equal(B.R.tape.runId,B.before.runId,`K=${K}: final tape runId must be the ORIGINAL (suspended) run id`);
   assert.equal(B.R.record.id,B.before.runId);
   assert.notEqual(B.R.tape.runId,A.tape.runId,'independent arms unexpectedly share a run id');
-  arms.push({K,airborneAtSave:B.airborneAtK,runId:B.before.runId,savedTick:B.saved.tick,slotBytes:B.saved.bytes,slotConsumedOnce:true,
+  arms.push({K,airborneAtSave:B.airborneAtK,hitStopAtSave:B.hitStopAtK,runId:B.before.runId,savedTick:B.saved.tick,slotBytes:B.saved.bytes,slotConsumedOnce:true,
    resumedTick:B.started.tick,terminalTick:B.sum.endTick,suffixTicks:B.sum.endTick-K,...B.sum});
  }
  let control=null;
