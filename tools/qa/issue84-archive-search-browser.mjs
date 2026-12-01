@@ -146,10 +146,14 @@ try {
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'GAP-BASE@2047');
   const pyramid=await filterTrait('#biome:pyramid-peak');
   assert.deepEqual(pyramid.rows,['GAP-BASE']);
+  // SIM12 (2026-12-01, 1500 m biome regions): first-2km biomes moved. Sky Jellyfish is now GAMMA-GAP's, safe-RUN
+  // reaches Candy Cane Canyon, and no seed meets a Shatter Wall inside 2 km; roguePacket is safe-RUN's alone.
   const air=await filterTrait('#biome:sky-jellyfish-mountain');
-  assert.deepEqual(air.rows,['safe-RUN']);
-  const shatter=await filterTrait('#hazard:shatterwall');
-  assert.deepEqual(shatter.rows,['GAMMA-GAP']);
+  assert.deepEqual(air.rows,['GAMMA-GAP']);
+  const candy=await filterTrait('#biome:candy-cane-canyon');
+  assert.deepEqual(candy.rows,['safe-RUN']);
+  const rogue=await filterTrait('#hazard:roguepacket');
+  assert.deepEqual(rogue.rows,['safe-RUN']);
   const noBigGap=await filterTrait('#biggap');
   assert.deepEqual(noBigGap.rows,[]);
   // By design, zero computed matches cannot leave a prior selection armed
@@ -157,5 +161,5 @@ try {
   assert.equal(await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').view._layout.rows.some(r=>r.kind==='archiveConfirm')),false);
   assert.deepEqual(writes,[]);
   assert.deepEqual(errors,[]);
-  console.log('REAL_COURSE_ARCHIVE_TRAITS_FIRST_2KM_AND_SHARE_PASS',JSON.stringify({compiled,starting,filtered,selected,fav,gap,pyramid,air,shatter,noBigGap}));
+  console.log('REAL_COURSE_ARCHIVE_TRAITS_FIRST_2KM_AND_SHARE_PASS',JSON.stringify({compiled,starting,filtered,selected,fav,gap,pyramid,air,candy,rogue,noBigGap}));
 } finally {await browser?.close();if(compiled)await new Promise(resolve=>vite.httpServer.close(resolve));else await vite.close();}
