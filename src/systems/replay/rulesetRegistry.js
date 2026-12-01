@@ -368,6 +368,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/entities/Background.js', reason: 'background motifs: draw-only' },
   { file: 'src/entities/BillboardArt.js', reason: 'billboard artwork catalogue/URLs: draw-only' },
   { file: 'src/entities/GhostRider.js', reason: 'ghost sprite alpha/depth: draw-only' },
+  { file: 'src/entities/GroundStyles.js', reason: 'per-biome ground contour/decoration styles for TerrainMesh._drawChunk: draw-only, colliders and generator untouched' },
   { file: 'src/entities/GroundTelegraph.js', reason: 'hazard warning badge layout: draw-only' },
   { file: 'src/entities/KodiakRider.js', reason: 'sprite depth: draw-only' },
   { file: 'src/entities/SongBillboard.js', reason: 'music billboard layout and artwork: draw-only' },
