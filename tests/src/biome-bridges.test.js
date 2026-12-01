@@ -229,8 +229,8 @@ describe('the real generator follows the model, chunk-aligned', () => {
   test('bridge length distribution: a few thousand bridges, none over the cap, median near the target', () => {
     const lens = [];
     let worstOverCap = -Infinity;
-    for (let n = 0; n < 60; n++) {
-      for (const r of layout(`dist-${n}`, ALL, 12000)) {
+    for (let n = 0; n < 80; n++) {
+      for (const r of layout(`dist-${n}`, ALL, 30000)) { // package 4b: 1500 m regions, so a longer layout per seed (was 60 seeds x 12000 m)
         if (r.biome !== 'ARCADE') continue;
         lens.push(r.endM - r.startM);
         worstOverCap = Math.max(worstOverCap, r.endM - r.startM - arcadeBridgeCapM(r.region * BIOME_REGION_M));
@@ -250,7 +250,7 @@ describe('the real generator follows the model, chunk-aligned', () => {
     // only when the stream up to it matches; the cheap, exact claim is that it has none of the biome machinery.
     const seed = 'alpha';
     const gen = makeGen(seed, { biomeMask: ALL });
-    const arcade = walk(gen, 4000).filter((q) => q.biome === null && q.i > 0);
+    const arcade = walk(gen, 20000).filter((q) => q.biome === null && q.i > 0);
     expect(arcade.length).toBeGreaterThan(3);
     for (const { c } of arcade) {
       expect('biome' in c).toBe(false);

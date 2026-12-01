@@ -125,9 +125,9 @@ describe('TerrainGenerator.bridgeSpanAt agrees with the terrain', () => {
 
   test.each(cases)('seed %s mask %i: spans cover exactly the arcade stretches, with the right neighbours', (seed, mask) => {
     const gen = makeGen(seed, { biomeMask: mask });
-    const limit = 12000 * 20; // biome regions are 1500 m (package 4b; was 5200 m of 500 m sectors)
+    const limit = 40000 * 20; // biome regions are 1500 m (package 4b; was 5200 m of 500 m sectors), so bridges are rarer per metre
     let bridges = 0;
-    for (let x = 0; x < limit; x += 40) {
+    for (let x = 0; x < limit; x += 200) {
       const id = gen.biomeAtX(x);
       const span = gen.bridgeSpanAt(x);
       if (id !== null) { expect(span).toBeNull(); continue; }
@@ -161,7 +161,7 @@ describe('TerrainGenerator.bridgeSpanAt agrees with the terrain', () => {
     const gen = makeGen('shots65-d', { biomeMask: 2 });
     // the first bridge of this seed (the old fixed x of 1100 m was a bridge only in the 500 m sector layout)
     let x = 0;
-    while (gen.biomeAtX(x) !== null && x < 12000 * 20) x += 20;
+    while (gen.biomeAtX(x) !== null && x < 60000 * 20) x += 100;
     const span = gen.bridgeSpanAt(x);
     expect(span).not.toBeNull();
     expect([BASE_BIOME_ID, 'garbage-dump-glacier']).toContain(span.fromId);
