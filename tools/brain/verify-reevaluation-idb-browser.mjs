@@ -12,7 +12,9 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
-const modules=new Set(['localBrainCheckpoints.js','brainFilePreflight.js','brainRevisionPolicy.js']);
+// Exact source paths only (#441: localBrainCheckpoints now imports the platform adapter).
+const modules=new Set(['systems/brain/localBrainCheckpoints.js','systems/brain/brainFilePreflight.js',
+  'systems/brain/brainRevisionPolicy.js','platform/adapter.js','platform/legacyStorage.js']);
 const server=createServer(async(req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname;
   if(name==='/'){
@@ -20,13 +22,13 @@ const server=createServer(async(req,res)=>{
     res.end('<!doctype html><meta charset="utf-8"><title>P0 452 native IndexedDB safety</title>');
     return;
   }
-  const part=name.slice('/src/systems/brain/'.length);
-  if(!name.startsWith('/src/systems/brain/')||!modules.has(part)){
+  const part=name.slice('/src/'.length);
+  if(!name.startsWith('/src/')||!modules.has(part)){
     res.writeHead(404).end();return;
   }
   try{
     res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'});
-    res.end(await readFile(resolve(root,'src/systems/brain',part)));
+    res.end(await readFile(resolve(root,'src',part)));
   }catch{res.writeHead(404).end();}
 });
 let browser=null;

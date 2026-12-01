@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/brain-revision-reevaluation-qa.yml'
       - 'src/systems/brain/**'
+      - 'src/platform/**'
       - 'tests/brain/**'
       - 'tools/brain/verify-reevaluation-idb-browser.mjs'
       - 'docs/brain/issue452-revision-reevaluation-queue.md'
@@ -13,6 +14,7 @@ on:
     paths:
       - '.github/workflows/brain-revision-reevaluation-qa.yml'
       - 'src/systems/brain/**'
+      - 'src/platform/**'
       - 'tests/brain/**'
       - 'tools/brain/verify-reevaluation-idb-browser.mjs'
       - 'package*.json'
