@@ -28,6 +28,7 @@ import { addScanlines } from '../ui/Scanlines.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
 import { stackY, placeX, STRIP_BAND } from '../ui/HudLayout.js';
+import { hudTierStep } from '../ui/SpeedTierHud.js';
 import { killerName } from '../systems/CrashReport.js';
 import { RunMinimap } from '../ui/RunMinimap.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
@@ -119,6 +120,12 @@ const POPUP_MAX_W = 440;
 const flowColor = (f) => (f >= 2.5 ? 'magenta' : f >= 2 ? 'amber' : f >= 1.5 ? 'lime' : 'cyan');
 /** 1.5 -> '1.5', 1.25 -> '1.25', 2 -> '2'. */
 const fmtShort = (n) => String(Math.round(n * 100) / 100);
+/** Speed readout colour per VELOCITY BONUS tier index (-1 = none). Palette keys only (DESIGN.md 3.2). */
+const SPEED_TIER_COLORS = ['lime', 'amber', 'magenta'];
+const speedTierColor = (index) => SPEED_TIER_COLORS[index] || 'cyan';
+/** Speed callouts: only tiers from this index up shout, and at most once per cooldown (run-clock ms). */
+const SPEED_CALLOUT_MIN_TIER = 1;
+const SPEED_CALLOUT_COOLDOWN_MS = 4000;
 
 /** The named-combo bank line (the payoff) is its own big line; the small popups stack under it. */
 const BANK_Y = 80;
@@ -159,6 +166,7 @@ export class UIScene extends Phaser.Scene {
     this.meters = 0;
     this.multiplier = 1;
     this.speedMs = 0;
+    this.speedTierIndex = -1;
     this.lastDist = { m: 0, t: 0 };
     this.exactSpeedUntil = 0;
     this.powerups = new Map();
@@ -578,6 +586,7 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.meters = 0;
     this.speedMs = 0;
+    this._setSpeedTier(-1);
     this.lastDist = { m: 0, t: this.nowMs };
     this.multiplier = 1;
     this.scoreText.setText('0');
@@ -615,6 +624,7 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.meters = 0;
     this.multiplier = 1;
+    this._setSpeedTier(-1);
     this.lastDist = { m: 0, t: this.nowMs };
     this.scoreText.setText('0');
     this.distText.setText('0 M');
@@ -749,7 +759,7 @@ export class UIScene extends Phaser.Scene {
     // speed readout flash
     this.speedText.setColorKey('amber');
     this._pop(this.speedText, 1, perfect ? 1.4 : 1.3); // the shard row is 12 px below: a bigger pop would run into it
-    this.time.delayedCall(450, () => { if (this.speedText.scene) this.speedText.setColorKey('cyan'); });
+    this.time.delayedCall(450, () => { if (this.speedText.scene) this.speedText.setColorKey(speedTierColor(this.speedTierIndex)); });
     uiSfx(this, 'boost', { intensity: perfect ? 1 : 0.35 });
   }
 
@@ -905,6 +915,17 @@ export class UIScene extends Phaser.Scene {
     this.exactSpeedUntil = this.nowMs + 600;
     this.speedMs = (p.speedPxS || 0) / PIXELS_PER_METER;
     this.speedText.setText(`${fmtInt(this.speedMs * 3.6)} KM/H`);
+    // VELOCITY BONUS tiers are scored on HORIZONTAL speed, so the readout uses vx when RunScene sends it (a steep
+    // fall must not shout BLAZING when the trick would not get it).
+    const tierSpeed = Number.isFinite(p.vxPxS) ? Math.abs(p.vxPxS) : p.speedPxS;
+    const tier = hudTierStep(this.speedTierIndex, tierSpeed);
+    if (tier.index !== this.speedTierIndex) this._setSpeedTier(tier.index);
+    // FAST is common (about a third of tricks) so it only tints; higher tiers get a callout, at most one per cooldown.
+    if (tier.rose && tier.index >= SPEED_CALLOUT_MIN_TIER && this.nowMs >= (this.speedCalloutUntil || 0)) {
+      this.speedCalloutUntil = this.nowMs + SPEED_CALLOUT_COOLDOWN_MS;
+      this._popup(`${SCORING.speedStyle[tier.index].label}!`, speedTierColor(tier.index));
+    }
+    if (Number.isFinite(p.flowTimeoutMs) && p.flowTimeoutMs > 0) this.flowTimeoutMs = p.flowTimeoutMs;
     // flow resync (also covers a missed FLOW_* event and a timeout refresh at the x3.0 cap)
     if (p.flow != null) {
       if (p.flow > 1.001 && (Math.abs(p.flow - this.flow) > 1e-6 || Math.abs((p.flowFrac || 0) - this.flowFrac) > 0.02)) {
@@ -918,7 +939,9 @@ export class UIScene extends Phaser.Scene {
   onTrick(p) {
     const name = TRICK_NAMES[p.type] || idToLabel(p.type);
     const count = p.count > 1 ? ` X${p.count}` : '';
-    this._popup(`${p.isNew ? 'NEW ' : ''}${name}${count} +${fmtInt(p.value)}`, p.isNew ? 'lime' : 'cyan');
+    // speedTier: optional label from ScoreManager (null when slow); ASCII separator, the pixel font has no middle dot
+    const tierTag = typeof p.speedTier === 'string' && p.speedTier ? ` / ${p.speedTier}` : '';
+    this._popup(`${p.isNew ? 'NEW ' : ''}${name}${count} +${fmtInt(p.value)}${tierTag}`, p.isNew ? 'lime' : 'cyan');
   }
 
   onLanding(p) {
@@ -1214,6 +1237,12 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: b, alpha: 0, delay: 900, duration: 250 });
   }
 
+  /** Records the HUD speed tier and tints the speed readout to match (none = the default cyan). */
+  _setSpeedTier(index) {
+    this.speedTierIndex = index;
+    if (this.speedText && this.speedText.scene) this.speedText.setColorKey(speedTierColor(index));
+  }
+
   _popup(text, color) {
     // older popups drop one slot (positions come from _layout, which glides them down)
     for (const p of this.popups) this.tweens.killTweensOf(p);
@@ -1425,6 +1454,7 @@ export class UIScene extends Phaser.Scene {
     // speed decays when no distance ticks arrive
     if (this.nowMs >= this.exactSpeedUntil && this.nowMs - this.lastDist.t > 1500 && this.speedMs > 0) {
       this.speedMs = 0;
+      this._setSpeedTier(-1);
       this.speedText.setText('0 KM/H');
     }
     // the on-screen touch controls own the bottom-right corner: hide the seed / daily rule lines while they are shown
@@ -1444,7 +1474,7 @@ export class UIScene extends Phaser.Scene {
     }
     // flow timeout drains in run time (resynced ~10 Hz by HUD_SPEED_EVENT)
     if (this.flow > 1.001) {
-      this.flowFrac = Math.max(0, this.flowFrac - delta / SCORING.flowTimeoutMs);
+      this.flowFrac = Math.max(0, this.flowFrac - delta / (this.flowTimeoutMs || SCORING.flowTimeoutMs));
       this._paintFlow();
     }
     this._layout(delta);

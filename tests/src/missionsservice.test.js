@@ -405,3 +405,14 @@ describe('combo missions (same-combo requirement)', () => {
     expect(satisfies({ type: 'combo', require: ['backflip', 'helicopter'] }, { record: rec })).toBe(false);
   });
 });
+
+describe('LODESTONE granted magnet (rev 10 perk)', () => {
+  test('a granted POWERUP_COLLECTED is a perk, not a pickup: missions do not count it', async () => {
+    const { game, missions } = await make();
+    game.events.emit(EVT.RUN_START, { seed: 's' });
+    game.events.emit(EVT.POWERUP_COLLECTED, { id: 'shardMagnet', durationMs: 5000, charges: 0, granted: true });
+    expect(missions.live.pickups.shardMagnet || 0).toBe(0);
+    game.events.emit(EVT.POWERUP_COLLECTED, { id: 'shardMagnet', durationMs: 7000, charges: 0 });
+    expect(missions.live.pickups.shardMagnet).toBe(1);
+  });
+});

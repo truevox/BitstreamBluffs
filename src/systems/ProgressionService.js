@@ -169,6 +169,8 @@ export class ProgressionService {
       rewardsEarned,
       title: rewards ? rewards.title : (awards ? null : rw.title),
       credited: Boolean(awards),
+      // STYLE DIVIDEND: shards the run's trick points paid into the bank (0 when none / not credited).
+      styleDividend: awards ? Math.max(0, awards.styleDividend | 0) : 0,
       // Resonance bar: XP progress inside the current level.
       progress: {
         level,
