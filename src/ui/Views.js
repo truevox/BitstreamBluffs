@@ -48,6 +48,7 @@ import { validatePerformanceScore, validateExperimentalPerformanceScore,
   nearbyPerformanceEvents, makeIssueMarker, PERFORMANCE_ROLES } from '../systems/music/PerformanceScore.js';
 
 import { View } from './View.js';
+import { revealVersionLabel } from './VersionReveal.js';
 import {OfflineMusicView,OFFLINE_MUSIC_CONTROLLER} from './OfflineMusicView.js';
 export { View, GhostLinkView };
 
@@ -1286,6 +1287,9 @@ export class SharecodeView extends View {
 }
 
 /** Left edges of the two stat columns' zebra stripes (the layout's PAD and its second column, minus 2). */
+/** Version label (VersionReveal): right-aligned in the Profile title-tab row, panel-local. */
+const VERSION_LABEL_X = 404;
+const VERSION_LABEL_Y = 4;
 const PAD_STAT_L = 10;
 const PAD_STAT_R = 206;
 
@@ -1332,6 +1336,10 @@ export class ProfileView extends View {
         if (h && r) paintRule(g, h.x + h.w + 6, r.x - 6, h.y + 4, pal[ck], 0.7);
       }
     });
+
+    // Version label: only when Profile is opened in the first 15 s the page is open (once per page load).
+    // Drawn here, in the empty right side of the title-tab row (Profile passes no hints), not in layout.items.
+    this.versionReveal = revealVersionLabel(scene, theme, this.panel, VERSION_LABEL_X, VERSION_LABEL_Y);
 
     const texts = [];
     for (const it of layout.items) {
@@ -1630,6 +1638,8 @@ export class ProfileView extends View {
     this.unbindBar = null;
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
+    if (this.versionReveal) this.versionReveal.destroy();
+    this.versionReveal = null;
     super.destroy();
   }
 }

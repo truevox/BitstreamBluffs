@@ -4,8 +4,8 @@ import {trackYoutubeId,youtubeArtSources,catalogTrack,BillboardArtLoader,youtube
  CATALOG_CACHE_KEY,billboardArtLoader} from '../../src/entities/BillboardArt.js';
 import {WorldDanceEnvelope} from '../../src/systems/WorldDance.js';
 import {syntheticMeterAt} from '../../src/systems/music/SyntheticMeterTiming.js';
-import {minimapCorner,minimapPlacement,minimapTerrainProfile,chooseMinimapSlot,minimapAheadPx,
- RunMinimap,MINIMAP_SWITCH_DWELL_MS} from '../../src/ui/RunMinimap.js';
+import {minimapRiderRect,minimapAlpha,minimapTerrainProfile,minimapAheadPx,MINIMAP_OCCLUDED_ALPHA} from '../../src/ui/RunMinimap.js';
+import {bottomLeftStack,BOTTOM_LEFT_BANDS} from '../../src/ui/HudLayout.js';
 import {SongBillboard,billboardTitle,marqueeOffset,tickerWindow,billboardLayer,billboardPostLength,BILLBOARD_DEPTH,billboardScreenY,billboardScreenX,billboardPulseScale,billboardAlpha,billboardRect,
  BILLBOARD_BEHIND_RIDER_ALPHA,BILLBOARD_LIFETIME_MS,BILLBOARD_TITLE_PX} from '../../src/entities/SongBillboard.js';
 import {measureText} from '../../src/ui/PixelFont.js';
@@ -42,11 +42,7 @@ test('transport revision and real audio silence cannot produce fake meter animat
  expect(w.meterPulse).toBe(0);
 });
 
-test('minimap avoids the lower-left rider and maps actual signed terrain heights',()=>{
- expect(minimapCorner(45,238)).toBe('top-right');
- expect(minimapCorner(42,90)).toBe('bottom-left');
- expect(minimapCorner(300,242)).toBe('bottom-left');
- expect(minimapPlacement('top-right')).toEqual({x:368,y:80,w:104,h:49});
+test('minimap maps actual signed terrain heights',()=>{
  const terrain=x=>x<500?120+(x-200)*.1:150+(x-500)*-.1;
  const profile=minimapTerrainProfile(terrain,400);
  expect(profile.points).toHaveLength(27);
@@ -78,32 +74,41 @@ test('billboard dims while it has to cross the rider and fades out at the end of
  expect(billboardAlpha(billboardRect(300,40),null,BILLBOARD_LIFETIME_MS+10)).toBe(0);
 });
 
-test('minimap keeps clear of touch buttons and the bottom HUD row, and the rider always wins',()=>{
- // No keep-outs: owner rule unchanged.
- expect(chooseMinimapSlot(182,90,[]).corner).toBe('bottom-left');
- expect(chooseMinimapSlot(60,210,[]).corner).toBe('top-right');
- // iPad-size left touch cluster (x 7-115, y 200-270): lift the map above it.
- const ipad=chooseMinimapSlot(182,90,[{x:7,y:200,w:108,h:70}]);
- expect(ipad.corner).toBe('left-raised');
- expect(ipad.y+ipad.h).toBeLessThanOrEqual(196);
- // A cluster too tall to clear goes top-right instead.
- expect(chooseMinimapSlot(182,90,[{x:7,y:120,w:108,h:150}]).corner).toBe('top-right');
- // Everything blocked: never on the rider, least-covered slot otherwise.
- const blocked=[{x:0,y:0,w:480,h:270}];
- const slot=chooseMinimapSlot(420,100,blocked);
- expect(slot.corner).not.toBe('top-right');
+test('minimap is always bottom-left under the boosts row; only touch buttons lift it, never top-right',()=>{
+ const bl=BOTTOM_LEFT_BANDS.minimap;
+ expect(bottomLeftStack(0,[]).minimap).toEqual(bl);
+ expect(bottomLeftStack(0,[]).slot).toBe('bottom-left');
+ // iPad-size left touch cluster (x 7-115, y 200-270): lift the stack above it.
+ const ipad=bottomLeftStack(2,[{x:7,y:200,w:108,h:70}]);
+ expect(ipad.slot).toBe('left-raised');
+ expect(ipad.minimap.x).toBe(8);
+ expect(ipad.minimap.y+ipad.minimap.h).toBeLessThanOrEqual(196);
+ expect(ipad.boosts.y+ipad.boosts.h).toBeLessThanOrEqual(ipad.minimap.y);
+ // A cluster too tall to clear above goes to its right, same rows.
+ const tall=bottomLeftStack(1,[{x:7,y:80,w:108,h:190}]);
+ expect(tall.slot).toBe('right-of-touch');
+ expect(tall.minimap.x).toBeGreaterThanOrEqual(115);
+ for(const st of [ipad,tall,bottomLeftStack(3,[{x:4,y:170,w:111,h:95}])]){
+  expect(st.minimap.x).toBeLessThan(240);   // never the right-hand top corner
+  expect(st.minimap.y).toBeGreaterThanOrEqual(80);
+ }
 });
 
-test('minimap corner changes wait for a dwell, except when the current slot hits the rider',()=>{
- const m=Object.create(RunMinimap.prototype);
- Object.assign(m,{rect:{corner:'bottom-left',x:8,y:178,w:104,h:49},lastCorner:'bottom-left',_pending:null,_pendingMs:0});
- const tr={corner:'top-right',x:368,y:80,w:104,h:49};
- expect(m._settle(tr,null,110).corner).toBe('bottom-left');
- expect(m._settle(tr,null,MINIMAP_SWITCH_DWELL_MS-120).corner).toBe('bottom-left');
- expect(m._settle(tr,null,130).corner).toBe('top-right');
- const m2=Object.create(RunMinimap.prototype);
- Object.assign(m2,{rect:{corner:'bottom-left',x:8,y:178,w:104,h:49},lastCorner:'bottom-left',_pending:null,_pendingMs:0});
- expect(m2._settle(tr,{x:40,y:190,w:32,h:34},110).corner).toBe('top-right');
+test('the rider passing behind the minimap fades it (occluded alpha) instead of moving it',()=>{
+ const rect=BOTTOM_LEFT_BANDS.minimap;
+ expect(minimapAlpha(rect,minimapRiderRect(45,238))).toBe(MINIMAP_OCCLUDED_ALPHA);
+ expect(minimapAlpha(rect,minimapRiderRect(300,100))).toBe(1);
+ expect(minimapAlpha(rect,null)).toBe(1);
+ // The slot depends only on touch buttons, so no rider position can change it.
+ expect(bottomLeftStack(0,[]).minimap).toEqual(rect);
+});
+
+test('banners and the song billboard dim the minimap, they do not move it',()=>{
+ const rect=BOTTOM_LEFT_BANDS.minimap;
+ const sign={x:60,y:200,w:80,h:70};
+ expect(minimapAlpha(rect,null,[sign])).toBe(MINIMAP_OCCLUDED_ALPHA);
+ expect(minimapAlpha(rect,null,[{x:350,y:38,w:80,h:70}])).toBe(1);
+ expect(minimapAlpha(rect,null,[{x:0,y:215,w:480,h:17}])).toBe(MINIMAP_OCCLUDED_ALPHA); // full-width strip
 });
 
 test('minimap looks further ahead than the zoomed-out screen already shows',()=>{
@@ -212,10 +217,6 @@ test('billboard posts reach past the bottom of the screen; passes alternate back
  expect(BILLBOARD_DEPTH.background+3).toBeLessThan(5);    // whole sign, light included, behind the terrain mesh
  expect(BILLBOARD_DEPTH.foreground).toBeGreaterThan(20);  // in front of the rider
 
- // The passing sign is a minimap keep-out: top-right gives way to bottom-left.
- const sign={x:350,y:38,w:80,h:70};
- expect(chooseMinimapSlot(112,161,[]).corner).toBe('top-right');
- expect(chooseMinimapSlot(112,161,[sign]).corner).toBe('bottom-left');
 });
 
 test('song change sets title and art together; late or stale thumbnails never repaint',async()=>{

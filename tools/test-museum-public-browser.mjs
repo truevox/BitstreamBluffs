@@ -4,6 +4,7 @@ import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
+import {SIM_REVISION} from '../src/systems/replay/ruleset.js';
 let server,browser;
 const errors=[];
 const pass=(name,data={})=>console.log('PASS_MUSEUM_PUBLIC',JSON.stringify({name,...data}));
@@ -85,7 +86,8 @@ try {
  const input=page.locator('#file-input');
  await input.setInputFiles(fixture('Recorded Glitch.json'));
  await page.waitForFunction(()=>document.querySelectorAll('#gallery .gallery-card').length===1,null,{timeout:8000});
- assert.match(await page.locator('#gallery .gallery-card').innerText(),/current revision claim/i);
+ // The visitor fixture self-declares SIM 9: current only while SIM_REVISION is 9, historical after (SIM 10, v2.28.0).
+ assert.match(await page.locator('#gallery .gallery-card').innerText(),SIM_REVISION===9?/current revision claim/i:/historical revision claim/i);
  assert.match(await page.locator('#gallery .gallery-card img').getAttribute('src'),/^blob:/);
  assert.equal(await page.locator('#gallery .gallery-card svg').count(),0);
  pass('local GhostTape renders static image-backed SVG');

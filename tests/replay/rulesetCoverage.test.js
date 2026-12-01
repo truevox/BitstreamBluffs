@@ -163,7 +163,7 @@ describe('tripwire attestation categories', () => {
   });
   test('behavior-change-unreleased: valid only while SIM_REVISION is above the last released revision', () => {
     const msg = 'behavior-change-unreleased: -0 tilt normalized (sign of zero only)';
-    expect(LAST_RELEASED_SIM_REVISION).toBe(11); // v2.28.2 SIM11 release: flips air only
+    expect(LAST_RELEASED_SIM_REVISION).toBe(11); // v2.28.3 SIM11 release: flips air only
     expect(SIM_REVISION).toBe(11); // SIM11 air-only grounded flip change
     expect(attestationProblem(msg, { simRevision: 1, prevSimRevision: 1, lastReleased: 0 })).toBeNull();
     expect(attestationProblem(msg, { simRevision: 2, prevSimRevision: 1, lastReleased: 1 })).toBeNull();
