@@ -1,7 +1,7 @@
 {
  "format": "bb-title-visual-reel",
  "version": 1,
- "simRevision": 11,
+ "simRevision": 12,
  "source": "real-RunScene-Matter-GhostRecorder",
  "seed": "PHYSICS-WORKER-TRICKS",
  "biomeMask": 3,

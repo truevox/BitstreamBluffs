@@ -108,12 +108,13 @@ const count=(log,pre)=>log.filter(([,k])=>k.startsWith(pre)).length;
 
 // Pinned observed golden for the recorded tape (Node 22, Matter 0.20, pinned Daily rule).
 // SIM12 re-record (2026-12-01, biome regions/feel): was 21071 ticks, score 13453, 5368.505 m, mask 3, biomeEnters 5,
-// perTick 3f17a394..., checkpoints fbd67fda..., final xxh32x2:ad5cc5757d3e2f1c.
+// perTick 3f17a394..., checkpoints fbd67fda..., final xxh32x2:ad5cc5757d3e2f1c. Merged with main's SIM11 (air-only flips):
+// checkpoint chain a6feb046... -> 3673ec43...; per-tick chain, score and final tick unchanged.
 const EXPECTED={ticks:18771,simulatedSeconds:18771/120,crashed:true,finalScore:8179,
  finalDistanceM:3599.5774883585304,checkpoints:156,
  coverage:{shieldUses:4,shieldChargesSpent:4,paletteRepaints:5,biomeEnters:3},
  perTickChainSha256:'d4a3c149a96270579d722461d51c191390ae38aa22ee6739aac45c751045878f',
- checkpointChainSha256:'a6feb046b4d01286b0a2f922131197eeade50274174828b43fac94e61a5ededa',
+ checkpointChainSha256:'3673ec43cf622e852e1512a00abc0889444bd9ff622d043e486a90a3c6986597',
  finalCombined:'xxh32x2:4386b596b27c217f'};
 
 describe('#122 one continuous run: SimWorld headless vs real game path, per tick',()=>{
