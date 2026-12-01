@@ -2419,7 +2419,7 @@ export class ShopView extends View {
 
   handleAction(action, source) {
     if(this.archiveSearchBox){
-      if(this.archiveSearchBox.handleAction(action, source))return true;
+      if(this.archiveSearchBox.handleAction?.(action, source))return true;
       if(action==='cancel')this._closeArchiveSearch();
       else if(action==='confirm')this._applyArchiveSearch(this.archiveSearchBox.getValue());
       return true;

@@ -22,7 +22,7 @@ describe('#501 completion: existing editable text-entry routes',()=>{
  test('Shop archive search goes through gamepad editor but same safe archive filter',()=>{
   const s=section(read('src/ui/Views.js'),'export class ShopView','export class TitlesView');
   expect(s).toContain('archiveSearchBox=new GamepadTextEntry');
-  expect(s).toContain('archiveSearchBox.handleAction(action, source)');
+  expect(s).toContain('archiveSearchBox.handleAction?.(action, source)');
   expect(s).toContain('normalizeArchiveSearch(value)');
   expect(s).toContain('this._applyArchiveSearch');
  });
