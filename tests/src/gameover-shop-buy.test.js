@@ -260,7 +260,8 @@ describe('the retry keys are wired', () => {
   test('Game Over opts in to MenuInput\'s retry action, and Title / Pause do not', async () => {
     const fs = await import('node:fs');
     const src = (f) => fs.readFileSync(new URL(`../../src/scenes/${f}`, import.meta.url), 'utf8');
-    expect(src('GameOverScene.js')).toMatch(/new MenuInput\(this, \(a\) => this\._onAction\(a\), \{ retryAction: true \}\)/);
+    expect(src('GameOverScene.js')).toMatch(/new MenuInput\(this, \(a, source\) => this\._onAction\(a, source\), \{ retryAction: true \}\)/);
+    expect(src('GameOverScene.js')).toMatch(/this\.entry\.handleAction\(action, source\)/);
     expect(src('TitleScene.js')).not.toMatch(/retryAction/);
     expect(src('PauseScene.js')).not.toMatch(/retryAction/);
   });
