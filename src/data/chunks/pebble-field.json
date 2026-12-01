@@ -1,0 +1,22 @@
+{
+  "id": "pebble-field",
+  "kind": "noise",
+  "weight": 3,
+  "minDistanceM": 0,
+  "lengthPx": 900,
+  "noise": {
+    "amplitudePx": 10,
+    "frequency": 0.02,
+    "octaves": 3,
+    "meanSlopeDeg": 8
+  },
+  "tags": [
+    "bumps"
+  ],
+  "modIds": [
+    "compression"
+  ],
+  "biomes": [
+    "micro-mountain"
+  ]
+}

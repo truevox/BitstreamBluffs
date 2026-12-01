@@ -158,12 +158,13 @@ describe('biome content — src/data/biomes/*.json', () => {
     }
   });
 
-  test('each biome names 2-3 chunk template ids that exist', () => {
+  test('each biome names 2-4 chunk template ids that exist', () => {
     const chunks = byId(readDir('chunks'));
     for (const b of BIOMES) {
       expect({ id: b.id, n: (b.chunks || []).length }).toMatchObject({ id: b.id, n: expect.any(Number) });
       expect(b.chunks.length).toBeGreaterThanOrEqual(2);
-      expect(b.chunks.length).toBeLessThanOrEqual(3);
+      // raised from 3 to 4 for biome signature templates (owner request 2026-12-01)
+      expect(b.chunks.length).toBeLessThanOrEqual(4);
       for (const cid of b.chunks) {
         expect({ biome: b.id, chunk: cid, exists: Boolean(chunks[cid]) }).toMatchObject({
           biome: b.id, chunk: cid, exists: true,
