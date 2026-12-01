@@ -107,7 +107,7 @@ function observe(s){
 const count=(log,pre)=>log.filter(([,k])=>k.startsWith(pre)).length;
 
 // Pinned observed golden for the recorded tape (Node 22, Matter 0.20, pinned Daily rule).
-// SIM11 re-record (2026-12-01, biome regions/feel): was 21071 ticks, score 13453, 5368.505 m, mask 3, biomeEnters 5,
+// SIM12 re-record (2026-12-01, biome regions/feel): was 21071 ticks, score 13453, 5368.505 m, mask 3, biomeEnters 5,
 // perTick 3f17a394..., checkpoints fbd67fda..., final xxh32x2:ad5cc5757d3e2f1c.
 const EXPECTED={ticks:18771,simulatedSeconds:18771/120,crashed:true,finalScore:8179,
  finalDistanceM:3599.5774883585304,checkpoints:156,

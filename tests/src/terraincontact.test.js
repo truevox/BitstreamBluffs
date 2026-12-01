@@ -134,8 +134,8 @@ describe('installTerrainContactFix', () => {
 describe('landing tunables', () => {
   test('sane ranges', () => {
     expect(TUNING.landSpinMaxDegS).toBeGreaterThan(0);
-    // ground lean (groundTiltMul x 420 deg/s^2) must not reach the cap inside the settle window, or steering would be cut
-    expect(TUNING.landSpinMaxDegS).toBeGreaterThan(0.5 * 420 * (TUNING.landSettleMs / 1000));
+    // grounded player flip torque is now zero; landing cap remains positive and physical.
+    expect(TUNING.groundTiltMul).toBeUndefined();
     expect(TUNING.landSettleMs).toBeGreaterThanOrEqual(TUNING.groundedGraceMs);
     expect(TUNING.terrainSnapMaxDepthPx).toBeGreaterThan(4); // at least a runner radius
   });

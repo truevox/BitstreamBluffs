@@ -9,7 +9,25 @@
 - Each biome draws its own ground: snow cap, junk specks, brick strata, wavy contours and bubbles, crystal spikes, craters, candy stripes, jellyfish scallops, rivets and seams, grass blades, and ember cracks. Hazard and zone telegraphs are unchanged, and colours come from the palette only.
 - Pyramid Peak, Underwater Mountain and Crystal Cavern backdrops gain decor: pyramids and obelisks, kelp and bubbles, and stalactite crystals. Skies vary per biome, with no sun underwater or in the cavern, a moon in space, and an ember glow at the vents. The Steampunk, Micro, Vertigo and Space palettes now sit further from their look-alikes.
 - Flat biomes don't pile up hazards. A terrain-profile knob, `hazardSpacingMul`, widens the minimum gap between ground hazards in one biome without touching its terrain. Steampunk Slopes (2.1) and Underwater Mountain (2.5) sit at about 14 hazards per km, under Debutmont's 15; without it their flat ground carried about 21 and 24. A new test keeps every moderate biome at or below Debutmont.
-- Simulation revision SIM11 (released with this version; the v2.28.0 Speed & Style rules are unchanged). Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+- Simulation revision SIM12 (released with this version; the SIM10 Speed & Style rules and SIM11 air-only flips are unchanged). Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+
+## v2.28.3 — Keyboard-inspired controller and touch Trick Deck (#211, 2026-12-01)
+
+- **Owner compatibility rule:** Until the first playable itch.io/other third-party launch, breaking pre-release compatibility is allowed. Marvin's own site does not trigger the gate. Current-build tests, deterministic identity and player-data integrity remain required. The old public-plus-10-player threshold is superseded. See AGENTS.md.
+- **SIM_REVISION 11:** Grounded pitch/flip input now exerts zero player rotation torque and flip-lean animation (owner decision). Airborne control is unchanged.
+- **Touch:** Two floating-origin oversized drag pads replace the Trick Deck button grid. Left handles aerodynamics, right contact immediately Hop-presses, holding preserves variable height, dragging chooses tricks. Diagonals, neutral return and hysteresis do not require a third finger.
+- **Gamepad:** R3 (right-stick click) is an additional Hop alias alongside A and RB.
+- Keep the owner-approved Tricks Right, Tricks Left and Classic keyboard layouts unchanged. During a Trick Deck run, map **right stick to the arrow-key tricks** (forward/back tilt, single-direction Helicopter, Corkscrew) and **left stick/D-pad to WASD aerodynamics** (Parachute, Air/Ground Brake, Divebomb, Tuck); keep Classic's original controller mapping.
+- Add controller shortcuts without replacing directional controls: RT/LT = forward/back tilt, Y/X = Helicopter/Corkscrew, LB = Parachute, B = Air/Ground Brake, A, RB or R3 = Hop. Aggregate physical Hop aliases before VirtualPad writes so release of one cannot cancel another or generate a phantom Hop press.
+- Organize Trick Deck touch as left-thumb aerodynamics and right-thumb tricks with right-contact Hop; retain Classic touch, pointer release/cancel and multi-touch behavior. Update the How To Play glyphs/legends from matching layout action data and preserve menu navigation.
+- Add keyboard/gamepad/touch reachability, aliases, inter-device holds, layout switches, disconnect, touch release and real compiled Chromium QA, plus source matrix and documentation. SIM11 changes grounded torque; no score formula, replay schema or public trust changes; physical controller/mobile ergonomics and full cross-app #211 closure remain pending. [skip netlify]
+
+## v2.28.2 — Version label via early Profile; minimap stays bottom-left under the boosts (2026-12-01)
+
+- The build version no longer appears on the title screen. It shows only if the Profile screen is opened within the first 15 seconds the game is open (top-right of the Profile tab), once per page load, then fades as before.
+- In-run HUD: the minimap now sits below the boosts (power-up timers) in the bottom-left and never jumps to the top-right. When the rider, a banner or the song billboard passes over it, it fades instead of moving. On touch devices the boosts-and-map stack lifts above the on-screen buttons. HUD only; no physics, scoring, replay or SIM_REVISION change.
+- Re-capture the pinned title demo from the compiled v2.28.2 build; the exact-build ID is the only changed field. [skip netlify]
+
 
 ## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)
 

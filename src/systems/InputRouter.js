@@ -15,6 +15,8 @@
  *   Backspace 'cancel'; gamepad A 'hop'+'confirm', B 'cancel', X 'airBrake', Y 'parachute', Back 'reset',
  *   Start 'pause', d-pad / left stick 'up|down|left|right'; and 'anyKey' on every first press of any key / button /
  *   touch-tap (used for audio unlock and title screens). Direction actions auto-repeat with the OS key repeat.
+ * In a live Trick Deck run, gamepad input uses right-stick tricks, left-stick/D-pad aerodynamics,
+ * shoulder/trigger/face aliases; Classic retains the legacy gamepad table. Menu actions remain independent.
  * Pure DOM (no Phaser import) so it can be exercised under jsdom.
  */
 import { VirtualPad, emptyPadState } from './VirtualPad.js';
@@ -50,6 +52,8 @@ const trig = (g, i, t) => !!(g.buttons[i] && g.buttons[i].value > t);
 const ax = (g, i) => (g.axes && g.axes[i]) || 0;
 
 /** Gamepad bindings (W3C standard mapping, also what Steam Deck reports). */
+// Classic retains the original controller map; Trick Deck follows the owner's right-hand
+// tricks / left-hand aerodynamics keyboard split. Menu navigation is independent.
 const GP_BINDINGS = [
   { id: 'A', test: (g) => btn(g, 0), pad: 'hop', actions: ['hop', 'confirm'], confirm: true },
   { id: 'B', test: (g) => btn(g, 1), pad: 'brake', actions: ['cancel'] },
@@ -70,6 +74,35 @@ const GP_BINDINGS = [
   { id: 'LSLeft', test: (g) => ax(g, 0) < -STICK_MENU, pad: null, actions: ['left'] },
   { id: 'LSRight', test: (g) => ax(g, 0) > STICK_MENU, pad: null, actions: ['right'] },
   { id: 'RSLeft', test: (g) => ax(g, 2) < -0.5, pad: 'heliLeft', actions: [] },
+  { id: 'RSRight', test: (g) => ax(g, 2) > 0.5, pad: 'heliRight', actions: [] },
+];
+
+// Trick Deck: right stick = the four arrow-key tricks, left stick/D-pad = the four
+// WASD aerodynamic moves. RB and R3 duplicate A/Hop so jumping need not interrupt
+// a right-stick trick. The face/trigger aliases keep important moves accessible.
+const GP_TRICK_BINDINGS = [
+  { id: 'A', test: (g) => btn(g, 0), pad: 'hop', actions: ['hop', 'confirm'], confirm: true },
+  { id: 'B', test: (g) => btn(g, 1), pad: 'airBrake', actions: ['cancel'] },
+  { id: 'X', test: (g) => btn(g, 2), pad: 'corkscrew', actions: [] },
+  { id: 'Y', test: (g) => btn(g, 3), pad: 'heliRight', actions: [] },
+  { id: 'LB', test: (g) => btn(g, 4), pad: 'parachute', actions: ['parachute'] },
+  { id: 'RB', test: (g) => btn(g, 5), pad: 'hop', actions: ['hop'] },
+  { id: 'R3', test: (g) => btn(g, 11), pad: 'hop', actions: ['hop'] },
+  { id: 'LT', test: (g) => trig(g, 6, 0.4), pad: 'tiltBack', actions: [] },
+  { id: 'RT', test: (g) => trig(g, 7, 0.25), pad: 'tiltForward', actions: [] },
+  { id: 'Back', test: (g) => btn(g, 8), pad: 'reset', actions: ['reset'] },
+  { id: 'Start', test: (g) => btn(g, 9), pad: 'pause', actions: ['pause'] },
+  { id: 'DUp', test: (g) => btn(g, 12), pad: 'parachute', actions: ['up'] },
+  { id: 'DDown', test: (g) => btn(g, 13), pad: 'divebomb', actions: ['down'] },
+  { id: 'DLeft', test: (g) => btn(g, 14), pad: 'airBrake', actions: ['left'] },
+  { id: 'DRight', test: (g) => btn(g, 15), pad: 'tuck', actions: ['right'] },
+  { id: 'LSUp', test: (g) => ax(g, 1) < -0.5, pad: 'parachute', actions: ['up'] },
+  { id: 'LSDown', test: (g) => ax(g, 1) > 0.5, pad: 'divebomb', actions: ['down'] },
+  { id: 'LSLeft', test: (g) => ax(g, 0) < -0.5, pad: 'airBrake', actions: ['left'] },
+  { id: 'LSRight', test: (g) => ax(g, 0) > 0.5, pad: 'tuck', actions: ['right'] },
+  { id: 'RSUp', test: (g) => ax(g, 3) < -0.5, pad: 'tiltForward', actions: [] },
+  { id: 'RSDown', test: (g) => ax(g, 3) > 0.5, pad: 'tiltBack', actions: [] },
+  { id: 'RSLeft', test: (g) => ax(g, 2) < -0.5, pad: 'corkscrew', actions: [] },
   { id: 'RSRight', test: (g) => ax(g, 2) > 0.5, pad: 'heliRight', actions: [] },
 ];
 
@@ -94,6 +127,7 @@ export class InputRouter {
     this.gpPrev = {};
     /** @type {Object<string,boolean>} previous aggregate pad states (all aliases of a pad button). */
     this.gpPadPrev = {};
+    this._gpLayout = null;
     this.gpConnected = false;
     this._listeners = [];
     this._gameListeners = [];
@@ -291,6 +325,7 @@ export class InputRouter {
     this.gpConnected = false;
     this.gpPrev = {};
     this.gpPadPrev = {};
+    this._gpLayout = null;
     this.pad.releaseSource('gamepad');
   }
 
@@ -305,12 +340,18 @@ export class InputRouter {
       return;
     }
     this.gpActive = true;
-    // Several physical inputs may bind the same pad button (LB/RSLeft -> heliLeft, RB/RSRight ->
-    // heliRight). Aggregate them BEFORE writing the pad so releasing one alias cannot cancel another
-    // that is still held; every aggregate still writes the single 'gamepad' source.
+    const trickDeck = this.runActive && this.settings && this.settings.controlLayout !== 'classic';
+    const layout = trickDeck ? 'trickDeck' : 'classic';
+    if (this._gpLayout !== layout) {
+      this.pad.releaseSource('gamepad');
+      this.gpPrev = {};
+      this.gpPadPrev = {};
+      this._gpLayout = layout;
+    }
+    // Aggregate aliases before writing: A and RB both hold Hop, for example.
     const padNext = {};
     const pending = [];
-    for (const b of GP_BINDINGS) {
+    for (const b of (trickDeck ? GP_TRICK_BINDINGS : GP_BINDINGS)) {
       const down = !!b.test(g);
       const changed = down !== !!this.gpPrev[b.id];
       this.gpPrev[b.id] = down;
@@ -329,7 +370,8 @@ export class InputRouter {
       this.pad.setButton(name, down, 'gamepad');
     }
     for (const [a, d] of pending) this._emit(a, d, 'gamepad');
-    this.pad.setTilt(ax(g, 0), 'gamepad');
+    // Right-stick Y controls analog pitch in Trick Deck; Classic keeps left-stick X.
+    this.pad.setTilt(trickDeck ? -ax(g, 3) : ax(g, 0), 'gamepad');
   }
 
   // ------------------------------------------------------------------------------------------------------ public API
@@ -382,7 +424,13 @@ export class InputRouter {
    */
   applySettings(settings) {
     if (this._destroyed || !settings) return;
-    if (this.settings && this.settings.controlLayout !== settings.controlLayout) this._releaseKeyboard();
+    if (this.settings && this.settings.controlLayout !== settings.controlLayout) {
+      this._releaseKeyboard();
+      this.pad.releaseSource('gamepad');
+      this.gpPrev = {};
+      this.gpPadPrev = {};
+      this._gpLayout = null;
+    }
     this.settings = settings;
     try {
       const canvas = this.game && this.game.canvas;
