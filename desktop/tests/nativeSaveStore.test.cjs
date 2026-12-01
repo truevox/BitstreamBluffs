@@ -22,8 +22,10 @@ test('atomic first save and conditional revision chain preserve exact UTF-8 data
  assert.match(a.token,/^sha256:[a-f0-9]{64}$/);
  assert.equal(a.payload,'{ "hello":"雪\n🤖" }');
  assert.equal((await app.read('game')).token,a.token);
- assert.equal(fs.statSync(paths.primary).mode&0o777,0o600);
- assert.equal(fs.statSync(paths.cloud).mode&0o777,0o700);
+ if(process.platform!=='win32'){ // Windows reports synthetic POSIX modes; ACLs are not tested here
+  assert.equal(fs.statSync(paths.primary).mode&0o777,0o600);
+  assert.equal(fs.statSync(paths.cloud).mode&0o777,0o700);
+ }
  const b=await app.write('game','new-data',{expectedToken:a.token});
  assert.equal(b.ok,true);assert.equal(b.generation,2);
  assert.equal(b.parentRevision,a.revision);
@@ -113,7 +115,7 @@ test('corrupted backup never silently overwritten on successful primary save',()
  assert.equal((await app.read('game')).token,b.token);
  assert.equal(fs.readFileSync(paths.backup,'utf8'),'INVALID-OLD-EVIDENCE');
 }));
-test('invalid keys, symlink primary, lock and untrusted data types fail closed',()=>fixture(async({app,paths})=>{
+test('invalid keys, symlink primary, lock and untrusted data types fail closed',{skip:process.platform==='win32'&&'symlink creation needs privileges on Windows'},()=>fixture(async({app,paths})=>{
  for(const slot of ['../escape','bad/name','',null,'studio','game.bsb'])
   assert.equal((await app.write(slot,'v',{expectedToken:'absent'})).code,'invalid-slot');
  assert.equal((await app.write('game','v')).code,'precondition-required');
@@ -220,3 +222,58 @@ test('write failures when primary was changed between preparation and rename pre
  assert.equal(outcome.code,'conflict');
  assert.equal((await other.read('game')).payload,'remote-overwrite');
 }));
+
+// ---- Cross-platform path handling (adapted from closed #520's Windows/macOS coverage) ----
+test('slot names are an allow-list, so Windows/macOS path tricks never reach the filesystem',()=>fixture(async({app,root})=>{
+ const tricks=['GAME','Game','lab ','lab.','game.bsb','game\\..\\lab','..\\game','C:\\game','C:game','\\\\server\\share\\game',
+  'game::$DATA','game:stream','CON','NUL','COM1','lab/','/game','./game','game\0','gam\u0065\u0301','game\u202e','~','%2e%2e',
+  '\u0067ame\u200b',' game',undefined,{},['game'],{toString:()=>'game'}];
+ for(const slot of tricks){
+  for(const result of [await app.read(slot),await app.readBackup(slot),await app.write(slot,'v',{expectedToken:'absent'}),
+   await app.exportBytes(slot),await app.restoreBackup(slot,{expectedToken:'absent'})])
+   assert.equal(result.code,'invalid-slot',JSON.stringify(slot));
+ }
+ // Nothing was created for refused slots.
+ assert.equal(fs.existsSync(root)&&fs.readdirSync(root).length,0);
+}));
+test('userData must be a trusted absolute path (relative, drive-relative, UNC-looking and empty are refused)',()=>{
+ for(const bad of ['','.','..','relative/dir','~/saves','C:saves','..\\x',null,undefined,{},['/tmp']])
+  assert.throws(()=>createNativeSaveStore(bad),TypeError,String(bad));
+ if(process.platform==='win32'){
+  for(const ok of ['C:\\Users\\p\\AppData\\Roaming\\bb','\\\\?\\C:\\bb'])assert.doesNotThrow(()=>createNativeSaveStore(ok));
+ }
+});
+test('on-disk names are portable: fixed ASCII, no reserved characters, no trailing dot/space',()=>fixture(async({app,paths,root})=>{
+ for(const slot of ['game','lab'])assert.equal((await app.write(slot,'v',{expectedToken:'absent'})).ok,true);
+ const names=[...fs.readdirSync(paths.cloud),...fs.readdirSync(paths.recover)];
+ assert.deepEqual(fs.readdirSync(paths.cloud).sort(),['game.bsb','lab.bsb']);
+ for(const n of names){
+  assert.match(n,/^[A-Za-z0-9._-]+$/,n);assert.ok(!/[. ]$/.test(n),n);
+  assert.ok(!/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n),n);
+ }
+ // Everything stays under the trusted root, whatever the platform separator.
+ for(const p of Object.values(paths))assert.ok(path.relative(root,p)&&!path.relative(root,p).startsWith('..')&&!path.isAbsolute(path.relative(root,p)),p);
+}));
+test('a root with spaces, non-ASCII and NFD characters (macOS HFS+/APFS, Windows profiles) works',async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'bsb-path-'));
+ const root=path.join(base,'Application Support','B\u0069tstream Bluffs \u96ea e\u0301');
+ try{
+  const app=createNativeSaveStore(root);
+  const w=await app.write('game','\u96ea',{expectedToken:'absent'});
+  assert.equal(w.ok,true);
+  assert.equal((await createNativeSaveStore(root).read('game')).payload,'\u96ea');
+  assert.equal(fs.existsSync(path.join(root,'cloud-v1','game.bsb')),true);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+test('a symlinked or non-directory cloud-v1 directory is refused, not followed',{skip:process.platform==='win32'&&'symlink creation needs privileges on Windows'},async()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'bsb-path-link-'));
+ const outside=path.join(base,'outside'),root=path.join(base,'root');
+ try{
+  fs.mkdirSync(outside);fs.mkdirSync(root);
+  fs.symlinkSync(outside,path.join(root,'cloud-v1'),'dir');
+  const app=createNativeSaveStore(root);
+  assert.equal((await app.read('game')).ok,false);
+  assert.equal((await app.write('game','v',{expectedToken:'absent'})).ok,false);
+  assert.deepEqual(fs.readdirSync(outside),[]);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});

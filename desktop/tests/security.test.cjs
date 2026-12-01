@@ -79,3 +79,48 @@ test('range responses do not leak bytes outside the admitted file',async()=>with
   const bad=assetResponse(root,new Request('app://game/index.html',{headers:{Range:'bytes=200-300'}}));
   assert.equal(bad.status,416);
 }));
+
+// ---- P0 #443: the renderer privilege surface is now EXACTLY one reviewed bridge ----
+const main=fs.readFileSync(path.join(__dirname,'../main.cjs'),'utf8');
+const strip=src=>src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+test('BrowserWindow privilege flags are unchanged and the preload is the one reviewed file',()=>{
+  const code=strip(main);
+  assert.equal((code.match(/new BrowserWindow\(/g)||[]).length,1);
+  for(const flag of ['nodeIntegration:false','contextIsolation:true','sandbox:true','webSecurity:true',
+    'allowRunningInsecureContent:false','webviewTag:false','experimentalFeatures:false'])
+    assert.equal(code.split(flag).length-1,1,flag);
+  for(const bad of [/nodeIntegration:\s*true/,/contextIsolation:\s*false/,/sandbox:\s*false/,/webSecurity:\s*false/,
+    /nodeIntegrationInWorker/,/nodeIntegrationInSubFrames/,/enableRemoteModule/,/webviewTag:\s*true/,/--no-sandbox/,
+    /disable-web-security/,/bypassCSP:\s*true/,/additionalArguments/,/sessionStorage|partition/])
+    assert.doesNotMatch(code,bad,String(bad));
+  assert.equal((code.match(/preload\s*:/g)||[]).length,1);
+  assert.match(code,/preload:path\.join\(__dirname,'preload\.cjs'\)/);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname,'..')).filter(f=>/preload/i.test(f)),['preload.cjs']);
+  // Navigation, popup, webview and permission locks remain.
+  for(const lock of ["setWindowOpenHandler(()=>({action:'deny'}))","event.preventDefault()","will-attach-webview",
+    'setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false))','setPermissionCheckHandler(()=>false)'])
+    assert.ok(code.includes(lock),lock);
+  assert.ok(code.includes("will-navigate"));
+});
+test('main registers IPC only through registerSaveBridge, with exactly three channels',()=>{
+  const code=strip(main);
+  assert.doesNotMatch(code,/ipcMain\.(on|once|handleOnce|addListener|removeHandler)/);
+  assert.doesNotMatch(code,/ipcMain\.handle\(/);
+  assert.equal((code.match(/ipcMain/g)||[]).length,2); // require + one registerSaveBridge call
+  assert.equal((code.match(/registerSaveBridge\(ipcMain,/g)||[]).length,1);
+  assert.doesNotMatch(code,/remote|shell\.|dialog\.|child_process|webContents\.send|postMessage|MessageChannelMain|utilityProcess/);
+  const bridge=require('../saveBridge.cjs');
+  assert.deepEqual(Object.values(bridge.CHANNELS).sort(),['bb-native-save:read','bb-native-save:remove','bb-native-save:write']);
+  const registered=[];
+  bridge.registerSaveBridge({handle:(c)=>registered.push(c)},{store:{}});
+  assert.deepEqual(registered.sort(),Object.values(bridge.CHANNELS).sort());
+  assert.equal(bridge.trustedSender({senderFrame:{url:APP_ORIGIN+'/',parent:null}}),true);
+});
+test('preload exposes only the allow-listed API and no raw Electron/Node primitives',()=>{
+  const src=strip(fs.readFileSync(path.join(__dirname,'../preload.cjs'),'utf8'));
+  assert.deepEqual([...src.matchAll(/require\(([^)]*)\)/g)].map(m=>m[1]),["'electron'"]);
+  assert.deepEqual([...src.matchAll(/exposeInMainWorld\(([^,]*),/g)].map(m=>m[1]),["'bbNativeSave'"]);
+  assert.equal((src.match(/ipcRenderer\./g)||[]).length,1);
+  assert.match(src,/ipcRenderer\.invoke\(channel,\.\.\.args\)/);
+  assert.doesNotMatch(src,/ipcRenderer\.(send|sendSync|on|once|postMessage|sendTo|sendToHost)|exposeInMainWorld\([^)]*ipcRenderer|process\.|require\(['"](fs|path|os|child_process)|eval\(|new Function|window\.|globalThis/);
+});

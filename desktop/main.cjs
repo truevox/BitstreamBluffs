@@ -3,7 +3,7 @@
 const path=require('node:path');
 const fs=require('node:fs');
 const os=require('node:os');
-const {app,BrowserWindow,protocol,session}=require('electron');
+const {app,BrowserWindow,ipcMain,protocol,session}=require('electron');
 const {APP_ORIGIN,networkAllowed}=require('./secureAssets.cjs');
 const QA=process.argv.includes('--bsb-desktop-qa');
 const OFFLINE_QA=QA&&process.argv.includes('--bsb-offline-qa');
@@ -14,6 +14,8 @@ if(qaProfile){
   app.on('will-quit',()=>{try{fs.rmSync(qaProfile,{recursive:true,force:true});}catch{}});
 }
 const {assetResponse}=require('./assetResponse.cjs');
+const {createNativeSaveStore}=require('./nativeSaveStore.cjs');
+const {registerSaveBridge}=require('./saveBridge.cjs');
 
 // Register BEFORE ready. Crucial: corsEnabled avoids the 2026 custom-protocol
 // cross-origin read advisory; bypassCSP remains false.
@@ -29,6 +31,7 @@ function createWindow(){
     title:'Bitstream Bluffs',autoHideMenuBar:true,show:false,
     webPreferences:{
       nodeIntegration:false,contextIsolation:true,sandbox:true,
+      preload:path.join(__dirname,'preload.cjs'),
       webSecurity:true,allowRunningInsecureContent:false,
       webviewTag:false,experimentalFeatures:false,
     },
@@ -51,6 +54,8 @@ app.whenReady().then(async()=>{
   });
   // Stream directly from the admitted build path. No file:// network exception.
   protocol.handle('app',(request)=>assetResponse(dist,request));
+  // P0 #443: the ONLY IPC surface (3 fixed channels, sender-origin checked).
+  registerSaveBridge(ipcMain,{store:createNativeSaveStore(app.getPath('userData'))});
   const win=createWindow();
   await win.loadURL(APP_ORIGIN+'/');
   if(QA) {
@@ -62,14 +67,21 @@ app.whenReady().then(async()=>{
         if(!booted)return {ok:false,reason:'title-boot-timeout'};
         const state={origin:location.origin,node:typeof process,require:typeof require,
           nativeFile:typeof window.require,secure:window.isSecureContext,
-          title:window.__bbGame.scene.isActive('TitleScene')};
+          title:window.__bbGame.scene.isActive('TitleScene'),
+          bridgeKeys:Object.keys(window.bbNativeSave||{}).sort().join(','),ipcRenderer:typeof window.ipcRenderer};
+        // Real sandboxed preload round trip into the disposable QA profile.
+        const b=window.bbNativeSave;
+        state.bridgeRoundtrip=!!b&&JSON.stringify([await b.write('qa/smoke','v\u96ea'),await b.read('qa/smoke'),
+          await b.read('../escape'),await b.remove('qa/smoke'),await b.read('qa/smoke')])===JSON.stringify([
+          {ok:true},{ok:true,found:true,value:'v\u96ea'},{ok:false,code:'invalid-key'},{ok:true},{ok:true,found:false,value:null}]);
         window.__bbGame.scene.getScene('TitleScene').startRun('desktop-security-smoke');
         state.run=await until(()=>window.__bbGame.scene.isActive('RunScene')&&
           window.__bbGame.scene.getScene('RunScene')?.sled?.body);
         state.leakStatus=(await fetch('app://game/.env')).status;
         state.noWindow=window.open('https://invalid.example/')===null;
         return {ok:state.leakStatus===404&&state.noWindow===true&&state.origin==='app://game'&&state.node==='undefined'&&
-          state.require==='undefined'&&state.nativeFile==='undefined'&&
+          state.require==='undefined'&&state.nativeFile==='undefined'&&state.ipcRenderer==='undefined'&&
+          state.bridgeKeys==='read,remove,write'&&state.bridgeRoundtrip===true&&
           state.secure===true&&state.title===true&&state.run===true,state};
       })()`);
       console.log('BSB_DESKTOP_SECURITY_SMOKE',JSON.stringify(outcome));
