@@ -214,8 +214,11 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(row.note).toBe('NEXT R5 NITRO TAIL');
     const stateText=row.texts.find(t=>t.key.endsWith('-state'));
     const labelText=row.texts.find(t=>t.key.endsWith('-label'));
-    expect(stateText.text).toContain('NEXT R5 NITRO TAIL');
-    expect(stateText.x).toBeGreaterThan(labelText.x+labelText.w);
+    // The note is its own text, left of the price (geometry: shop-upgrade-geometry.test.js).
+    const noteText=row.texts.find(t=>t.key.endsWith('-note'));
+    expect(noteText.text).toBe('NEXT R5 NITRO TAIL');
+    expect(stateText.text).toBe(String(row.state));
+    expect(noteText.x).toBeGreaterThan(labelText.x+labelText.w);
     for(const t of layout.texts){expect(t.x).toBeGreaterThanOrEqual(0);expect(t.x+t.w).toBeLessThanOrEqual(SHOP_PANEL.w);}
     expect(layout.texts.some(t=>/BLUFF/i.test(t.text))).toBe(false);
   });

@@ -6,7 +6,7 @@
  *   choice : { label, options:[{value,label}], get(), set(v) }   left/right cycles, click cycles forward
  *   slider : { label, get() -> 0..1, set(v), step? }              left/right adjusts, click/drag on the bar sets
  *   static : { label }                                            drawn but never focusable or clickable
- * Optional per item: sub (dim secondary text), color (palette key), disabled,
+ * Optional per item: sub (dim secondary text), note/noteInset (extra right-aligned text, noteColor/noteAlpha), color (palette key), disabled,
  *   badge (noninteractive in-row warning), badgeColor (palette key),
  *   subColor / subAlpha (palette key and alpha of the `sub` text; default text at 0.6),
  *   tint (palette key the label always wears when enabled; default only the selected row is coloured),
@@ -112,6 +112,15 @@ export class MenuList extends Phaser.GameObjects.Container {
       });
       row.sub.setAlpha(0.6);
       this.add(row.sub);
+    }
+    if (item.note) {
+      // A second right-aligned text (e.g. a milestone teaser) that ends `noteInset` px left of the sub's right
+      // edge. The caller derives the inset from the chip it sits beside, so the two cannot overlap.
+      row.note = new NeonText(scene, this.theme, x0 + this.colW - 8 - (item.noteInset || 0), cy, item.note, {
+        color: 'text', anchor: 'right', vAnchor: 0.5, outline: 'none',
+      });
+      row.note.setAlpha(0.6);
+      this.add(row.note);
     }
     // W6's column geometry AND W5's static rows: the zone is sized to the COLUMN, and a static row gets no
     // zone at all. Both matter — a full-width zone under a two-column list would let a click in the left
@@ -307,6 +316,10 @@ export class MenuList extends Phaser.GameObjects.Container {
       if (row.sub) {
         row.sub.setColorKey(item.subColor || 'text');
         if (item.subAlpha !== undefined) row.sub.setAlpha(item.subAlpha);
+      }
+      if (row.note) {
+        row.note.setColorKey(item.noteColor || 'text');
+        if (item.noteAlpha !== undefined) row.note.setAlpha(item.noteAlpha);
       }
     });
     this._paintCursor();

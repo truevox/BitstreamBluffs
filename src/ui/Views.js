@@ -1818,7 +1818,11 @@ function chipStyle(r) {
       return r.disabled ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' }
         : String(r.state).startsWith('LOCKED') ? { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'lock' }
           : { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
+    case 'archiveBuy':
+      return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
+        : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'upgradeLink':
+    case 'archiveLink':
     case 'gymSetupLink':
       return { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
     default:
@@ -1839,6 +1843,7 @@ function dressShopItems(items, rows) {
     if (r.kind === 'header') { it.heading = true; it.color = 'magenta'; return; }
     const st = chipStyle(r);
     if (st && it.sub) { it.subColor = st.text; it.subAlpha = st.alpha; }
+    if (st && it.note) { it.noteColor = st.text; it.noteAlpha = st.alpha; }
     if (r.equipped) it.tint = 'lime';
   });
   return items;
@@ -1856,7 +1861,8 @@ const SHOP_PAGE_COUNT = 4;
 function paintShopDeco(g, pal, layout) {
   const { band, rowH } = layout;
   const edge = band.x + band.w - 8; // where MenuList right-aligns sub text
-  for (const r of layout.rows) {
+  // The upgrade page keeps BANK out of its rows (it shares the BACK TO SHOP row), so it hands the head over separately.
+  for (const r of layout.head ? [layout.head, ...layout.rows] : layout.rows) {
     if (r.kind === 'head') {
       const t = r.texts && r.texts[0];
       if (t) paintPattern(g, t.x - 9, r.y + 1, SHARD_GLYPH, pal.amber, 1);
@@ -1960,7 +1966,7 @@ export class ShopView extends View {
   /** The panel's single source of truth: layout rows + menu items, rebuilt together every time. */
   _menuItems(layout) {
     if (this.archivePage) return layout.rows.map((r) => {
-      if(r.kind==='archiveBack')return {kind:'action',label:r.label,onSelect:()=>this._showUpgrades()};
+      if(r.kind==='archiveBack')return {kind:'action',label:r.label,onSelect:()=>this._showShop()};
       if(r.kind==='archivePager')return {kind:'action',rowKind:'archivePager',label:r.label,sub:r.state,
         onSelect:()=>this._openArchiveSearch()};
       if(r.kind==='archiveEntry')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
@@ -2002,19 +2008,21 @@ export class ShopView extends View {
         onSelect:()=>this._showGymSetup(),
       };
       if (r.kind === 'upgradeItem') return {
-        kind: 'action', id: r.id, label: r.label, sub: r.note ? r.note + '  ' + r.state : r.state,
+        kind: 'action', id: r.id, label: r.label, sub: r.state,
+        // Own text, right-aligned left of the chip (ShopLayout.noteInset), never part of the sub string.
+        note: r.note || '', noteInset: r.noteInset || 0,
         disabled: r.disabled === true, onSelect: () => this._buyUpgrade(r.id),
       };
-      if (r.kind === 'archiveBuy') return {kind:'action',id:'archiveBuy',label:r.label,sub:r.state,
-        disabled:r.disabled===true,onSelect:()=>this._buyArchiveSlot()};
-      if (r.kind === 'archiveLink') return {kind:'action',id:'archiveLink',label:r.label,sub:r.state,
-        onSelect:()=>this._openArchiveManager()};
       return { kind: 'static', label: r.label, disabled: true };
     });
     return shopMenuItems(layout).map((m) => {
       if (m.rowKind === 'upgradeLink') return {
         kind: 'action', label: m.label, sub: m.sub, onSelect: () => this._showUpgrades(),
       };
+      if (m.rowKind === 'archiveBuy') return {kind:'action',rowKind:'archiveBuy',label:m.label,sub:m.sub,
+        disabled:m.disabled===true,onSelect:()=>this._buyArchiveSlot()};
+      if (m.rowKind === 'archiveLink') return {kind:'action',rowKind:'archiveLink',label:m.label,sub:m.sub,
+        onSelect:()=>this._openArchiveManager()};
       if (m.rowKind === 'page') {
         // Confirm or a click turns the page forward; left/right are handled in handleAction. An action
         // row, not a choice row: MenuList repaints a choice row after its setter runs, and the setter here
@@ -2077,7 +2085,7 @@ export class ShopView extends View {
     // The BANK line is a right-aligned value in the list, not a separate static string, so it refreshes
     // with everything else. MenuList would draw it as a label, so it is rendered beside the list at the
     // head row's own y.
-    const head = layout.rows.find((r) => r.kind === 'head');
+    const head = layout.head || layout.rows.find((r) => r.kind === 'head');
     if (head && head.texts) {
       for (const t of head.texts) {
         const txt = new NeonText(this.scene, this.theme, t.x, t.y, t.text, { color: t.color });

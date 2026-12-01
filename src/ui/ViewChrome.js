@@ -327,7 +327,7 @@ export function staggerMenuRows(scene, menu, o = {}) {
   const step = o.step === undefined ? REVEAL_STEP : o.step;
   const slide = o.slide === undefined ? 8 : o.slide;
   menu.rows.forEach((row, i) => {
-    const parts = [row.label, row.value, row.sub, row.badge].filter(live);
+    const parts = [row.label, row.value, row.sub, row.note, row.badge].filter(live);
     if (!parts.length) return;
     const bx = parts.map((p) => p.x);
     parts.forEach((p) => { p.setVisible(false); p.setX(p.x - slide); });
