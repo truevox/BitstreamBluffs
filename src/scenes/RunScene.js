@@ -2030,7 +2030,8 @@ export class RunScene extends Phaser.Scene {
     this.magnetMs = ms;
     this.magnetEff = def.effect;
     this.magnetId = def.id;
-    return { id: def.id, durationMs: ms, charges: 0 };
+    // `granted`: a perk, not a pickup. The HUD and SFX treat it like one; missions must not count it (MissionsService).
+    return { id: def.id, durationMs: ms, charges: 0, granted: true };
   }
 
   /** A magnet's full duration (ms) for its effect: the timer onPowerUp sets, and the cap AFTERGLOW never exceeds. */

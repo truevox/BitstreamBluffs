@@ -3,11 +3,9 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 10,
-  "attestation": "behavior-change-unreleased: rev 10 magnet perks FLOW FEED AFTERGLOW LODESTONE",
+  "attestation": "no-behavior-change: LODESTONE POWERUP_COLLECTED payload marked granted so missions skip it (meta only)",
   "changedFiles": [
-    "src/scenes/RunScene.js",
-    "src/systems/PermanentUpgrades.js",
-    "src/systems/ScoreManager.js"
+    "src/scenes/RunScene.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
@@ -16,7 +14,7 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:e664a9825b49dcb8978a634554703e44c02e2c4678bab7abb492ce0b467f3a42",
     "src/entities/TerrainMesh.js": "sha256:c1d23f82fbe130ff4ad8fa215a8434a36e12f9e621e37a42be64aa2bb2217b45",
-    "src/scenes/RunScene.js": "sha256:ef1d38be2de75c09feab28ae7f8153e7694aa98ba3c6a9a4fe064c9f0b4d2360",
+    "src/scenes/RunScene.js": "sha256:7f473c181b522c29f444ac64472337749287d2a2c1b30d6c2afdf997d905891d",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",

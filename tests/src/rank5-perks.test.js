@@ -273,7 +273,7 @@ describe('Shard Magnet perks (rev 10): FLOW FEED, AFTERGLOW, LODESTONE', () => {
 
   test('LODESTONE: grants a 5 s magnet with the Shard Magnet effect, only at R5 and only where magnets drop', () => {
     const on = scene(upgradeEffects({ magnetMyriad: 5 }));
-    expect(on.grantLodestone()).toEqual({ id: 'shardMagnet', durationMs: LODESTONE_MS, charges: 0 });
+    expect(on.grantLodestone()).toEqual({ id: 'shardMagnet', durationMs: LODESTONE_MS, charges: 0, granted: true });
     expect(on.magnetMs).toBe(5000);
     expect(on.magnetEff).toBe(MAG);
     expect(on.magnetId).toBe('shardMagnet');
