@@ -10,7 +10,7 @@
  * optional event HUD_SPEED_EVENT with {speedPxS} (about 10 Hz) for an exact reading (see ARCHITECTURE.md UI addenda).
  *
  * Layout (480x270): score top-left, combo top-right, zone chip + warnings top-centre, trick popups below them, power-up
- * timers bottom-left, seed / daily rule bottom-right. The middle band where the rider lives stays clear.
+ * timers bottom-left with the run minimap fixed directly below them (never top-right; the rider or a banner fades it), seed / daily rule bottom-right. The middle band where the rider lives stays clear.
  * Centre banners (warnings, BOOST, PERFECT LANDING, sector strip, bank line, crash banner, popups) never share a slot:
  * `_layout()` stacks the visible ones top to bottom (ui/HudLayout.js `stackY`) from their classic y, pushing them under the fixed
  * HUD rows, the zone chip and the touch buttons they would touch. The sector / mission strip is a full-width band and takes its
@@ -27,7 +27,7 @@ import { measureText } from '../ui/PixelFont.js';
 import { addScanlines } from '../ui/Scanlines.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
-import { stackY, placeX, STRIP_BAND } from '../ui/HudLayout.js';
+import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack } from '../ui/HudLayout.js';
 import { hudTierStep } from '../ui/SpeedTierHud.js';
 import { killerName } from '../systems/CrashReport.js';
 import { RunMinimap } from '../ui/RunMinimap.js';
@@ -144,8 +144,8 @@ const STRIP_TIMING = {
   normal: { inMs: 220, holdMs: 500, outMs: 220 },
   runEnd: { inMs: 200, holdMs: 400, outMs: 200 },
 };
-const POWER_Y = GAME_HEIGHT - 28;
-const POWER_PITCH = 62;
+const POWER_Y = BOTTOM_LEFT_BANDS.boosts.y; // boosts row sits ABOVE the minimap (ui/HudLayout.js BOTTOM_LEFT_BANDS)
+const POWER_PITCH = BOTTOM_LEFT_BANDS.boosts.pitch;
 const HINT_ROWS = [GAME_HEIGHT - 23, GAME_HEIGHT - 44];
 
 export class UIScene extends Phaser.Scene {
@@ -193,6 +193,7 @@ export class UIScene extends Phaser.Scene {
     this.flowStep = 0;
     this.zoneY = 3;
     this.powerX = 8;
+    this.powerY = POWER_Y;
     this.hintX = 0;
     this.hintY = HINT_ROWS[0];
     this.touchRects = [];
@@ -430,7 +431,7 @@ export class UIScene extends Phaser.Scene {
       const key = this._powerColor(id);
       const c = pal[key];
       const x = this.powerX + i * POWER_PITCH;
-      const y = POWER_Y;
+      const y = this.powerY;
       const blink = p.total > 0 && p.remaining < 1000 && Math.floor(this.nowMs / 120) % 2 === 0;
       g.fillStyle(pal.bg, 0.75);
       g.fillRect(x, y, 20, 20);
@@ -1089,7 +1090,7 @@ export class UIScene extends Phaser.Scene {
   _layoutPowerups() {
     let i = 0;
     for (const [, p] of this.powerups) {
-      p.text.setPosition(this.powerX + i * POWER_PITCH + 24, GAME_HEIGHT - 24);
+      p.text.setPosition(this.powerX + i * POWER_PITCH + 24, this.powerY + 4);
       i++;
     }
   }
@@ -1367,7 +1368,7 @@ export class UIScene extends Phaser.Scene {
     if (this._shown(this.banner)) add(this.banner, measureText(this.banner.main.text) * this.bannerScale, 8 * this.bannerScale, SLOT.banner, 'mid');
     for (const p of this.popups) add(p, measureText(p.main.text), 8, SLOT.popup, 'top');
     const ys = stackY(slots, { cx, startY: 0, gap: 3, width: GAME_WIDTH, keepOuts: keep });
-    // The minimap dims under these instead of pushing the full-width strip down into the playfield.
+    // The minimap dims under these instead of pushing the full-width strip down into the playfield (and never moves for them).
     this._minimapOccluders = slots.map((sl, i) => (sl.full
       ? { x: 0, y: ys[i], w: GAME_WIDTH, h: sl.h }
       : { x: cx - sl.w / 2, y: ys[i], w: sl.w, h: sl.h }));
@@ -1383,26 +1384,26 @@ export class UIScene extends Phaser.Scene {
       this._glide(sl.obj, sl.kind === 'mid' ? ys[i] + sl.h / 2 : ys[i], dt);
     });
 
-    // bottom row: power-up timers (clear of the touch buttons), then the tutorial chip (clear of both and of the seed lines)
+    // bottom-left column: boosts row over the minimap (always bottom-left, never top-right). Only the touch buttons,
+    // a DOM overlay the map cannot fade under, move it: the column lifts above them or slides right of them.
     const n = this.powerups.size;
-    const rowW = n ? (n - 1) * POWER_PITCH + 56 : 0;
-    let px = 8;
-    if (n) {
-      const free = placeX(rowW, POWER_Y, 26, 8, touch, { min: 8, max: GAME_WIDTH - 8 });
-      px = free === null ? 8 : free;
-    }
-    if (px !== this.powerX) {
-      this.powerX = px;
+    const stack = bottomLeftStack(n, touch);
+    const py = stack.boosts.y;
+    if (stack.boosts.x !== this.powerX || py !== this.powerY) {
+      this.powerX = stack.boosts.x;
+      this.powerY = py;
       this._paintPowerups();
       this._layoutPowerups();
     }
     const bottom = touch.slice();
-    if (n) bottom.push({ x: px, y: POWER_Y, w: rowW, h: 26 });
+    if (n) bottom.push({ x: stack.boosts.x, y: py, w: stack.boosts.w, h: stack.boosts.h });
     if (this.seedText && this.seedText.visible) bottom.push(this._trect(this.seedText), this._trect(this.ruleText));
-    // The minimap keeps clear of everything in `bottom` so far (touch buttons, power-ups, seed lines);
-    // the tutorial chip then yields to the minimap, never the other way round (no ping-pong).
-    this._minimapKeepOuts = keep.concat(bottom);
-    if (this.minimap && this.minimap.rect) bottom.push(this.minimap.rect);
+    // Everything that is not the touch cluster only DIMS the map (rider, banners, song billboard, fixed HUD rows, seed lines).
+    this._minimapSlot = { ...stack.minimap, corner: stack.slot };
+    this._minimapDimmers = this._fixedRects().concat(chipBox ? [chipBox] : [], this._minimapOccluders || [],
+      this.seedText && this.seedText.visible ? [this._trect(this.seedText), this._trect(this.ruleText)] : []);
+    // The tutorial chip yields to the minimap, never the other way round.
+    bottom.push(stack.minimap);
     if (this.hintChip.w) {
       const w = this.hintChip.w;
       let hx = null;
@@ -1478,11 +1479,11 @@ export class UIScene extends Phaser.Scene {
       this._paintFlow();
     }
     this._layout(delta);
-    // A passing song billboard is a keep-out too: the minimap must not paint over the sign.
+    // A passing song billboard only dims the minimap; it never moves it.
     let sign = null;
     try { sign = this.scene.get(SCENES.RUN)?.songBillboard?.screenRect?.() ?? null; } catch { /* run scene gone */ }
-    const keepOuts = sign ? (this._minimapKeepOuts || []).concat(sign) : this._minimapKeepOuts;
-    this.minimap?.update(delta, { keepOuts, occluders: this._minimapOccluders });
+    const occluders = sign ? (this._minimapDimmers || []).concat(sign) : this._minimapDimmers;
+    this.minimap?.update(delta, { slot: this._minimapSlot, occluders });
     // zone chip pulse
     if (this.zoneText.visible) this.zoneG.setAlpha(0.75 + 0.25 * Math.sin(this.nowMs * 0.008));
     // tutorial chip fallback timeout, shard chain expiry

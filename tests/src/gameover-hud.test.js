@@ -500,7 +500,7 @@ function hud({ keep = [], flash, bank, banner }) {
     bankLine: bank ? nt(bank) : { ...nt(''), visible: false },
     banner: banner ? nt(banner, 3) : { ...nt(''), visible: false }, bannerScale: 3,
     stripC: { visible: true, y: 0, __snap: true }, stripT: { main: { text: 'MISSION DONE +60 XP' } },
-    popups: [], powerups: new Map(), powerX: 8, chainText: { visible: false }, hintChip: { w: 0 }, seedText: null,
+    popups: [], powerups: new Map(), powerX: 8, powerY: 183, chainText: { visible: false }, hintChip: { w: 0 }, seedText: null,
     _fixedRects: () => keep.slice(),
   });
   s._layout(16);

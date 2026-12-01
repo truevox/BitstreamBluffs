@@ -1,4 +1,4 @@
-import { rectsHit, stackY, placeX, bandHits, placeBand } from '../../src/ui/HudLayout.js';
+import { rectsHit, stackY, placeX, bandHits, placeBand, BOTTOM_LEFT_BANDS, bottomLeftStack, boostsRowWidth } from '../../src/ui/HudLayout.js';
 import { measureText } from '../../src/ui/PixelFont.js';
 import { fmtInt } from '../../src/ui/Format.js';
 
@@ -88,5 +88,27 @@ describe('HudLayout.placeBand — a full-width band must not paint through the H
 
   test('no keep-outs means no movement', () => {
     expect(placeBand(17, 59, [])).toBe(59);
+  });
+});
+
+describe('HudLayout bottom-left column: boosts row above the minimap', () => {
+  test('named bands: boosts row y 183 (ends 209), minimap y 213 (ends 262)', () => {
+    expect(BOTTOM_LEFT_BANDS.boosts.y).toBe(183);
+    expect(BOTTOM_LEFT_BANDS.boosts.y + BOTTOM_LEFT_BANDS.boosts.h).toBe(209);
+    expect(BOTTOM_LEFT_BANDS.minimap).toEqual({ x: 8, y: 213, w: 104, h: 49 });
+  });
+  test.each([0, 1, 2, 3])('boosts row and minimap are disjoint with %i chips', (n) => {
+    const { boosts, minimap, slot } = bottomLeftStack(n, []);
+    expect(slot).toBe('bottom-left');
+    expect(boosts.w).toBe(boostsRowWidth(n));
+    expect(rectsHit(boosts, minimap)).toBe(false);
+    expect(boosts.y + boosts.h).toBeLessThan(minimap.y);
+    expect(minimap.y + minimap.h).toBeLessThanOrEqual(270);
+  });
+  test.each([0, 1, 2, 3])('touch cluster: stack stays disjoint from the buttons with %i chips', (n) => {
+    const touch = [{ x: 4, y: 170, w: 111, h: 95 }];
+    const st = bottomLeftStack(n, touch);
+    for (const r of [st.boosts, st.minimap]) for (const k of touch) expect(rectsHit(r, k)).toBe(false);
+    expect(rectsHit(st.boosts, st.minimap)).toBe(false);
   });
 });
