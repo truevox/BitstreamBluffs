@@ -18,6 +18,12 @@
     { bit: 4, id: 'pyramid-peak', seed: 'biome-pyramid-peak-0', sector: 7 },
     { bit: 8, id: 'underwater-mountain', seed: 'biome-underwater-mountain-0', sector: 13 },
     { bit: 16, id: 'crystal-cavern', seed: 'biome-crystal-cavern-0', sector: 4 },
+    { bit: 32, id: 'space-mountain', seed: 'biome-space-mountain-0', sector: 4 },
+    { bit: 64, id: 'candy-cane-canyon', seed: 'biome-candy-cane-canyon-0', sector: 10 },
+    { bit: 128, id: 'sky-jellyfish-mountain', seed: 'biome-sky-jellyfish-mountain-1', sector: 7 },
+    { bit: 256, id: 'steampunk-slopes', seed: 'biome-steampunk-slopes-0', sector: 13 },
+    { bit: 512, id: 'micro-mountain', seed: 'biome-micro-mountain-0', sector: 7 },
+    { bit: 1024, id: 'vertigo-vents', seed: 'biome-vertigo-vents-0', sector: 28 },
   ];
 
   async function ctx() {
