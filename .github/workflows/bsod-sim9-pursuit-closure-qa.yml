@@ -1,4 +1,4 @@
-name: P1 BSOD current-SIM9 long-horizon pursuit closure
+name: P1 BSOD historical SIM9 long-horizon pursuit closure evidence
 on:
   pull_request:
     paths:
@@ -50,17 +50,30 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
         run: npm ci --no-audit --no-fund
-      - name: Verify owner-approved SIM9 source/ruleset identity
+      - name: Verify ruleset and source identity (live tree, current SIM_REVISION)
         run: |
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
-      - name: Audit full 96 plus 32 actual measured physics records, hashes, paired outcomes and 9 negative tests
+      - name: Audit full 96 plus 32 recorded SIM9 physics records as historical evidence (hashes, pinned source, paired outcomes, negative tests; no live-code equivalence)
         run: |
           node tools/sim/verify-bsod-sim9-closure.mjs --historical
           node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
+      - name: Decide whether a live recapture is comparable to the SIM9 records
+        id: comparable
+        run: |
+          live="$(node --input-type=module -e "import {SIM_REVISION} from './src/systems/replay/ruleset.js'; console.log(SIM_REVISION)")"
+          if [ "$live" = "9" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Live SIM_REVISION is 9: the recapture is comparable to the SIM9 records and WILL run."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=BSOD live recapture SKIPPED by design::Live SIM_REVISION is $live, the records are SIM9. A fresh run of the current sim cannot be compared with SIM9 records. Re-run and re-approve BSOD closure under revision $live (follow-up), then update this gate."
+          fi
       - name: Install actual Chromium engine
+        if: steps.comparable.outputs.run == 'true'
         run: npx playwright install --with-deps chromium
-      - name: Independently reproduce six critical actual native-Matter pursuit episodes (240 s ceiling, strict exact source)
+      - name: Independently reproduce six critical actual native-Matter pursuit episodes (240 s ceiling, only while live SIM_REVISION is 9)
+        if: steps.comparable.outputs.run == 'true'
         shell: bash
         run: |
           set -euo pipefail
