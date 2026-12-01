@@ -21,7 +21,7 @@
 import Phaser from 'phaser';
 import {
   SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, PHYSICS, STORAGE, TIMING,
-  TERRAIN,
+  TERRAIN, SCORING,
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
@@ -359,7 +359,12 @@ export class RunScene extends Phaser.Scene {
     // when a Gym attempt restarts at its ORIGINAL launch position.
     this.terrain = this.createTerrainGenerator();
     this.heightFn = (x) => this.terrain.heightAt(x); // allocated once; reads this.terrain at call time
-    this.score = new ScoreManager({ pxPerMeter: PIXELS_PER_METER });
+    this.score = new ScoreManager({
+      pxPerMeter: PIXELS_PER_METER,
+      // FLOW KEEPER: longer flow timeout; SOFT LANDING: sloppy landings keep flow. Config only, never saved state.
+      flowTimeoutMs: SCORING.flowTimeoutMs * (this.upgradeFx?.flowTimeoutMul || 1),
+      flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
+    });
     this.score.reset();
     this.tricks = new TrickTracker();
     this.glitch = new GlitchDirector({ seed: this.seed });
@@ -1576,6 +1581,7 @@ export class RunScene extends Phaser.Scene {
       // flow fields resync the HUD meter (timeout drains in run-clock time, which slow-mo stretches)
       this.game.events.emit(HUD_SPEED_EVENT, {
         speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        flowTimeoutMs: this.score.options.flowTimeoutMs, // non-causal HUD sync: FLOW KEEPER lengthens the drain
       });
     }
 
@@ -2310,21 +2316,24 @@ export class RunScene extends Phaser.Scene {
       sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
+    // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
+    const boostMul = this.upgradeFx?.landingBoostMul || 1;
+    const boostCap = TUNING.boostCapPxS * boostMul;
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));
       if (l.quality === 'perfect') amt *= TUNING.boostPerfectMul;
-      amt = Math.min(TUNING.boostCapPxS, amt);
+      amt = Math.min(boostCap, amt * boostMul);
     } else if (l.quality === 'perfect') {
-      amt = TUNING.boostPerfectNoTrickPxS;
+      amt = TUNING.boostPerfectNoTrickPxS * boostMul;
     }
     if (amt <= 0) return;
     sled.addForwardSpeed(amt);
-    sled.boostMs = TUNING.boostDragMs;
+    sled.boostMs = TUNING.boostDragMs * (this.upgradeFx?.boostDragMul || 1);
     this.lastBoost = { amountPxS: Math.round(amt), t: this.runTimeMs };
     const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks };
     if (publish) this.emitIf(EVT.LANDING_BOOST, event);
-    const k = amt / TUNING.boostCapPxS;
+    const k = Math.min(1, amt / boostCap);
     const sp = sled.speed || 1;
     const bx = fs.x - (sled.vx / sp) * 18;
     const by = fs.y - (sled.vy / sp) * 18 + 6;

@@ -758,3 +758,33 @@ describe('VELOCITY BONUS (SCORING.speedStyle)', () => {
     expect(l.banked).toBe(Math.round(r.value * l.multiplierUsed * l.flowUsed));
   });
 });
+
+describe('ScoreManager flow options (FLOW KEEPER / SOFT LANDING)', () => {
+  const build = (opts) => { const s = new ScoreManager(opts); for (let i = 0; i < 4; i++) { s.addTrick(trick('backflip')); s.onLanding({ quality: 'perfect' }); } return s; };
+  test('defaults come from SCORING', () => {
+    const s = new ScoreManager();
+    expect(s.options.flowTimeoutMs).toBe(SCORING.flowTimeoutMs);
+    expect(s.options.flowSloppyKeep).toBe(SCORING.flowSloppyKeep);
+    expect(new ScoreManager({ flowTimeoutMs: -3, flowSloppyKeep: 7 }).options).toMatchObject({ flowTimeoutMs: SCORING.flowTimeoutMs, flowSloppyKeep: SCORING.flowSloppyKeep });
+  });
+  test('a longer timeout stretches the drain, the refresh and the fraction', () => {
+    const s = build({ flowTimeoutMs: SCORING.flowTimeoutMs * 2 });
+    expect(s.getFlow()).toBe(2);
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ changed: false });
+    expect(s.getFlowTimeoutFraction()).toBeCloseTo(0.5, 5);
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ reason: 'timeout', flow: 1.5, timeoutFrac: 1 });
+  });
+  test('flowSloppyKeep 1: a sloppy landing keeps flow (not halved, not lost) and pays at the carried flow', () => {
+    const s = build({ flowSloppyKeep: 1 });
+    s.addTrick(trick('backflip'));
+    const r = s.onLanding({ quality: 'sloppy' });
+    expect(r.flowUsed).toBe(2);
+    expect(r.flowChange).toMatchObject({ changed: false, lost: false, flow: 2, previous: 2 });
+    expect(s.getFlow()).toBe(2);
+  });
+  test('SOFT LANDING does not affect timeouts or shield hits: they still halve at SCORING.flowSloppyKeep', () => {
+    const s = build({ flowSloppyKeep: 1 });
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ reason: 'timeout', previous: 2, flow: 1.5, lost: false });
+    expect(s.onShieldHit()).toMatchObject({ reason: 'halved', previous: 1.5, flow: 1.25 });
+  });
+});

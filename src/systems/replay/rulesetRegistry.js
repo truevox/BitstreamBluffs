@@ -48,6 +48,11 @@ export const NON_SIM_KEYS = Object.freeze({
   upgradeCatalog: Object.freeze({
     label: 'shop label',
   }),
+  upgradeMilestones: Object.freeze({
+    label: 'shop/UI milestone name',
+    desc: 'shop one-line milestone description',
+    hidden: 'shop visibility flag (the secret BSOD Bluff milestone is never advertised); the simulation reads `id` and `rank` only',
+  }),
   kodiakDefs: Object.freeze({
     name: 'display name: CrashReport.killerName only',
   }),
@@ -203,6 +208,10 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       UPGRADE_CATALOG: inc('tables.upgradeCatalog', { omit: omitKeysFor('upgradeCatalog') }),
       CANOPY_BLUFF_RECOVERY_RANK: inc('constants.permanentUpgrades.CANOPY_BLUFF_RECOVERY_RANK'),
+      UPGRADE_MILESTONES: inc('tables.upgradeMilestones', { omit: omitKeysFor('upgradeMilestones') }),
+      AFTERBURNER_NITRO_RANK: inc('constants.permanentUpgrades.AFTERBURNER_NITRO_RANK'),
+      FLOW_KEEPER_SOFT_LANDING_RANK: inc('constants.permanentUpgrades.FLOW_KEEPER_SOFT_LANDING_RANK'),
+      NITRO_TAIL_DRAG_MUL: inc('constants.permanentUpgrades.NITRO_TAIL_DRAG_MUL'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
     },
   },

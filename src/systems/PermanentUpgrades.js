@@ -8,6 +8,8 @@
  *
  * This is a pure module: bank mutations and persistence are owned by ProfileStore.
  */
+import { SCORING } from '../constants.js';
+
 export const UPGRADE_CATALOG = Object.freeze([
   { id: 'speed', label: 'RACE SPEED', basePrice: 28, priceScale: 4, curveK: 12, cap: .30 },
   { id: 'hop', label: 'HOP HEIGHT', basePrice: 26, priceScale: 4, curveK: 12, cap: .22 },
@@ -20,6 +22,11 @@ export const UPGRADE_CATALOG = Object.freeze([
   { id: 'magnetMagnitude', label: 'MAGNET MAGNITUDE', basePrice: 32, priceScale: 5, curveK: 10, cap: 1.5 },
   { id: 'magnetMeasure', label: 'MAGNET MEASURE', basePrice: 30, priceScale: 5, curveK: 10, cap: 1.0 },
   { id: 'magnetMyriad', label: 'MYRIAD MAGNETS', basePrice: 36, priceScale: 6, curveK: 12, cap: 1.0 },
+  // Speed & Style pass (rev 10). `draft: false` keeps Daily Draft rules v2 (the original ten) untouched.
+  // AFTERBURNER: landing-boost burst, its cap, and (R5 milestone) a longer low-drag window.
+  { id: 'afterburner', label: 'AFTERBURNER', basePrice: 30, priceScale: 5, curveK: 10, cap: .60, draft: false },
+  // FLOW KEEPER: flow timeout length and (R5 milestone) sloppy landings keep all flow.
+  { id: 'flowKeeper', label: 'FLOW KEEPER', basePrice: 32, priceScale: 5, curveK: 12, cap: .80, draft: false },
 ]);
 /**
  * High-tier canopy milestone: successful BSOD Bluffing pressurizes the sail.
@@ -39,6 +46,40 @@ export function canopyBluffRecoveryMs(rank, chain, fullMs) {
   const fraction = 0.74 * milestoneRanks / (milestoneRanks + 2) / Math.sqrt(chain);
   return Math.max(0, Math.min(fullMs, fullMs * fraction));
 }
+
+/** Milestone ranks that unlock a new behaviour (not just a bigger number). */
+export const AFTERBURNER_NITRO_RANK = 5;
+export const FLOW_KEEPER_SOFT_LANDING_RANK = 5;
+/** Landing-boost low-drag window multiplier once NITRO TAIL is reached. */
+export const NITRO_TAIL_DRAG_MUL = 1.5;
+
+/**
+ * Milestones per track, in catalogue order. `rank` and `id` are causal (ruleset); `label`/`desc`/`hidden` are display
+ * text. `hidden` entries are real but never advertised by the shop (the BSOD Bluff stays a discovery).
+ */
+export const UPGRADE_MILESTONES = Object.freeze([
+  Object.freeze({ id: 'canopy', rank: CANOPY_BLUFF_RECOVERY_RANK, label: 'BLUFF REFILL', desc: 'BLUFFS REFILL FUEL', hidden: true }),
+  Object.freeze({ id: 'afterburner', rank: AFTERBURNER_NITRO_RANK, label: 'NITRO TAIL', desc: 'LONGER BOOST WINDOW' }),
+  Object.freeze({ id: 'flowKeeper', rank: FLOW_KEEPER_SOFT_LANDING_RANK, label: 'SOFT LANDING', desc: 'SLOPPY KEEPS FLOW' }),
+]);
+
+/** Next milestone of a track above `rank`, or null. Hidden milestones are skipped when `visibleOnly`. */
+export function nextUpgradeMilestone(id, rank = 0, { visibleOnly = false } = {}) {
+  if (!Number.isSafeInteger(rank) || rank < 0) return null;
+  let best = null;
+  for (const m of UPGRADE_MILESTONES) {
+    if (m.id !== id || m.rank <= rank || (visibleOnly && m.hidden)) continue;
+    if (!best || m.rank < best.rank) best = m;
+  }
+  return best;
+}
+
+/** Milestones reached by a rank sheet, in catalogue order. */
+export function upgradeMilestonesReached(input) {
+  const ranks = sanitizeUpgradeRanks(input);
+  return UPGRADE_MILESTONES.filter(m => ranks[m.id] >= m.rank);
+}
+
 export const UPGRADE_IDS = Object.freeze(UPGRADE_CATALOG.map(u => u.id));
 const byId = Object.fromEntries(UPGRADE_CATALOG.map(u => [u.id, u]));
 const validRank = n => Number.isSafeInteger(n) && n >= 0;
@@ -87,6 +128,11 @@ export function upgradeEffects(input) {
     magnetMul: 1 + b('magnetMagnitude'),
     magnetDurationMul: 1 + b('magnetMeasure'),
     magnetSpawnMul: 1 + b('magnetMyriad'),
+    landingBoostMul: 1 + b('afterburner'),
+    flowTimeoutMul: 1 + b('flowKeeper'),
+    boostDragMul: ranks.afterburner >= AFTERBURNER_NITRO_RANK ? NITRO_TAIL_DRAG_MUL : 1,
+    // 1 = a sloppy landing keeps all flow (SOFT LANDING); otherwise SCORING.flowSloppyKeep. Timeouts always halve.
+    sloppyFlowKeep: ranks.flowKeeper >= FLOW_KEEPER_SOFT_LANDING_RANK ? 1 : SCORING.flowSloppyKeep,
   });
 }
 

@@ -17,7 +17,7 @@
  * list, so rebuilding after a purchase redraws all of it.
  */
 import { measureText } from './PixelFont.js';
-import { UPGRADE_CATALOG, sanitizeUpgradeRanks, nextUpgradePrice } from '../systems/PermanentUpgrades.js';
+import { UPGRADE_CATALOG, UPGRADE_MILESTONES, nextUpgradeMilestone, sanitizeUpgradeRanks, nextUpgradePrice } from '../systems/PermanentUpgrades.js';
 import {archiveCapacity,nextArchiveSlotPrice} from '../systems/ghost/CourseArchiveCapacity.js';
 import { BSOD_GYM_PRICE, gymVisible, gymOwned, gymAdvanced, gymSetupForProfile, GYM_SETUP_OPTIONS } from '../systems/BsodGym.js';
 import { SHOP_ITEMS, isOwned } from '../systems/ProfileStore.js';
@@ -273,6 +273,18 @@ export function shopMenuItems(layout) {
   });
 }
 
+/**
+ * Milestone teaser for one upgrade row: `NEXT R5 NITRO TAIL` while pending, `NITRO TAIL ON` once the last advertised
+ * milestone is reached, '' for tracks without one. Hidden (secret) milestones are never mentioned. The pixel font has
+ * no star glyph, so the reached marker is plain text.
+ */
+export function upgradeMilestoneNote(id, rank) {
+  const next = nextUpgradeMilestone(id, rank, { visibleOnly: true });
+  if (next) return `NEXT R${next.rank} ${next.label}`;
+  const reached = UPGRADE_MILESTONES.filter(m => m.id === id && !m.hidden && m.rank <= rank);
+  return reached.length ? `${reached[reached.length - 1].label} ON` : '';
+}
+
 /** Pure page for the permanent-upgrade catalog; shares the shop's single-row geometry. */
 export function upgradeShopLayout(o = {}) {
   const profile = o.profile || {};
@@ -290,6 +302,7 @@ export function upgradeShopLayout(o = {}) {
     rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
       label: spec.label + ' R' + rank,
       state: price == null ? 'UNAVAILABLE' : '' + price,
+      note: upgradeMilestoneNote(spec.id, rank),
       disabled: price == null,
     });
   }
@@ -325,8 +338,10 @@ export function upgradeShopLayout(o = {}) {
         x: left, y, w: measureText(row.label), h: GLYPH_H,
         color: row.kind === 'gym' ? 'cyan' : row.kind === 'upgradeItem' ? 'text' : row.kind === 'upgradeBack' ? 'cyan' : 'magenta' }];
       if (row.state) {
-        const w = measureText(row.state);
-        row.texts.push({ key: row.key + '-state', text: row.state,
+        // upgrade rows carry the milestone teaser left of the price in the same right-aligned text (one MenuList sub)
+        const stateText = row.note ? row.note + '  ' + row.state : row.state;
+        const w = measureText(stateText);
+        row.texts.push({ key: row.key + '-state', text: stateText,
           x: SHOP_PANEL.w - PAD - 6 - w, y, w, h: GLYPH_H, color: 'amber' });
       }
     }

@@ -72,6 +72,7 @@ import * as matterPortableNs from '../MatterPortable.js';
 // 9: #247 owner-approved 60% one-shot AirBrake with fixed former upward kick;
 //    remove held AirBrake float, and fingerprint one-per-flight activation state.
 // 10: Speed & Style pass (owner-requested 2026-11-30): VELOCITY BONUS — tricks pay SCORING.speedStyle multipliers by horizontal speed.
+//     Also rev 10: AFTERBURNER / FLOW KEEPER upgrade tracks (landing-boost scale + NITRO TAIL drag window, flow timeout + SOFT LANDING) and UPGRADE_MILESTONES.
 export const SIM_REVISION = 10;
 
 /**

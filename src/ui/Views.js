@@ -1998,7 +1998,7 @@ export class ShopView extends View {
         onSelect:()=>this._showGymSetup(),
       };
       if (r.kind === 'upgradeItem') return {
-        kind: 'action', id: r.id, label: r.label, sub: r.state,
+        kind: 'action', id: r.id, label: r.label, sub: r.note ? r.note + '  ' + r.state : r.state,
         disabled: r.disabled === true, onSelect: () => this._buyUpgrade(r.id),
       };
       if (r.kind === 'archiveBuy') return {kind:'action',id:'archiveBuy',label:r.label,sub:r.state,

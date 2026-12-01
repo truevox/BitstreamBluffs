@@ -19,7 +19,7 @@
  *                banks them; resets on landing.
  *   flow         run-level multiplier x1.0..x3.0 that survives landings. A perfect (+0.25) / good (+0.15) landing after
  *                >= 1 combo-step trick (flip / helicopter; air brake or parachute alone do not count) raises it. ANY
- *                perfect / good landing refreshes the timeout (SCORING.flowTimeoutMs, 9 s of run time fed through
+ *                perfect / good landing refreshes the timeout (`flowTimeoutMs` option, default SCORING.flowTimeoutMs, 9 s of run time fed through
  *                tick()). Sloppy after tricks halves the bonus above 1.0; a shield-absorbed hit halves it
  *                (onShieldHit); the timeout halves it and restarts the timer (cleared, i.e. lost, once the bonus is
  *                below SCORING.flowClearBelow); crash / Shift reset clear it. It multiplies banked trick points (on top
@@ -157,9 +157,17 @@ export function comboName(tricks, maxChars = SCORING.comboNameMaxChars) {
 }
 
 export class ScoreManager {
-  /** @param {{pxPerMeter?:number}} [options] */
+  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number}} [options] */
   constructor(options = {}) {
-    this.options = options;
+    // Run CONFIG (not mutable state): upgrade tracks lengthen the flow timeout (FLOW KEEPER) and, at the SOFT LANDING
+    // milestone, let a sloppy landing keep all flow. Timeouts and shield hits always halve at SCORING.flowSloppyKeep.
+    // Resolved values live inside `options` (a savestate-schema field) so a restored scene keeps them.
+    const t = options && options.flowTimeoutMs, k = options && options.flowSloppyKeep;
+    this.options = {
+      ...options,
+      flowTimeoutMs: Number.isFinite(t) && t > 0 ? t : SCORING.flowTimeoutMs,
+      flowSloppyKeep: Number.isFinite(k) && k >= 0 && k <= 1 ? k : SCORING.flowSloppyKeep,
+    };
     /** @type {Object<string,number>} points already paid this combo, per trick type. */
     this.paid = {};
     this.reset();
@@ -254,7 +262,8 @@ export class ScoreManager {
       flowChange = this._setFlow(Math.min(SCORING.flowMax, this.flow + step), 'gain');
     } else if (q === 'sloppy' && hadTricks && this.flow > SCORING.flowStart) {
       // the halving applies after this landing banks (the sloppy jump is still paid at the flow it was flown with)
-      flowChange = null;
+      // SOFT LANDING (flowSloppyKeep 1) keeps flow untouched: not halved, not lost.
+      flowChange = this.options.flowSloppyKeep >= 1 ? this._flowChange(this.flow, 'none') : null;
     } else {
       flowChange = this._flowChange(this.flow, 'none');
     }
@@ -265,10 +274,10 @@ export class ScoreManager {
     this.trickPoints += banked + bonus;
     this._clearCombo();
     if (!flowChange) {
-      flowChange = this._halveFlow('halved');
+      flowChange = this._halveFlow('halved', this.options.flowSloppyKeep);
     }
     if (clean && this.flow > SCORING.flowStart) {
-      this.flowRemainingMs = SCORING.flowTimeoutMs;
+      this.flowRemainingMs = this.options.flowTimeoutMs;
       flowChange.timeoutFrac = 1;
     }
     return { banked, bonus, multiplierUsed, flowUsed, flowChange, comboName: name, zoneMul };
@@ -287,7 +296,7 @@ export class ScoreManager {
       if (this.flowRemainingMs <= 0) {
         const change = this._halveFlow('timeout');
         if (!change.lost) {
-          this.flowRemainingMs = SCORING.flowTimeoutMs;
+          this.flowRemainingMs = this.options.flowTimeoutMs;
           change.timeoutFrac = 1;
         }
         return change;
@@ -345,7 +354,7 @@ export class ScoreManager {
   /** @returns {number} remaining flow timeout 0..1 (0 when flow is 1). */
   getFlowTimeoutFraction() {
     if (this.flow <= SCORING.flowStart) return 0;
-    return Math.max(0, Math.min(1, this.flowRemainingMs / SCORING.flowTimeoutMs));
+    return Math.max(0, Math.min(1, this.flowRemainingMs / this.options.flowTimeoutMs));
   }
 
   /** @returns {string} display name of the pending combo ('' if empty). */
@@ -458,8 +467,8 @@ export class ScoreManager {
   }
 
   /** Halve the bonus above 1.0; a bonus left below SCORING.flowClearBelow clears flow to 1.0 (lost) instead. */
-  _halveFlow(reason) {
-    const bonus = (this.flow - SCORING.flowStart) * SCORING.flowSloppyKeep;
+  _halveFlow(reason, keep = SCORING.flowSloppyKeep) {
+    const bonus = (this.flow - SCORING.flowStart) * keep;
     if (bonus < SCORING.flowClearBelow) return this._clearFlow(reason);
     return this._setFlow(SCORING.flowStart + bonus, reason);
   }

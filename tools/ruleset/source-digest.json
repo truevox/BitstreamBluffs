@@ -3,9 +3,11 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 10,
-  "attestation": "no-behavior-change: HUD_SPEED_EVENT payload gains display-only vxPxS",
+  "attestation": "behavior-change-unreleased: rev 10 AFTERBURNER/FLOW KEEPER upgrade tracks and milestones",
   "changedFiles": [
-    "src/scenes/RunScene.js"
+    "src/scenes/RunScene.js",
+    "src/systems/PermanentUpgrades.js",
+    "src/systems/ScoreManager.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
@@ -14,7 +16,7 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:1281d12b3f132efc7dc3ab240a3c2d3e77b3449d4922b088f0f654f575098b9c",
     "src/entities/TerrainMesh.js": "sha256:c1d23f82fbe130ff4ad8fa215a8434a36e12f9e621e37a42be64aa2bb2217b45",
-    "src/scenes/RunScene.js": "sha256:ec1b2a30f227d09b040d216b33fb126ebb8492945a390906a77604ff174dcc35",
+    "src/scenes/RunScene.js": "sha256:0c33a8c67026aa138fa6cf158673c4578fc7b4d0bf40050671e8cabaedbca34a",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
@@ -26,13 +28,13 @@
     "src/systems/Kodiaks.js": "sha256:fa7cce50cea0eeaa8c5ae4b4950aa9a5c2f599d9829937ccb887a2aa3618f134",
     "src/systems/MarkerLayout.js": "sha256:97f7d45f0ad7bf3a930a594053ed69f3c73c47a2389a8e262645f5db1821ac2e",
     "src/systems/MatterPortable.js": "sha256:65a6659eaa3f1116b054fc646ea40870a5f68d9eaf2ce814afadeb57fb73f555",
-    "src/systems/PermanentUpgrades.js": "sha256:c51661c29ee2b887f11234bebbd25fd34b1501c48b84a060cc3e6dccf2e05cd7",
+    "src/systems/PermanentUpgrades.js": "sha256:6c5676b9ff0a005bb5c13c15e0d6baab40c0246cd2a332ecc1e29533d5be9c38",
     "src/systems/PhysicsTuner.js": "sha256:5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
     "src/systems/Rng.js": "sha256:950df8048d13be4d5e46d2084e84d6838a73053bdf3eda49b8e6ac380ffcbfd0",
     "src/systems/pmath-stdlib-lock.json": "sha256:78f7e9b94d1ecd8a5831b824e57d79a4e0099ac71eca42f6faacb71ba65a808b",
     "src/systems/pmath.js": "sha256:de4cf4c188f1b00c7c29ea4ac03e5934c88d8da8b6f7a9df96d761fd4e925dd3",
     "src/systems/RunRandom.js": "sha256:d2042cd6ad49f44708f2fcee50aeadcbe9323f8b217d8715aaf443344db2bd68",
-    "src/systems/ScoreManager.js": "sha256:dc86db693b258a71efe729ed072f502c9d2e12027ff8c1a7ff18c7feb99ffd6a",
+    "src/systems/ScoreManager.js": "sha256:3567db4f31f4c9cbc59028a31d73433e9425e43c31aa706104e896fabcf3e1bb",
     "src/systems/ShardMagnet.js": "sha256:f3e3ec4414933a523a6c8ab77b57d6bf69b0d6efa3827b066d95676afbdf2d4c",
     "src/systems/SimClock.js": "sha256:8881e9cd4d271ca9c991b1ca1cd66c683c36f9d41586b71da7d2086717db569e",
     "src/systems/TerrainContact.js": "sha256:65c28824f55b42e613945f51d351bfa92f5d20076d37e8034998a9cd2c464568",

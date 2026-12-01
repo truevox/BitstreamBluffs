@@ -32,7 +32,7 @@ describe('shard magnet', () => {
 
   test('all three magnet upgrades are in the Daily Draft (rules v2)', () => {
     expect(DRAFT_RULES_VERSION).toBe(2);
-    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.map((u) => u.id));
+    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.filter((u) => u.draft !== false).map((u) => u.id));
     expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(expect.arrayContaining(['magnetMagnitude', 'magnetMeasure', 'magnetMyriad']));
     expect(validDraftRanks({ magnetMagnitude: 3, magnetMyriad: 1 })).toBe(true);
     expect(draftActiveRanks({ magnetMeasure: 2 })).toEqual({ magnetMeasure: 2 });

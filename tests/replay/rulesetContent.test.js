@@ -7,7 +7,7 @@ import { TerrainGenerator } from '../../src/systems/TerrainGenerator.js';
 import { DEFAULT_SOURCES, assembleRuleset, rulesetIdOf } from '../../src/systems/replay/ruleset.js';
 import { assembleFromDisk, loadContentFromDisk, readEngineVersions, readSourceTexts, repoRoot } from '../../tools/ruleset/lib.mjs';
 import { BOOST_DEFS } from '../../src/systems/Boosts.js';
-import { UPGRADE_CATALOG } from '../../src/systems/PermanentUpgrades.js';
+import { UPGRADE_CATALOG, UPGRADE_MILESTONES } from '../../src/systems/PermanentUpgrades.js';
 import { DailyPatch } from '../../src/systems/DailyPatch.js';
 import { KODIAK_DEFS } from '../../src/systems/Kodiaks.js';
 
@@ -32,6 +32,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     dailyRules: DailyPatch.RULES,
     boostDefs: BOOST_DEFS,
     upgradeCatalog: UPGRADE_CATALOG,
+    upgradeMilestones: UPGRADE_MILESTONES,
     kodiakDefs: KODIAK_DEFS,
   };
   test('every scoped non-sim key matches at least one real key in its own scope (none dead)', () => {
@@ -54,14 +55,15 @@ describe('denylist entries are real (none dead) and everything else stays includ
     expect(omitKeysFor('powerups')).not.toContain('name');
   });
   test('no denylisted key survives in its own scope of the document', () => {
-    const scopeData = { ...Object.fromEntries(CONTENT_GROUPS.map((g) => [g, doc.content[g]])), dailyRules: doc.tables.dailyRules, boostDefs: doc.tables.boostDefs, upgradeCatalog: doc.tables.upgradeCatalog, kodiakDefs: doc.constants.kodiak.KODIAK_DEFS };
+    const scopeData = { ...Object.fromEntries(CONTENT_GROUPS.map((g) => [g, doc.content[g]])), dailyRules: doc.tables.dailyRules, boostDefs: doc.tables.boostDefs, upgradeCatalog: doc.tables.upgradeCatalog, upgradeMilestones: doc.tables.upgradeMilestones, kodiakDefs: doc.constants.kodiak.KODIAK_DEFS };
     for (const [scope, data] of Object.entries(scopeData)) {
       const present = countKeys(data, [...omitKeysFor(scope)]);
       expect([scope, Object.values(present).reduce((a, b) => a + b, 0)]).toEqual([scope, 0]);
     }
   });
   test('tables keep exactly the causal columns (curveK/cap and the price columns stay; only the label goes)', () => {
-    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].id', '[].priceScale']);
+    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].draft', '[].id', '[].priceScale']);
+    expect(keyPaths(doc.tables.upgradeMilestones)).toEqual(['[].id', '[].rank']);
     expect(keyPaths(doc.tables.dailyRules)).toEqual(expect.arrayContaining(['[].id']));
     expect(keyPaths(doc.tables.dailyRules).some((p) => /name|description/.test(p))).toBe(false);
     expect(Object.keys(doc.tables.boostDefs.headStart).sort()).toEqual(['id', 'openingFadeMs', 'openingMs', 'openingSpeedMul', 'speedFactor']);

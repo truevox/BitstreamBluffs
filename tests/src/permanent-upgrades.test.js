@@ -1,10 +1,13 @@
 import fs from 'node:fs';
+import { SCORING } from '../../src/constants.js';
+import { DRAFT_RULES_VERSION, DRAFT_UPGRADES, validDraftRanks } from '../../src/systems/DailyDraft.js';
 import { defaultProfile } from '../../src/systems/Progression.js';
 import { ProfileStore, PROFILE_KEY, sanitizeProfile } from '../../src/systems/ProfileStore.js';
 import { UPGRADE_CATALOG, UPGRADE_IDS, emptyUpgradeRanks, sanitizeUpgradeRanks,
   activeUpgradeRanks, nextUpgradePrice, upgradeBenefit, upgradeEffects,
-  upgradeLoadoutForRun, purchaseUpgrade } from '../../src/systems/PermanentUpgrades.js';
-import { upgradeShopLayout, shopLayout } from '../../src/ui/ShopLayout.js';
+  upgradeLoadoutForRun, purchaseUpgrade, UPGRADE_MILESTONES, nextUpgradeMilestone, upgradeMilestonesReached,
+  CANOPY_BLUFF_RECOVERY_RANK } from '../../src/systems/PermanentUpgrades.js';
+import { upgradeShopLayout, shopLayout, SHOP_PANEL, upgradeMilestoneNote } from '../../src/ui/ShopLayout.js';
 import { SaveStore, sanitizeRun, verifyLedgerHash, UPGRADE_LEDGER_HASH_V } from '../../src/systems/SaveStore.js';
 
 const levels=JSON.parse(fs.readFileSync(new URL('../../src/data/progression/levels.json',import.meta.url),'utf8'));
@@ -14,8 +17,8 @@ const storage=()=>{
 };
 
 describe('permanent upgrade economy',()=>{
-  test('ten known tracks; ranks are validated and ordered, unknown junk ignored',()=>{
-    expect(UPGRADE_IDS).toHaveLength(10);
+  test('twelve known tracks; ranks are validated and ordered, unknown junk ignored',()=>{
+    expect(UPGRADE_IDS).toHaveLength(12);
     expect(sanitizeUpgradeRanks({hop:6,speed:2,flip:-4,evil:999,canopy:'11'}))
       .toMatchObject({hop:6,speed:2,flip:0,canopy:0});
     expect(Object.keys(activeUpgradeRanks({hop:2,speed:1,evil:3}))).toEqual(['speed','hop']);
@@ -83,7 +86,7 @@ describe('permanent upgrade economy',()=>{
   test('a purchasable upgrades page fits, has no overlaps and survives rank changes',()=>{
     const p={...defaultProfile(),bank:1000};
     const layout=upgradeShopLayout({profile:p});
-    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(10);
+    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(12);
     expect(layout.rows.find(r=>r.kind==='upgradeToggle').state).toBe('OFF');
     expect(shopLayout({profile:p}).rows.some(r=>r.kind==='upgradeLink')).toBe(true);
     // Secret gameplay may not be explained or offered before discovery.
@@ -129,5 +132,60 @@ describe('upgrade run ledger v3',()=>{
     rec.ledgerHash=SaveStore.computeLedgerHash(rec);
     expect(verifyLedgerHash(sanitizeRun(rec))).toBe(true);
     expect(sanitizeRun(rec).upgradeRanks).toBeUndefined();
+  });
+});
+
+describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
+  test('new effects scale with rank; milestone effects switch on at R5; existing keys unchanged',()=>{
+    const e0=upgradeEffects({});
+    expect(e0).toMatchObject({landingBoostMul:1,flowTimeoutMul:1,boostDragMul:1,sloppyFlowKeep:SCORING.flowSloppyKeep});
+    const e4=upgradeEffects({afterburner:4,flowKeeper:4});
+    expect(e4.landingBoostMul).toBeGreaterThan(1);expect(e4.flowTimeoutMul).toBeGreaterThan(1);
+    expect(e4.boostDragMul).toBe(1);expect(e4.sloppyFlowKeep).toBe(SCORING.flowSloppyKeep);
+    const e5=upgradeEffects({afterburner:5,flowKeeper:5});
+    expect(e5.boostDragMul).toBe(1.5);expect(e5.sloppyFlowKeep).toBe(1);
+    expect(upgradeEffects({afterburner:1000000}).landingBoostMul).toBeLessThan(1.6);
+    expect(upgradeEffects({flowKeeper:1000000}).flowTimeoutMul).toBeLessThan(1.8);
+    expect(Object.isFrozen(e5)).toBe(true);
+    expect(e5.speedMul).toBe(1);expect(e5.bsodAccelerationMul).toBe(1);
+  });
+  test('milestone data and helpers',()=>{
+    expect(Object.isFrozen(UPGRADE_MILESTONES)).toBe(true);
+    expect(UPGRADE_MILESTONES.find(m=>m.id==='canopy').rank).toBe(CANOPY_BLUFF_RECOVERY_RANK);
+    for(const m of UPGRADE_MILESTONES){expect(UPGRADE_IDS).toContain(m.id);expect(m.desc.length).toBeLessThanOrEqual(24);expect(m.desc).toBe(m.desc.toUpperCase());}
+    expect(nextUpgradeMilestone('afterburner',0).label).toBe('NITRO TAIL');
+    expect(nextUpgradeMilestone('afterburner',4).rank).toBe(5);
+    expect(nextUpgradeMilestone('afterburner',5)).toBeNull();
+    expect(nextUpgradeMilestone('speed',0)).toBeNull();
+    expect(nextUpgradeMilestone('canopy',3).rank).toBe(12);
+    expect(nextUpgradeMilestone('canopy',3,{visibleOnly:true})).toBeNull();
+    expect(upgradeMilestonesReached({}).map(m=>m.label)).toEqual([]);
+    expect(upgradeMilestonesReached({flowKeeper:5,canopy:12,afterburner:5}).map(m=>m.label))
+      .toEqual(['BLUFF REFILL','NITRO TAIL','SOFT LANDING']);
+  });
+  test('Daily Draft is unchanged: original ten, rules v2, full rank sheet with new ids at 0 stays valid',()=>{
+    expect(DRAFT_UPGRADES).toHaveLength(10);
+    expect(DRAFT_UPGRADES.map(u=>u.id)).not.toEqual(expect.arrayContaining(['afterburner']));
+    expect(DRAFT_RULES_VERSION).toBe(2);
+    expect(validDraftRanks({...emptyUpgradeRanks(),speed:3})).toBe(true);
+    expect(validDraftRanks({...emptyUpgradeRanks(),afterburner:1})).toBe(false);
+  });
+  test('shop rows tease the next visible milestone, fit the panel, never mention the secret one',()=>{
+    expect(upgradeMilestoneNote('afterburner',0)).toBe('NEXT R5 NITRO TAIL');
+    expect(upgradeMilestoneNote('flowKeeper',4)).toBe('NEXT R5 SOFT LANDING');
+    expect(upgradeMilestoneNote('flowKeeper',5)).toBe('SOFT LANDING ON');
+    expect(upgradeMilestoneNote('canopy',0)).toBe('');
+    expect(upgradeMilestoneNote('canopy',12)).toBe('');
+    expect(upgradeMilestoneNote('speed',9)).toBe('');
+    const p={...defaultProfile(),bank:1000,upgrades:{...emptyUpgradeRanks(),flowKeeper:123,afterburner:4,canopy:12}};
+    const layout=upgradeShopLayout({profile:p});
+    const row=layout.rows.find(r=>r.id==='afterburner');
+    expect(row.note).toBe('NEXT R5 NITRO TAIL');
+    const stateText=row.texts.find(t=>t.key.endsWith('-state'));
+    const labelText=row.texts.find(t=>t.key.endsWith('-label'));
+    expect(stateText.text).toContain('NEXT R5 NITRO TAIL');
+    expect(stateText.x).toBeGreaterThan(labelText.x+labelText.w);
+    for(const t of layout.texts){expect(t.x).toBeGreaterThanOrEqual(0);expect(t.x+t.w).toBeLessThanOrEqual(SHOP_PANEL.w);}
+    expect(layout.texts.some(t=>/BLUFF/i.test(t.text))).toBe(false);
   });
 });

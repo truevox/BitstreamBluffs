@@ -925,6 +925,7 @@ export class UIScene extends Phaser.Scene {
       this.speedCalloutUntil = this.nowMs + SPEED_CALLOUT_COOLDOWN_MS;
       this._popup(`${SCORING.speedStyle[tier.index].label}!`, speedTierColor(tier.index));
     }
+    if (Number.isFinite(p.flowTimeoutMs) && p.flowTimeoutMs > 0) this.flowTimeoutMs = p.flowTimeoutMs;
     // flow resync (also covers a missed FLOW_* event and a timeout refresh at the x3.0 cap)
     if (p.flow != null) {
       if (p.flow > 1.001 && (Math.abs(p.flow - this.flow) > 1e-6 || Math.abs((p.flowFrac || 0) - this.flowFrac) > 0.02)) {
@@ -1473,7 +1474,7 @@ export class UIScene extends Phaser.Scene {
     }
     // flow timeout drains in run time (resynced ~10 Hz by HUD_SPEED_EVENT)
     if (this.flow > 1.001) {
-      this.flowFrac = Math.max(0, this.flowFrac - delta / SCORING.flowTimeoutMs);
+      this.flowFrac = Math.max(0, this.flowFrac - delta / (this.flowTimeoutMs || SCORING.flowTimeoutMs));
       this._paintFlow();
     }
     this._layout(delta);
