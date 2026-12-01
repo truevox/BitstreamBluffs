@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.27.1 — Suspend/Resume post-landing validator fix (2026-12-01)
+
+- Fix stock player SUSPEND RUN being refused after landing hit-stop or near-miss blink timers expire slightly below zero. Accept only finite residuals inside one fixed simulation tick for `hitStopMs` and `blinkMs` while preserving exact f64 values; continue refusing negative clamping timers and malformed data.
+- Add compiled offline Chromium whole-run comparisons at late, airborne and grounded save points against independent uninterrupted natural-crash references, including an input-divergence negative control. No physics, scoring Metric, trust, Verified or reward changes. P0 #424 remains open for upgraded/magnet/Kodiak eligibility and physical-device/storage gates. [skip netlify]
+
+
 ## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
 
 ### ✨ Added
