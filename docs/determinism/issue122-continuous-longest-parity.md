@@ -28,8 +28,8 @@ parameter sets, one upgrade-enabled probe; not exhaustive):
 
 ## Gate 1 - per-tick parity, SimWorld vs the real game path
 
-`tests/replay/simworld-continuous-300s.test.js`, fixture
-`tests/replay/fixtures/continuous-300s-p122.tape.json` (push every tick, tilt 0, 27 hop edges).
+`tests/replay/simworld-continuous-longest.test.js`, fixture
+`tests/replay/fixtures/continuous-longest-p122.tape.json` (push every tick, tilt 0, 27 hop edges).
 
 - control: real `RunScene.update()` via an input router with the REAL `renderFrame`/
   `refreshPalette`/camera (inert Phaser scene graph) - rendered on all 21,071 ticks;
@@ -70,14 +70,14 @@ property-lock `src/systems/replay/renderGuard.js` / `renderGuard.test.js`.
 ## Commands and results
 
 ```
-npm test -- tests/replay/simworld-continuous-300s.test.js tests/replay/simworld-render-readonly.test.js
+npm test -- tests/replay/simworld-continuous-longest.test.js tests/replay/simworld-render-readonly.test.js
   -> 10/10 pass, ~64 s wall (continuous parity test ~55 s)
 npm test -- tests/lab   -> 9/10 suites, 52/53 tests pass (1 pre-existing failure, below)
 npm test                -> 388/399 suites, 6380/6432 tests pass; the 11 failing suites (52 tests)
                            fail identically with my new files removed (pre-existing on main)
 npm run build           -> passes (Vite build + production source-map guard)
 # regenerate the tape only after an intentional ruleset change:
-BB_REGEN_CONTINUOUS_TAPE=1 npm test -- tests/replay/simworld-continuous-300s.test.js -t regenerate
+BB_REGEN_CONTINUOUS_TAPE=1 npm test -- tests/replay/simworld-continuous-longest.test.js -t regenerate
 ```
 New CI: `.github/workflows/headless-simworld-continuous-qa.yml` (modelled on the aggregate
 300 s workflow; read-only, no deploy). `tests/lab/phase0-30-population-evidence.test.js` fails

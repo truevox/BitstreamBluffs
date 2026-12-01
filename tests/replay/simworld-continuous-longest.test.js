@@ -17,7 +17,7 @@
  *
  * The tape is a recording of a deterministic reactive policy (hop shortly before a crashy hazard) on a seed that
  * genuinely survives 18 000 ticks. Regenerate (only after an intentional ruleset change) with
- *   BB_REGEN_CONTINUOUS_TAPE=1 npm test -- tests/replay/simworld-continuous-300s.test.js
+ *   BB_REGEN_CONTINUOUS_TAPE=1 npm test -- tests/replay/simworld-continuous-longest.test.js
  * No production code is touched; the Daily rule is pinned exactly like the other real-Matter goldens.
  */
 import {jest} from '@jest/globals';
@@ -33,7 +33,7 @@ const {captureCausalState}=await import('../../src/systems/replay/fingerprintCap
 const {fingerprintState}=await import('../../src/systems/replay/fingerprint.js');
 const {withQaDailyRule,GOLDEN_QA_UTC_DAY}=await import('../../tools/lab/qa-real-physics-clock.mjs');
 
-const FIXTURE=new URL('./fixtures/continuous-300s-p122.tape.json',import.meta.url);
+const FIXTURE=new URL('./fixtures/continuous-longest-p122.tape.json',import.meta.url);
 const TICK_HZ=120;
 const TARGET_TICKS=300*TICK_HZ; // 36 000: the owner's goal, used as the generator cap
 

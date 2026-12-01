@@ -3,9 +3,9 @@ on:
   pull_request:
     paths:
       - '.github/workflows/headless-aggregate-300s-qa.yml'
-      - 'tests/replay/simworld-continuous-300s.test.js'
+      - 'tests/replay/simworld-continuous-longest.test.js'
       - 'tests/replay/simworld-render-readonly.test.js'
-      - 'tests/replay/fixtures/continuous-300s-p122.tape.json'
+      - 'tests/replay/fixtures/continuous-longest-p122.tape.json'
       - 'src/systems/lab/SimWorld.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
@@ -19,9 +19,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/headless-aggregate-300s-qa.yml'
-      - 'tests/replay/simworld-continuous-300s.test.js'
+      - 'tests/replay/simworld-continuous-longest.test.js'
       - 'tests/replay/simworld-render-readonly.test.js'
-      - 'tests/replay/fixtures/continuous-300s-p122.tape.json'
+      - 'tests/replay/fixtures/continuous-longest-p122.tape.json'
       - 'src/systems/lab/SimWorld.js'
       - 'tests/replay/headlessRun.js'
       - 'src/scenes/RunScene.js'
@@ -60,4 +60,4 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: One continuous run, SimWorld vs real game path per tick, plus render read-only guard
-        run: npm test -- --runInBand tests/replay/simworld-continuous-300s.test.js tests/replay/simworld-render-readonly.test.js
+        run: npm test -- --runInBand tests/replay/simworld-continuous-longest.test.js tests/replay/simworld-render-readonly.test.js
