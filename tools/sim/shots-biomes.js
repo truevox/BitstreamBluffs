@@ -14,10 +14,10 @@
   const BIOMES = [
     // Debutmont is the base biome (#65): every sector of every mask is Debutmont, so any seed and sector shows it.
     { bit: 1, id: 'debutmont', seed: 'biome-debutmont-1', sector: 3 },
-    { bit: 2, id: 'garbage-dump-glacier', seed: 'biome-garbage-dump-glacier-0', sector: 3 },
-    { bit: 4, id: 'pyramid-peak', seed: 'biome-pyramid-peak-0', sector: 2 },
-    { bit: 8, id: 'underwater-mountain', seed: 'biome-underwater-mountain-0', sector: 2 },
-    { bit: 16, id: 'crystal-cavern', seed: 'biome-crystal-cavern-0', sector: 2 },
+    { bit: 2, id: 'garbage-dump-glacier', seed: 'biome-garbage-dump-glacier-0', sector: 13 },
+    { bit: 4, id: 'pyramid-peak', seed: 'biome-pyramid-peak-0', sector: 7 },
+    { bit: 8, id: 'underwater-mountain', seed: 'biome-underwater-mountain-0', sector: 13 },
+    { bit: 16, id: 'crystal-cavern', seed: 'biome-crystal-cavern-0', sector: 4 },
   ];
 
   async function ctx() {
@@ -100,7 +100,7 @@
     // (the probe caught it being dragged back to x=145). Pin it every frame instead, and move startX
     // with it so distance/sector accounting follows the sled rather than reporting 0 m.
     const { PIXELS_PER_METER: PPM } = await import('/src/constants.js');
-    // 0.6, not the sector start: the first ~0.45 of a sector can be the arcade bridge into it (#65).
+    // 0.6, not the sector start: a biome now starts with a 300-660 m arcade bridge (#65, package 4b; regions are BIOME_REGION_M). The (seed, sector) pairs above were re-picked so this x and +-150 m around it are inside the biome.
     const targetX = (b.sector + 0.6) * SECTOR_M * PPM;
     const pin = () => {
       try {

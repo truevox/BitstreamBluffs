@@ -7,13 +7,13 @@
  *  - UNLOCKED   is the existing Sync Level unlock (ProfileStore.unlockedBiomeIds). Not stored here.
  *  - ENCOUNTERED: the sled's x reached a stretch the generator answers with that biome (`terrain.biomeAtX`), i.e.
  *                 past the arcade bridge that opens its sector when the previous sector was a different biome (#65).
- *  - COMPLETED:   the sled rode one of that biome's sectors from its start to its end (SECTOR_M, 500 m) and
- *                 the run's crash is not inside that sector.
+ *  - COMPLETED:   the sled rode one of that biome's regions from its start to its end (BIOME_REGION_M) and
+ *                 the run's crash is not inside that region.
  *
  * Arcade (a bridge) is glue, never a biome: it is not tracked. The home biome (Debutmont) is the base, so it is
- * encountered from sector 0 whatever the mask, and the mask-0 early return is gone. Completion stays
- * sector-based (the whole sector ridden, bridge included), so a sector that opens with a bridge still completes
- * its biome at the sector's end.
+ * encountered from region 0 whatever the mask, and the mask-0 early return is gone. Completion is
+ * region-based (the whole region ridden, bridge included), so a region that opens with a bridge still completes
+ * its biome at the region's end.
  *
  * Detection is a pure function of what a run saw: the terrain's own biome answer, the furthest x the sled reached
  * and the x of the run-ending crash. The sled only moves forward through sectors (a respawn never skips one), so
@@ -24,7 +24,7 @@
  * Only the run-ending crash voids a sector. A crash a Hashed Backup absorbs, or an opening-grace recovery,
  * does not: the run went on and the sled still rode the sector to its end. (Documented in ARCHITECTURE.)
  */
-import { SECTOR_M } from './TerrainGenerator.js';
+import { BIOME_REGION_M, SECTOR_M } from './TerrainGenerator.js';
 import { canonicalBiomeId } from '../data/biomeAliases.js';
 
 /**
@@ -62,13 +62,24 @@ export function sectorOfX(x, pxPerMeter = 20) {
 }
 
 /**
+ * 0-based biome region of a world x (the unit biomes are assigned and completed in).
+ * @param {number} x world px
+ * @param {number} [pxPerMeter=20]
+ * @returns {number}
+ */
+export function regionOfX(x, pxPerMeter = 20) {
+  const ppm = Number(pxPerMeter) > 0 ? Number(pxPerMeter) : 20;
+  return Math.floor(Math.max(0, Number(x) || 0) / ppm / BIOME_REGION_M);
+}
+
+/**
  * What one run encountered and completed.
  *
  * The biome at a position is the generator's own answer (`biomeAt`, normally `terrain.biomeAtX`), not arithmetic on
- * sectors: the generator rounds an arcade bridge to whole chunks and caps it, so any other rule disagrees with the
- * drawn terrain and BIOME_ENTER by up to a chunk. Each sector 0..furthest is probed once: at its last pixel for a
- * sector the sled rode through (a chunk straddling the next boundary is still that sector's biome there), at the
- * furthest x for the sector the sled ended in. A bridge answers null, so a run that ended inside one has not
+ * regions: the generator rounds an arcade bridge to whole chunks and caps it, so any other rule disagrees with the
+ * drawn terrain and BIOME_ENTER by up to a chunk. Each region 0..furthest is probed once: at its last pixel for a
+ * region the sled rode through (a chunk straddling the next boundary is still that region's biome there), at the
+ * furthest x for the region the sled ended in. A bridge answers null, so a run that ended inside one has not
  * entered the biome it leads to.
  * @param {{biomeAt:(xPx:number)=>(string|null), furthestX:number, crashX?:number|null, pxPerMeter?:number}} [o]
  *   biomeAt: the run's terrain answer at a world x, a biome id or null for an arcade bridge.
@@ -80,12 +91,12 @@ export function detectBiomeVisits(o = {}) {
   const opts = o && typeof o === 'object' ? o : {};
   if (!Number.isFinite(opts.furthestX) || typeof opts.biomeAt !== 'function') return EMPTY();
   const ppm = Number(opts.pxPerMeter) > 0 ? Number(opts.pxPerMeter) : 20;
-  const last = sectorOfX(opts.furthestX, ppm);
-  const crashSector = Number.isFinite(opts.crashX) ? sectorOfX(opts.crashX, ppm) : -1;
+  const last = regionOfX(opts.furthestX, ppm);
+  const crashSector = Number.isFinite(opts.crashX) ? regionOfX(opts.crashX, ppm) : -1;
   const encountered = [];
   const completed = [];
   for (let s = 0; s <= last; s++) {
-    const probeX = s === last ? Math.max(0, opts.furthestX) : (s + 1) * SECTOR_M * ppm - 1;
+    const probeX = s === last ? Math.max(0, opts.furthestX) : (s + 1) * BIOME_REGION_M * ppm - 1;
     const id = opts.biomeAt(probeX);
     if (!id) continue;
     encountered.push(id);

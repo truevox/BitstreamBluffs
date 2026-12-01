@@ -77,20 +77,26 @@ export const SECTOR_M = 500;
 export { BASE_BIOME_ID };
 
 /**
- * Sectors whose content is always the home biome, whatever the mask (spec W3: "Sectors 0 and 1 are always
- * base"; the base is now Debutmont, #65). Sector numbers here are 0-based (sector n starts at
- * n * SECTOR_M); TerrainChunk.sector is the same value 1-based for display.
+ * Biome regions (package 4b, Marvin): a biome is assigned per region of BIOME_REGION_M metres, not per SECTOR_M sector, so
+ * a biome (and the arcade bridge that opens it) is long enough to be felt. Sectors (SECTOR_M) still drive difficulty and
+ * the calm breather chunk; they no longer decide the biome. Region n covers [n, n+1) * BIOME_REGION_M.
+ * 1500 m: the longest capped bridge is 660 m, which still leaves >= 840 m (2 x the old ~417 m) of biome content.
  */
-export const BASE_SECTORS = 2;
+export const BIOME_REGION_M = 1500;
+/**
+ * Regions whose content is always the home biome, whatever the mask (spec W3: the run opens in the base biome, which is
+ * Debutmont since #65). Region 0 = the first BIOME_REGION_M (1500 m, so at least the first 1000 m).
+ */
+export const BASE_REGIONS = 1;
 /** Weight of a home-biome sector against the enabled biomes, once biomes can appear. */
 export const BIOME_BASE_WEIGHT = 2.2;
 /**
- * Arcade bridges (#65): the first stretch of a sector whose biome differs from the previous sector's is arcade
- * terrain. Length, as a fraction of SECTOR_M, is MIN_FRAC at the run start and rises linearly with the sector's
- * start distance to MAX_FRAC at ARCADE_BRIDGE_RAMP_M, then stays there. Distance only: never progression, input or BSOD.
+ * Arcade bridges (#65): the first stretch of a region whose biome differs from the previous region's is arcade
+ * terrain. Length in metres is MIN_M at the run start and rises linearly with the region's start distance to MAX_M at
+ * ARCADE_BRIDGE_RAMP_M, then stays there. Distance only: never progression, input or BSOD.
  */
-export const ARCADE_BRIDGE_MIN_FRAC = 1 / 6;
-export const ARCADE_BRIDGE_MAX_FRAC = 1 / 4;
+export const ARCADE_BRIDGE_MIN_M = 300;
+export const ARCADE_BRIDGE_MAX_M = 440;
 export const ARCADE_BRIDGE_RAMP_M = 5000;
 /**
  * Hard cap on a bridge, as a multiple of its target length (whole chunks make a bridge overshoot the target, and a
@@ -98,8 +104,11 @@ export const ARCADE_BRIDGE_RAMP_M = 5000;
  * ARCADE_BRIDGE_CAP_MUL x target, measured from the bridge's own first chunk, takes the sector's biome instead.
  */
 export const ARCADE_BRIDGE_CAP_MUL = 1.5;
-/** bridgeSpanAt never walks more chunks than this either way (a bridge is a handful; this only bounds a bug). */
-const BRIDGE_SCAN_MAX_CHUNKS = 64;
+/**
+ * bridgeSpanAt never walks more chunks than this either way. The longest capped bridge is ARCADE_BRIDGE_CAP_MUL x
+ * ARCADE_BRIDGE_MAX_M = 660 m = 13200 px, about 12-40 chunks (shortest chunks are ~330 px), so 128 covers it with margin.
+ */
+const BRIDGE_SCAN_MAX_CHUNKS = 128;
 /** Hazard gentleness: no hazards before HAZARD_SOFT_PX (80 m); only non-crash hazards before HAZARD_SAFE_PX (150 m). */
 export const HAZARD_SOFT_PX = 1600;
 export const HAZARD_SAFE_PX = 3000;
@@ -383,32 +392,32 @@ function vnoise(x, seed) {
  */
 
 /**
- * Which biome a sector is drawn as, BEFORE arcade bridges (see biomeAtPosition). Pure and seed-deterministic: the
- * answer depends only on (seed, sector, mask), never on call order or on how much terrain has been generated,
+ * Which biome a region is drawn as, BEFORE arcade bridges (see biomeAtPosition). Pure and seed-deterministic: the
+ * answer depends only on (seed, region, mask), never on call order or on how much terrain has been generated,
  * so a chunk built late by streaming is identical to one built early.
  *
  * Draws from `Rng.fork('biome')`, an independent stream, so asking this question never advances the
  * terrain, hazard or shard streams. Debutmont (BASE_BIOME_ID) is the base: it answers wherever the old model
- * answered arcade (sectors before BASE_SECTORS, mask 0, no eligible defs, the base-weight draw). The home
+ * answered arcade (regions before BASE_SECTORS, mask 0, no eligible defs, the base-weight draw). The home
  * biome is left out of the eligible pool, so its mask bit is a no-op and it is never double-weighted. The draw
  * count and order are the same as before, so a non-home pick for a given seed and mask is unchanged.
  *
  * @param {string|number} seed run seed.
- * @param {number} sector 0-based sector index.
+ * @param {number} region 0-based region index.
  * @param {number} biomeMask bitfield of enabled biome bits.
  * @param {Array<{id:string,bit:number,weight?:number}>} [biomeDefs] content; defaults to none.
  * @returns {string} biome id (never null; the home biome is the base).
  */
-export function biomeForSector(seed, sector, biomeMask, biomeDefs) {
-  if (!(sector >= BASE_SECTORS)) return BASE_BIOME_ID;
+export function biomeForRegion(seed, region, biomeMask, biomeDefs) {
+  if (!(region >= BASE_REGIONS)) return BASE_BIOME_ID;
   const mask = biomeMask >>> 0;
   if (!mask) return BASE_BIOME_ID;
   const defs = Array.isArray(biomeDefs) ? biomeDefs : [];
   // Eligible = the biome is in the mask AND we actually have its definition (a mask bit with no content
-  // would otherwise be a sector with no palette and no chunks). The home biome is the base, not a candidate.
+  // would otherwise be a region with no palette and no chunks). The home biome is the base, not a candidate.
   const eligible = defs.filter((d) => d && d.bit && d.id !== BASE_BIOME_ID && (mask & d.bit) !== 0);
   if (!eligible.length) return BASE_BIOME_ID;
-  const rng = new Rng(xxHash32(`biome:${sector}`, new Rng(seed).baseSeed));
+  const rng = new Rng(xxHash32(`biome-region:${region}`, new Rng(seed).baseSeed));
   const pick = rng.weighted(
     eligible.concat([{ id: null, weight: BIOME_BASE_WEIGHT }]),
     (d) => d.weight || 1,
@@ -417,31 +426,31 @@ export function biomeForSector(seed, sector, biomeMask, biomeDefs) {
 }
 
 /**
- * Length in metres of the arcade bridge that opens a sector starting at `startM`, before chunk snapping.
- * Linear in the start distance from ARCADE_BRIDGE_MIN_FRAC to ARCADE_BRIDGE_MAX_FRAC of SECTOR_M over
- * ARCADE_BRIDGE_RAMP_M, then capped (about 83 m at the start, 125 m from 5000 m).
- * @param {number} startM distance of the sector's start, metres.
+ * Length in metres of the arcade bridge that opens a region starting at `startM`, before chunk snapping.
+ * Linear in the start distance from ARCADE_BRIDGE_MIN_M to ARCADE_BRIDGE_MAX_M over ARCADE_BRIDGE_RAMP_M, then capped
+ * (300 m at the start, 440 m from 5000 m).
+ * @param {number} startM distance of the region's start, metres.
  * @returns {number} metres.
  */
 export function arcadeBridgeLengthM(startM) {
   const t = clamp((Number(startM) || 0) / ARCADE_BRIDGE_RAMP_M, 0, 1);
-  return SECTOR_M * (ARCADE_BRIDGE_MIN_FRAC + (ARCADE_BRIDGE_MAX_FRAC - ARCADE_BRIDGE_MIN_FRAC) * t);
+  return ARCADE_BRIDGE_MIN_M + (ARCADE_BRIDGE_MAX_M - ARCADE_BRIDGE_MIN_M) * t;
 }
 
 /**
- * Whether the sector's biome differs from the previous sector's, i.e. whether the sector opens with an arcade
- * bridge. Sector 0 (the run start) never does.
+ * Whether the region's biome differs from the previous region's, i.e. whether the region opens with an arcade
+ * bridge. Region 0 (the run start) never does.
  * @returns {boolean}
  */
-export function sectorHasBridge(seed, sector, biomeMask, biomeDefs) {
-  return sector >= 1
-    && biomeForSector(seed, sector, biomeMask, biomeDefs) !== biomeForSector(seed, sector - 1, biomeMask, biomeDefs);
+export function regionHasBridge(seed, region, biomeMask, biomeDefs) {
+  return region >= 1
+    && biomeForRegion(seed, region, biomeMask, biomeDefs) !== biomeForRegion(seed, region - 1, biomeMask, biomeDefs);
 }
 
 /**
- * Longest a bridge opening a sector starting at `startM` may run, in metres: ARCADE_BRIDGE_CAP_MUL x its target
- * length (about 125 m at the start, 187.5 m from 5000 m).
- * @param {number} startM distance of the sector's start, metres.
+ * Longest a bridge opening a region starting at `startM` may run, in metres: ARCADE_BRIDGE_CAP_MUL x its target
+ * length (450 m at the start, 660 m from 5000 m).
+ * @param {number} startM distance of the region's start, metres.
  * @returns {number} metres.
  */
 export function arcadeBridgeCapM(startM) {
@@ -449,17 +458,17 @@ export function arcadeBridgeCapM(startM) {
 }
 
 /**
- * The biome at a position: the sector's biome, except the first arcade-bridge length of a sector that changes
+ * The biome at a position: the region's biome, except the first arcade-bridge length of a region that changes
  * biome, which is arcade (`null`). Pure in (seed, x, mask, defs): no RNG draws beyond biomeForSector's, no
  * dependence on input, progression or BSOD, so every player sees the same course (leaderboards, Daily, ghosts).
  *
  * Chunk snapping: the generator assigns a chunk by its START x, so a bridge is a run of whole chunks. A plain
  * position query (no `chunk`) answers the unsnapped window. A chunk-level query passes the chunk's facts:
- *   - `first`: the first chunk that starts in a bridging sector is always arcade, so every biome change has at
+ *   - `first`: the first chunk that starts in a bridging region is always arcade, so every biome change has at
  *     least one chunk of bridge however long the chunk straddling the boundary was;
  *   - otherwise a chunk is arcade when it starts inside the window AND ends within the cap of the bridge's own
- *     start (`runStartM` = start of the sector's first chunk, `endM` = this chunk's end), so a long chunk starting
- *     just inside the window can no longer stretch the bridge: the sector's biome takes it instead.
+ *     start (`runStartM` = start of the region's first chunk, `endM` = this chunk's end), so a long chunk starting
+ *     just inside the window can no longer stretch the bridge: the region's biome takes it instead.
  *
  * @param {string|number} seed
  * @param {number} xM position, metres (>= 0).
@@ -470,10 +479,10 @@ export function arcadeBridgeCapM(startM) {
  * @returns {string|null} biome id, or null for an arcade bridge.
  */
 export function biomeAtPosition(seed, xM, biomeMask, biomeDefs, chunk) {
-  const sector = Math.max(0, Math.floor(xM / SECTOR_M));
-  const biome = biomeForSector(seed, sector, biomeMask, biomeDefs);
-  if (sector < 1 || biomeForSector(seed, sector - 1, biomeMask, biomeDefs) === biome) return biome;
-  const startM = sector * SECTOR_M;
+  const region = Math.max(0, Math.floor(xM / BIOME_REGION_M));
+  const biome = biomeForRegion(seed, region, biomeMask, biomeDefs);
+  if (region < 1 || biomeForRegion(seed, region - 1, biomeMask, biomeDefs) === biome) return biome;
+  const startM = region * BIOME_REGION_M;
   const c = chunk === true ? { first: true } : chunk || {};
   if (c.first) return null;
   if (xM - startM >= arcadeBridgeLengthM(startM)) return biome;
@@ -885,12 +894,12 @@ export class TerrainGenerator {
   _biomeForChunk(b, index) {
     if (!this.biomeDefs.length) return null;
     const startM = b.startX / this.ppm;
-    const first = this._isBreather(index, b);
+    const first = this._isRegionStart(index, b);
     let id = biomeAtPosition(this.seed, startM, this.biomeMask, this.biomeDefs, first);
     if (id === null && !first) {
-      // inside the window of a bridging sector: arcade only if this chunk keeps the bridge under its cap
+      // inside the window of a bridging region: arcade only if this chunk keeps the bridge under its cap
       let j = index;
-      while (j > 0 && !this._isBreather(j, this.bounds[j])) j--;
+      while (j > 0 && !this._isRegionStart(j, this.bounds[j])) j--;
       id = biomeAtPosition(this.seed, startM, this.biomeMask, this.biomeDefs, {
         runStartM: this.bounds[j].startX / this.ppm, endM: this._arcadeEndPx(b, index) / this.ppm,
       });
@@ -964,6 +973,11 @@ export class TerrainGenerator {
   /** The first chunk that starts inside a new sector is a calm "breather". */
   _isBreather(index, b) {
     return index > 0 && this._sectorOf(b.startX) > this._sectorOf(this.bounds[index - 1].startX);
+  }
+
+  /** The first chunk that starts inside a new biome region (where an arcade bridge may open). */
+  _isRegionStart(index, b) {
+    return index > 0 && Math.floor(b.startX / this.ppm / BIOME_REGION_M) > Math.floor(this.bounds[index - 1].startX / this.ppm / BIOME_REGION_M);
   }
 
   _pickDef(index, b, distM, diff, plan, biomeDef) {
