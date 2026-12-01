@@ -123,10 +123,17 @@ test('invalid keys, symlink primary, lock and untrusted data types fail closed',
  assert.equal((await app.write('game','unpaired-\ud800',{expectedToken:'absent'})).code,'invalid-value');
  assert.equal((await app.write('game','x'.repeat(MAX_PAYLOAD+1),{expectedToken:'absent'})).code,'oversized');
  await app.read('game');
- fs.symlinkSync('/etc/passwd',paths.primary);
- assert.equal((await app.read('game')).ok,false);
- assert.equal((await app.write('game','v',{expectedToken:'absent'})).ok,false);
- assert.equal(fs.readFileSync(paths.primary,'utf8').startsWith('root:'),true);
+ // Portable outside target (macOS /etc/passwd does not start with 'root:').
+ const outsideDir=fs.mkdtempSync(path.join(os.tmpdir(),'bsb-native-outside-'));
+ const outside=path.join(outsideDir,'outside-secret.txt');
+ fs.writeFileSync(outside,'outside-bytes-must-survive');
+ try{
+  fs.symlinkSync(outside,paths.primary);
+  assert.equal((await app.read('game')).ok,false);
+  assert.equal((await app.write('game','v',{expectedToken:'absent'})).ok,false);
+  assert.equal(fs.readFileSync(outside,'utf8'),'outside-bytes-must-survive');
+  assert.equal(fs.lstatSync(paths.primary).isSymbolicLink(),true);
+ }finally{fs.rmSync(outsideDir,{recursive:true,force:true});}
 }));
 test('false file provenance cannot turn opaque save data into score/entitlement truth',()=>fixture(async({app})=>{
  const payload=JSON.stringify({score:999999,verified:true,steamOwned:true});
