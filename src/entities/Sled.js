@@ -477,9 +477,11 @@ export class Sled {
     let w = (Body.getAngularVelocity(b) * 1000) / BASE_STEP_MS;
     const tilt = clamp(((pad && pad.tilt) || (this.corkscrewActive ? 0.72 : 0)), -1, 1) * (phys.tiltSign == null ? 1 : phys.tiltSign)
       * (phys.steerMul == null ? 1 : phys.steerMul);
-    this._lastTilt = tilt;
     const g = this.grounded;
-    const torqueDeg = phys.tiltTorqueDegS2 * (g ? TUNING.groundTiltMul : phys.airControl) * tilt;
+    this._lastTilt = g ? 0 : tilt; // no grounded lean animation from flip buttons
+    // Owner decision 2026-12-01: flips are AIR ONLY. Ground tilt input must never
+    // torque the sled or interfere with natural contact/landing stabilization.
+    const torqueDeg = g ? 0 : phys.tiltTorqueDegS2 * phys.airControl * tilt;
     if (!g && tilt !== 0) {
       // Continuous flip input approaches a stable angular velocity. Once the
       // target is reached, holding the button no longer accelerates the flip.

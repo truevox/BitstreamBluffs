@@ -2,17 +2,18 @@
   "format": "bb-source-tripwire",
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
-  "simRevision": 10,
-  "attestation": "no-behavior-change: LODESTONE POWERUP_COLLECTED payload marked granted so missions skip it (meta only)",
+  "simRevision": 11,
+  "attestation": "sim-revision-bumped: owner 2026-12-01 air-only flips and zero grounded player tilt torque SIM11",
   "changedFiles": [
-    "src/scenes/RunScene.js"
+    "src/entities/Sled.js",
+    "src/systems/PhysicsTuner.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
     "src/entities/Hazard.js": "sha256:95ec763127d49b4dcbdd260695f8cd6136ca70b1e1204bda48d0a008a31fa5a8",
     "src/entities/PowerUp.js": "sha256:9c3965f9c7fe074bfe4fba4abaf80139c637755487fa885195b6ded208a61752",
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
-    "src/entities/Sled.js": "sha256:e664a9825b49dcb8978a634554703e44c02e2c4678bab7abb492ce0b467f3a42",
+    "src/entities/Sled.js": "sha256:5cfec6df36ce49041418ff64f1e5cca1b8fd35a186a6c33cef8fa80fd9d9018a",
     "src/entities/TerrainMesh.js": "sha256:c1d23f82fbe130ff4ad8fa215a8434a36e12f9e621e37a42be64aa2bb2217b45",
     "src/scenes/RunScene.js": "sha256:7f473c181b522c29f444ac64472337749287d2a2c1b30d6c2afdf997d905891d",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
@@ -27,7 +28,7 @@
     "src/systems/MarkerLayout.js": "sha256:97f7d45f0ad7bf3a930a594053ed69f3c73c47a2389a8e262645f5db1821ac2e",
     "src/systems/MatterPortable.js": "sha256:65a6659eaa3f1116b054fc646ea40870a5f68d9eaf2ce814afadeb57fb73f555",
     "src/systems/PermanentUpgrades.js": "sha256:28f00813659e30e3d73424ae3de6f51ea5d614f80485911e593dbaa5614df80d",
-    "src/systems/PhysicsTuner.js": "sha256:223ef57ad6c3bb1c988f97ffe678572a0af02f110e823548c4cbc5d71c4c5ff5",
+    "src/systems/PhysicsTuner.js": "sha256:4b76da25c260ed1ea3ee502bf23727731562f425a066126d7771854cbb0360fb",
     "src/systems/Rng.js": "sha256:950df8048d13be4d5e46d2084e84d6838a73053bdf3eda49b8e6ac380ffcbfd0",
     "src/systems/pmath-stdlib-lock.json": "sha256:78f7e9b94d1ecd8a5831b824e57d79a4e0099ac71eca42f6faacb71ba65a808b",
     "src/systems/pmath.js": "sha256:de4cf4c188f1b00c7c29ea4ac03e5934c88d8da8b6f7a9df96d761fd4e925dd3",

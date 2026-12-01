@@ -105,12 +105,14 @@ function observe(s){
 }
 const count=(log,pre)=>log.filter(([,k])=>k.startsWith(pre)).length;
 
-// Pinned observed golden for the recorded tape (Node 22, Matter 0.20, pinned Daily rule). 
+// Pinned observed SIM11 golden for the recorded tape, independently compared tick-for-tick
+// between rendered real RunScene and headless SimWorld; no prerecorded input or historical
+// user evidence was rewritten (Node 22, Matter 0.20, pinned Daily rule).
 const EXPECTED={ticks:21071,simulatedSeconds:21071/120,crashed:true,finalScore:13453,
  finalDistanceM:5368.505041552489,checkpoints:175,
  coverage:{shieldUses:7,shieldChargesSpent:7,paletteRepaints:9,biomeEnters:5},
  perTickChainSha256:'3f17a394f2dd0879cf884bd5ca77cbb0797e9114dbf9cc1325045cccb1c192dc',
- checkpointChainSha256:'fbd67fda65f5a54d4fdc38841c3b126462f1de8e83c045586ec802c4d697ddc8',
+ checkpointChainSha256:'29dd7edfa10cdf2af139cfd0015b003ae4a275dca3471a3b9b9252e1ea910ed2',
  finalCombined:'xxh32x2:ad5cc5757d3e2f1c'};
 
 describe('#122 one continuous run: SimWorld headless vs real game path, per tick',()=>{

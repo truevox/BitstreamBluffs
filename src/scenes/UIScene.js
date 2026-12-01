@@ -1310,7 +1310,7 @@ export class UIScene extends Phaser.Scene {
       if (cr.width > 0 && cr.height > 0) {
         const sx = GAME_WIDTH / cr.width;
         const sy = GAME_HEIGHT / cr.height;
-        for (const el of root.querySelectorAll('.bb-cl')) {
+        for (const el of root.querySelectorAll('.bb-cl, .bb-thumb')) {
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) out.push({ x: (r.left - cr.left) * sx, y: (r.top - cr.top) * sy, w: r.width * sx, h: r.height * sy });
         }

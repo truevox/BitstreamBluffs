@@ -77,12 +77,10 @@ export const TUNING = Object.freeze({
    * Landing settle: for landSettleMs after a touchdown (contact after >= groundedGraceMs of air) the post-solve angular velocity is
    * capped at landSpinMaxDegS. A rigid sled that lands on one runner first gets +/-400..700 deg/s from the contact solver and rocks
    * onto the other runner; with 8 ms sub-steps and zero friction nothing damps that, so a good landing bounced into a flip.
-   * 0 disables. Ground lean (A/D) accelerates only ~210 deg/s^2, so normal riding never reaches the cap.
+   * 0 disables. Grounded player tilt is inert: landing stability is determined by actual terrain contact.
    */
   landSpinMaxDegS: 200,
   landSettleMs: 150,
-  /** Ground lean torque multiplier (relative to maxTiltTorque). */
-  groundTiltMul: 0.5,
   /**
    * Angular velocity cap, deg/s (1100 before). Reached after ~0.6 s of held tilt. With the old weak levelling every 100 ms of late
    * release added ~100 deg of spin the player could not time; 900 keeps a double flip possible in ~1.4 s of air (see airTiltFeelMul).
@@ -259,7 +257,7 @@ export const TUNING = Object.freeze({
  * @property {number} gravityPxS2        px/s^2 (down).
  * @property {number} frictionAir        Matter frictionAir (see ARCHITECTURE.md 7).
  * @property {number} groundFriction     Matter friction for terrain contact.
- * @property {number} tiltTorqueDegS2    deg/s^2 at full input on ground.
+ * @property {number} tiltTorqueDegS2    deg/s^2 at full input while airborne (zero player tilt torque on ground).
  * @property {number} airControl         multiplier on tilt torque while airborne.
  * @property {number} bounceMul
  * @property {number} speedMul           overall speed multiplier for boosts/slows (applied as drag scaling).

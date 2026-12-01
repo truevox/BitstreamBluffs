@@ -92,13 +92,13 @@ describe('VirtualPad', () => {
     const p = new VirtualPad();
     const parent = document.createElement('div');
     document.body.appendChild(parent);
-    p.mountTouchOverlay(parent, { touchOverlay: 'on', touchRotate90: false });
+    p.mountTouchOverlay(parent, { touchOverlay: 'on', touchRotate90: false, controlLayout: 'classic' });
     const root = parent.querySelector('.bb-touch-overlay');
     expect(root).not.toBeNull();
     expect(root.style.display).toBe('none');
     p.setOverlayContext(true);
     expect(root.style.display).toBe('block');
-    expect(root.querySelectorAll('[data-btn]').length).toBe(12);
+    expect(root.querySelectorAll('[data-btn]').length).toBe(12); // Classic: 4 left + 6 right + 2 system
     // drive the overlay directly (jsdom has no elementFromPoint layout)
     p.overlay._assign(1, 'hop');
     p.overlay._assign(2, 'tiltBack');

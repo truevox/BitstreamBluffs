@@ -558,7 +558,7 @@ All additive; no public signature changed.
    such as a 7-digit score, shards in the thousands or a long combo name cannot collide). Pop animations are capped (about 25 %) so they
    stay inside the 3 px gap; the speed pop stays above the shard row (y 53); the shard chain chip follows the popping counter. The bottom
    row (power-ups, tutorial chip) is placed with `placeX`: power-ups move right of the touch buttons, the chip moves above the power-up row
-   when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` clusters mapped through the canvas
+   when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` and `.bb-thumb` zones mapped through the canvas
    rectangle. Screenshots: `node tools/sim/shots.mjs hud <outDir>` (scenarios in `tools/sim/shots-hud.js`, with an overlap probe).
 
 ## Gameplay addenda (gameplay engineer; all additive)
@@ -1175,11 +1175,12 @@ more than three: two names and `+N MORE`). `groupedAchievements` and `Achievemen
 `GROUP_ORDER`. Ids never change (saves key on them); names and descriptions follow the targets.
 `data/achievements/achievements.json` is kept in the same order (tested).
 
-**Zone steering (decision 8).** A terrain mod's `physics.steerMul` multiplies `EffectivePhysics.airControl`
-only. The effective `steerMul` (0 under a parachute, the daily `tuckSteerMul` when tucked) never takes a zone
-factor, so ground lean (`tiltTorqueDegS2 * TUNING.groundTiltMul * steerMul * tiltSign` in `Sled`) is the same
-inside and outside any zone. A zone may dull air control but must never take ground steering away from the
-player. `tests/src/sugar-rush-steering.test.js` pins this against PhysicsTuner's pure output.
+**Zone steering (decision 8, SUPERSEDED 2026-12-01).** The earlier design preserved
+reduced player ground-lean torque across Sugar Rush zones. Marvin's later explicit
+decision removes *all* grounded player flip torque and visible flip lean (in
+every control layout): it was never intended as a ground ability. Once airborne,
+Sugar Rush still modulates flip authority; the prior airborne response is intact.
+The old ground-steering acceptance is replaced by air-only tests.
 
 **Game Over shop buy (decision 7).** In the Shard Shop over Game Over, Enter / pad A (`confirm`) go to `ShopView`
 once the shop is **armed**: buy + equip, equip, unequip (confirm on EQUIPPED) or turn the page, exactly the Title ->
@@ -1845,7 +1846,7 @@ runActive**. Logical INPUT_ACTION events (up/down/left/right, N shortcut,
 pause/cancel/confirm) remain unchanged in all menus. Layout changes release
 stale held keyboard buttons before rebinding; touch overlays replace unused
 push and reverse-helicopter controls with divebomb/corkscrew in Trick Deck,
-but Classic retains the original overlay. No gamepad remapping yet.
+but Classic retains the original overlay. Gamepad remapping arrived in #211; see docs/controls/issue211-keyboard-inspired-cross-device-20261201.md.
 
 Default Tricks Right: ArrowUp frontflip, ArrowDown backflip, ArrowRight
 helicopter, ArrowLeft corkscrew; W parachute, A airbrake (ground brake),

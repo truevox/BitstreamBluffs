@@ -4,8 +4,8 @@
  * Documents, at runtime, which pad buttons every supported physical input can actually reach.
  * Derived from the real code paths:
  *   - KEYMAP + ControlLayouts.layoutButton (keyboard, per control layout)
- *   - GP_BINDINGS (standard-mapping gamepad)
- *   - TOUCH_CLUSTERS + touchButtonFor (touch overlay, classic vs trick deck)
+ *   - GP_BINDINGS Classic (standard-mapping gamepad), GP_TRICK_BINDINGS tested in dedicated suite
+ *   - TOUCH_CLUSTERS / touchClustersFor (classic vs keyboard-derived trick deck)
  *
  * Reachability is observed through VirtualPad's per-button held sets (the single source of truth
  * InputRouter writes to), so a raw pad name is "mapped" only when a real input holds it.
@@ -15,7 +15,7 @@ import { EventEmitter } from 'events';
 import { InputRouter } from '../../src/systems/InputRouter.js';
 import { VirtualPad, HELD_NAMES } from '../../src/systems/VirtualPad.js';
 import { TRICK_KEYS_RIGHT, TRICK_KEYS_LEFT } from '../../src/systems/ControlLayouts.js';
-import { TOUCH_CLUSTERS, touchButtonFor } from '../../src/systems/TouchOverlay.js';
+import { TOUCH_CLUSTERS, touchClustersFor } from '../../src/systems/TouchOverlay.js';
 import { defaultSettings } from '../../src/systems/SaveStore.js';
 import { EVT } from '../../src/events.js';
 
@@ -241,31 +241,44 @@ describe('issue #211 matrix: touch overlay', () => {
     parent.remove();
   });
 
-  test('trick-deck overlay swaps push->divebomb and heliLeft->corkscrew', () => {
+  test('Trick Deck reaches every action through two drag pads and a top bar', () => {
     const { pad, parent, names } = mount('tricksRight');
-    const reachable = new Set(names());
-    expect(reachable.has('divebomb')).toBe(true);
-    expect(reachable.has('corkscrew')).toBe(true);
-    expect(reachable.has('push')).toBe(false);
-    expect(reachable.has('heliLeft')).toBe(false);
-    // and every advertised button really drives the pad
-    for (const n of names()) {
-      pad.overlay._assign(1, n);
-      expect(pad.held[n].size).toBeGreaterThan(0);
-      pad.overlay._assign(1, null);
+    const overlay=pad.overlay;
+    const zones=[...overlay.root.querySelectorAll('[data-zone]')];
+    expect(zones.map(z=>z.dataset.zone)).toEqual(['left','right']);
+    expect(names().sort()).toEqual(['pause','reset']);
+    const event=(id,el,x=100,y=100)=>({
+      pointerId:id,clientX:x,clientY:y,target:el,preventDefault(){},
+    });
+    const expected={ left:{ up:'parachute',down:'divebomb',left:'airBrake',right:'tuck' },
+      right:{ up:'tiltForward',down:'tiltBack',left:'corkscrew',right:'heliRight' } };
+    const offsets={up:[0,-45],down:[0,45],left:[-45,0],right:[45,0]};
+    for(const el of zones){
+      const side=el.dataset.zone;
+      for(const [direction,name] of Object.entries(expected[side])){
+        const id=side==='left'?1:2;
+        overlay._onDown(event(id,el));
+        if(side==='right')expect(pad.held.hop.size).toBe(1);
+        const [dx,dy]=offsets[direction];
+        overlay._onMove(event(id,el,100+dx,100+dy));
+        expect(pad.held[name].has('touch')).toBe(true);
+        overlay._onUp(event(id,el,100+dx,100+dy));
+        expect(pad.held[name].size).toBe(0);
+        expect(pad.held.hop.size).toBe(0);
+      }
     }
     pad.destroy();
     parent.remove();
   });
 
-  test('touchButtonFor is the single swap source both DOM and legend use', () => {
-    expect(touchButtonFor({ name: 'push' }, 'trickDeck').name).toBe('divebomb');
-    expect(touchButtonFor({ name: 'heliLeft' }, 'trickDeck').name).toBe('corkscrew');
-    expect(touchButtonFor({ name: 'push' }, 'classic').name).toBe('push');
-    expect(touchButtonFor({ name: 'heliLeft' }, 'classic').name).toBe('heliLeft');
-    // cluster membership pins the spatial buttons the matrix describes
-    expect(TOUCH_CLUSTERS.RIGHT.map((b) => b.name)).toEqual(
-      expect.arrayContaining(['heliLeft', 'heliRight', 'push', 'hop', 'parachute', 'airBrake']));
-    expect(TOUCH_CLUSTERS.TOP.map((b) => b.name)).toEqual(['reset', 'pause']);
+  test('touch binds left hand to aero, right hand to tricks, classic unchanged', () => {
+    const trick = touchClustersFor('trickDeck');
+    const classic = touchClustersFor('classic');
+    expect(trick.LEFT.map(b => b.name).sort()).toEqual(['airBrake','divebomb','parachute','tuck']);
+    expect(trick.RIGHT.map(b => b.name).sort()).toEqual(['corkscrew','heliRight','hop','tiltBack','tiltForward']);
+    expect(classic).toBe(TOUCH_CLUSTERS);
+    expect(TOUCH_CLUSTERS.RIGHT.map(b => b.name)).toContain('push');
+    expect(TOUCH_CLUSTERS.TOP.map(b => b.name)).toEqual(['reset','pause']);
   });
+
 });
