@@ -70,7 +70,7 @@ try {
   document.getElementById('historical-status').dataset.tone==='error',null,{timeout:15000});
  const archiveStatus=await page.locator('#historical-status').innerText();
  assert.equal(await page.locator('#historical-status').getAttribute('data-tone'),'ok',archiveStatus);
- assert.match(archiveStatus,/Current simulator SIM9/);
+ assert.ok(archiveStatus.includes(`Current simulator SIM${SIM_REVISION}.`),archiveStatus);
  const historical=await page.locator('#historical-gallery .historical-card').evaluateAll(cards=>cards.map(card=>({
   id:card.dataset.fixtureId,revision:card.dataset.simRevision,provenance:card.dataset.provenance,
   scoreVisible:card.dataset.scoreVisible,title:card.querySelector('h2')?.textContent,

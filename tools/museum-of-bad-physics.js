@@ -1,6 +1,6 @@
 /** Issue #85: source-pinned historical diagnostics plus bounded local GhostTape v1 imports. */
 import {
-  MAX_GALLERY_FILES, MAX_GALLERY_BYTES, MAX_GALLERY_FILE_BYTES, openMuseumEntry,
+  MAX_GALLERY_FILES, MAX_GALLERY_BYTES, MAX_GALLERY_FILE_BYTES, MUSEUM_CURRENT_SIM_REVISION, openMuseumEntry,
 } from '../src/systems/museum-of-bad-physics.js';
 import {loadHistoricalArchive} from './museum/historical-archive.js';
 
@@ -81,7 +81,7 @@ async function loadBuiltInHistoricalArchive() {
     const entries = await loadHistoricalArchive();
     for (const entry of entries) addHistoricalCard(entry);
     historicalStatus.dataset.tone = 'ok';
-    historicalStatus.textContent = `${entries.length} source-pinned historical SIM6 diagnostic captures verified. Current simulator SIM9. No scores are displayed or converted.`;
+    historicalStatus.textContent = `${entries.length} source-pinned historical SIM6 diagnostic captures verified. Current simulator SIM${MUSEUM_CURRENT_SIM_REVISION}. No scores are displayed or converted.`;
   } catch (error) {
     historicalStatus.dataset.tone = 'error';
     historicalStatus.textContent = `Historical archive unavailable: source verification failed. No historical claims were displayed. ${String(error?.message || error)}`;
