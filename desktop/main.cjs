@@ -3,7 +3,7 @@
 const path=require('node:path');
 const fs=require('node:fs');
 const os=require('node:os');
-const {app,BrowserWindow,protocol,session}=require('electron');
+const {app,BrowserWindow,protocol,session,shell}=require('electron');
 const {APP_ORIGIN,networkAllowed}=require('./secureAssets.cjs');
 const QA=process.argv.includes('--bsb-desktop-qa');
 const OFFLINE_QA=QA&&process.argv.includes('--bsb-offline-qa');
@@ -14,6 +14,10 @@ if(qaProfile){
   app.on('will-quit',()=>{try{fs.rmSync(qaProfile,{recursive:true,force:true});}catch{}});
 }
 const {assetResponse}=require('./assetResponse.cjs');
+const {createWindowOpenHandler,MAXI_SOUNDTRACK_URL}=require('./externalLinks.cjs');
+// The one allow-listed external link opens in the system browser. QA never launches a browser.
+const externalOpens=[];
+const windowOpenHandler=createWindowOpenHandler(QA?url=>{externalOpens.push(url);}:url=>shell.openExternal(url));
 
 // Register BEFORE ready. Crucial: corsEnabled avoids the 2026 custom-protocol
 // cross-origin read advisory; bypassCSP remains false.
@@ -33,7 +37,7 @@ function createWindow(){
       webviewTag:false,experimentalFeatures:false,
     },
   });
-  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.setWindowOpenHandler(windowOpenHandler);
   window.webContents.on('will-navigate',(event)=>event.preventDefault());
   window.webContents.on('will-attach-webview',(event)=>event.preventDefault());
   window.once('ready-to-show',()=>window.show());
@@ -68,10 +72,16 @@ app.whenReady().then(async()=>{
           window.__bbGame.scene.getScene('RunScene')?.sled?.body);
         state.leakStatus=(await fetch('app://game/.env')).status;
         state.noWindow=window.open('https://invalid.example/')===null;
-        return {ok:state.leakStatus===404&&state.noWindow===true&&state.origin==='app://game'&&state.node==='undefined'&&
+        // The allow-listed soundtrack link must still open NO Electron window.
+        state.noSoundtrackWindow=window.open(${JSON.stringify(MAXI_SOUNDTRACK_URL)},'_blank','noopener,noreferrer')===null;
+        return {ok:state.leakStatus===404&&state.noWindow===true&&state.noSoundtrackWindow===true&&state.origin==='app://game'&&state.node==='undefined'&&
           state.require==='undefined'&&state.nativeFile==='undefined'&&
           state.secure===true&&state.title===true&&state.run===true,state};
       })()`);
+      // Only the exact allow-listed URL reached the (stubbed) system-browser opener.
+      await new Promise(r=>setTimeout(r,100));
+      if(outcome.state)outcome.state.externalOpens=externalOpens.slice();
+      outcome.ok=outcome.ok&&externalOpens.length===1&&externalOpens[0]===MAXI_SOUNDTRACK_URL;
       console.log('BSB_DESKTOP_SECURITY_SMOKE',JSON.stringify(outcome));
       app.exit(outcome.ok?0:2);
     } catch(err) {console.error('BSB_DESKTOP_SECURITY_SMOKE_FAIL',err);app.exit(3);}
@@ -79,7 +89,7 @@ app.whenReady().then(async()=>{
 }).catch(err=>{console.error('BSB_DESKTOP_BOOT_FAIL',err);app.exit(4);});
 
 app.on('web-contents-created',(_evt,contents)=>{
-  contents.setWindowOpenHandler(()=>({action:'deny'}));
+  contents.setWindowOpenHandler(windowOpenHandler);
   contents.on('will-attach-webview',(event)=>event.preventDefault());
 });
 app.on('window-all-closed',()=>app.quit());

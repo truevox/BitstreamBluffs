@@ -12,9 +12,11 @@ import {prepareReplayEvidence} from './replayEvidence.mjs';
 import {openAdmissionLedger} from './admission.mjs';
 import {openBlindPeerCoordinator} from './blindPeerCoordinator.mjs';
 
-const current=parseCanonical(readFileSync(new URL('../../tools/ruleset/current.json',import.meta.url)));
-const trustedRuleset={rulesetId:current.rulesetId,ruleset:parseCanonical(readFileSync(new URL('../../'+current.archivePath,import.meta.url)))};
+// The scripted peer fixture is an archived SIM9 tape; verify it against the ruleset it was recorded under (versioned replay), not whatever is current.
 const base=parseCanonical(readFileSync(new URL('../../tests/fixtures/trust/peer-scripted-evidence.json',import.meta.url)));
+const fixtureRulesetId=base.manifest.causal.sim.rulesetId;
+const trustedRuleset={rulesetId:fixtureRulesetId,ruleset:parseCanonical(readFileSync(new URL('../../tools/ruleset/archive/'+fixtureRulesetId.slice(7)+'.json',import.meta.url)))};
+const current={rulesetId:fixtureRulesetId};
 const variant=n=>{
  const b=structuredClone(base);
  b.manifest.info.gameVersion='qa-peer-variant-'+n;

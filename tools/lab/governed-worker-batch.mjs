@@ -29,7 +29,16 @@ export async function runGovernedBrowserWorkerBatch({
  schoolPreset=false,signal,rideStartSignal,
  navigatorRef=globalThis.navigator,documentRef=globalThis.document,
  workerFactory,timeoutMs,lockManagerRef=globalThis.navigator?.locks,
+ playSignals,
 }={}){
+ // #453: optional real-signal source (labPlaySignals). When supplied its
+ // Ride state replaces the caller's boolean, and a Ride starting mid-batch
+ // aborts the batch (in-flight workers are terminated by the batch itself).
+ if(playSignals!==undefined){
+  if(typeof playSignals?.snapshot!=='function'||typeof playSignals?.subscribe!=='function')
+   throw new TypeError('playSignals must come from createLabPlaySignals');
+  rideActive=playSignals.snapshot().rideActive;
+ }
  // Missing/invalid authorization is a programmer error, not permission to
  // default to three Steam Sim-Slots or fabricate available worker count.
  if(!Number.isSafeInteger(authorizedSlots)||!Number.isSafeInteger(requestedSlots)||
@@ -65,6 +74,7 @@ export async function runGovernedBrowserWorkerBatch({
   return {ok:false,code:'origin-lock-unavailable',budget};
  reservedWorkerSlots+=admittedLanes; // synchronized before any more awaits
  const ctrl=new AbortController();
+ let unsubPlay;
  const abort=()=>ctrl.abort();
  const onVisibility=()=>{
   if(!isVisible(documentRef))abort();
@@ -73,6 +83,7 @@ export async function runGovernedBrowserWorkerBatch({
   signal?.addEventListener?.('abort',abort,{once:true});
   rideStartSignal?.addEventListener?.('abort',abort,{once:true});
   documentRef?.addEventListener?.('visibilitychange',onVisibility);
+  unsubPlay=playSignals?.subscribe(snap=>{if(snap.rideActive)abort();});
   if(signal?.aborted||rideStartSignal?.aborted)abort();
   onVisibility(); // Fail closed if state changed during listener wiring.
   if(ctrl.signal.aborted)return {ok:false,code:'aborted'};
@@ -103,5 +114,6 @@ export async function runGovernedBrowserWorkerBatch({
   signal?.removeEventListener?.('abort',abort);
   rideStartSignal?.removeEventListener?.('abort',abort);
   documentRef?.removeEventListener?.('visibilitychange',onVisibility);
+  unsubPlay?.();
  }
 }

@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
-const modules=new Set(['localBrainCheckpoints.js','brainFilePreflight.js','brainRevisionPolicy.js']);
+const modules=new Set(['localBrainCheckpoints.js','brainFilePreflight.js','brainRevisionPolicy.js','campaignId.js']);
 const server=createServer(async(req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname;
   if(name==='/'){

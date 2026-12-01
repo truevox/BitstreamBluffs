@@ -19,6 +19,12 @@ Verified run, in-game purchase, reward, or trusted entitlement.
 - Explicit deny-by-default permission requests, window creation, webviews and
   top-level navigation. The only permitted external GET source is the game's
   known owned original-music CDN path; scripts cannot be sourced remotely.
+- **One external-link exception** (`desktop/externalLinks.cjs`): every
+  window-open request is still denied. Only the exact `MAXI_SOUNDTRACK_URL`
+  (Maxi's YouTube soundtrack playlist, opened from the Music Library) is
+  handed to the system browser via `shell.openExternal`. Lookalike URLs, other
+  schemes and extra parameters are refused. QA stubs the opener and asserts
+  the URL reaches it exactly once.
 - Built game starts a real RunScene in Linux virtual-display QA. The same
   end-to-end boot succeeds with Chromium **offline network emulation enabled
   before launch**. QA uses a disposable Chromium user-data profile and
