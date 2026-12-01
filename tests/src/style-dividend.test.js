@@ -169,36 +169,18 @@ describe('Game Over row', () => {
     jest.unstable_mockModule('phaser', () => ({ default: { Scene: class {}, GameObjects: new Proxy({}, { get: () => Obj }) } }));
     jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
     jest.unstable_mockModule('../../src/ui/Neon.js', () => ({
-      NeonText: class { constructor(s, th, x, y, text) { texts.push(String(text)); return chain(this); } },
-      glowRectPx: () => {},
+      NeonText: class { constructor(sc, th, x, y, text) { texts.push(String(text)); return chain(this); } },
+      neonText: () => chain({}), glowRectPx() {}, strokeRectPx() {}, cornerTicks() {}, FONT_LINE_H: 8, measureText: () => 0,
     }));
     const { GameOverScene } = await import('../../src/scenes/GameOverScene.js');
-    const build = (awards) => {
-      texts.length = 0;
-      const s = Object.create(GameOverScene.prototype);
-      Object.assign(s, {
-        scene: {}, add: new Proxy({}, { get: () => () => chain({}) }), tweens: { addCounter: () => chain({}), add: () => chain({}) },
-        time: { delayedCall() {} }, input: { on() {}, keyboard: null }, events: { on() {}, off() {} },
-        registry: { get: (k) => (String(k).toLowerCase().includes('award') || k === 'lastAwards' ? awards : undefined), set() {} },
-        cameras: { main: chain({}) }, sys: { game: chain({}), settings: { data: {} } },
-        theme: { pal: new Proxy({}, { get: () => 1 }), css: new Proxy({}, { get: () => '#fff' }), color: () => 1, bind: () => () => {}, refresh() {}, destroy() {} },
-        alive: true,
-        rec: { seed: 'a', biomeMask: 0, score: 5000, distanceM: 900, trickPoints: 4200, tricks: { backflip: 2 }, shards: 70, ledgerHash: 'ab', durationMs: 1000 },
-      });
-      try { s._buildStats(); } catch (e) { if (e instanceof ReferenceError) throw e; }
-      return texts.slice();
-    };
     const { REG } = await import('../../src/constants.js');
-    const mk = (n) => ({ get: (k) => (k === REG.LAST_AWARDS ? { styleDividend: n } : undefined) });
-    const run = (n) => { const out = []; texts.length = 0; const s = build(null); return s; };
-    void run;
     const withN = (n) => {
       texts.length = 0;
       const s = Object.create(GameOverScene.prototype);
       Object.assign(s, {
         scene: {}, add: new Proxy({}, { get: () => () => chain({}) }), tweens: { addCounter: () => chain({}), add: () => chain({}) },
-        time: { delayedCall() {} }, input: { on() {}, keyboard: null }, events: { on() {}, off() {} },
-        registry: { ...mk(n), set() {} },
+        time: { delayedCall() {} }, input: { on() {}, keyboard: null }, events: { on() {}, off() {}, once() {} },
+        registry: { get: (k) => (k === REG.LAST_AWARDS ? { styleDividend: n } : undefined), set() {} },
         cameras: { main: chain({}) }, sys: { game: chain({}), settings: { data: {} } },
         theme: { pal: new Proxy({}, { get: () => 1 }), css: new Proxy({}, { get: () => '#fff' }), color: () => 1, bind: () => () => {}, refresh() {}, destroy() {} },
         alive: true,
@@ -210,7 +192,7 @@ describe('Game Over row', () => {
     const shown = withN(35);
     expect(shown).toContain('STYLE DIVIDEND');
     expect(shown).toContain('+35');
-    expect(shown.indexOf('SHARDS')).toBeGreaterThan(-1);
+    expect(shown).toContain('SHARDS');
     expect(Math.abs(shown.indexOf('STYLE DIVIDEND') - shown.indexOf('SHARDS'))).toBeLessThanOrEqual(4);
     expect(withN(0)).not.toContain('STYLE DIVIDEND');
     expect(withN(undefined)).not.toContain('STYLE DIVIDEND');

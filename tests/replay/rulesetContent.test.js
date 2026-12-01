@@ -61,8 +61,8 @@ describe('denylist entries are real (none dead) and everything else stays includ
       expect([scope, Object.values(present).reduce((a, b) => a + b, 0)]).toEqual([scope, 0]);
     }
   });
-  test('tables keep exactly the causal columns (curveK/cap and the price columns stay; only the label goes)', () => {
-    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].id', '[].priceScale']);
+  test('tables keep exactly the causal columns (curveK/cap and the price columns and `economy` stay; only the label goes)', () => {
+    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].economy', '[].id', '[].priceScale']);
     expect(keyPaths(doc.tables.upgradeMilestones)).toEqual(['[].id', '[].rank']);
     expect(keyPaths(doc.tables.dailyRules)).toEqual(expect.arrayContaining(['[].id']));
     expect(keyPaths(doc.tables.dailyRules).some((p) => /name|description/.test(p))).toBe(false);

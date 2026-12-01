@@ -5,9 +5,7 @@
   "simRevision": 10,
   "attestation": "behavior-change-unreleased: rev 10 STYLE DIVIDEND economy track",
   "changedFiles": [
-    "src/scenes/RunScene.js",
-    "src/systems/DailyDraft.js",
-    "src/systems/PermanentUpgrades.js"
+    "src/systems/DailyDraft.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
@@ -22,7 +20,7 @@
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
     "src/systems/BsodBluffTracker.js": "sha256:5864ba78934609faea37fa8193161edb25ccd05e39b3c1ba7a985c0a67c2638f",
     "src/systems/BsodPursuit.js": "sha256:1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
-    "src/systems/DailyDraft.js": "sha256:8a80a5b2fd34ce9d02d1388b9102245ceac8f8d66511315af361989f5a24b7cd",
+    "src/systems/DailyDraft.js": "sha256:a0265a7deb227aacfd7f7b567ad4b3431fe72c451a29f2adf2ecaa26cccad909",
     "src/systems/DailyPatch.js": "sha256:220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c",
     "src/systems/HazardMotion.js": "sha256:448d21f50a945d2130f61637b448ad2b4e6ec24186454ed205a218a82cb9ad71",
     "src/systems/Kodiaks.js": "sha256:fa7cce50cea0eeaa8c5ae4b4950aa9a5c2f599d9829937ccb887a2aa3618f134",
