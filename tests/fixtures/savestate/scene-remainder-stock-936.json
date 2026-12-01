@@ -368,7 +368,8 @@
         "geyserLaunch": null,
         "scrambleJitterDegS2": 0,
         "restitution": 0.02,
-        "landingRebound": 0
+        "landingRebound": 0,
+        "doubleHopFrac": 0
       }
     },
     "wards": {
