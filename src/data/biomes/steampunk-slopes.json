@@ -8,7 +8,7 @@
   "mod": "conveyorBelt",
   "chunks": ["plateau-cruise", "gentle-roller", "step-down"],
   "palettes": {
-    "default": { "bg": "#1a1008", "bgAlt": "#33200c", "cyan": "#ffc46b", "magenta": "#d08850", "lime": "#c8e88a", "amber": "#ffe0a0", "text": "#fff6e8" },
-    "colorblind": { "bg": "#1a1008", "bgAlt": "#33200c", "cyan": "#dcc09a", "magenta": "#c09c80", "lime": "#c8dca0", "amber": "#e8d4b0", "text": "#fbf4ea" }
+    "default": { "bg": "#0c1414", "bgAlt": "#16302c", "cyan": "#ffb36b", "magenta": "#3fd2b4", "lime": "#c8e88a", "amber": "#ffe0a0", "text": "#fff6e8" },
+    "colorblind": { "bg": "#0c1414", "bgAlt": "#16302c", "cyan": "#e0b48f", "magenta": "#8fc4b6", "lime": "#c8dca0", "amber": "#e8d4b0", "text": "#fbf4ea" }
   }
 }

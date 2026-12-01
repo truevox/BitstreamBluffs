@@ -8,7 +8,7 @@
   "mod": "dewSwell",
   "chunks": ["rolling-hills", "gentle-roller", "noise-glitch-field"],
   "palettes": {
-    "default": { "bg": "#04140c", "bgAlt": "#0c2a18", "cyan": "#8fffc0", "magenta": "#c08fff", "lime": "#d8ff8a", "amber": "#ffe8a0", "text": "#eafff2" },
-    "colorblind": { "bg": "#04140c", "bgAlt": "#0c2a18", "cyan": "#8fd8b0", "magenta": "#a8a0d0", "lime": "#c8e8a0", "amber": "#dcd0a0", "text": "#eefaf4" }
+    "default": { "bg": "#10140a", "bgAlt": "#232c10", "cyan": "#8fffc0", "magenta": "#ff8ac8", "lime": "#d8ff8a", "amber": "#ffe8a0", "text": "#eafff2" },
+    "colorblind": { "bg": "#10140a", "bgAlt": "#232c10", "cyan": "#8fd8b0", "magenta": "#d8a4c4", "lime": "#c8e8a0", "amber": "#dcd0a0", "text": "#eefaf4" }
   }
 }
