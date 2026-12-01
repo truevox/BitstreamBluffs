@@ -78,7 +78,7 @@ try {
    otherFavorite:lib.course('archive-course-0',3).favorites[0]};
  });
  assert.deepEqual(deleted,{initial:true,removed:true,left:false,used:8,otherFavorite:'archive-id-0'});
- // Real browser scene/UI: the Shop permanent-upgrades page exposes the slot
+ // Real browser scene/UI: the main Shop page exposes the slot
  // purchase and manager; deletion is impossible until a separate CONFIRM row
  // is explicitly selected. The reader is the active game's own library.
  const ui=await a.evaluate(async()=>{
@@ -90,7 +90,6 @@ try {
   const lib=game.registry.get(REG.GHOSTS);
   lib.setArchiveLimit(archiveCapacity(service.store.profile));
   const view=new ShopView(scene,scene.theme,{onClose:()=>{}});
-  view._showUpgrades();
   const purchaseRow=view._layout.rows.find(r=>r.kind==='archiveBuy');
   if(!purchaseRow)throw Error('course archive purchase missing from Shop');
   await view._openArchiveManager();

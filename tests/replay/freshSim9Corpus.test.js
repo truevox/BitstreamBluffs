@@ -50,7 +50,7 @@ test('fresh SIM9 live-run corpus creates valid complete current-build envelopes 
  const output=[];
  for(const item of casePlan){
   const scene=createRun(RunScene,REG,{seed:item.seed,level:item.level,settings:{kodiakPacks:'mixed'},
-   profile:item.upgraded?{upgradesEnabled:true,upgrades:{speed:1,hop:1,canopy:1}}:{}});
+   profile:item.upgraded?{upgradesEnabled:true,upgrades:{speed:1,hop:3,flip:3,airbrake:3,canopy:1}}:{}});
   scene.registry.set('currentRuleset',RULESET);
   const recorder=scene.ghostRecorder;
   expect(recorder).toBeTruthy();
@@ -85,7 +85,7 @@ test('fresh SIM9 live-run corpus creates valid complete current-build envelopes 
   expect(tape.endTick).toBe(ticks);
   expect(tape.checkpoints.map(row=>row[0])).toEqual(expectedTicks);
   expect(recorder.fingerprints.map(row=>row.tick)).toEqual(expectedTicks);
-  expect(tape.upgradeRanks).toEqual(item.upgraded?{speed:1,hop:1,canopy:1}:null);
+  expect(tape.upgradeRanks).toEqual(item.upgraded?{speed:1,hop:3,flip:3,airbrake:3,canopy:1}:null);
   const built=buildRunEvidence({tape,recorder,ruleset:RULESET});
   const bytes=bundleBytes(built.bundle);
   const check=validateEvidenceBundle(bytes,id=>id===RULESET.rulesetId?RULESET.doc:null);
@@ -93,7 +93,7 @@ test('fresh SIM9 live-run corpus creates valid complete current-build envelopes 
   expect({ok:check.ok,outcome:check.outcome,detail:built.detail,errorCount:built.errorCount})
     .toEqual({ok:true,outcome:'valid',detail:'combined',errorCount:0});
   expect(tape.endTick).toBe(ticks);
-  expect(built.bundle.manifest.causal.loadout.upgradeRanks).toEqual(item.upgraded?{speed:1,hop:1,canopy:1}:{});
+  expect(built.bundle.manifest.causal.loadout.upgradeRanks).toEqual(item.upgraded?{speed:1,hop:3,flip:3,airbrake:3,canopy:1}:{});
   expect(built.bundle.checkpoints.map(row=>row[0])).toEqual(expectedTicks);
   expect(bytes.length).toBeGreaterThan(2000);
   // Native doCrash must actually call the production deferred evidence saver,
