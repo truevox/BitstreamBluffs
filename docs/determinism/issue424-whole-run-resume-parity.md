@@ -31,8 +31,8 @@ sim tick t is a pure function of t (push always, tilt steps every 150 ticks, 24-
 240/700/1150/1600, periodic tuck), independent of display frame timing; the hook also withholds ticks > K so
 Pause lands exactly on K. Pause, Suspend, slot, Resume, recorder and terminal are the production path.
 
-K tokens: `airN` = first sampled tick >= N where the reference sled is airborne; `lateN` = last sampled
-tick <= terminal-N. Ticks where `hitStopMs<0` are skipped (see finding below).
+K tokens: `airN` = first sampled tick >= N where the reference sled is airborne; `negN` = first sampled tick >= N
+where live `hitStopMs<0`; `lateN` = last sampled tick <= terminal-N.
 
 ## Commands
 
