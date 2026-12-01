@@ -124,7 +124,7 @@ export class TitleScene extends Phaser.Scene {
     addScanlines(this, 1, { roll: true });
     playCrtPowerOn(this);
 
-    this.input_ = new MenuInput(this, (a) => this._onAction(a));
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source));
     this._bindIdleInputs();
     // Compact song/transport keys top-right, beside the logo; the queue opens under it, over the card.
     const jb = TITLE_BANDS.jukebox;
@@ -784,12 +784,12 @@ export class TitleScene extends Phaser.Scene {
     return now - this.attractExitAt < WAKE_SWALLOW_MS;
   }
 
-  _onAction(action) {
+  _onAction(action, source) {
     if (this.starting) return;
     if (this.attract && (action === 'confirm' || action === 'hop')) { if (!this._launchAttractDemo()) this._wakeGate(); return; }
     if (this._wakeGate()) return;
     if (this.view) {
-      this.view.handleAction(action);
+      this.view.handleAction(action, source);
       return;
     }
     // pad X / Y and the N key: HOW TO PLAY (the menu has no use for 'alt')

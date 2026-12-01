@@ -9,7 +9,7 @@ import {GhostRecorder, GHOST_TAPE_FORMAT, GHOST_TAPE_VERSION, GHOST_PHYSICS_VERS
 import {SIM_TICK_HZ} from '../SimClock.js';
 import {RUN_RANDOM_VERSION, RUN_STREAMS} from '../RunRandom.js';
 import {BOOSTS} from '../Boosts.js';
-import {UPGRADE_IDS} from '../PermanentUpgrades.js';
+import {SLED_UPGRADE_IDS as UPGRADE_IDS} from '../PermanentUpgrades.js';
 import {KODIAK_VERSION, KODIAK_PACK_MODES} from '../Kodiaks.js';
 import {CONTROL_LAYOUTS} from '../ControlLayouts.js';
 import {FP_SUBSYSTEMS, PAD_BITS_V1, validateInputRows, resolveReplaySetup} from '../replay/manifest.js';

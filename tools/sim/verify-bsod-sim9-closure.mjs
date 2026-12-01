@@ -106,10 +106,16 @@ export function verifyBsodClosure(short,extra,meta,{cwd=root,sourceMode='working
  }
  if(meta?.kind!=='p1-128-sim9-native-pursuit-study'||
   !/^[0-9a-f]{40}$/.test(meta?.sourceCommit||'')||
-  meta?.simRevision!==9||SIM_REVISION!==9||
-  JSON.stringify(meta?.ownerWall)!==JSON.stringify(expectedWall)||
-  JSON.stringify(BSOD_DEFAULTS)!==JSON.stringify(expectedWall))
+  meta?.simRevision!==9||
+  JSON.stringify(meta?.ownerWall)!==JSON.stringify(expectedWall))
   error('unapproved-wall-or-provenance');
+ // Live-tree coupling (working-tree mode only): the evidence is only "current"
+ // while the live revision and BSOD constants are still the approved SIM9 ones.
+ // Historical (pinned-commit) mode deliberately skips this; the wall is then
+ // pinned by the recorded ownerWall plus the BsodPursuit.js digest at sourceCommit.
+ if(sourceMode==='working-tree'&&(SIM_REVISION!==9||
+  JSON.stringify(BSOD_DEFAULTS)!==JSON.stringify(expectedWall)))
+  error('live-revision-or-wall-differs-from-sim9');
  if(!/^[0-9a-f]{40}$/.test(meta?.shortSourceCommit||'')||
   meta?.shortHorizonSeconds!==90||meta?.longHorizonSeconds!==240||
   !/^[0-9a-f]{64}$/.test(meta?.shortArchiveSha256||'')||
@@ -215,9 +221,18 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const sourceMode=historical?'pinned-commit':'working-tree';
   const {short,long,meta}=loadBsodClosure({sourceMode});
   const verdict=verifyBsodClosure(short,long,meta,{sourceMode});
-  console.log(verdict.ok?'PASS_CURRENT_SIM9_BSOD_PURSUIT_CLOSURE':'BLOCK_BSOD_CLOSURE',JSON.stringify({...verdict,sourceMode}));
+  if(historical)console.log('HISTORICAL_SIM9_EVIDENCE',JSON.stringify({
+   evidenceSimRevision:meta.simRevision,liveSimRevision:SIM_REVISION,sourceCommit:meta.sourceCommit,
+   liveCodeEquivalenceChecked:false,
+   note:'Verified against source bytes pinned at the recorded commits, NOT the live tree or live BSOD constants; live SIM_REVISION '+
+    SIM_REVISION+' behaviour was not re-measured. BSOD closure must be re-run and re-approved under the live revision.'}));
+  console.log(verdict.ok?(historical?'PASS_HISTORICAL_SIM9_BSOD_PURSUIT_CLOSURE':'PASS_CURRENT_SIM9_BSOD_PURSUIT_CLOSURE'):'BLOCK_BSOD_CLOSURE',JSON.stringify({...verdict,sourceMode}));
   if(!verdict.ok){process.exitCode=2;}
-  else if(rest.length){
+  else if(rest.length&&SIM_REVISION!==meta.simRevision){
+   // A fresh run of the CURRENT sim cannot be compared with SIM9 records.
+   console.error('BSOD_RECAPTURE_NOT_COMPARABLE live SIM_REVISION '+SIM_REVISION+' != evidence SIM_REVISION '+meta.simRevision+'; refusing to compare');
+   process.exitCode=2;
+  }else if(rest.length){
    const recaptured=JSON.parse(readFileSync(resolve(rest[1]),'utf8'));
    const latest=verifyRecapturedBsodPanel(recaptured,long);
    console.log(latest.ok?'PASS_NATIVE_CHROMIUM_BSOD_RECAPTURE':'FAIL_NATIVE_BSOD_RECAPTURE',JSON.stringify(latest));
