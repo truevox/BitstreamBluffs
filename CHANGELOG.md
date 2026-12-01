@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.27.2 — Credit Maxi and link her launch soundtrack (2026-12-01)
+
+- Add **SOUNDTRACK BY MAXI - YOUTUBE** to the Music Library. It opens Maxi's launch soundtrack playlist in a new tab (`noopener,noreferrer`) without changing settings or playback.
+- Desktop shell: every window-open request is still denied. Only that exact playlist URL is handed to the system browser (`desktop/externalLinks.cjs`). Lookalike URLs, other schemes and extra parameters are refused, and the Electron QA smoke verifies it with a stubbed opener.
+- Steam store copy credits Maxi as the game's AI-generated virtual host and singer (no description links; the playlist goes in the Basic Info link field). Add a draft itch.io page copy with the playlist linked inline. No physics, scoring, replay or SIM_REVISION change. [skip netlify]
+
+
 ## v2.27.1 — Suspend/Resume post-landing validator fix (2026-12-01)
 
 - Fix stock player SUSPEND RUN being refused after landing hit-stop or near-miss blink timers expire slightly below zero. Accept only finite residuals inside one fixed simulation tick for `hitStopMs` and `blinkMs` while preserving exact f64 values; continue refusing negative clamping timers and malformed data.

@@ -1,6 +1,5 @@
 import { jest } from '@jest/globals';
-import { openMaxiSoundtrack } from '../../src/ui/ExternalLink.js';
-import { MAXI_SOUNDTRACK_URL } from '../../src/constants.js';
+import { openMaxiSoundtrack, MAXI_SOUNDTRACK_URL } from '../../src/ui/ExternalLink.js';
 
 test('opens the exact playlist in a noopener tab',()=>{
   const win={open:jest.fn(()=>null)};

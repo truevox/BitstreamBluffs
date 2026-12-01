@@ -2,8 +2,13 @@
  * is an ordinary popup; in the desktop shell the window-open handler refuses
  * the window and hands this exact URL to the system browser instead. Never
  * touches settings or playback; a blocked popup is a harmless no-op.
+ * UI-only: deliberately NOT in src/constants.js (the simulation ruleset registry).
  */
-import { MAXI_SOUNDTRACK_URL } from '../constants.js';
+
+/** Maxi's launch soundtrack playlist (owner's own YouTube channel). The ONLY
+ * external URL the desktop shell will hand to the system browser; mirrored and
+ * pinned equal in desktop/externalLinks.cjs. */
+export const MAXI_SOUNDTRACK_URL = 'https://www.youtube.com/playlist?list=PLKp-4GRgvkqk';
 
 export function openMaxiSoundtrack(win=typeof window!=='undefined'?window:undefined){
  try{

@@ -1,7 +1,7 @@
 'use strict';
 /** The ONLY external URL the desktop shell will ever hand to the system
  * browser: Maxi's launch soundtrack playlist on the owner's YouTube channel.
- * Mirrored from src/constants.js MAXI_SOUNDTRACK_URL (pinned equal by
+ * Mirrored from src/ui/ExternalLink.js MAXI_SOUNDTRACK_URL (pinned equal by
  * desktop/tests/externalLinks.test.cjs). No Electron window is ever opened:
  * every request is denied, and only an exact allow-listed URL is passed to
  * shell.openExternal. Navigation of the game window stays blocked elsewhere.

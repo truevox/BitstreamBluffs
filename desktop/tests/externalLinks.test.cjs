@@ -5,12 +5,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {MAXI_SOUNDTRACK_URL,ALLOWED,allowedExternal,createWindowOpenHandler}=require('../externalLinks.cjs');
 
-test('allow-list is exactly the one soundtrack URL, mirrored from src/constants.js',()=>{
+test('allow-list is exactly the one soundtrack URL, mirrored from src/ui/ExternalLink.js',()=>{
   assert.deepEqual([...ALLOWED],[MAXI_SOUNDTRACK_URL]);
   assert.equal(Object.isFrozen(ALLOWED),true);
-  const src=fs.readFileSync(path.join(__dirname,'..','..','src','constants.js'),'utf8');
+  const src=fs.readFileSync(path.join(__dirname,'..','..','src','ui','ExternalLink.js'),'utf8');
   const m=/export const MAXI_SOUNDTRACK_URL = '([^']+)';/.exec(src);
-  assert.ok(m,'constant present in src/constants.js');
+  assert.ok(m,'constant present in src/ui/ExternalLink.js');
   assert.equal(m[1],MAXI_SOUNDTRACK_URL);
 });
 test('exact URL goes to the system browser once and still opens no Electron window',()=>{

@@ -42,7 +42,7 @@ Steam forbids links in **About This Game**, including written-out addresses like
 
 - **YouTube:** `https://www.youtube.com/playlist?list=PLKp-4GRgvkqk` (Maxi's Launch Soundtrack). If the field accepts only a channel URL, use the channel that hosts this playlist. The copy says "the YouTube link on this page", so it works either way.
 
-The same URL is the `MAXI_SOUNDTRACK_URL` constant in `src/constants.js`. The in-game Music Library opens it, and the desktop shell allow-lists it in `desktop/externalLinks.cjs`.
+The same URL is the `MAXI_SOUNDTRACK_URL` constant in `src/ui/ExternalLink.js`. The in-game Music Library opens it, and the desktop shell allow-lists it in `desktop/externalLinks.cjs`.
 
 ## Steam tags to evaluate, NOT blindly publish
 

@@ -872,7 +872,7 @@ test('Offline Music is capability-gated and requires a separate explicit confirm
 });
 
 test('Music Library credits Maxi and opens only her soundtrack playlist, changing no settings',async()=>{
-  const {MAXI_SOUNDTRACK_URL}=await import('../../src/constants.js');
+  const {MAXI_SOUNDTRACK_URL}=await import('../../src/ui/ExternalLink.js');
   const settings={musicEnabledSongs:{a:false}};
   const t=makeScene(null,{[REG.PROFILE]:defaultProfile(),[REG.SETTINGS]:settings});
   const v=new SongLibraryView(t,new Theme(t),{onClose:()=>{}});
