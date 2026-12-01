@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
+import {SIM_REVISION} from '../../../src/systems/replay/ruleset.js';
 import {fileURLToPath} from 'node:url';
 import {checkedWeights,fitness} from './linear27-controller.mjs';
 import {DEFAULT_STUDY,FIRST_MILESTONE,ROBUSTNESS_STUDY,ROBUSTNESS_RULE_UTC,
@@ -26,11 +27,13 @@ function verifyEpisode(record,seed,ticks){
  assert.ok(Math.abs(record.fitness-fitness(record))<1e-9,
   'Fitness must be recalculated from actual recorded crash and distance');
 }
-export function verifyRobustnessReport(data,{requireFull=false}={}){
+/** `simRevision`: the revision the receipt must have been recorded under. Fresh receipts default to the CURRENT
+ * SIM_REVISION; the committed SIM9 evidence is historical and must pass 9 explicitly (never relabeled). */
+export function verifyRobustnessReport(data,{requireFull=false,simRevision=SIM_REVISION}={}){
  assert.equal(data.kind,'DEVELOPER-ONLY-PHASE0-30-INDEPENDENT-STARTS');
  assert.equal(data.study,ROBUSTNESS_STUDY);
  assert.equal(data.qaRuleDateUTC,ROBUSTNESS_RULE_UTC);
- assert.equal(data.simRevision,9); // evidence was recorded under SIM_REVISION 9
+ assert.equal(data.simRevision,simRevision);
  assert.equal(data.sourceDirty,false);
  assert.match(data.sourceCommit,/^[0-9a-f]{40}$/);
  const c=validatedStudy(data.config),s=preregisteredSeeds(c);
@@ -114,9 +117,10 @@ export function verifyRobustnessReport(data,{requireFull=false}={}){
   successes,successFraction:summary.successFraction,criterionPass:summary.criterionPass});
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const path=process.argv[2];if(!path||process.argv.length>3)
-  throw Error('Usage: node tools/lab/spike/verify-robustness-evidence.mjs <receipt.json>');
+ const path=process.argv[2],rev=process.argv[3]?.match(/^--sim-revision=(\d+)$/);
+ if(!path||process.argv.length>4||(process.argv[3]&&!rev))
+  throw Error('Usage: node tools/lab/spike/verify-robustness-evidence.mjs <receipt.json> [--sim-revision=N] (default: current SIM_REVISION)');
  const data=JSON.parse(readFileSync(resolve(path),'utf8'));
  console.log('VERIFIED_REAL_MATTER_ROBUSTNESS_EVIDENCE',JSON.stringify(verifyRobustnessReport(data,
-  {requireFull:data.config.starts===30})));
+  {requireFull:data.config.starts===30,simRevision:rev?Number(rev[1]):SIM_REVISION})));
 }
