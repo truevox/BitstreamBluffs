@@ -8,7 +8,7 @@
   "mod": "geyserVent",
   "chunks": ["valley-launch", "ski-jump", "big-air-drop"],
   "palettes": {
-    "default": { "bg": "#12041a", "bgAlt": "#260a36", "cyan": "#9ec4ff", "magenta": "#ff8ad0", "lime": "#c8ffb0", "amber": "#ffd98a", "text": "#f2eaff" },
-    "colorblind": { "bg": "#12041a", "bgAlt": "#260a36", "cyan": "#a0b8dc", "magenta": "#d8a0c0", "lime": "#b8dcb0", "amber": "#dcc88a", "text": "#f4effa" }
+    "default": { "bg": "#160806", "bgAlt": "#30100a", "cyan": "#ffb07a", "magenta": "#ff5a3c", "lime": "#c8ffb0", "amber": "#ffd98a", "text": "#f2eaff" },
+    "colorblind": { "bg": "#160806", "bgAlt": "#30100a", "cyan": "#e8b89c", "magenta": "#d88c7c", "lime": "#b8dcb0", "amber": "#dcc88a", "text": "#f4effa" }
   }
 }
