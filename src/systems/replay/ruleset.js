@@ -76,6 +76,7 @@ import * as matterPortableNs from '../MatterPortable.js';
 //     Also rev 10 (WP5): Daily Draft rules v3 - all 12 tracks are Draft-legal and Draft + run loadouts obey the base upgrade prerequisite tree (UPGRADE_PREREQS).
 //     Also rev 10 (WP6): rank-5 perks SLIPSTREAM (speed), STICK IT (flip), KICKFLIP (airbrake), THERMAL (canopy), METEOR (divebomb), ADRENALINE (bsodGrace) via upgradeEffects(). THERMAL = in-air rotation events refund canopy fuel; DOUBLE HOP (hop R5) = one extra mid-air hop sharing the AirBrake latch.
 //     Also rev 10 (WP8): STYLE DIVIDEND economy track (UPGRADE_CATALOG `economy: true`, UPGRADE_PREREQS). It pays shards in creditRun only; ECONOMY_UPGRADE_IDS keep it out of upgradeEffects, run loadouts, recorded ranks, replay manifests and the Daily Draft (DRAFT_UPGRADES = the 12 sled tracks).
+//     Also rev 10 (WP9): Shard Magnet perks at rank 5. FLOW FEED (magnetMagnitude): each shard collected while a magnet runs adds FLOW_FEED_MS (500) to the flow timer while flow > 1, never above the flow timeout (ScoreManager.feedFlow). AFTERGLOW (magnetMeasure): each such shard adds AFTERGLOW_MS (150) to the magnet, never above its full duration. LODESTONE (magnetMyriad): a run starts with a LODESTONE_MS (5000) magnet where magnets drop; applied once at run start, never on savestate restore or Gym/practice retry. Effect keys flowFeedMs / afterglowMs / lodestoneMs are 0 below rank 5.
 export const SIM_REVISION = 10;
 
 /**

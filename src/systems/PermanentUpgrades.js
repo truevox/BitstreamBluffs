@@ -76,6 +76,10 @@ export const THERMAL_RANK = 5;
 export const METEOR_RANK = 5;
 export const ADRENALINE_RANK = 5;
 export const DOUBLE_HOP_RANK = 5;
+/** Shard Magnet perks (rev 10): FLOW FEED (magnetMagnitude), AFTERGLOW (magnetMeasure), LODESTONE (magnetMyriad). */
+export const FLOW_FEED_RANK = 5;
+export const AFTERGLOW_RANK = 5;
+export const LODESTONE_RANK = 5;
 /** DOUBLE HOP: the extra mid-air hop's impulse as a fraction of the normal hop launch (hopMul applies). */
 export const DOUBLE_HOP_IMPULSE_FRAC = 0.65;
 /** SLIPSTREAM: linear air drag multiplier while |vx| >= the BLAZING tier (`SCORING.speedStyle[1].minPxS`). */
@@ -86,6 +90,12 @@ export const STICK_IT_TOLERANCE_DEG = 8;
 export const THERMAL_REFUND = 0.25;
 /** ADRENALINE: speedMul multiplier while the BSOD wall is inside its danger range. */
 export const ADRENALINE_SPEED_MUL = 1.1;
+/** FLOW FEED: flow-timer ms each shard collected while a magnet is active adds (never above the flow timeout). */
+export const FLOW_FEED_MS = 500;
+/** AFTERGLOW: magnet ms each shard collected while a magnet is active adds (never above that magnet's full duration). */
+export const AFTERGLOW_MS = 150;
+/** LODESTONE: magnet ms a run starts with, when magnets drop on that run. */
+export const LODESTONE_MS = 5000;
 
 /**
  * Milestones per track, in catalogue order. `rank` and `id` are causal (ruleset); `label`/`desc`/`hidden` are display
@@ -102,6 +112,9 @@ export const UPGRADE_MILESTONES = Object.freeze([
   Object.freeze({ id: 'canopy', rank: THERMAL_RANK, label: 'THERMAL', desc: 'FLIPS REFILL CHUTE' }),
   Object.freeze({ id: 'divebomb', rank: METEOR_RANK, label: 'METEOR', desc: 'DIVE COUNTS AS TRICK' }),
   Object.freeze({ id: 'bsodGrace', rank: ADRENALINE_RANK, label: 'ADRENALINE', desc: 'SPEED UP NEAR BSOD' }),
+  Object.freeze({ id: 'magnetMagnitude', rank: FLOW_FEED_RANK, label: 'FLOW FEED', desc: 'MAGNET SHARDS FEED FLOW' }),
+  Object.freeze({ id: 'magnetMeasure', rank: AFTERGLOW_RANK, label: 'AFTERGLOW', desc: 'SHARDS EXTEND MAGNET' }),
+  Object.freeze({ id: 'magnetMyriad', rank: LODESTONE_RANK, label: 'LODESTONE', desc: 'START WITH A MAGNET' }),
 ]);
 
 /** Next milestone of a track above `rank`, or null. Hidden milestones are skipped when `visibleOnly`. */
@@ -196,6 +209,11 @@ export function upgradeEffects(input) {
     meteor: ranks.divebomb >= METEOR_RANK,
     doubleHop: ranks.hop >= DOUBLE_HOP_RANK,
     adrenalineSpeedMul: ranks.bsodGrace >= ADRENALINE_RANK ? ADRENALINE_SPEED_MUL : 1,
+    // Shard Magnet perks (rev 10), neutral below rank 5: flow-timer ms per magnet shard, magnet ms per magnet shard,
+    // magnet ms a run starts with.
+    flowFeedMs: ranks.magnetMagnitude >= FLOW_FEED_RANK ? FLOW_FEED_MS : 0,
+    afterglowMs: ranks.magnetMeasure >= AFTERGLOW_RANK ? AFTERGLOW_MS : 0,
+    lodestoneMs: ranks.magnetMyriad >= LODESTONE_RANK ? LODESTONE_MS : 0,
   });
 }
 

@@ -788,3 +788,46 @@ describe('ScoreManager flow options (FLOW KEEPER / SOFT LANDING)', () => {
     expect(s.onShieldHit()).toMatchObject({ reason: 'halved', previous: 1.5, flow: 1.25 });
   });
 });
+
+describe('ScoreManager.feedFlow (FLOW FEED)', () => {
+  const T = SCORING.flowTimeoutMs;
+  const flowing = (opts) => { const s = new ScoreManager(opts); s.addTrick(trick('backflip')); s.onLanding({ quality: 'perfect' }); return s; };
+  test('does nothing while flow is 1 (no timer running)', () => {
+    const s = new ScoreManager();
+    expect(s.feedFlow(500)).toBe(false);
+    expect(s.flowRemainingMs).toBe(0);
+    expect(s.getFlow()).toBe(SCORING.flowStart);
+  });
+  test('adds ms to the running timeout, leaves the multiplier alone', () => {
+    const s = flowing();
+    expect(s.getFlow()).toBeGreaterThan(1);
+    s.tick(3000);
+    const flow = s.getFlow(), before = s.flowRemainingMs;
+    expect(s.feedFlow(500)).toBe(true);
+    expect(s.flowRemainingMs).toBe(before + 500);
+    expect(s.getFlow()).toBe(flow);
+  });
+  test('never goes above the full timeout; reports false once full', () => {
+    const s = flowing();
+    s.tick(100);
+    expect(s.feedFlow(T * 10)).toBe(true);
+    expect(s.flowRemainingMs).toBe(T);
+    expect(s.getFlowTimeoutFraction()).toBe(1);
+    expect(s.feedFlow(500)).toBe(false);
+    expect(s.flowRemainingMs).toBe(T);
+  });
+  test('the clamp is the run timeout option, not the default', () => {
+    const s = flowing({ flowTimeoutMs: 2 * T });
+    s.tick(100);
+    expect(s.feedFlow(T * 10)).toBe(true);
+    expect(s.flowRemainingMs).toBe(2 * T);
+  });
+  test('ignores zero, negative and non-numeric amounts', () => {
+    const s = flowing();
+    s.tick(100);
+    const before = s.flowRemainingMs;
+    for (const ms of [0, -500, NaN, undefined, 'x']) expect(s.feedFlow(ms)).toBe(false);
+    expect(s.flowRemainingMs).toBe(before);
+  });
+});
+

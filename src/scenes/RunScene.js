@@ -514,6 +514,11 @@ export class RunScene extends Phaser.Scene {
       this.shieldCharges = (this.shieldCharges || 0) + this.boostFx.shieldCharges;
     }
     if (this.boostFx.speedFactor !== 1) this.sled.scaleVelocity(this.boostFx.speedFactor);
+    // LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+    // magnets drop. Applied here, once per run start (like the boosts): a savestate restore overwrites magnetMs/
+    // magnetEff/magnetId from its snapshot, and resetBsodGym (Gym / practice retry) never re-enters create(), so it is
+    // not granted again. The HUD pickup event is emitted below, once the HUD scene is up.
+    const lodestoneEvent = this.grantLodestone();
     // An actual Gym attempt starts at a prepared launch pose. After that,
     // NORMAL sled physics, boosts, aero, progression and pursuer acceleration
     // are authoritative. Never override an upgrade or rank-12 refill rule.
@@ -609,6 +614,7 @@ export class RunScene extends Phaser.Scene {
     } catch { /* a throwing audio engine must not stop the run from starting (issue #140) */ }
     this._initGhosts();
     if (this.coachSim||this._suspendStageActive) return; // suppress all observers until stage COMMIT
+    if (lodestoneEvent) this.game.events.emit(EVT.POWERUP_COLLECTED, lodestoneEvent);
     this.game.events.emit(EVT.RUN_START, {
       runId: this.runId, seed: this.seed, dailyRuleId: this.dailyRuleId, startedAt: this.startedAt,
       dailyOfficial: this.dailyOfficial, // additive (decision 2): lets the HUD tell the Daily from practice
@@ -1344,7 +1350,7 @@ export class RunScene extends Phaser.Scene {
     } else if (eff.kind === 'magnet') {
       // Shard Magnet: pulls shards in for durationMs. Strength = def x MAGNET PULL upgrade (never time).
       // MAGNET MEASURE stretches the duration.
-      durationMs = Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+      durationMs = this.magnetDurationFor(eff);
       this.magnetMs = durationMs;
       this.magnetEff = eff;
       this.magnetId = def.id;
@@ -2012,6 +2018,39 @@ export class RunScene extends Phaser.Scene {
     this.updateBlindOverlay();
   }
 
+  /**
+   * LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+   * magnets drop (`magnetsDrop`). Called once, from create() at the run's spawn (like the boosts). Returns the
+   * POWERUP_COLLECTED payload for the caller to emit once the HUD is up, or null when nothing was granted.
+   */
+  grantLodestone() {
+    const def = this.content?.powerups?.shardMagnet;
+    const ms = this.upgradeFx?.lodestoneMs;
+    if (!(ms > 0) || this.magnetsDrop !== true || !def?.effect) return null;
+    this.magnetMs = ms;
+    this.magnetEff = def.effect;
+    this.magnetId = def.id;
+    return { id: def.id, durationMs: ms, charges: 0 };
+  }
+
+  /** A magnet's full duration (ms) for its effect: the timer onPowerUp sets, and the cap AFTERGLOW never exceeds. */
+  magnetDurationFor(eff) {
+    return Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+  }
+
+  /**
+   * Magnet perks (rev 10) for one shard collected while a magnet is active. Stateless: reads only current state.
+   * FLOW FEED feeds the flow timer (SCORING flow stays above 1 only); AFTERGLOW extends the magnet, never above its full duration.
+   */
+  onMagnetShardCollected() {
+    const fx = this.upgradeFx;
+    if (fx?.flowFeedMs > 0) this.score?.feedFlow?.(fx.flowFeedMs);
+    if (fx?.afterglowMs > 0 && this.magnetEff) {
+      const full = this.magnetDurationFor(this.magnetEff);
+      this.magnetMs = Math.max(this.magnetMs, Math.min(full, this.magnetMs + fx.afterglowMs));
+    }
+  }
+
   /** B0 timers (real time, like the other effects). */
   tickBiomeEffects(dt) {
     const r = tickWards(this.wards, dt);
@@ -2416,6 +2455,7 @@ export class RunScene extends Phaser.Scene {
         this.emitIf(EVT.SHARD_COLLECTED, { chain: this.shardChain, points, total: this.shardTotal, count: this.shardCount, x: sh.x, y: sh.y });
         this.fx.ring(sh.x, sh.y, this.palette.lime, 16 + Math.min(14, this.shardChain * 2), 260);
         this.fx.sparks(sh.x, sh.y, this.palette.lime, 6 + Math.min(8, this.shardChain), 150);
+        if (this.magnetMs > 0) this.onMagnetShardCollected();
       }
     }
 

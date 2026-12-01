@@ -225,6 +225,13 @@ export const RULESET_SOURCES = Object.freeze([
       DOUBLE_HOP_IMPULSE_FRAC: inc('constants.permanentUpgrades.DOUBLE_HOP_IMPULSE_FRAC'),
       THERMAL_ROTATION_TYPES: inc('constants.permanentUpgrades.THERMAL_ROTATION_TYPES'),
       ADRENALINE_SPEED_MUL: inc('constants.permanentUpgrades.ADRENALINE_SPEED_MUL'),
+      // Rev 10 (Shard Magnet perks): FLOW FEED / AFTERGLOW / LODESTONE ranks and tuning values (see upgradeEffects).
+      FLOW_FEED_RANK: inc('constants.permanentUpgrades.FLOW_FEED_RANK'),
+      AFTERGLOW_RANK: inc('constants.permanentUpgrades.AFTERGLOW_RANK'),
+      LODESTONE_RANK: inc('constants.permanentUpgrades.LODESTONE_RANK'),
+      FLOW_FEED_MS: inc('constants.permanentUpgrades.FLOW_FEED_MS'),
+      AFTERGLOW_MS: inc('constants.permanentUpgrades.AFTERGLOW_MS'),
+      LODESTONE_MS: inc('constants.permanentUpgrades.LODESTONE_MS'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
       // Rev 10 (STYLE DIVIDEND): which tracks never enter a run loadout / recorded ranks / Draft is competition identity.
       ECONOMY_UPGRADE_IDS: inc('constants.permanentUpgrades.ECONOMY_UPGRADE_IDS'),

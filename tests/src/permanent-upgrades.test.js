@@ -181,12 +181,13 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(upgradeMilestonesReached({flowKeeper:5,canopy:12,afterburner:5}).map(m=>m.label))
       .toEqual(['BLUFF REFILL','NITRO TAIL','SOFT LANDING','THERMAL']);
   });
-  test('every non-magnet track shows a visible NEXT R5 perk in the shop; desc fits',()=>{
-    const perks={hop:'DOUBLE HOP',speed:'SLIPSTREAM',flip:'STICK IT',canopy:'THERMAL',airbrake:'KICKFLIP',divebomb:'METEOR',bsodGrace:'ADRENALINE',afterburner:'NITRO TAIL',flowKeeper:'SOFT LANDING'};
+  test('every track shows a visible NEXT R5 perk in the shop (magnet tracks included); desc fits',()=>{
+    const perks={hop:'DOUBLE HOP',speed:'SLIPSTREAM',flip:'STICK IT',canopy:'THERMAL',airbrake:'KICKFLIP',divebomb:'METEOR',bsodGrace:'ADRENALINE',afterburner:'NITRO TAIL',flowKeeper:'SOFT LANDING',magnetMagnitude:'FLOW FEED',magnetMeasure:'AFTERGLOW',magnetMyriad:'LODESTONE'};
     for(const [id,label] of Object.entries(perks)){
       expect(upgradeMilestoneNote(id,0)).toBe(`NEXT R5 ${label}`);
     }
-    for(const m of UPGRADE_MILESTONES)expect(m.desc.length).toBeLessThanOrEqual(21);
+    expect([...new Set(UPGRADE_MILESTONES.filter(m=>!m.hidden).map(m=>m.id))].sort()).toEqual(Object.keys(perks).sort());
+    for(const m of UPGRADE_MILESTONES)expect(m.desc.length).toBeLessThanOrEqual(24);
   });
   test('Daily Draft v3: all twelve tracks (AFTERBURNER + FLOW KEEPER join), tree enforced',()=>{
     expect(DRAFT_UPGRADES).toHaveLength(12);
@@ -203,7 +204,9 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(upgradeMilestoneNote('canopy',0)).toBe('NEXT R5 THERMAL');
     expect(upgradeMilestoneNote('canopy',12)).toBe('THERMAL ON');
     expect(upgradeMilestoneNote('speed',9)).toBe('SLIPSTREAM ON');
-    expect(upgradeMilestoneNote('magnetMagnitude',0)).toBe('');
+    expect(upgradeMilestoneNote('magnetMagnitude',0)).toBe('NEXT R5 FLOW FEED');
+    expect(upgradeMilestoneNote('magnetMagnitude',5)).toBe('FLOW FEED ON');
+    expect(upgradeMilestoneNote('magnetMyriad',4)).toBe('NEXT R5 LODESTONE');
     // speed:3 and flip:3 are the prerequisite ranks (UPGRADE_PREREQS) so the gated afterburner / flowKeeper rows are unlocked.
     const p={...defaultProfile(),bank:1000,upgrades:{...emptyUpgradeRanks(),flowKeeper:123,afterburner:4,canopy:12,speed:3,flip:3}};
     const layout=upgradeShopLayout({profile:p});

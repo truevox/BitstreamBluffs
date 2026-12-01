@@ -359,6 +359,21 @@ export class ScoreManager {
     return out;
   }
 
+  /**
+   * FLOW FEED (rev 10): add `ms` to the flow timeout while flow is above 1. The timer never goes above its full
+   * `options.flowTimeoutMs`. Pure bookkeeping: no event, no change to the flow multiplier itself.
+   * @param {number} ms
+   * @returns {boolean} true when the remaining timeout changed
+   */
+  feedFlow(ms) {
+    const add = Number(ms);
+    if (!(add > 0) || !(this.flow > SCORING.flowStart)) return false;
+    const next = Math.min(this.options.flowTimeoutMs, this.flowRemainingMs + add);
+    if (!(next > this.flowRemainingMs)) return false;
+    this.flowRemainingMs = next;
+    return true;
+  }
+
   /** @returns {number} current flow multiplier. */
   getFlow() {
     return this.flow;

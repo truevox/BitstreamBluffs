@@ -3,7 +3,8 @@ import { SCORING } from '../../src/constants.js';
 import { PhysicsTuner } from '../../src/systems/PhysicsTuner.js';
 import { ScoreManager } from '../../src/systems/ScoreManager.js';
 import { resolveLanding } from '../../src/systems/BiomeEffects.js';
-import { upgradeEffects } from '../../src/systems/PermanentUpgrades.js';
+import { upgradeEffects, FLOW_FEED_MS, AFTERGLOW_MS, LODESTONE_MS } from '../../src/systems/PermanentUpgrades.js';
+import fs from 'node:fs';
 import { BSOD_DEFAULTS, BsodPursuit } from '../../src/systems/BsodPursuit.js';
 
 const FakePhaser = {
@@ -202,3 +203,99 @@ describe('DOUBLE HOP (hop R5): tuner exposes the impulse fraction only at R5', (
     expect(f(4)).toBe(0);
   });
 });
+
+describe('Shard Magnet perks (rev 10): FLOW FEED, AFTERGLOW, LODESTONE', () => {
+  const MAG = { kind: 'magnet', durationMs: 6000, pullRadiusPx: 96, pullPxS: 360 };
+  const scene = (fx, extra = {}) => {
+    const s = Object.create(RunScene.prototype);
+    s.upgradeFx = fx; s.magnetMs = 0; s.magnetEff = null; s.magnetId = null; s.magnetsDrop = true;
+    s.score = new ScoreManager(); s.collectedPowerups = new Set(); s.crashed = false; s._despawn = [];
+    s.fx = { ring() {}, sparks() {} }; s.game = { events: { emit: jest.fn() } };
+    s.content = { powerups: { shardMagnet: { id: 'shardMagnet', effect: MAG } } };
+    return Object.assign(s, extra);
+  };
+  const flowing = () => { const sm = new ScoreManager(); sm.addTrick({ type: 'backflip', count: 1, rotationDeg: 360, airtimeMs: 600 }); sm.onLanding({ quality: 'perfect' }); return sm; };
+
+  test('effect keys are neutral below R5 and set at R5', () => {
+    expect(upgradeEffects({})).toMatchObject({ flowFeedMs: 0, afterglowMs: 0, lodestoneMs: 0 });
+    expect(upgradeEffects({ magnetMagnitude: 4, magnetMeasure: 4, magnetMyriad: 4 })).toMatchObject({ flowFeedMs: 0, afterglowMs: 0, lodestoneMs: 0 });
+    expect(upgradeEffects({ magnetMagnitude: 5 })).toMatchObject({ flowFeedMs: FLOW_FEED_MS, afterglowMs: 0, lodestoneMs: 0 });
+    expect(upgradeEffects({ magnetMeasure: 5 })).toMatchObject({ flowFeedMs: 0, afterglowMs: AFTERGLOW_MS, lodestoneMs: 0 });
+    expect(upgradeEffects({ magnetMyriad: 5 })).toMatchObject({ flowFeedMs: 0, afterglowMs: 0, lodestoneMs: LODESTONE_MS });
+    expect([FLOW_FEED_MS, AFTERGLOW_MS, LODESTONE_MS]).toEqual([500, 150, 5000]);
+  });
+
+  test('FLOW FEED: a magnet shard adds 500 ms to a running flow timer; nothing at flow 1 or below R5', () => {
+    const fx = upgradeEffects({ magnetMagnitude: 5 });
+    const s = scene(fx, { magnetMs: 3000, magnetEff: MAG, score: flowing() });
+    s.score.tick(3000);
+    const before = s.score.flowRemainingMs;
+    s.onMagnetShardCollected();
+    expect(s.score.flowRemainingMs).toBe(before + 500);
+    expect(s.score.getFlow()).toBeGreaterThan(1);
+    const idle = scene(upgradeEffects({ magnetMagnitude: 4 }), { magnetMs: 3000, magnetEff: MAG, score: flowing() });
+    idle.score.tick(3000);
+    const idleBefore = idle.score.flowRemainingMs;
+    idle.onMagnetShardCollected();
+    expect(idle.score.flowRemainingMs).toBe(idleBefore);
+    const flat = scene(fx, { magnetMs: 3000, magnetEff: MAG });
+    flat.onMagnetShardCollected();
+    expect(flat.score.flowRemainingMs).toBe(0);
+  });
+
+  test('AFTERGLOW: a magnet shard adds 150 ms, capped at the magnet full duration; neutral below R5', () => {
+    const fx = upgradeEffects({ magnetMeasure: 5 });
+    const full = scene(fx).magnetDurationFor(MAG);
+    expect(full).toBe(8000);
+    const s = scene(fx, { magnetMs: 1000, magnetEff: MAG });
+    s.onMagnetShardCollected();
+    expect(s.magnetMs).toBe(1150);
+    const near = scene(fx, { magnetMs: full - 50, magnetEff: MAG });
+    near.onMagnetShardCollected();
+    expect(near.magnetMs).toBe(full);
+    near.onMagnetShardCollected();
+    expect(near.magnetMs).toBe(full);
+    const r4 = scene(upgradeEffects({ magnetMeasure: 4 }), { magnetMs: 1000, magnetEff: MAG });
+    r4.onMagnetShardCollected();
+    expect(r4.magnetMs).toBe(1000);
+  });
+
+  test('the full-duration helper is exactly the timer onPowerUp sets, and onPowerUp grants it', () => {
+    for (const ranks of [{}, { magnetMeasure: 3 }, { magnetMeasure: 5 }, { magnetMeasure: 40 }]) {
+      const s = scene(upgradeEffects(ranks));
+      s.onPowerUp({ def: { id: 'shardMagnet', effect: MAG }, spawn: { x: 0, y: 0 }, color: 1, key: '0:magnet' });
+      expect(s.magnetMs).toBe(s.magnetDurationFor(MAG));
+      expect(s.magnetMs).toBe(Math.round(6000 * upgradeEffects(ranks).magnetDurationMul));
+      expect(s.magnetEff).toBe(MAG);
+      expect(s.magnetId).toBe('shardMagnet');
+    }
+  });
+
+  test('LODESTONE: grants a 5 s magnet with the Shard Magnet effect, only at R5 and only where magnets drop', () => {
+    const on = scene(upgradeEffects({ magnetMyriad: 5 }));
+    expect(on.grantLodestone()).toEqual({ id: 'shardMagnet', durationMs: LODESTONE_MS, charges: 0 });
+    expect(on.magnetMs).toBe(5000);
+    expect(on.magnetEff).toBe(MAG);
+    expect(on.magnetId).toBe('shardMagnet');
+
+    const below = scene(upgradeEffects({ magnetMyriad: 4 }));
+    expect(below.grantLodestone()).toBeNull();
+    expect(below.magnetMs).toBe(0);
+    expect(below.magnetId).toBeNull();
+
+    const noMagnets = scene(upgradeEffects({ magnetMyriad: 5 }), { magnetsDrop: false });
+    expect(noMagnets.grantLodestone()).toBeNull();
+    expect(noMagnets.magnetMs).toBe(0);
+    expect(noMagnets.magnetEff).toBeNull();
+  });
+
+  test('LODESTONE is granted from exactly one place: run start in _create (never on a Gym/practice retry or restore)', () => {
+    const src = fs.readFileSync(new URL('../../src/scenes/RunScene.js', import.meta.url), 'utf8');
+    expect(src.split('this.grantLodestone(').length - 1).toBe(1);
+    // the single call sits inside _create(): the last method header above it is _create
+    const at = src.indexOf('this.grantLodestone(');
+    const headers = [...src.slice(0, at).matchAll(/^  [A-Za-z_]+\(.*\) \{$/gm)].map((m) => m[0]);
+    expect(headers[headers.length - 1]).toBe('  _create() {');
+  });
+});
+
