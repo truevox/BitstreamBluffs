@@ -1,0 +1,58 @@
+{
+  "id": "terrace-stairs",
+  "kind": "spline",
+  "weight": 3,
+  "minDistanceM": 0,
+  "lengthPx": 1500,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.12,
+      "y": 4
+    },
+    {
+      "x": 0.2,
+      "y": 60
+    },
+    {
+      "x": 0.3,
+      "y": 66
+    },
+    {
+      "x": 0.38,
+      "y": 128
+    },
+    {
+      "x": 0.5,
+      "y": 134
+    },
+    {
+      "x": 0.58,
+      "y": 196
+    },
+    {
+      "x": 0.7,
+      "y": 202
+    },
+    {
+      "x": 0.78,
+      "y": 264
+    },
+    {
+      "x": 1,
+      "y": 272
+    }
+  ],
+  "tags": [
+    "steps"
+  ],
+  "modIds": [
+    "compression"
+  ],
+  "biomes": [
+    "pyramid-peak"
+  ]
+}

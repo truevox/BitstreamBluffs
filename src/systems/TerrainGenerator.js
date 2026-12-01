@@ -34,6 +34,8 @@ import pmath from './pmath.js';
 import { BASE_BIOME_ID } from '../data/biomeAliases.js';
 
 /** Horizontal distance between consecutive polyline points (px). */
+/** @type {WeakMap<object, {spline:object[], noise:object[], bridge:object[]}>} generator -> its biome-exclusive chunk defs (sorted by id). */
+const EXCLUSIVE_DEFS = new WeakMap();
 export const SPACING_PX = 16;
 /** Steepest descent / ascent the generator will emit (degrees). Always below TERRAIN.maxSlopeDeg. */
 export const MAX_DOWN_DEG = 42;
@@ -508,7 +510,18 @@ export class TerrainGenerator {
     this.rng = new Rng(options.seed).fork('terrain');
     this.seedState = this.rng.baseSeed;
 
-    const defs = toList(options.chunkDefs).filter((d) => d && d.lengthPx > 0).sort(byId);
+    const allChunkDefs = toList(options.chunkDefs).filter((d) => d && d.lengthPx > 0).sort(byId);
+    // Exclusive defs (`biomes: [ids]`) never enter the global pools: they are only offered inside those biomes, so
+    // adding signature templates cannot move mask-0 / arcade / other-biome output.
+    const isExcl = (d) => Array.isArray(d.biomes) && d.biomes.length > 0;
+    const defs = allChunkDefs.filter((d) => !isExcl(d));
+    const excl = allChunkDefs.filter(isExcl);
+    // Kept in a module WeakMap, not on the instance: savestate/terrainState.js pins the generator's own-field inventory.
+    EXCLUSIVE_DEFS.set(this, {
+      spline: excl.filter((d) => d.kind === 'spline'),
+      noise: excl.filter((d) => d.kind === 'noise'),
+      bridge: excl.filter((d) => d.kind === 'bridge'),
+    });
     this.splineDefs = defs.filter((d) => d.kind === 'spline');
     this.noiseDefs = defs.filter((d) => d.kind === 'noise');
     this.bridgeDefs = defs.filter((d) => d.kind === 'bridge');
@@ -992,9 +1005,13 @@ export class TerrainGenerator {
 
   _pickDef(index, b, distM, diff, plan, biomeDef) {
     if (index === 0) return JUMP_DEF; // gentle opening: speed-building run into one easy jump
+    const ex = EXCLUSIVE_DEFS.get(this);
+    const exclOf = (list) => (biomeDef && list.length ? list.filter((d) => d.biomes.includes(biomeDef.id)) : []);
     const breather = this._isBreather(index, b);
     if (!breather && b.pos >= b.packSize) {
       let noise = this._eligible(this.noiseDefs, distM);
+      const xn = exclOf(ex.noise);
+      if (xn.length) noise = noise.concat(this._eligible(xn, distM));
       const tp = biomeDef ? this.biomeTerrain.get(biomeDef.id) : null;
       if (tp) {
         // profiled biome only: prefer its own noise templates (fall back to all noise when none is eligible)
@@ -1007,6 +1024,8 @@ export class TerrainGenerator {
       if (pick) return pick;
     }
     let cand = this._eligible(this.splineDefs, distM);
+    const xs = exclOf(ex.spline);
+    if (xs.length) cand = cand.concat(this._eligible(xs, distM));
     // Biome flavour: inside a biome sector prefer that biome's chunk templates. This is a PREFERENCE,
     // not a filter - if the templates are not eligible at this distance (or absent) the sector still
     // gets ordinary terrain, so a biome can never create a hole in the ramp.
@@ -1024,10 +1043,12 @@ export class TerrainGenerator {
       if (!b.prevJump && b.prevKind !== 'bridge' && plan.chance(tp ? clamp(p * tp.jumpChance, 0, 1) : p)) return JUMP_DEF;
       if (index >= 2 && b.prevKind !== 'bridge') {
         let bridges = this._eligible(this.bridgeDefs, distM);
+        const xb = exclOf(ex.bridge);
+        if (xb.length) bridges = bridges.concat(this._eligible(xb, distM));
         if (tp) {
           // profiled biome only: when it lists any bridge template, only those bridges may appear in its sectors
           const ids = biomeDef.chunks || [];
-          if (this.bridgeDefs.some((d) => ids.includes(d.id))) bridges = bridges.filter((d) => ids.includes(d.id));
+          if (this.bridgeDefs.concat(xb).some((d) => ids.includes(d.id))) bridges = bridges.filter((d) => ids.includes(d.id));
         }
         cand = cand.concat(bridges);
       }

@@ -6,7 +6,8 @@
   "lore": "The mountain is breathing out. Do not argue with it.",
   "background": "vents",
   "mod": "geyserVent",
-  "chunks": ["valley-launch", "ski-jump", "big-air-drop"],
+  "chunks": ["cliff-drop", "chasm-launch", "big-air-drop", "ski-jump"],
+  "terrain": {"amplitude": 1.5, "jumpChance": 1.8, "limits": {"downDeg": 46, "noiseDownDeg": 42}, "jump": {"betaDeg": 46, "approachPx": 1100, "lipUpDeg": 18}},
   "palettes": {
     "default": { "bg": "#160806", "bgAlt": "#30100a", "cyan": "#ffb07a", "magenta": "#ff5a3c", "lime": "#c8ffb0", "amber": "#ffd98a", "text": "#f2eaff" },
     "colorblind": { "bg": "#160806", "bgAlt": "#30100a", "cyan": "#e8b89c", "magenta": "#d88c7c", "lime": "#b8dcb0", "amber": "#dcc88a", "text": "#f4effa" }

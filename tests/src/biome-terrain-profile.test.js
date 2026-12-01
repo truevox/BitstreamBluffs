@@ -8,6 +8,7 @@ import { makeGen, loadContent } from './_helpers.js';
 
 const BIOME_ID = 'vertigo-vents';
 const real = JSON.parse(fs.readFileSync('src/data/biomes/vertigo-vents.json', 'utf8'));
+delete real.terrain; // shipped Vertigo now has a terrain block; these tests build their own profiles on top of the bare biome
 const debut = JSON.parse(fs.readFileSync('src/data/biomes/debutmont.json', 'utf8'));
 const JUMP_ID = 'gen-jump';
 

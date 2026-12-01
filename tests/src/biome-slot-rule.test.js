@@ -50,7 +50,8 @@ describe('slot rule: base streams untouched', () => {
     // re-pinned for package 4b (biome regions of 1500 m, bridges 300-440 m): mask 1 (home only, = mask 0) is UNCHANGED
     // ('2af6aff54f97d978'); masks 2/8/64/ALL moved from f6f64947.. / 8dd6019a.. / 938d3837.. / f29bc0ae.. because biomes now
     // start at 1500 m multiples with longer bridges, so the first 200 chunks differ.
-    const PINNED = { 1: '2af6aff54f97d978', 2: '545060f4afddbb17', 8: 'f333e78e850b835e', 64: '25d11e9c24a05b1e', [ALL]: '97be29ad983e360d' };
+    const PINNED = { 1: '2af6aff54f97d978', 2: '435f2a773ae3e559', 8: '98c4e49e16324e86', 64: '563d25731654d67f', [ALL]: '9c332f22fb73d0a7' };
+    // 2026-12-01: masks 2/8/64/ALL re-pinned (old->new) because the biome signature chunk templates + terrain profiles moved those biomes' geometry; mask 1 (Debutmont) is unchanged.
     // Audit T2 (v2.6.x) moved Micro Mountain's dew swell INTO the chunk points on purpose, so the ALL mask (it contains
     // Micro, bit 512) now has other bytes. To keep this pin about the slot rule, the masks are hashed with the swell
     // stripped from content: that reproduces the 00978f6 bytes exactly, so nothing else moved. The shipped-content
@@ -71,7 +72,7 @@ describe('slot rule: base streams untouched', () => {
     // Masks without Micro are byte-identical with the shipped content too (the swell only touches dewSwell zones)...
     for (const mask of [1, 2, 8, 64]) expect(digestOf(mask, content.terrainMods)).toBe(PINNED[mask]);
     // ...and the ALL mask with the shipped (swelled) content, recorded after audit T2.
-    expect(digestOf(ALL, content.terrainMods)).toBe('e8d7a92189ffca9d'); // re-pinned for package 4b (was 6ed38294c7a8466d, #65 + #121): biome regions of 1500 m, longer bridges
+    expect(digestOf(ALL, content.terrainMods)).toBe('369ea38156996c42'); // 2026-12-01 e8d7a92189ffca9d -> 369ea38156996c42 (biome signature chunks); re-pinned for package 4b (was 6ed38294c7a8466d, #65 + #121): biome regions of 1500 m, longer bridges
   });
 
   test('the slot keeps a fixed draw count: BIOME_SLOT_DRAWS is still 5', () => {

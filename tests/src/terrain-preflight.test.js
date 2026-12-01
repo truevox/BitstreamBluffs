@@ -23,9 +23,13 @@ test.each([
   // re-found for package 4b (1500 m biome regions, 300-440 m bridges): the same hazard pairs, shifted by the longer bridges.
   // fair4 (gap 638/1358) and terrain-lint-1 (gap 1423, two chunks ahead) are the same pairs, x moved by -912 / -608 px;
   // fair15's old pair (gap 527) no longer exists, so its row is the scan's nominal-window pair (gap 626).
-  ['fair15', 22, 42425, 23, 43051, 'packetSpike', 626, 1286, true],
-  ['fair4', 119, 266264, 120, 266902, 'packetSpike', 638, 1428, true],
-  ['terrain-lint-1', 95, 207001, 97, 208424, 'packetSpike', 1423, 1428, false],
+  // 2026-12-01 (biome signature chunks moved Crystal Cavern, which this scan reads): rows re-found with the same scan (mask 16).
+  // Old rows: fair15 22/42425 -> 23/43051 (gap 626, nominal), fair4 119/266264 -> 120/266902 (gap 638, nominal),
+  // terrain-lint-1 95/207001 -> 97/208424 (gap 1423, two chunks ahead). Intent kept: nominal pair, nominal pair with a second
+  // (outside-window) neighbour, and a two-chunk lookahead.
+  ['fair15', 28, 53737, 29, 54300, 'packetSpike', 563, 1306, true],
+  ['fair10', 245, 536887, 246, 537694, 'packetSpike', 807, 1428, true],
+  ['fair43', 223, 507674, 225, 508986, 'packetSpike', 1312, 1428, false],
 ])('production geometry: %s detects exact window past the origin crop', (seed, i, x, j, next, hazardId, gap, clearance, nominal) => {
   const result = scan(seed, i);
   expect(result).toMatchObject({ seed, biomeMask: 16, pixelsPerMeter: 20, originWindow: { fromChunk: i, endChunkExclusive: i + 1 } });
@@ -43,9 +47,9 @@ test.each([
 });
 
 test('preserves every pair in stable downstream order rather than reporting only the closest', () => {
-  expect(scan('fair4', 119).findings.map(({ target, separationPx, withinNominalBlind }) =>
+  expect(scan('fair10', 245).findings.map(({ target, separationPx, withinNominalBlind }) =>
     [target.worldXPx, separationPx, withinNominalBlind])).toEqual([
-    [266902, 638, true], [267622, 1358, false], // package 4b: same separations, x shifted -912 px
+    [537694, 807, true], [538174, 1287, false], // 2026-12-01: re-found after biome signature chunks (was fair4 [266902, 638, true], [267622, 1358, false])
   ]);
 });
 
