@@ -1198,7 +1198,7 @@ export class SharecodeView extends View {
     this.status = new NeonText(scene, theme, 12, this.h - 38, exp ? 'PREPARING...' : 'WAITING FOR PASTE', { color: 'amber', outline: 'none' });
     this.panel.add(this.status);
     this.box = new (exp ? DomTextBox : GamepadTextEntry)(scene, theme, {
-      x: px + 12, y: py + 36, w: 376, h: 76, multiline: true, readOnly: exp, ...(exp?{}:{maxLength:1048576}), value: '',
+      x: px + 12, y: py + 36, w: 376, h: 76, multiline: true, readOnly: exp, ...(exp?{}:{gamepadMaxLength:1048576}), value: '',
       placeholder: exp ? '' : 'PASTE SHARECODE HERE', color: exp ? 'cyan' : 'lime',
       onSubmit: () => this.act(), onCancel: () => this.close(),
     });

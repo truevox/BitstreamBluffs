@@ -31,8 +31,6 @@ on:
       - 'src/scenes/GameOverScene.js'
       - 'tools/qa/issue501-gamepad-text-browser.mjs'
       - 'tools/qa/issue501-remaining-input-browser.mjs'
-      - 'src/scenes/PauseScene.js'
-      - 'src/ui/PostcardOpenView.js'
 permissions:
   contents: read
 jobs:

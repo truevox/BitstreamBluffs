@@ -26,8 +26,10 @@ second B dismisses the search; no gameplay retry or shop-close occurs.
 
 A 256-KiB postcard code can be edited without the former 8192-character gamepad
 model truncation; the controller model has a strict 1-MiB maximum. The
-sharecode import's explicit 1-MiB input limit prevents unbounded manual gamepad
-editing, rather than silently dropping a long pasted payload. The original
+sharecode import retains the prior unlimited native DOM paste/submit path;
+only the controller editor limits *modification* to 1 MiB. On an oversized
+code, navigation and DONE preserve every pasted byte, and all other editing
+refuses until explicit CLEAR. No silent truncation or new import-size ceiling. The original
 readonly **EXPORT SHARECODE** DomTextBox has no new maxLength, so full export
 remains selectable/copyable. A GamepadTextEntry model test covers long code
 retention, and an actual Chromium Vite/Phaser test exercises import, postcard,

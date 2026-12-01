@@ -18,7 +18,7 @@ export class GamepadTextEntryModel {
  getSelection(){return {row:this.row,column:this.column};}
  getSelectedKey(){return this.layout[this.row][this.column];}
  getValue(){return this.value;}
- setValue(v){const next=String(v??'').slice(0,this.maxLength);if(next!==this.value){this.value=next;this.onChange?.(next);}return this.value;}
+ setValue(v,{preserveOversize=false}={}){const text=String(v??'');const next=preserveOversize?text:text.slice(0,this.maxLength);if(next!==this.value){this.value=next;this.onChange?.(next);}return this.value;}
  handleAction(action){
   if(action==='cancel'){this.onCancel?.();return true;}
   if(action==='left'||action==='right'){const row=this.layout[this.row];this.column=(this.column+(action==='right'?1:-1)+row.length)%row.length;return true;}
@@ -26,9 +26,10 @@ export class GamepadTextEntryModel {
   if(action!=='confirm')return false;
   const key=this.getSelectedKey();
   if(key==='DONE')this.onSubmit?.(this.value);
+  else if(key==='CLEAR')this.setValue('');
+  else if(this.value.length>this.maxLength)return true; // Never truncate pasted bytes on a pad edit.
   else if(key==='SHIFT')this.lowercase=!this.lowercase;
   else if(key==='BACKSPACE')this.setValue(this.value.slice(0,-1));
-  else if(key==='CLEAR')this.setValue('');
   else if(key==='RANDOM'&&this.onRandomName)this.setValue(this.onRandomName());
   else if(key==='SPACE')this.setValue(this.value+' ');
   else this.setValue(this.value+(this.lowercase&&/^[A-Z]$/.test(key)?key.toLowerCase():key));
@@ -41,19 +42,19 @@ export class GamepadTextEntry {
  constructor(scene,theme,o={}){
   this.scene=scene;this.theme=theme;this.o=o;this.visible=false;
   this.box=o.dom===false?null:new DomTextBox(scene,theme,{...o,onSubmit:()=>o.onSubmit?.(this.getValue()),onCancel:o.onCancel,
-   onChange:value=>{this.model.setValue(value);}});
-  this.model=new GamepadTextEntryModel({value:o.value,maxLength:o.maxLength,onSubmit:v=>o.onSubmit?.(v),
+   onChange:value=>{this.model.setValue(value,{preserveOversize:true});}});
+  this.model=new GamepadTextEntryModel({value:o.value,maxLength:o.gamepadMaxLength??o.maxLength,onSubmit:v=>o.onSubmit?.(v),
    onCancel:()=>this.hide(),onRandomName:o.onRandomName,
    onChange:v=>{this.box?.setValue(v);o.onChange?.(v);this.paint();}});
   this.root=null;
  }
  getValue(){return this.box?.getValue()??this.model.getValue();}
- setValue(v){this.model.setValue(v);this.box?.setValue(this.model.getValue());}
+ setValue(v){this.model.setValue(v,{preserveOversize:true});this.box?.setValue(this.model.getValue());}
  focus(){this.box?.focus();}
  selectAll(){this.box?.selectAll();}
  show(){
   if(this.visible)return;
-  this.visible=true;this.model.setValue(this.getValue());
+  this.visible=true;this.model.setValue(this.getValue(),{preserveOversize:true});
   // Native DOM controls sit ABOVE the Phaser canvas. Hide only their pixels
   // while the controller overlay is visible, preserving value and touch editing.
   if(this.box?.el){this.box.el.blur();this.box.el.style.visibility='hidden';}
@@ -78,6 +79,8 @@ export class GamepadTextEntry {
  }
  paint(){
   if(!this.visible||!this.root)return;
+  const over=this.model.getValue().length>this.model.maxLength;
+  this.title.setText(over?'OVER PAD EDIT LIMIT: DONE / CLEAR / B':'GAMEPAD TEXT  [A SELECT / B CLOSE]');
   this.valueText.setText('TEXT: '+this.model.getValue().slice(-47)+'  ['+(this.model.lowercase?'a-z':'A-Z')+']');
   const {row,column}=this.model.getSelection();
   for(const item of this.keyText){const sel=item.ri===row&&item.ci===column;

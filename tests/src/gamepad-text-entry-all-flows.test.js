@@ -7,7 +7,7 @@ describe('#501 completion: existing editable text-entry routes',()=>{
  test('sharecode import has gamepad editor, while full-length read-only export remains plain selectable DOM',()=>{
   const s=section(read('src/ui/Views.js'),'export class SharecodeView','export class ProfileView');
   expect(s).toContain('new (exp ? DomTextBox : GamepadTextEntry)');
-  expect(s).toContain('...(exp?{}:{maxLength:1048576})');
+  expect(s).toContain('...(exp?{}:{gamepadMaxLength:1048576})');
   expect(s).toMatch(/handleAction\(action, source\)/);
   expect(s).toMatch(/!this\.exp && this\.box\?\.handleAction\?\.\(action, source\)/);
   expect(s).toContain('this.store.importSharecode(text)');
@@ -41,5 +41,22 @@ describe('#501 completion: existing editable text-entry routes',()=>{
   m.handleAction('confirm');
   expect(m.getValue()).toBe(code); // at hard cap, no unintended loss
   expect(new GamepadTextEntryModel({maxLength:32,value:'x'.repeat(80)}).getValue()).toHaveLength(32);
+ });
+ test('controller navigation preserves oversized existing sharecode verbatim; only explicit CLEAR discards it',()=>{
+  const huge='BB1:'+('R'.repeat(1048576));
+  let submitted=null;
+  const m=new GamepadTextEntryModel({maxLength:1048576,onSubmit:v=>submitted=v});
+  m.setValue(huge,{preserveOversize:true});
+  expect(m.getValue()).toBe(huge);
+  m.handleAction('right');m.handleAction('confirm'); // attempt to add B must fail closed
+  expect(m.getValue()).toBe(huge);
+  const grid=m.getLayout(),row=grid.findIndex(keys=>keys.includes('DONE'));
+  while(m.getSelection().row!==row)m.handleAction('down');
+  while(m.getSelectedKey()!=='DONE')m.handleAction('right');
+  m.handleAction('confirm');
+  expect(submitted).toBe(huge);
+  while(m.getSelectedKey()!=='CLEAR')m.handleAction('left');
+  m.handleAction('confirm');
+  expect(m.getValue()).toBe('');
  });
 });

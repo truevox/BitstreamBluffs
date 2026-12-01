@@ -30,6 +30,13 @@ try{
   if(!share.box.visible||share.box.box.el.style.visibility!=='hidden')throw Error('Sharecode pad editor invisible');
   share.handleAction('confirm','gamepad');
   if(share.box.getValue()!=='B')throw Error('Sharecode controller text missing');
+  const veryLongSharecode='BB1:'+('R'.repeat(1048576));
+  share.box.setValue(veryLongSharecode);
+  share.handleAction('right','gamepad');share.handleAction('confirm','gamepad');
+  if(share.box.getValue()!==veryLongSharecode||share.box.model.getValue()!==veryLongSharecode)
+   throw Error('Oversized native Sharecode import was silently truncated');
+  if(share.box.box.el.maxLength!==-1)
+   throw Error('Sharecode text paste gained a new native input ceiling');
   share.handleAction('cancel','gamepad');
   if(share.box.visible||share.box.box.el.style.visibility!=='visible')throw Error('Sharecode B must restore DOM');
   share.handleAction('cancel','gamepad');
