@@ -149,7 +149,7 @@ const { REG, GAME_WIDTH, GAME_HEIGHT, SCENES } = await import('../../src/constan
 // Views FIRST, then HowToPlayView: the import order a Settings-first load produces.
 const { View } = await import('../../src/ui/Views.js');
 const { HowToPlayView } = await import('../../src/ui/HowToPlayView.js');
-const { HOW_TO_PLAY, howToPlayLayout, howToPlayRects, keyboardRows, GAMEPAD_ROWS, touchGroups, LAYOUT_NAMES } = await import('../../src/ui/HowToPlayLayout.js');
+const { HOW_TO_PLAY, howToPlayLayout, howToPlayRects, keyboardRows, GAMEPAD_ROWS, gamepadRows, touchGroups, LAYOUT_NAMES } = await import('../../src/ui/HowToPlayLayout.js');
 const { TRICK_KEYS_RIGHT, TRICK_KEYS_LEFT } = await import('../../src/systems/ControlLayouts.js');
 const { Theme } = await import('../../src/ui/Theme.js');
 const { TitleScene, ATTRACT_MS } = await import('../../src/scenes/TitleScene.js');
@@ -244,29 +244,37 @@ describe('HowToPlayLayout', () => {
     for (const layout of LAYOUTS) for (const g of touchGroups(layout)) for (const s of [g.title, ...g.items]) for (const ch of s) expect([s, ch === ' ' || hasGlyph(ch)]).toEqual([s, true]);
   });
 
-  test('the touch legend lists the buttons the overlay really shows for each layout', async () => {
-    const { TOUCH_CLUSTERS, touchButtonFor } = await import('../../src/systems/TouchOverlay.js');
-    const short = (l) => (l === 'SPIN CCW' || l === 'SPIN CW' ? 'SPIN' : l);
+  test('the touch legend derives from the real hand-specific thumb clusters', async () => {
+    const { touchClustersFor } = await import('../../src/systems/TouchOverlay.js');
     for (const layout of LAYOUTS) {
       const mode = layout === 'classic' ? 'classic' : 'trickDeck';
       const groups = touchGroups(layout);
-      const legend = Object.fromEntries(groups.map((g) => [g.title, [...g.items].sort()]));
-      const real = (cluster) => [...new Set(TOUCH_CLUSTERS[cluster].map((b) => short(touchButtonFor(b, mode).label)))].sort();
-      expect(legend['LEFT THUMB']).toEqual(real('LEFT'));
-      expect(legend['RIGHT THUMB']).toEqual(real('RIGHT'));
-      expect(legend['TOP BAR']).toEqual(real('TOP'));
-      const right = groups.find((g) => g.title === 'RIGHT THUMB').items;
-      if (layout === 'classic') {
-        expect(right).toContain('PUSH');
-        expect(right).not.toContain('DIVEBOMB');
+      const clusters = touchClustersFor(mode);
+      const legend = Object.fromEntries(groups.map(g => [g.title, g.items]));
+      expect(legend['TOP BAR']).toEqual(clusters.TOP.map(x => x.label));
+      if (mode === 'classic') {
+        expect(legend['LEFT THUMB']).toContain('BRAKE');
+        expect(legend['RIGHT THUMB']).toContain('PUSH');
       } else {
-        // TouchOverlay.setControlLayout swaps PUSH -> DIVEBOMB and SPIN CCW -> CORKSCREW in trick layouts.
-        expect(right).toEqual(expect.arrayContaining(['DIVEBOMB', 'CORKSCREW', 'SPIN']));
-        expect(right).not.toContain('PUSH');
+        expect(clusters.LEFT.map(x => x.name).sort()).toEqual(['airBrake','divebomb','parachute','tuck']);
+        expect(clusters.RIGHT.map(x => x.name).sort()).toEqual(['corkscrew','heliRight','hop','tiltBack','tiltForward']);
+        expect(legend['LEFT THUMB']).toEqual(['CHUTE','AIR BRAKE','DIVEBOMB','TUCK']);
+        expect(legend['RIGHT THUMB']).toEqual(['FLIPS','CORK','SPIN','HOP']);
       }
-      // the (longer) trick legend line still fits inside the panel
       for (const g of howToPlayLayout(layout).touch.groups) expect(g.items.x + g.items.w).toBeLessThanOrEqual(HOW_TO_PLAY.w - 8);
     }
+  });
+
+  test('gamepad help reflects right-hand tricks and left-hand aerodynamics', () => {
+    const rows = gamepadRows('tricksRight');
+    expect(rows.find(x => x.label === 'TILT FWD').glyphs.map(x => x.text)).toEqual(['R↑', 'RT']);
+    expect(rows.find(x => x.label === 'TILT BACK').glyphs.map(x => x.text)).toEqual(['R↓', 'LT']);
+    expect(rows.find(x => x.label === 'CORKSCREW').glyphs.map(x => x.text)).toEqual(['R←', 'X']);
+    expect(rows.find(x => x.label === 'SPIN').glyphs.map(x => x.text)).toEqual(['R→', 'Y']);
+    expect(rows.find(x => x.label === 'HOP').glyphs.map(x => x.text)).toEqual(['A', 'RB']);
+    expect(rows.find(x => x.label === 'AIR/GND BRAKE').glyphs.map(x => x.text)).toEqual(['L←', 'B']);
+    expect(gamepadRows('tricksLeft')).toEqual(rows);
+    expect(gamepadRows('classic')).toBe(GAMEPAD_ROWS);
   });
 
   test('the trick layouts teach exactly the keys ControlLayouts binds in a run', () => {
@@ -286,6 +294,7 @@ describe('HowToPlayLayout', () => {
     expect(keyboardRows('tricksLeft').find(r=>r.label==='AIR/GND BRAKE')?.keys).toEqual(['←']);
     expect(keyboardRows('classic').find(r=>r.label==='AIR/GND BRAKE')?.keys).toEqual(['↑']);
     expect(GAMEPAD_ROWS.find(r=>r.label==='AIR/GND BRAKE')?.glyphs.map(g=>g.text)).toEqual(['X']);
+    expect(gamepadRows('tricksRight').find(r=>r.label==='AIR/GND BRAKE')?.glyphs.map(g=>g.text)).toEqual(['L←', 'B']);
   });
 
   test('every layout keeps HOP, RESET and PAUSE, and an unknown layout falls back to the default', () => {

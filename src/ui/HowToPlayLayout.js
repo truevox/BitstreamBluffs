@@ -7,13 +7,13 @@
  * The keyboard section follows the player's Settings > CONTROL LAYOUT, because the trick layouts really do
  * rebind W/A/S/D and the arrows in a run (systems/ControlLayouts.js, InputRouter._binding). The old Title
  * CONTROLS panel always showed the classic map, which was wrong for the default TRICKS RIGHT layout.
- * Gamepad and touch bindings do not change with the layout (InputRouter GAMEPAD, TouchOverlay).
+ * Classic versus Trick Deck selects matching gamepad/touch mappings; Tricks Right vs Tricks Left is keyboard-only.
  *
  * Coordinates are panel-local (the View's panel is HOW_TO_PLAY.w x HOW_TO_PLAY.h, title tab 0..15).
  */
 import { measureText } from './PixelFont.js';
 import { normalizeControlLayout } from '../systems/ControlLayouts.js';
-import { TOUCH_CLUSTERS, touchButtonFor } from '../systems/TouchOverlay.js';
+import { touchClustersFor } from '../systems/TouchOverlay.js';
 
 /** Panel size and screen y. 452 x 236 leaves 14 px either side of the 480 px screen and ends at y 253. */
 export const HOW_TO_PLAY = Object.freeze({ w: 452, h: 236, y: 17 });
@@ -85,37 +85,42 @@ export const GAMEPAD_ROWS = Object.freeze([
   { glyphs: [{ text: 'START', shape: 'pill', color: 'amber' }], label: 'PAUSE' },
 ]);
 
-/**
- * Touch overlay legend (TouchOverlay BUTTONS), grouped by thumb, with the colours the overlay itself uses so
- * the diagram and the real buttons match.
- */
-/** Legend order inside each cluster (most-used first), by base button name. */
+/** Trick Deck follows the owner-approved keyboard hand split: right stick =
+ * arrow tricks; left stick/D-pad = WASD aerodynamics. A/RB can both Hop. */
+export const GAMEPAD_TRICK_ROWS = Object.freeze([
+  { glyphs: [{ text: 'R↑', shape: 'pill', color: 'cyan' }, { text: 'RT', shape: 'pill', color: 'cyan' }], join: '/', label: 'TILT FWD' },
+  { glyphs: [{ text: 'R↓', shape: 'pill', color: 'cyan' }, { text: 'LT', shape: 'pill', color: 'cyan' }], join: '/', label: 'TILT BACK' },
+  { glyphs: [{ text: 'R→', shape: 'pill', color: 'lime' }, { text: 'Y', shape: 'face', color: 'lime' }], join: '/', label: 'SPIN' },
+  { glyphs: [{ text: 'R←', shape: 'pill', color: 'lime' }, { text: 'X', shape: 'face', color: 'lime' }], join: '/', label: 'CORKSCREW' },
+  { glyphs: [{ text: 'L↑', shape: 'pill', color: 'amber' }, { text: 'LB', shape: 'pill', color: 'amber' }], join: '/', label: 'CHUTE' },
+  { glyphs: [{ text: 'L←', shape: 'pill', color: 'amber' }, { text: 'B', shape: 'face', color: 'amber' }], join: '/', label: 'AIR/GND BRAKE' },
+  { glyphs: [{ text: 'L↓', shape: 'pill', color: 'magenta' }], label: 'DIVEBOMB' },
+  { glyphs: [{ text: 'L→', shape: 'pill', color: 'lime' }], label: 'TUCK' },
+  { glyphs: [{ text: 'A', shape: 'face', color: 'lime' }, { text: 'RB', shape: 'pill', color: 'lime' }], join: '/', label: 'HOP' },
+  { glyphs: [{ text: 'BACK', shape: 'pill', color: 'amber' }], label: 'RESET' },
+  { glyphs: [{ text: 'START', shape: 'pill', color: 'amber' }], label: 'PAUSE' },
+]);
+export const gamepadRows = (layout) => normalizeControlLayout(layout) === 'classic' ? GAMEPAD_ROWS : GAMEPAD_TRICK_ROWS;
+
+/** Touch help is derived from the actual active thumb clusters, not a second binding table. */
 const TOUCH_ORDER = Object.freeze({
-  LEFT: ['tiltBack', 'tiltForward', 'brake', 'tuck'],
-  RIGHT: ['hop', 'push', 'parachute', 'heliLeft', 'heliRight', 'airBrake'],
-  TOP: ['reset', 'pause'],
+  classic: { LEFT: ['tiltBack', 'tiltForward', 'brake', 'tuck'], RIGHT: ['hop', 'push', 'parachute', 'heliLeft', 'heliRight', 'airBrake'] },
+  trickDeck: { LEFT: ['parachute', 'airBrake', 'divebomb', 'tuck'], RIGHT: ['tiltForward', 'tiltBack', 'corkscrew', 'heliRight', 'hop'] },
 });
-
-/** Short legend names: the two classic spin buttons collapse into one SPIN entry. */
-const LEGEND_NAME = Object.freeze({ 'SPIN CCW': 'SPIN', 'SPIN CW': 'SPIN' });
-
-/**
- * Touch overlay legend for a control layout, derived from the overlay's own buttons through
- * TouchOverlay.touchButtonFor, so Trick Deck layouts list DIVEBOMB and CORKSCREW (not PUSH) exactly as the
- * on-screen buttons do. Colours match the overlay so the diagram and the real buttons agree.
- * @param {string} layout settings.controlLayout
- * @returns {{title:string,color:string,items:string[]}[]}
- */
+const TOUCH_SHORT = Object.freeze({
+  tiltForward: 'FLIPS', tiltBack: 'FLIPS', heliLeft: 'SPIN', heliRight: 'SPIN',
+  corkscrew: 'CORK', airBrake: 'AIR BRAKE',
+});
 export function touchGroups(layout) {
   const mode = normalizeControlLayout(layout) === 'classic' ? 'classic' : 'trickDeck';
-  const names = (cluster) => {
+  const clusters = touchClustersFor(mode);
+  const names = (group) => {
     const out = [];
-    for (const base of TOUCH_ORDER[cluster]) {
-      const b = TOUCH_CLUSTERS[cluster].find((x) => x.name === base);
+    for (const name of TOUCH_ORDER[mode][group] || clusters[group].map(b => b.name)) {
+      const b = clusters[group].find(x => x.name === name);
       if (!b) continue;
-      const label = touchButtonFor(b, mode).label;
-      const shown = LEGEND_NAME[label] || label;
-      if (!out.includes(shown)) out.push(shown);
+      const short = TOUCH_SHORT[name] || b.label;
+      if (!out.includes(short)) out.push(short);
     }
     return out;
   };
@@ -190,10 +195,11 @@ export function howToPlayLayout(layout) {
     header: r(10, 22, 214, GLYPH_H),
     rows: layoutRows(kRows, 10, 36, KEY_COL_W + 4, kPerCol, (row) => row.keys.map((k) => ({ text: k, shape: 'key' })), (g) => keycapWidth(g.text)),
   };
-  const pPerCol = Math.ceil(GAMEPAD_ROWS.length / 2);
+  const pRows = gamepadRows(layout);
+  const pPerCol = Math.ceil(pRows.length / 2);
   const gamepad = {
     header: r(236, 22, 206, GLYPH_H),
-    rows: layoutRows(GAMEPAD_ROWS, 236, 36, PAD_COL_W + 4, pPerCol, (row) => row.glyphs, padGlyphWidth),
+    rows: layoutRows(pRows, 236, 36, PAD_COL_W + 4, pPerCol, (row) => row.glyphs, padGlyphWidth),
   };
   const bottomOfRows = (rows) => Math.max(...rows.map((x) => x.caps[0].y + CAP_H));
   const touchY = Math.max(bottomOfRows(keyboard.rows), bottomOfRows(gamepad.rows)) + 10;

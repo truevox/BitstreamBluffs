@@ -98,7 +98,7 @@ describe('VirtualPad', () => {
     expect(root.style.display).toBe('none');
     p.setOverlayContext(true);
     expect(root.style.display).toBe('block');
-    expect(root.querySelectorAll('[data-btn]').length).toBe(12);
+    expect(root.querySelectorAll('[data-btn]').length).toBe(11); // 4 left aero + 5 right tricks/Hop + 2 system
     // drive the overlay directly (jsdom has no elementFromPoint layout)
     p.overlay._assign(1, 'hop');
     p.overlay._assign(2, 'tiltBack');

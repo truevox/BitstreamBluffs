@@ -3,7 +3,7 @@
  *
  * On-screen touch controls drawn with inline SVG neon shapes. Pointer events are hit-tested manually with
  * document.elementFromPoint so several fingers work at once and a thumb can slide from one button to the next
- * (e.g. tilt back -> tilt forward). Layout: steering cluster bottom-left, action cluster bottom-right, pause/reset
+ * (e.g. tilt back -> tilt forward). Trick Deck: left-side aero and right-side tricks; Classic: steering left, actions right; pause/reset
  * top-centre (HUD owns the top corners); the rider sits in the upper-left/middle of the screen so thumbs never cover it.
  */
 import { eventTimeOnClock, perfNow } from './PadDerive.js';
@@ -17,6 +17,8 @@ const SVG = (body) =>
 const ICONS = {
   back: SVG('<polygon points="16,5 6,12 16,19"/>'),
   fwd: SVG('<polygon points="8,5 18,12 8,19"/>'),
+  up: SVG('<polyline points="5,15 12,8 19,15"/>'),
+  down: SVG('<polyline points="5,9 12,16 19,9"/>'),
   tuck: SVG('<polygon points="4,8 12,17 20,8"/><line x1="6" y1="20" x2="18" y2="20"/>'),
   brake: SVG('<rect x="6" y="6" width="12" height="12"/>'),
   push: SVG('<polyline points="5,6 12,12 5,18"/><polyline points="12,6 19,12 12,18"/>'),
@@ -51,24 +53,24 @@ const TOP = [
   { name: 'pause', label: 'PAUSE', icon: 'pause', color: 'cyan', grid: '2/1' },
 ];
 
-/** The three on-screen clusters, exported so HOW TO PLAY can describe the real buttons. */
+/** Classic remains intact. Trick Deck mirrors the keyboard's physical left/right split.
+ * Left thumb: WASD aerodynamics. Right thumb: arrow-key tricks, with Hop centered. */
+const TRICK_LEFT = [
+  { name: 'parachute', label: 'CHUTE', icon: 'chute', color: 'amber', grid: '2/1' },
+  { name: 'airBrake', label: 'AIR/GND BRAKE', icon: 'air', color: 'amber', grid: '1/2' },
+  { name: 'divebomb', label: 'DIVEBOMB', icon: 'divebomb', color: 'magenta', grid: '2/3' },
+  { name: 'tuck', label: 'TUCK', icon: 'tuck', color: 'lime', grid: '3/2' },
+];
+const TRICK_RIGHT = [
+  { name: 'tiltForward', label: 'TILT FWD', icon: 'up', color: 'cyan', grid: '2/1' },
+  { name: 'corkscrew', label: 'CORKSCREW', icon: 'corkscrew', color: 'lime', grid: '1/2' },
+  { name: 'tiltBack', label: 'TILT BACK', icon: 'down', color: 'cyan', grid: '2/3' },
+  { name: 'heliRight', label: 'SPIN', icon: 'heliR', color: 'lime', grid: '3/2' },
+  { name: 'hop', label: 'HOP', icon: 'hop', color: 'magenta', grid: '2/2', big: true },
+];
 export const TOUCH_CLUSTERS = Object.freeze({ LEFT, RIGHT, TOP });
-
-/**
- * What a base touch button becomes under a control layout. The overlay keeps its spatial layout but, in every
- * non-classic (Trick Deck) layout, swaps PUSH for DIVEBOMB and SPIN CCW for CORKSCREW. This is the single
- * source of truth for that swap: setControlLayout() applies it to the DOM buttons and HowToPlayLayout uses it
- * for the touch legend, so the help screen can never teach a button the player does not have.
- * @param {{name:string,label:string,icon:string}} base a LEFT/RIGHT/TOP entry
- * @param {string} layout settings.controlLayout ('classic' or a trick layout) or 'trickDeck'
- * @returns {{name:string,label:string,icon:string}}
- */
-export function touchButtonFor(base, layout) {
-  if (layout === 'classic') return { name: base.name, label: base.label, icon: base.icon };
-  if (base.name === 'push') return { name: 'divebomb', label: 'DIVEBOMB', icon: 'divebomb' };
-  if (base.name === 'heliLeft') return { name: 'corkscrew', label: 'CORKSCREW', icon: 'corkscrew' };
-  return { name: base.name, label: base.label, icon: base.icon };
-}
+export const TOUCH_TRICK_CLUSTERS = Object.freeze({ LEFT: TRICK_LEFT, RIGHT: TRICK_RIGHT, TOP });
+export const touchClustersFor = (layout) => layout === 'classic' ? TOUCH_CLUSTERS : TOUCH_TRICK_CLUSTERS;
 
 const DEFAULT_COLORS = { cyan: '#00f0ff', magenta: '#ff2bd6', lime: '#9dff3a', amber: '#ffb000' };
 
@@ -105,21 +107,15 @@ export class TouchOverlay {
     return false;
   }
 
-  /** The touch UI keeps its own spatial layout but replaces obsolete push/reverse-heli
-   *  buttons with the newly approved divebomb and corkscrew in Trick Deck mode. */
+  /** Release old pointers before rebuilding the physical left/right thumb clusters. */
   setControlLayout(layout) {
     const mode = layout === 'classic' ? 'classic' : 'trickDeck';
     if (this.controlLayout === mode) return;
     this.releaseAll();
     this.controlLayout = mode;
     if (!this.root) return;
-    for (const el of this.root.querySelectorAll('[data-base-btn]')) {
-      const { name, label, icon } = touchButtonFor(
-        { name: el.dataset.baseBtn, label: el.dataset.baseLabel, icon: el.dataset.baseIcon }, mode);
-      el.dataset.btn = name;
-      el.setAttribute('aria-label', label);
-      el.innerHTML = ICONS[icon];
-    }
+    for (const el of this.root.querySelectorAll('.bb-cl')) el.remove();
+    this._buildClusters(this.root);
   }
 
   /** @param {Object<string,string>} colors css colours keyed cyan/magenta/lime/amber. */
@@ -180,26 +176,10 @@ export class TouchOverlay {
     this._handlers.push([window, 'pointerdown', onTouch, true]);
   }
 
-  /** @param {HTMLElement} parent */
-  _build(parent) {
-    const root = document.createElement('div');
-    root.className = 'bb-touch-overlay';
-    root.setAttribute('aria-hidden', 'true');
-    root.style.cssText =
-      'position:fixed;inset:0;z-index:20;display:none;pointer-events:none;touch-action:none;' +
-      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--u:clamp(40px,13vmin,76px);';
-    for (const k of Object.keys(DEFAULT_COLORS)) root.style.setProperty(`--bb-${k}`, this.colors[k]);
-    const style = document.createElement('style');
-    style.textContent = `
-      .bb-touch-overlay .bb-cl{position:absolute;display:grid;gap:calc(var(--u)*0.12);pointer-events:none}
-      .bb-touch-overlay .bb-btn{pointer-events:auto;touch-action:none;box-sizing:border-box;display:flex;
-        align-items:center;justify-content:center;width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);
-        border:2px solid currentColor;border-radius:22%;background:rgba(5,6,15,0.28);opacity:0.5;
-        filter:drop-shadow(0 0 4px currentColor);font:700 9px monospace;transition:opacity 60ms,background 60ms}
-      .bb-touch-overlay .bb-btn.bb-big{width:calc(var(--u)*1.45);height:calc(var(--u)*1.45)}
-      .bb-touch-overlay .bb-btn.bb-on{opacity:1;background:rgba(255,255,255,0.22)}
-      .bb-touch-overlay .bb-btn svg{pointer-events:none}`;
-    root.appendChild(style);
+  /** Build the active physical cluster from the same action inventory the legend reads. */
+  _buildClusters(root) {
+    const clusters = touchClustersFor(this.controlLayout);
+    const colsLeft = this.controlLayout === 'classic' ? 2 : 3;
     const mkCluster = (pos, cols, items) => {
       const c = document.createElement('div');
       c.className = 'bb-cl';
@@ -222,9 +202,32 @@ export class TouchOverlay {
       }
       root.appendChild(c);
     };
-    mkCluster('left:max(2vmin,env(safe-area-inset-left));bottom:max(2vmin,env(safe-area-inset-bottom))', 2, LEFT);
-    mkCluster('right:max(2vmin,env(safe-area-inset-right));bottom:max(2vmin,env(safe-area-inset-bottom))', 3, RIGHT);
-    mkCluster('left:50%;transform:translateX(-50%);top:max(1.5vmin,env(safe-area-inset-top))', 2, TOP); // centre: HUD owns both top corners
+    mkCluster('left:max(2vmin,env(safe-area-inset-left));bottom:max(2vmin,env(safe-area-inset-bottom))', colsLeft, clusters.LEFT);
+    mkCluster('right:max(2vmin,env(safe-area-inset-right));bottom:max(2vmin,env(safe-area-inset-bottom))', 3, clusters.RIGHT);
+    mkCluster('left:50%;transform:translateX(-50%);top:max(1.5vmin,env(safe-area-inset-top))', 2, clusters.TOP); // centre: HUD owns both top corners
+  }
+
+  /** @param {HTMLElement} parent */
+  _build(parent) {
+    const root = document.createElement('div');
+    root.className = 'bb-touch-overlay';
+    root.setAttribute('aria-hidden', 'true');
+    root.style.cssText =
+      'position:fixed;inset:0;z-index:20;display:none;pointer-events:none;touch-action:none;' +
+      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--u:clamp(40px,13vmin,76px);';
+    for (const k of Object.keys(DEFAULT_COLORS)) root.style.setProperty(`--bb-${k}`, this.colors[k]);
+    const style = document.createElement('style');
+    style.textContent = `
+      .bb-touch-overlay .bb-cl{position:absolute;display:grid;gap:calc(var(--u)*0.12);pointer-events:none}
+      .bb-touch-overlay .bb-btn{pointer-events:auto;touch-action:none;box-sizing:border-box;display:flex;
+        align-items:center;justify-content:center;width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);
+        border:2px solid currentColor;border-radius:22%;background:rgba(5,6,15,0.28);opacity:0.5;
+        filter:drop-shadow(0 0 4px currentColor);font:700 9px monospace;transition:opacity 60ms,background 60ms}
+      .bb-touch-overlay .bb-btn.bb-big{width:calc(var(--u)*1.45);height:calc(var(--u)*1.45)}
+      .bb-touch-overlay .bb-btn.bb-on{opacity:1;background:rgba(255,255,255,0.22)}
+      .bb-touch-overlay .bb-btn svg{pointer-events:none}`;
+    root.appendChild(style);
+    this._buildClusters(root);
 
     const on = (type, fn) => {
       root.addEventListener(type, fn, { passive: false });

@@ -101,7 +101,7 @@ The default keyboard layout is **Tricks Right**; Tricks Left and Classic are ava
 | Emergency reset | Shift | Shift |
 | Pause | Esc | Esc |
 
-Gamepad and touch are supported; consult in-game controls for available actions. Gamepad/touch parity is tracked in [#211](https://github.com/truevox/BitstreamBluffs/issues/211). Source: [ControlLayouts](src/systems/ControlLayouts.js) and [InputRouter](src/systems/InputRouter.js).
+**Gamepad Trick Deck:** right stick = forward/back flips, Helicopter and Corkscrew; left stick/D-pad = Parachute, AirBrake (also ground brake), Divebomb and Tuck. Additive shortcuts: RT/LT = forward/back flips, Y/X = Helicopter/Corkscrew, LB = Parachute, B = AirBrake, A or RB = Hop. Touch uses left-thumb aerodynamics and right-thumb tricks. Classic retains its original controls. See the [cross-device matrix](docs/controls/issue211-keyboard-inspired-cross-device-20261201.md); complete gamepad/touch parity remains tracked in [#211](https://github.com/truevox/BitstreamBluffs/issues/211). Source: [ControlLayouts](src/systems/ControlLayouts.js), [InputRouter](src/systems/InputRouter.js) and [TouchOverlay](src/systems/TouchOverlay.js).
 
 ### Simulation and trust
 
