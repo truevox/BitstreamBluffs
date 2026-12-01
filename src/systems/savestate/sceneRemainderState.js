@@ -135,12 +135,13 @@ function transformGame(input,decode){
 const num=n=>typeof n==='number'?n:n?.__num==='-0'?-0:NaN;
 function relations(g,c){
  const timers='runTimeMs _hudMs crashTimerMs maxAirtimeMs slowMs scrambleMs boostMs slowmoMs _safeTimer resetCooldownMs hitStopMs blinkMs _steepMs glideMs stabilizeMs blindMs blindTotalMs magnetMs gymAttemptStartTimeMs gymReadyMs gymBeatWaitMs kodiakShoveCdMs';
- // RunScene.simTick does `if(hitStopMs>0)hitStopMs-=dt` with no clamp and dt is at most one fixed tick
- // (SIM_TICK_MS), so a spent hit-stop legitimately rests in (-SIM_TICK_MS, 0] until the next landing.
- // Every read is `>0` or Math.max, so it behaves exactly like 0. Admit that residual for hitStopMs ONLY;
- // all other timers stay >= 0. The exact float round-trips unchanged.
- const hitStop=num(g.hitStopMs);
- need(timers.split(' ').every(k=>k==='hitStopMs'?(hitStop>-SIM_TICK_MS&&hitStop<Infinity):num(g[k])>=0),'timer-range');
+ // RunScene.simTick does `if(hitStopMs>0)hitStopMs-=dt` and `if(blinkMs>0)blinkMs-=dt` with no clamp,
+ // and dt is at most one fixed tick (SIM_TICK_MS), so a spent hit-stop (after a landing) or near-miss
+ // blink rests in (-SIM_TICK_MS, 0] until it is next set. Every read is `>0` or Math.max, so it behaves
+ // exactly like 0. Admit that residual for these two timers ONLY; all other timers (which clamp to 0 on
+ // expiry) stay >= 0. The exact float round-trips unchanged.
+ const RESIDUAL=new Set(['hitStopMs','blinkMs']);
+ need(timers.split(' ').every(k=>{const v=num(g[k]);return RESIDUAL.has(k)?(v>-SIM_TICK_MS&&v<Infinity):v>=0;}),'timer-range');
  need(num(g.crashTimerMs)===0&&num(g.gymReadyMs)===0&&num(g.gymBeatWaitMs)===0,'boundary');
  need(g.shieldSources.__arr.length<=g.shieldCharges,'shield-count');
  const samples=g.safeSamples.__arr.map(x=>x.__obj);

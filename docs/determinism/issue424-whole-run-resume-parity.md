@@ -71,18 +71,22 @@ largest `dt` the fixed-step loop can subtract); every other timer stays `>= 0`. 
 read of `hitStopMs` is `>0` or `Math.max`, so negative behaves exactly as 0, while clamping in RunScene would alter live
 sim state values that feed replay fingerprints (`hitStopMs` is an f64 fingerprint field). The exact negative float
 round-trips through the f64 codec unchanged. Unit tests (`tests/determinism/savestate-scene-remainder.test.js`):
--5.000000000000009 accepted and byte-exact on re-encode; `-SIM_TICK_MS` and -100/-1e6 refused; NaN/+-Infinity refused;
-negative `blinkMs` still refused.
+-5.000000000000009 accepted and byte-exact on re-encode; `-SIM_TICK_MS` and -100/-1e6 refused; NaN/+-Infinity refused
+(each for both `hitStopMs` and `blinkMs`); clamping timers (`slowMs`, `boostMs`, `glideMs`, `_safeTimer`) still refused
+when negative.
 
 Evidence: the browser script's `neg900` arm saves at ticks where live `hitStopMs===-5.000000000000009`
 (K=901 and K=1081, both grounded), resumes offline and matches the uninterrupted reference through the terminal (tick 1231,
 tape digest `2f4e29845af2...`). Before the fix those same ticks were refused.
 
-Related, NOT changed: `RunScene` has the same unclamped pattern for `blinkMs` (`if(blinkMs>0){blinkMs-=dt;...}`), which the
-validator still rejects when negative. Worth confirming whether a stock blink can leave it negative (not observed here).
+Same pattern, also fixed (reviewer): `blinkMs` is set on every near-miss (`RunScene` `this.blinkMs = TUNING.nearMissSlowMs`)
+and decays with the same unclamped `if(blinkMs>0){blinkMs-=dt;...}`, so after any near-miss it would also rest slightly
+negative and refuse Suspend. It is read only as `>0`, so the validator admits the same one-tick residual for it. An audit of
+every timer in the validator list found all others clamp to exactly 0 on expiry. The browser arms here exercise the
+`hitStopMs` case; the `blinkMs` case is covered by unit tests only (no near-miss residual save point was driven in Chromium).
 
 ## Remaining for #424
 
 Upgraded/magnet/Kodiak native restore (refused by design today); more hazard types and later-biome contacts;
-Chromebook hardware, OS storage-pressure/eviction and real power loss; optional old-build importer; same-pattern `blinkMs` check; saves within the last ~100 ticks and mid-hazard-effect states under a tape; a real Pause key press
+Chromebook hardware, OS storage-pressure/eviction and real power loss; optional old-build importer; a Chromium save at a live negative `blinkMs` (unit-tested only); saves within the last ~100 ticks and mid-hazard-effect states under a tape; a real Pause key press
 (Pause is still invoked through the test hook for exact-tick K).

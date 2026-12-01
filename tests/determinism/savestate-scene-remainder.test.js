@@ -72,25 +72,25 @@ test('hidden and accessor fields refuse without evaluation; no untyped legacy ro
  expect(()=>decode(new Uint8Array([...wire,32]))).toThrow();
 });
 
-describe('spent hit-stop residual (RunScene subtracts dt with no clamp)',()=>{
- const withHitStop=v=>{const d=fresh();d.game.hitStopMs=v;return d;};
- test('hitStopMs = -5.000000000000009 is accepted and round-trips exactly',()=>{
-  const d=withHitStop(-5.000000000000009),w=encode(d),r=decode(w);
-  expect(Object.is(r.game.hitStopMs,-5.000000000000009)).toBe(true);
+describe.each(['hitStopMs','blinkMs'])('spent %s residual (RunScene subtracts dt with no clamp)',field=>{
+ const withTimer=v=>{const d=fresh();d.game[field]=v;return d;};
+ test('-5.000000000000009 is accepted and round-trips exactly',()=>{
+  const d=withTimer(-5.000000000000009),w=encode(d),r=decode(w);
+  expect(Object.is(r.game[field],-5.000000000000009)).toBe(true);
   expect(encode(r)).toEqual(w);
  });
  test('bound is one fixed tick: just inside accepted, at or beyond refused',()=>{
-  expect(Object.is(decode(encode(withHitStop(-(SIM_TICK_MS-1e-9)))).game.hitStopMs,-(SIM_TICK_MS-1e-9))).toBe(true);
-  expect(()=>decode(encode(withHitStop(-SIM_TICK_MS)))).toThrow(/timer-range/);
+  expect(Object.is(decode(encode(withTimer(-(SIM_TICK_MS-1e-9)))).game[field],-(SIM_TICK_MS-1e-9))).toBe(true);
+  expect(()=>decode(encode(withTimer(-SIM_TICK_MS)))).toThrow(/timer-range/);
  });
- test.each([-1e6,-100])('hitStopMs = %p refused',v=>{
-  expect(()=>decode(encode(withHitStop(v)))).toThrow(/timer-range/);
+ test.each([-1e6,-100])('%p refused',v=>{
+  expect(()=>decode(encode(withTimer(v)))).toThrow(/timer-range/);
  });
- test.each([NaN,Infinity,-Infinity])('hitStopMs = %p refused',v=>{
-  expect(()=>decode(changed(d=>d.state.hitStopMs=v===Infinity?f64Encode(Infinity):v===-Infinity?f64Encode(-Infinity):{__num:'NaN'}))).toThrow();
+ test.each([NaN,Infinity,-Infinity])('%p refused',v=>{
+  expect(()=>decode(changed(d=>d.state[field]=v===Infinity?f64Encode(Infinity):v===-Infinity?f64Encode(-Infinity):{__num:'NaN'}))).toThrow();
  });
- test('another timer slightly negative still refused',()=>{
-  const d=fresh();d.game.blinkMs=-5.000000000000009;
-  expect(()=>decode(encode(d))).toThrow(/timer-range/);
- });
+});
+test.each(['slowMs','boostMs','glideMs','_safeTimer'])('clamping timer %s slightly negative is still refused',k=>{
+ const d=fresh();d.game[k]=-5.000000000000009;
+ expect(()=>decode(encode(d))).toThrow(/timer-range/);
 });
