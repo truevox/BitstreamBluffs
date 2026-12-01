@@ -12,8 +12,13 @@
 - **STYLE DIVIDEND** (economy track after FLOW KEEPER R3): banked trick points pay Data Shards at credit (R10 ≈ +50% shards on a solid trick run). Never a run modifier: runs stay unmodded and replays never see it. Not in Daily Draft (free credits must not buy real-shard income). Game Over shows `STYLE DIVIDEND +N`.
 
 ### 🔒 Replay / competition
-- **SIM_REVISION 10** (unreleased; `LAST_RELEASED_SIM_REVISION` stays 9 until this ships). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
+- **SIM_REVISION 10, released with this version** (`LAST_RELEASED_SIM_REVISION` = 10; further behaviour changes need SIM_REVISION 11). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
 - **Daily Draft rules v3**, consistent with the base shop: all 12 tracks, same prerequisite tree (a locked track cannot take ranks; lowering a parent below R3 clears its dependants and says so). Budget stays 1,200. Run loadouts apply the same tree (`treeRanks`), so ranks the tree does not allow are never applied. No legacy save/board compatibility shims (pre-release, owner decision 2026-12-01). Classic Daily remains zero-upgrade. [skip netlify]
+
+## v2.27.1 — Suspend/Resume post-landing validator fix (2026-12-01)
+
+- Fix stock player SUSPEND RUN being refused after landing hit-stop or near-miss blink timers expire slightly below zero. Accept only finite residuals inside one fixed simulation tick for `hitStopMs` and `blinkMs` while preserving exact f64 values; continue refusing negative clamping timers and malformed data.
+- Add compiled offline Chromium whole-run comparisons at late, airborne and grounded save points against independent uninterrupted natural-crash references, including an input-divergence negative control. No physics, scoring Metric, trust, Verified or reward changes. P0 #424 remains open for upgraded/magnet/Kodiak eligibility and physical-device/storage gates. [skip netlify]
 
 ## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
 

@@ -85,7 +85,7 @@ export const SIM_REVISION = 10;
  * accepts a `behavior-change-unreleased:` attestation. Set this to SIM_REVISION in the PR that releases a ruleset: from
  * then on a behavior change needs a real SIM_REVISION bump. Not part of the ruleset document or the id.
  */
-export const LAST_RELEASED_SIM_REVISION = 9; // v2.20.0 release
+export const LAST_RELEASED_SIM_REVISION = 10; // v2.28.0 release (Speed & Style pass)
 
 export const RULESET_FORMAT = 'bb-ruleset';
 export const RULESET_FORMAT_VERSION = 1;

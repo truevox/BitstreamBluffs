@@ -302,9 +302,9 @@ describe('layout is deterministic', () => {
 });
 
 describe('replay identity', () => {
-  test('SIM_REVISION 10 keeps SIM9 AirBrake and adds the VELOCITY BONUS trick scoring (unreleased)', () => {
+  test('SIM_REVISION 10 keeps SIM9 AirBrake and adds the Speed & Style pass (released in v2.28.0)', () => {
     expect(SIM_REVISION).toBe(10);
-    expect(LAST_RELEASED_SIM_REVISION).toBe(9);
+    expect(LAST_RELEASED_SIM_REVISION).toBe(10);
   });
   test('GHOST_PHYSICS_VERSION stays 1: it only maps legacy tapes (Replay Contract v1 section 7.2)', () => {
     expect(GHOST_PHYSICS_VERSION).toBe(1);
