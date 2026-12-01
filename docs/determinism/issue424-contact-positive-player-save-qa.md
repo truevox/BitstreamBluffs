@@ -31,3 +31,9 @@ The existing exact-head [compiled biome workflow](../../.github/workflows/compil
 **Proved:** source-to-resumed exact active contact manifold and live tick continuation through actual compiled PWA UI, with exact one-use slot consumption and zero recorder errors, for two stock mask configurations.
 
 **NOT proved:** a particular nonfatal hazard strike/contact at the save boundary; a purchased upgrade save; protected shield or Kodiak/magnet source restore; physical Chromebook; real OS eviction/power-pressure durability; old-build `.bbsave` import/migration; server Verified/public trust. None of those constraints were loosened. This gate is a useful addition to the release evidence, not issue completion and not a new production feature.
+
+## Follow-up: persisted original GhostRecorder prefix (2026-11-30)
+
+The same physical contact-positive compiled-PWA tests now copy a read-only actual source GhostRecorder witness immediately before the real Pause/Suspend click. At the resumed RunScene original start event/tick, they compare the complete original recorder header, input edges, sled checkpoints, subsystem fingerprints, trace, last-input/last-recorded ticks and fingerprint errors exactly against the restored recorder. After 120 further genuine Matter ticks, they reject lost or altered original rows, out-of-order causal checkpoints, fingerprint-capture errors and a mismatched recorder tick. These checks use the actual one-use IndexedDB transaction and offline PWA pointer path; they do not bypass recovery with a diagnostic restore.
+
+**Boundary:** Preserved source prefix plus additional valid checkpoint evidence is not proof of equality with a separate uninterrupted reference run, full terminal GhostTape/RunRecord equality, a genuine hazard strike or unsupported configurations. #424 and #119 remain open for their original acceptance gates.
