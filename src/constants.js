@@ -160,6 +160,16 @@ export const SCORING = Object.freeze({
   milestoneEveryM: 500,
   milestoneBasePoints: 100,
   milestoneMaxSector: 10,
+  /**
+   * VELOCITY BONUS (Speed & Style pass, SIM_REVISION 10): a trick completed while the sled's HORIZONTAL speed |vx| is at
+   * or above a tier's minPxS is worth `mul` x its normal value (highest matching tier wins). Ascending order is required.
+   * Read through ScoreManager.speedTier(); the HUD reuses the same table for its speed callouts.
+   */
+  speedStyle: Object.freeze([
+    Object.freeze({ minPxS: 490, label: 'FAST', mul: 1.15 }),
+    Object.freeze({ minPxS: 620, label: 'BLAZING', mul: 1.3 }),
+    Object.freeze({ minPxS: 780, label: 'LUDICROUS', mul: 1.5 }),
+  ]),
   /** Max characters of a combo display name (480 px pixel HUD). */
   comboNameMaxChars: 28,
   /** Base trick values; final = base * rotationFactor * airtimeFactor (core engineer defines the factors). */

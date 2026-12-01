@@ -8,6 +8,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {resolve,join} from 'node:path';
 import {chromium} from 'playwright';
+import {SIM_REVISION} from '../../src/systems/replay/ruleset.js';
 
 const root=resolve(import.meta.dirname,'../..');
 const port=await new Promise((resolvePort,reject)=>{
@@ -149,7 +150,7 @@ try{
 			titleRunActive:g.scene.isActive('RunScene'),playButton:!!s.attractDemoButton};
 	});
 	assert.deepEqual(first,{attract:true,starting:false,hasReel:true,firstTick:4,
-		dataFormat:'bb-title-visual-reel',simRevision:9,titleRunActive:false,playButton:true});
+		dataFormat:'bb-title-visual-reel',simRevision:SIM_REVISION,titleRunActive:false,playButton:true});
 	const before=await page.evaluate(()=>{
 		const s=window.__bbGame.scene.getScene('TitleScene'),r=s.backdrop.riderParts?.[0]||s.backdrop.riderG;
 		return {angle:r.rotation,x:r.x,y:r.y,reduced:s.backdrop.reduced,titleNow:s.time.now,attractStart:s.backdrop.physicsAttract?.startMs};

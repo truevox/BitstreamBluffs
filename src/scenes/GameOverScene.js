@@ -190,7 +190,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // Input is live immediately; nothing below waits on async work.
     // retryAction: Space and pad RB also send 'retry', which retries even from inside the shop (decision 7).
-    this.input_ = new MenuInput(this, (a) => this._onAction(a), { retryAction: true });
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { retryAction: true });
     installTakeoverHook(this, theme); // #72: T = Replay Takeover (unranked practice / TAS); all of it lives in ui/TakeoverHook.js
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
@@ -314,6 +314,8 @@ export class GameOverScene extends Phaser.Scene {
     const trickCount = Object.values(rec.tricks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const shards = Number(rec.shards) || 0;
     const near = Number(rec.nearMisses) || 0;
+    // STYLE DIVIDEND (economy track): shards this run's trick points paid, from the credit result (never the record).
+    const dividend = Math.max(0, Math.floor(Number((this.registry.get(REG.LAST_AWARDS) || {}).styleDividend) || 0));
     const bonus = Number(rec.bonusPoints) || 0;
     // Shift resets are not stored in the record: whatever is left between the score and its parts is the reset penalty,
     // so the listed point rows always add up to the score (DISTANCE + TRICKS + BONUSES - RESET PENALTY).
@@ -331,6 +333,7 @@ export class GameOverScene extends Phaser.Scene {
       { pri: 5, row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
       chase.streak > 0 && { pri: 6, row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
       shards > 0 && { pri: 7, row: ['SHARDS', fmtInt(shards), ''] },
+      dividend > 0 && { pri: 7, row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
       near > 0 && { pri: 8, row: ['NEAR MISSES', fmtInt(near), ''] },
       { pri: 9, row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
       { pri: 10, row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
@@ -1120,7 +1123,7 @@ export class GameOverScene extends Phaser.Scene {
     const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
     this.montageBest = false;
     if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
-    this.montageBtn = new Button(this, this.theme, { x: 14, y: 36, w: 74, h: 14, label: 'MONTAGE  M', color: 'lime', onClick: () => this._openMontage() });
+    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'MONT M', color: 'lime', onClick: () => this._openMontage() });
   }
 
   /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
@@ -1262,7 +1265,7 @@ export class GameOverScene extends Phaser.Scene {
     this._at(delay, () => {
       if (!panel.scene) return;
       if (this._skipping) { panel.setAlpha(1).setScale(1, 1); return; }
-      const t = transitionIn(this, panel, { w: panel.w, h: panel.h, color: this.theme.color(color), duration: 240 });
+      const t = transitionIn(this, panel, { w: panel.frameWidth, h: panel.h, color: this.theme.color(color), duration: 240 });
       if (t) (this._rt = this._rt || []).push(t);
     });
   }
@@ -1286,7 +1289,7 @@ export class GameOverScene extends Phaser.Scene {
     const panels = [this.left, this.right];
     if (this.reduced) {
       for (const o of quiet) { o.setAlpha(0); this._fadeIn(o, motionMs(200, true), 0); }
-      for (const pn of panels) transitionIn(this, pn, { w: pn.w, h: pn.h, duration: 120 });
+      for (const pn of panels) transitionIn(this, pn, { w: pn.frameWidth, h: pn.h, duration: 120 });
       this.revealDone = true;
       return;
     }
@@ -1456,17 +1459,17 @@ export class GameOverScene extends Phaser.Scene {
         if (!g.scene) return;
         g.clear();
         const k = reduced ? 1 - raw : (0.5 + 0.5 * Math.sin(raw * Math.PI * 6 - Math.PI / 2)) * (1 - raw * 0.6);
-        glowRectPx(g, panel.x, panel.y, panel.w, panel.h, color, 1 + 5 * k);
+        glowRectPx(g, panel.x, panel.y, panel.frameWidth, panel.h, color, 1 + 5 * k);
         g.lineStyle(1, color, 0.5 * k);
-        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.w + 1, panel.h + 1);
+        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.frameWidth + 1, panel.h + 1);
       },
       onComplete: () => { if (g.scene) g.destroy(); },
     });
     if (reduced) return;
-    if (kind === 'rank') this._sparkBurst(panel.x + panel.w / 2, panel.y + 70, 34);
+    if (kind === 'rank') this._sparkBurst(panel.x + panel.frameWidth / 2, panel.y + 70, 34);
     else {
       this._sparkBurst(panel.x + 56, panel.y + 52, 26);
-      this._sparkBurst(panel.x + panel.w - 30, panel.y + 24, 18);
+      this._sparkBurst(panel.x + panel.frameWidth - 30, panel.y + 24, 18);
     }
   }
 
@@ -1504,7 +1507,7 @@ export class GameOverScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ actions
 
-  _onAction(action) {
+  _onAction(action, source) {
     if (this.takeoverPicker || this.coachView) return; // each modal owns its own MenuInput
     // Any input fast-forwards the results reveal to its final state, then still does what it always did.
     if (typeof this.skipReveal === 'function') this.skipReveal();
@@ -1526,11 +1529,18 @@ export class GameOverScene extends Phaser.Scene {
     if (action === 'montage' && !this.shopOpen && !this.entry) { this._openMontage(); return; }
     if (action === 'localranks' && !this.shopOpen && !this.entry) { this._openLocalRankings(); return; }
     if (this.shopOpen) {
+      // An active course-search text editor owns controller A/B/D-pad edges
+      // until it dismisses its own keyboard and modal; never retry or close
+      // the shop while editing a seed/filter.
+      if (this.shopView?.archiveSearchBox) {
+        this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
+        return;
+      }
       // Decision 7: in an ARMED shop Enter / pad A buy, equip, unequip or turn the page on the highlighted
       // row (ShopView's own rules, the same as Title -> Profile -> Shop). In an unarmed autoprompt shop
       // they keep the old close-and-retry, so a retry press already on its way is never swallowed.
       if (action === 'confirm') {
-        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm'); return; }
+        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm', ...(source===undefined?[]:[source])); return; }
         this._closeShop();
         this.retry();
         return;
@@ -1543,13 +1553,13 @@ export class GameOverScene extends Phaser.Scene {
       // drive _onAction on partial stubs.
       const move = action === 'up' || action === 'down' || action === 'left' || action === 'right';
       if (move && typeof this._armShop === 'function') this._armShop();
-      if (this.shopView) this.shopView.handleAction(action);
+      if (this.shopView) this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
       return;
     }
     if (this.entry) {
       // gamepad / touch routed actions while entering initials
-      if (action === 'cancel' && !this.entry.handleAction('cancel')) this.skipEntry();
-      else if (action !== 'cancel') this.entry.handleAction(action);
+      if (action === 'cancel' && !this.entry.handleAction('cancel', source)) this.skipEntry();
+      else if (action !== 'cancel') this.entry.handleAction(action, source);
       return;
     }
     if (action === 'shop') {

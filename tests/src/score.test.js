@@ -1,4 +1,4 @@
-import { ScoreManager, rotationFactor, airtimeFactor, comboName, milestoneBonus } from '../../src/systems/ScoreManager.js';
+import { ScoreManager, rotationFactor, airtimeFactor, comboName, milestoneBonus, speedTier } from '../../src/systems/ScoreManager.js';
 import { TrickTracker } from '../../src/systems/TrickTracker.js';
 import { SCORING } from '../../src/constants.js';
 
@@ -690,3 +690,144 @@ describe('ScoreManager echo zone (W3)', () => {
     expect(s.getSnapshot().distancePoints).toBe(before);
   });
 });
+
+describe('VELOCITY BONUS (SCORING.speedStyle)', () => {
+  const tiers = SCORING.speedStyle;
+  const withSpeed = (t, speedPxS) => ({ ...t, speedPxS });
+
+  test('speedTier picks the highest tier at or below the speed, null below the first or for junk', () => {
+    expect(speedTier(tiers[0].minPxS - 1)).toBeNull();
+    expect(speedTier(0)).toBeNull();
+    tiers.forEach((t, i) => {
+      expect(speedTier(t.minPxS)).toEqual({ index: i, label: t.label, mul: t.mul });
+      expect(speedTier(t.minPxS + 0.5).index).toBe(i);
+    });
+    expect(speedTier(1e9).label).toBe(tiers[tiers.length - 1].label);
+    expect(speedTier(NaN)).toBeNull();
+    expect(speedTier(undefined)).toBeNull();
+    expect(speedTier(Infinity)).toBeNull();
+  });
+
+  test('tiers are ascending with ascending multipliers above 1', () => {
+    for (let i = 1; i < tiers.length; i++) {
+      expect(tiers[i].minPxS).toBeGreaterThan(tiers[i - 1].minPxS);
+      expect(tiers[i].mul).toBeGreaterThan(tiers[i - 1].mul);
+    }
+    expect(tiers[0].mul).toBeGreaterThan(1);
+  });
+
+  test('each tier multiplies the trick value; below the first tier or without speed pays the plain value', () => {
+    const plain = new ScoreManager().addTrick(trick('backflip', 1, 1000));
+    expect(plain.speedTier).toBeNull();
+    for (const t of tiers) {
+      const r = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 1000), t.minPxS));
+      expect(r.speedTier).toBe(t.label);
+      expect(r.value).toBe(Math.round(plain.value * t.mul));
+    }
+    const slow = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 1000), tiers[0].minPxS - 1));
+    expect(slow.value).toBe(plain.value);
+    expect(slow.speedTier).toBeNull();
+  });
+
+  test('non-finite speed gives no bonus', () => {
+    const plain = new ScoreManager().addTrick(trick('frontflip', 1, 500)).value;
+    for (const bad of [NaN, Infinity, -Infinity, undefined, null, '900']) {
+      const r = new ScoreManager().addTrick(withSpeed(trick('frontflip', 1, 500), bad));
+      expect(r.value).toBe(plain);
+      expect(r.speedTier).toBeNull();
+    }
+  });
+
+  test('cumulative double flip still pays once, and the bonus rides the cumulative worth', () => {
+    const fast = tiers[1];
+    const single = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 0), fast.minPxS)).value;
+    const double = new ScoreManager().addTrick(withSpeed(trick('backflip', 2, 0), fast.minPxS)).value;
+    const s = new ScoreManager();
+    const a = s.addTrick(withSpeed(trick('backflip', 1, 0), fast.minPxS));
+    const b = s.addTrick(withSpeed(trick('backflip', 2, 0), fast.minPxS));
+    expect(a.value).toBe(single);
+    expect(a.value + b.value).toBe(double);
+    expect(s.getSnapshot().pendingPoints).toBe(double);
+  });
+
+  test('banked points include the bonus (combo and flow multiply on top)', () => {
+    const s = new ScoreManager();
+    const r = s.addTrick(withSpeed(trick('backflip', 1, 0), tiers[2].minPxS));
+    expect(r.value).toBe(Math.round(SCORING.trickBase.backflip * rotationFactor(1) * tiers[2].mul));
+    const l = s.onLanding({ quality: 'good' });
+    expect(l.banked).toBe(Math.round(r.value * l.multiplierUsed * l.flowUsed));
+  });
+});
+
+describe('ScoreManager flow options (FLOW KEEPER / SOFT LANDING)', () => {
+  const build = (opts) => { const s = new ScoreManager(opts); for (let i = 0; i < 4; i++) { s.addTrick(trick('backflip')); s.onLanding({ quality: 'perfect' }); } return s; };
+  test('defaults come from SCORING', () => {
+    const s = new ScoreManager();
+    expect(s.options.flowTimeoutMs).toBe(SCORING.flowTimeoutMs);
+    expect(s.options.flowSloppyKeep).toBe(SCORING.flowSloppyKeep);
+    expect(new ScoreManager({ flowTimeoutMs: -3, flowSloppyKeep: 7 }).options).toMatchObject({ flowTimeoutMs: SCORING.flowTimeoutMs, flowSloppyKeep: SCORING.flowSloppyKeep });
+  });
+  test('a longer timeout stretches the drain, the refresh and the fraction', () => {
+    const s = build({ flowTimeoutMs: SCORING.flowTimeoutMs * 2 });
+    expect(s.getFlow()).toBe(2);
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ changed: false });
+    expect(s.getFlowTimeoutFraction()).toBeCloseTo(0.5, 5);
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ reason: 'timeout', flow: 1.5, timeoutFrac: 1 });
+  });
+  test('flowSloppyKeep 1: a sloppy landing keeps flow (not halved, not lost) and pays at the carried flow', () => {
+    const s = build({ flowSloppyKeep: 1 });
+    s.addTrick(trick('backflip'));
+    const r = s.onLanding({ quality: 'sloppy' });
+    expect(r.flowUsed).toBe(2);
+    expect(r.flowChange).toMatchObject({ changed: false, lost: false, flow: 2, previous: 2 });
+    expect(s.getFlow()).toBe(2);
+  });
+  test('SOFT LANDING does not affect timeouts or shield hits: they still halve at SCORING.flowSloppyKeep', () => {
+    const s = build({ flowSloppyKeep: 1 });
+    expect(s.tick(SCORING.flowTimeoutMs)).toMatchObject({ reason: 'timeout', previous: 2, flow: 1.5, lost: false });
+    expect(s.onShieldHit()).toMatchObject({ reason: 'halved', previous: 1.5, flow: 1.25 });
+  });
+});
+
+describe('ScoreManager.feedFlow (FLOW FEED)', () => {
+  const T = SCORING.flowTimeoutMs;
+  const flowing = (opts) => { const s = new ScoreManager(opts); s.addTrick(trick('backflip')); s.onLanding({ quality: 'perfect' }); return s; };
+  test('does nothing while flow is 1 (no timer running)', () => {
+    const s = new ScoreManager();
+    expect(s.feedFlow(500)).toBe(false);
+    expect(s.flowRemainingMs).toBe(0);
+    expect(s.getFlow()).toBe(SCORING.flowStart);
+  });
+  test('adds ms to the running timeout, leaves the multiplier alone', () => {
+    const s = flowing();
+    expect(s.getFlow()).toBeGreaterThan(1);
+    s.tick(3000);
+    const flow = s.getFlow(), before = s.flowRemainingMs;
+    expect(s.feedFlow(500)).toBe(true);
+    expect(s.flowRemainingMs).toBe(before + 500);
+    expect(s.getFlow()).toBe(flow);
+  });
+  test('never goes above the full timeout; reports false once full', () => {
+    const s = flowing();
+    s.tick(100);
+    expect(s.feedFlow(T * 10)).toBe(true);
+    expect(s.flowRemainingMs).toBe(T);
+    expect(s.getFlowTimeoutFraction()).toBe(1);
+    expect(s.feedFlow(500)).toBe(false);
+    expect(s.flowRemainingMs).toBe(T);
+  });
+  test('the clamp is the run timeout option, not the default', () => {
+    const s = flowing({ flowTimeoutMs: 2 * T });
+    s.tick(100);
+    expect(s.feedFlow(T * 10)).toBe(true);
+    expect(s.flowRemainingMs).toBe(2 * T);
+  });
+  test('ignores zero, negative and non-numeric amounts', () => {
+    const s = flowing();
+    s.tick(100);
+    const before = s.flowRemainingMs;
+    for (const ms of [0, -500, NaN, undefined, 'x']) expect(s.feedFlow(ms)).toBe(false);
+    expect(s.flowRemainingMs).toBe(before);
+  });
+});
+

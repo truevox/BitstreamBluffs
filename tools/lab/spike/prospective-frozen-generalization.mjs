@@ -33,7 +33,7 @@ const requireArgs=()=>{
  if(process.argv.length===4&&process.argv[2]==='--verify-receipt')return {mode:'verify',path:process.argv[3]};
  throw Error('Usage: node prospective-frozen-generalization.mjs [--out report.json | --verify-receipt report.json]');
 };
-const checkInput=async()=>{
+const checkInput=async(mode)=>{
  const planBytes=await readFile(join(root,PLAN));
  assert.equal(sha(planBytes),PLAN_SHA256,'The plan differs from the pre-experiment pushed commit');
  // A squash-merged main branch does not retain original PR commits in its
@@ -52,7 +52,13 @@ const checkInput=async()=>{
  for(const filename of archive.sourceFiles){source.update(filename+'\n');source.update(await readFile(join(root,filename)));}
  const sourceSha256=source.digest('hex');
  assert.equal(sourceSha256,plan.originalPhysicsSourceSha256,'The actual physics/policy source changed');
- assert.equal(SIM_REVISION,plan.simRevision);
+ assert.equal(archive.simRevision,plan.simRevision,'Plan and archived evidence disagree on SIM revision');
+ // A fresh evaluation measures the LIVE physics, so it is only meaningful when
+ // the live revision is the one the plan froze. Receipt verification (mode
+ // 'verify') audits historical evidence and checks the plan's recorded revision.
+ if(mode==='create')assert.equal(SIM_REVISION,plan.simRevision,
+  'Refusing a fresh evaluation: live SIM_REVISION '+SIM_REVISION+' != preregistered plan SIM_REVISION '+
+  plan.simRevision+' (it would measure different physics)');
  assert.equal(archive.qaRuleDateUTC,plan.ruleUtcDate);
  assert.equal(plan.selectionAllowed,false);
  assert.equal(plan.courseCount,40);
@@ -103,8 +109,37 @@ function compare(row,field,requirement){
   perCourseGainM:deltas};
 }
 
+// Offline audit of the archived receipt against the frozen plan/archive; never
+// touches live physics. Arithmetic is covered by test-prospective-receipt.mjs.
+async function verifyHistoricalReceipt(info,path){
+ const r=JSON.parse(await readFile(resolve(root,path),'utf8'));
+ assert.equal(r.kind,'QA-ONLY-PROSPECTIVE-40-COURSE-FROZEN-REAL-MATTER-EVALUATION','Wrong receipt kind');
+ assert.equal(r.planSha256,info.planSha256,'Receipt was not produced from the frozen plan');
+ assert.equal(r.preregisteredPlanCommit,PRECOMMIT,'Receipt preregistration commit mismatch');
+ assert.equal(r.previousTrainingArchiveSha256,info.plan.archivedEvidenceSha256,'Receipt archive digest mismatch');
+ assert.equal(r.originalTrainerPhysicsSha256,info.sourceSha256,'Receipt trainer source digest mismatch');
+ assert.equal(r.ruleUtcDate,info.plan.ruleUtcDate);
+ assert.equal(r.simRevision,info.plan.simRevision,'Receipt SIM revision differs from the plan');
+ assert.equal(r.trainingAllowed,false);assert.equal(r.modelSelectionAllowed,false);
+ assert.deepEqual(r.modelWeights,{gen1:info.gen1,champion:info.final},'Receipt weights differ from frozen archive');
+ assert.equal(r.episodes,info.plan.courseCount*3);
+ assert.deepEqual(r.results.map(x=>x.seed),info.seeds,'Receipt course seeds differ from the plan');
+ assert.deepEqual(r.pageErrors,[]);
+ console.log('HISTORICAL_SIM9_EVIDENCE',JSON.stringify({receipt:path,
+  receiptSimRevision:r.simRevision,planSimRevision:info.plan.simRevision,liveSimRevision:SIM_REVISION,
+  liveCodeEquivalenceChecked:false,liveReplayRun:false,
+  note:'Phase 0 receipt verified as historical SIM'+info.plan.simRevision+' evidence; live SIM_REVISION '+
+   SIM_REVISION+' physics was NOT re-measured. Re-baseline under the live revision is a separate decision.'}));
+}
+
 async function main(){
- const args=requireArgs(),info=await checkInput(),started=Date.now(),p=await port();
+ const args=requireArgs(),info=await checkInput(args.mode);
+ if(args.mode==='verify'&&SIM_REVISION!==info.plan.simRevision){
+  await verifyHistoricalReceipt(info,args.path);
+  console.log('PASS_PROSPECTIVE_RECEIPT_HISTORICAL_ONLY');
+  return;
+ }
+ const started=Date.now(),p=await port();
  const bin=join(root,'node_modules/.bin/vite');
  const server=spawn(bin,['--host','127.0.0.1','--port',String(p),'--strictPort'],
   {cwd:root,stdio:['ignore','pipe','pipe'],env:{...process.env,BROWSER:'none'}});
