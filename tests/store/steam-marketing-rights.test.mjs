@@ -21,7 +21,7 @@ test('exact 28 CURRENT original/marketing candidate files are covered without pa
  assert.equal(diverse.length,6);
  const diverseLedger=original.assets.filter(x=>x.path.includes('/diverse-natural-play-candidates/'));
  assert.equal(diverseLedger.length,6);
- assert(diverseLedger.every(x=>x.rightsStatus==='pending'&&x.aiOrigin==='unknown'&&
+ assert(diverseLedger.every(x=>x.rightsStatus==='pending'&&x.aiOrigin==='yes'&&
   x.selectedForStore===false&&x.ownerApproved===false));
  assert(discovered.every(x=>x.sha256.length===64));
  assert(discovered.every(x=>!x.path.includes('/music/')&&!x.path.endsWith('.ogg')));

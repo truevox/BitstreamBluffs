@@ -14,7 +14,7 @@ import {chromium} from 'playwright';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 // Exact source paths only (#441: localBrainCheckpoints now imports the platform adapter).
 const modules=new Set(['systems/brain/localBrainCheckpoints.js','systems/brain/brainFilePreflight.js',
-  'systems/brain/brainRevisionPolicy.js','platform/adapter.js','platform/legacyStorage.js']);
+  'systems/brain/brainRevisionPolicy.js','systems/brain/campaignId.js','platform/adapter.js','platform/legacyStorage.js']);
 const server=createServer(async(req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname;
   if(name==='/'){

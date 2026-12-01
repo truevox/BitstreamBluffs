@@ -7,6 +7,7 @@
  */
 import {preflightBrainJson,BRAIN_PREFLIGHT_LIMITS} from './brainFilePreflight.js';
 import {assessBrainRevision} from './brainRevisionPolicy.js';
+import {CAMPAIGN_ID_PREFIX,isGeneratedCampaignId} from './campaignId.js';
 import {createWebPlatform} from '../../platform/adapter.js';
 import {readWithLegacy,writeSafe} from '../../platform/legacyStorage.js';
 
@@ -14,7 +15,8 @@ export const LAB_CHECKPOINT_DB='bb-lab-checkpoint-v1';
 export const LAB_CHECKPOINT_STORE='checkpoints';
 export const LAB_CHECKPOINT_ABI=1; // historical storage-only snapshot: no campaign identity
 export const LAB_CAMPAIGN_CHECKPOINT_ABI=2; // bounded campaign identity; still storage-only
-const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v);
+const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v)&&
+ (!v.startsWith(CAMPAIGN_ID_PREFIX)||isGeneratedCampaignId(v));
 const ACTIVE='active',QUARANTINE='quarantine';
 const REEVALUATE='reevaluation';
 export const LAB_REEVALUATION_TICKET_ABI=1;
