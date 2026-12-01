@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -19,6 +20,7 @@ on:
     paths:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -84,6 +86,15 @@ jobs:
           # and original tape across physical buttons and offline cold restore.
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --hazard-effect
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --hazard-effect
+      - name: Same-build waiting service worker preserves one-use READY and safely resumes offline
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Change ONLY the served worker script bytes (an inert QA comment),
+          # never the installed app/source identity. A true waiting worker must
+          # not take over either open client or consume its real IndexedDB READY.
+          # After both old tabs close, B activates, offline Resume must still
+          # work at the original tick and consume the slot exactly once.
+          node tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs dist-biome-qa
       - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
