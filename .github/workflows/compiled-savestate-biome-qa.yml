@@ -75,6 +75,15 @@ jobs:
           # subsequent physical ticks with the original recorder alive.
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --contact-matter
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --contact-matter
+      - name: Physical stock Suspend preserves real nonfatal hazard state through offline one-use Resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # A real native bb:hazardHit from generated Groomer Cat, not a forged
+          # pending effect or teleported player, is the required witness.
+          # Preserve the actual hit entity, 900ms slowdown, native world pose
+          # and original tape across physical buttons and offline cold restore.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --hazard-effect
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --hazard-effect
       - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
