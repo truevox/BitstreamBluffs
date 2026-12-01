@@ -71,7 +71,8 @@ import * as matterPortableNs from '../MatterPortable.js';
 //    this changes canonical causal terrain state despite being a visual-origin bug.
 // 9: #247 owner-approved 60% one-shot AirBrake with fixed former upward kick;
 //    remove held AirBrake float, and fingerprint one-per-flight activation state.
-export const SIM_REVISION = 9;
+// 10: Speed & Style pass (owner-requested 2026-11-30): VELOCITY BONUS — tricks pay SCORING.speedStyle multipliers by horizontal speed.
+export const SIM_REVISION = 10;
 
 /**
  * `SIM_REVISION` of the last ruleset RELEASED on main. While the current SIM_REVISION is above

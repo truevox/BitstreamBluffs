@@ -1,4 +1,4 @@
-import { ScoreManager, rotationFactor, airtimeFactor, comboName, milestoneBonus } from '../../src/systems/ScoreManager.js';
+import { ScoreManager, rotationFactor, airtimeFactor, comboName, milestoneBonus, speedTier } from '../../src/systems/ScoreManager.js';
 import { TrickTracker } from '../../src/systems/TrickTracker.js';
 import { SCORING } from '../../src/constants.js';
 
@@ -688,5 +688,73 @@ describe('ScoreManager echo zone (W3)', () => {
     const before = s.getSnapshot().distancePoints;
     s.onLanding({ quality: 'good' }, { zoneScoreMul: 1.3 });
     expect(s.getSnapshot().distancePoints).toBe(before);
+  });
+});
+
+describe('VELOCITY BONUS (SCORING.speedStyle)', () => {
+  const tiers = SCORING.speedStyle;
+  const withSpeed = (t, speedPxS) => ({ ...t, speedPxS });
+
+  test('speedTier picks the highest tier at or below the speed, null below the first or for junk', () => {
+    expect(speedTier(tiers[0].minPxS - 1)).toBeNull();
+    expect(speedTier(0)).toBeNull();
+    tiers.forEach((t, i) => {
+      expect(speedTier(t.minPxS)).toEqual({ index: i, label: t.label, mul: t.mul });
+      expect(speedTier(t.minPxS + 0.5).index).toBe(i);
+    });
+    expect(speedTier(1e9).label).toBe(tiers[tiers.length - 1].label);
+    expect(speedTier(NaN)).toBeNull();
+    expect(speedTier(undefined)).toBeNull();
+    expect(speedTier(Infinity)).toBeNull();
+  });
+
+  test('tiers are ascending with ascending multipliers above 1', () => {
+    for (let i = 1; i < tiers.length; i++) {
+      expect(tiers[i].minPxS).toBeGreaterThan(tiers[i - 1].minPxS);
+      expect(tiers[i].mul).toBeGreaterThan(tiers[i - 1].mul);
+    }
+    expect(tiers[0].mul).toBeGreaterThan(1);
+  });
+
+  test('each tier multiplies the trick value; below the first tier or without speed pays the plain value', () => {
+    const plain = new ScoreManager().addTrick(trick('backflip', 1, 1000));
+    expect(plain.speedTier).toBeNull();
+    for (const t of tiers) {
+      const r = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 1000), t.minPxS));
+      expect(r.speedTier).toBe(t.label);
+      expect(r.value).toBe(Math.round(plain.value * t.mul));
+    }
+    const slow = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 1000), tiers[0].minPxS - 1));
+    expect(slow.value).toBe(plain.value);
+    expect(slow.speedTier).toBeNull();
+  });
+
+  test('non-finite speed gives no bonus', () => {
+    const plain = new ScoreManager().addTrick(trick('frontflip', 1, 500)).value;
+    for (const bad of [NaN, Infinity, -Infinity, undefined, null, '900']) {
+      const r = new ScoreManager().addTrick(withSpeed(trick('frontflip', 1, 500), bad));
+      expect(r.value).toBe(plain);
+      expect(r.speedTier).toBeNull();
+    }
+  });
+
+  test('cumulative double flip still pays once, and the bonus rides the cumulative worth', () => {
+    const fast = tiers[1];
+    const single = new ScoreManager().addTrick(withSpeed(trick('backflip', 1, 0), fast.minPxS)).value;
+    const double = new ScoreManager().addTrick(withSpeed(trick('backflip', 2, 0), fast.minPxS)).value;
+    const s = new ScoreManager();
+    const a = s.addTrick(withSpeed(trick('backflip', 1, 0), fast.minPxS));
+    const b = s.addTrick(withSpeed(trick('backflip', 2, 0), fast.minPxS));
+    expect(a.value).toBe(single);
+    expect(a.value + b.value).toBe(double);
+    expect(s.getSnapshot().pendingPoints).toBe(double);
+  });
+
+  test('banked points include the bonus (combo and flow multiply on top)', () => {
+    const s = new ScoreManager();
+    const r = s.addTrick(withSpeed(trick('backflip', 1, 0), tiers[2].minPxS));
+    expect(r.value).toBe(Math.round(SCORING.trickBase.backflip * rotationFactor(1) * tiers[2].mul));
+    const l = s.onLanding({ quality: 'good' });
+    expect(l.banked).toBe(Math.round(r.value * l.multiplierUsed * l.flowUsed));
   });
 });

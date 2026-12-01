@@ -2224,11 +2224,14 @@ export class RunScene extends Phaser.Scene {
 
   handleTricksAndLanding(upd, fs, options = {}) {
     for (const t of upd.tricks || []) {
-      const r = this.score.addTrick(t);
+      // VELOCITY BONUS: horizontal speed at the moment the trick event fires (no bonus when the state has no vx)
+      const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
+      const r = this.score.addTrick({ ...t, speedPxS });
       const n = Math.max(1, t.count || 1);
       this.trickCounts[t.type] = (this.trickCounts[t.type] || 0) + n;
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
+        speedTier: r.speedTier,
       });
       this._airTricks += n;
       if (/flip$/i.test(t.type)) this.tutDoneId('flip');

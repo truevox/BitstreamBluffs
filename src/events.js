@@ -264,6 +264,8 @@ export const EVT = Object.freeze({
  * @property {number} value        provisional (unbanked) points for this trick, before combo multiplier.
  * @property {boolean} isNew       true if this trick type is new in the current combo (raised the multiplier).
  * @property {number} airtimeMs    airtime so far.
+ * @property {string|null} [speedTier] additive: VELOCITY BONUS tier label ('FAST'|'BLAZING'|'LUDICROUS') whose multiplier
+ *   (SCORING.speedStyle) is baked into `value`, or null when the trick fired below the first tier.
  */
 
 /**

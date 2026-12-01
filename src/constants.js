@@ -166,9 +166,9 @@ export const SCORING = Object.freeze({
    * Read through ScoreManager.speedTier(); the HUD reuses the same table for its speed callouts.
    */
   speedStyle: Object.freeze([
-    Object.freeze({ minPxS: 650, label: 'FAST', mul: 1.15 }),
-    Object.freeze({ minPxS: 850, label: 'BLAZING', mul: 1.3 }),
-    Object.freeze({ minPxS: 1100, label: 'LUDICROUS', mul: 1.5 }),
+    Object.freeze({ minPxS: 490, label: 'FAST', mul: 1.15 }),
+    Object.freeze({ minPxS: 620, label: 'BLAZING', mul: 1.3 }),
+    Object.freeze({ minPxS: 780, label: 'LUDICROUS', mul: 1.5 }),
   ]),
   /** Max characters of a combo display name (480 px pixel HUD). */
   comboNameMaxChars: 28,

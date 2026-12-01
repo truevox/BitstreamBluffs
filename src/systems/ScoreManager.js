@@ -11,6 +11,9 @@
  *                A TrickEvent reports the CUMULATIVE count of rotations so far (a double flip arrives as count 1
  *                and then count 2), so addTrick() pays only the increase over what that trick type was already
  *                worth in this combo (never double pays).
+ *   velocity     VELOCITY BONUS: when the trick event carries a finite speedPxS (horizontal |vx|), its worth is also
+ *                multiplied by the SCORING.speedStyle tier mul (FAST / BLAZING / LUDICROUS; none below the first
+ *                tier). Applied to the cumulative worth, so the pay-only-the-increase model is unchanged.
  *   combo        x1, +0.25 per UNIQUE flip / helicopter type (SCORING.comboStepTypes; air brake and parachute keep
  *                their points but do not step) before landing; applies to all pending trick points when the landing
  *                banks them; resets on landing.
@@ -195,9 +198,12 @@ export class ScoreManager {
 
   /**
    * Register a trick performed mid-air (from TrickTracker). Provisional until landing.
-   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number}} trick TrickEvent from TrickTracker.
-   * @returns {{value:number, isNew:boolean, multiplier:number}} value = provisional points ADDED by this event,
-   *   before the combo multiplier. isNew = this type raised the multiplier (false for air brake / parachute).
+   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number,speedPxS?:number}} trick TrickEvent from
+   *   TrickTracker; additive `speedPxS` = horizontal speed |vx| px/s when the trick fired (VELOCITY BONUS; absent or
+   *   non-finite = no bonus).
+   * @returns {{value:number, isNew:boolean, multiplier:number, speedTier:(string|null)}} value = provisional points
+   *   ADDED by this event, before the combo multiplier. isNew = this type raised the multiplier (false for air brake /
+   *   parachute). speedTier = additive: label of the velocity tier applied, or null.
    */
   addTrick(trick) {
     const base = SCORING.trickBase[trick.type] || 0;
@@ -205,14 +211,15 @@ export class ScoreManager {
     if (firstOfType) this.comboTricks.push(trick.type);
     const isNew = firstOfType && SCORING.comboStepTypes.includes(trick.type);
     this.counts[trick.type] = Math.max(this.counts[trick.type] || 0, Math.floor(trick.count) || 1);
-    const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs);
+    const tier = speedTier(trick.speedPxS);
+    const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs) * (tier ? tier.mul : 1);
     const before = this.paid[trick.type] || 0;
     const value = Math.max(0, Math.round(worth - before));
     this.paid[trick.type] = before + value;
     this.pending += value;
     const multiplier = this.getMultiplier();
     if (multiplier > this.bestCombo) this.bestCombo = multiplier;
-    return { value, isNew, multiplier };
+    return { value, isNew, multiplier, speedTier: tier ? tier.label : null };
   }
 
   /**
