@@ -8,7 +8,7 @@ The game world should show a *real YouTube thumbnail* billboard once per song ch
 
 World Dance should combine original OGG mix intensity/transients with small synthetic beat accents and stronger artificial downbeat accents from `AudioSynth.getSyntheticMeterTiming()`. Beat/downbeat boundaries must be edge-triggered on transport revision and index changes. The grid is unverified and cosmetic-only, never authoritative for physics or scoring. On pause/mute/fatal recovery, dancing should cease, without freezing core gameplay.
 
-A small terrain-aware minimap should be top-right when the rider is bottom-left, otherwise bottom-left; it must not conceal other UI or imply globally known offscreen locations. Reduce Motion and World Dance OFF should suppress ornamental movement but not hide useful static information.
+A small terrain-aware minimap lives in the bottom-left, directly below the boosts (power-up timer) row, and never moves to the top-right; it must not conceal other UI or imply globally known offscreen locations. Reduce Motion and World Dance OFF should suppress ornamental movement but not hide useful static information.
 
 Music Friday owns real beat/phase research and YouTube source associations; CC Friday can review UI and title-overhaul overlap. Implement via separate modules; review with real browser smoke; do not merge without checks.
 
@@ -32,7 +32,7 @@ The song-change event comes from the continuously running soundtrack's `onTrackS
 
 ### Rider-avoiding minimap
 
-A tiny 104×49px drawing in UIScene samples the same deterministic `TerrainGenerator.heightAt` as the physical world, roughly 150px behind and 550px ahead. It plots terrain shape and a rider marker; it does **not** claim hazard discovery or hidden offscreen items. Its screen-space layout flips to top-right whenever the player occupies the bottom-left quadrant, otherwise bottom-left, leaving the centre of the race unobstructed. It is read-only, uses only ~27 samples at approximately 9Hz, and does not update physical world state.
+A tiny 104×49px drawing in UIScene samples the same deterministic `TerrainGenerator.heightAt` as the physical world, roughly 150px behind and 550px ahead. It plots terrain shape and a rider marker; it does **not** claim hazard discovery or hidden offscreen items. Its screen-space slot is fixed in the bottom-left (`HudLayout.BOTTOM_LEFT_BANDS`: boosts row y 183-209, minimap y 213-262) and never moves for the rider: when the rider, a centre banner, the strip or the song billboard overlaps it, it fades to `MINIMAP_OCCLUDED_ALPHA` (0.28) and restores when clear. Only the DOM touch buttons move it (the boosts + map column lifts above them, or slides to their right if there is no room above), because it cannot fade under real buttons. It is never top-right, leaving the centre of the race unobstructed. It is read-only, uses only ~27 samples at approximately 9Hz, and does not update physical world state.
 
 ### Accessibility and limitations
 

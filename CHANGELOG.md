@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.28.2 — Version label via early Profile; minimap stays bottom-left under the boosts (2026-12-01)
+
+- The build version no longer appears on the title screen. It shows only if the Profile screen is opened within the first 15 seconds the game is open (top-right of the Profile tab), once per page load, then fades as before.
+- In-run HUD: the minimap now sits below the boosts (power-up timers) in the bottom-left and never jumps to the top-right. When the rider, a banner or the song billboard passes over it, it fades instead of moving. On touch devices the boosts-and-map stack lifts above the on-screen buttons. HUD only; no physics, scoring, replay or SIM_REVISION change.
+- Re-capture the pinned title demo from the compiled v2.28.2 build; the exact-build ID is the only changed field. [skip netlify]
+
+
 ## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)
 
 - Add **SOUNDTRACK BY MAXI - YOUTUBE** to the Music Library. It opens Maxi's launch soundtrack playlist in a new tab (`noopener,noreferrer`) without changing settings or playback.

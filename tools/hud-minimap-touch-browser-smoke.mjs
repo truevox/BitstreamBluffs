@@ -1,5 +1,5 @@
 /** PR #52 review fix: on touch devices the minimap must never sit under the
- * on-screen buttons (iPad-like and phone-like landscape viewports).
+ * on-screen buttons (iPad-like and phone-like landscape viewports) and is never in the top-right corner.
  *   GAME_URL=http://127.0.0.1:8293/ node tools/hud-minimap-touch-browser-smoke.mjs
  */
 import assert from 'node:assert/strict';
@@ -26,6 +26,8 @@ try{
   for(const s of samples){
    if(!s.map)continue;
    const bad=s.touch.filter(t=>hit(s.map,t));
+   assert.notEqual(s.map.corner,'top-right',`${name}: minimap must never be top-right`);
+   assert(s.map.x<240&&s.map.y>=80,`${name}: minimap ${JSON.stringify(s.map)} must stay in the left/bottom column, never top-right`);
    assert.equal(bad.length,0,`${name}: minimap ${JSON.stringify(s.map)} under touch buttons ${JSON.stringify(bad)}`);
   }
   assert.deepEqual(errors,[]);
