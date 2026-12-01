@@ -1,7 +1,7 @@
 /**
  * W3 — biomes batch 1: sector assignment and biome content.
  *
- * `biomeForSector` is the whole of W3's terrain-side change. Everything else is data. That makes it
+ * `biomeForRegion` (was `biomeForSector` before 1500 m regions, 2026-12-01) is the whole of W3's terrain-side change. Everything else is data. That makes it
  * the one function where a mistake silently rewrites terrain, so the tests here are weighted towards
  * the properties that would break existing players: mask 0 must be the home biome everywhere, the
  * choice must not depend on call order or on how much terrain has been generated, and sectors 0-1

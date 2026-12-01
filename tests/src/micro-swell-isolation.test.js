@@ -13,6 +13,12 @@
  * file alone proves the claim 'nothing but Micro moved'.
  *
  * WHEN THIS FAILS, do not re-pin. A change outside Micro reached terrain that has no business changing.
+ *
+ * re-pinned 2026-12-01 by owner decision (Marvin: "each biome should have a distinct slope-FEEL"; "biomes need to be at
+ * least 2x as long, and the arcade section between them 3-4x"): every non-Debutmont biome got its own terrain profile and
+ * signature chunks, biome regions grew to 1500 m and bridges to 300-440 m, so masks 2..1024 moved on purpose. Masks 0
+ * and 1 (pure Debutmont, geometry frozen) did NOT move and were not re-pinned. The claim from here on: nothing outside
+ * those decisions moves these digests.
  */
 import crypto from 'crypto';
 import { makeGen, loadContent } from './_helpers.js';
@@ -30,49 +36,49 @@ const PINNED = {
     'swell': '8133b77519002d2b'
   },
   '2': {
-    'alpha': '84668b85ff02f3a5',
-    'beta': '11d4045a6d608bab',
-    'swell': '60193eee0278b474'
+    'alpha': '0c0b8a827aecbaff',
+    'beta': '2e2a7ee7143802cc',
+    'swell': '4658870016000313'
   },
   '4': {
-    'alpha': '348ca2deb497a397',
-    'beta': 'a62db1db2c6c3866',
-    'swell': '8b7c608b20200ee7'
+    'alpha': 'dfb06c12a40dc6d0',
+    'beta': '24ce47ec41d7d451',
+    'swell': '5edc75fa86b3f9d0'
   },
   '8': {
-    'alpha': '4aaa9cad784a014b',
-    'beta': '003edfb3c875c463',
-    'swell': '792a77ca25d9a040'
+    'alpha': '6031c1c039e40840',
+    'beta': '1d1304aed0702934',
+    'swell': '9b1d527f3471e52a'
   },
   '16': {
-    'alpha': 'b403d967b5c526eb',
-    'beta': '93668c3469bf40b4',
-    'swell': '5f062e3d7e384b84'
+    'alpha': 'e6c8e69fecc3c8ac',
+    'beta': 'b9d6fb346fe053fb',
+    'swell': 'ddcfd1fde0e051f5'
   },
   '32': {
-    'alpha': '10a0e5f762871e85',
-    'beta': '9f12f4012acc8820',
-    'swell': 'be3622d778a7d48e'
+    'alpha': 'd99d95552af86c64',
+    'beta': 'e1e70611fc6dd416',
+    'swell': '32b4879f97a91cc4'
   },
   '64': {
-    'alpha': 'a6583c39eb6e53c1',
-    'beta': '02e3f030e38e6255',
-    'swell': '4a19ba8ee75a3f04'
+    'alpha': 'fc68e9082ad07ee1',
+    'beta': 'c7ac86c845768b16',
+    'swell': '73cb1f58808cc57e'
   },
   '128': {
-    'alpha': '932a3ca67f207c57',
-    'beta': 'f0aa1876f450ab8a',
-    'swell': '9974f37333c9c4e1'
+    'alpha': '3036305f4cd9fb42',
+    'beta': 'fe1a6810b8b03c24',
+    'swell': '240725e8b86d2d54'
   },
   '256': {
-    'alpha': 'e1243e73476e9a20',
-    'beta': '978ee95dfbdee619',
-    'swell': '3d87988802424226'
+    'alpha': '7be0dab1f4f51785',
+    'beta': '3de37f4afbb95012',
+    'swell': '2261dde3103db08b'
   },
   '1024': {
-    'alpha': '9538114f294f7869',
-    'beta': 'f517660e997c6131',
-    'swell': '15c886c6c2158e18'
+    'alpha': '74ae2e833bc5b92d',
+    'beta': '06f47d63bacdcb02',
+    'swell': 'e92086e51f2594d0'
   }
 };
 

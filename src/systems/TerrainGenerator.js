@@ -72,7 +72,7 @@ export const SECTOR_M = 500;
 
 /**
  * Issue #65: Debutmont is the base biome. This is the id every "base" answer resolves to (sectors before
- * BASE_SECTORS, mask 0, the base-weight draw). One constant, shared with the profile and defined in
+ * BASE_REGIONS, mask 0, the base-weight draw). One constant, shared with the profile and defined in
  * data/biomeAliases.js; re-exported here. Arcade (`null`) is no longer a base: it is only the bridge between two
  * different biomes (see biomeAtPosition).
  */
@@ -400,7 +400,7 @@ function vnoise(x, seed) {
  *
  * Draws from `Rng.fork('biome')`, an independent stream, so asking this question never advances the
  * terrain, hazard or shard streams. Debutmont (BASE_BIOME_ID) is the base: it answers wherever the old model
- * answered arcade (regions before BASE_SECTORS, mask 0, no eligible defs, the base-weight draw). The home
+ * answered arcade (regions before BASE_REGIONS, mask 0, no eligible defs, the base-weight draw). The home
  * biome is left out of the eligible pool, so its mask bit is a no-op and it is never double-weighted. The draw
  * count and order are the same as before, so a non-home pick for a given seed and mask is unchanged.
  *
@@ -461,7 +461,7 @@ export function arcadeBridgeCapM(startM) {
 
 /**
  * The biome at a position: the region's biome, except the first arcade-bridge length of a region that changes
- * biome, which is arcade (`null`). Pure in (seed, x, mask, defs): no RNG draws beyond biomeForSector's, no
+ * biome, which is arcade (`null`). Pure in (seed, x, mask, defs): no RNG draws beyond biomeForRegion's, no
  * dependence on input, progression or BSOD, so every player sees the same course (leaderboards, Daily, ghosts).
  *
  * Chunk snapping: the generator assigns a chunk by its START x, so a bridge is a run of whole chunks. A plain
