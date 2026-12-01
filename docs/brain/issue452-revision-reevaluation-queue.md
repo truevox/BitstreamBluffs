@@ -52,9 +52,70 @@ generations, rejects obsolete queued work, forces a competing checkpoint
 write between preflight and the queue transaction, then validates real
 IndexedDB CAS rejection, quarantine isolation and poisoned-row refusal.
 
-**Still required to close #452:** The player-facing Lab/Idle training system
-and reviewed #24 model ABI must consume pending requests, run the actual
-policy on the new authoritative SIM, and bind independently trusted measured
-fitness to the exact campaign, ABI, SIM revision, checkpoint digest and
-generation. The request alone does not authorize scores, idle rewards, model
-execution, or historical physics support.
+## Developer re-evaluation executor (preview ABI only)
+
+`src/systems/brain/brainReevaluationExecutor.js` consumes the pending request.
+It is developer-scope: **no Idle wiring, no player UI, no training, no reward,
+no production physics change.** Only the quarantined ABI
+`phase0-linear27-preview-v0` (docs/brain/phase0-linear27-model-preview.md) is
+runnable; its checkpoint brain must be exactly `{weights:[27 finite, |w|<=12]}`.
+Every other ABI (including `brain-abi-1`, `draft-test-1`) is refused
+fail-closed (`abi-not-approved-for-execution`) before any execution.
+
+Contract of `runReevaluation({checkpoints,expectedCampaignId,currentSimRevision,
+evaluationSetId,runEpisode,now,leaseMs,owner,signal})`:
+
+1. **Gate.** `inspectCompatibility` (ABI/campaign), `inspectReevaluation`
+   (ticket, checksum-verified active checkpoint) and a checkpoint re-read must
+   all agree; the ticket must target the current SIM_REVISION.
+2. **Claim.** One readwrite IndexedDB transaction (same store; IDB serialises
+   them) re-checks ticket and checkpoint and writes a
+   `reevaluation-lease` row (token, owner, expiry, attempt). A live lease, a
+   `done` or a `failed` result for the same ticket refuses the claim, so two
+   concurrent executors cannot run one request. An expired lease is reclaimable
+   (attempt+1). The immutable ticket row is never rewritten.
+3. **Execute.** The injected `runEpisode` (production SimWorld in
+   `tools/lab/preview/linear27-reevaluation-runner.mjs`) runs each course of a
+   frozen evaluation set under the current SIM_REVISION. No physics is
+   re-implemented.
+4. **Commit.** One transaction that requires the caller still holds the lease
+   token and the ticket/checkpoint are unchanged writes `reevaluation-result`
+   and deletes the lease. `done` carries SIM_REVISION, ABI id, evaluation-set
+   id, brain SHA-256, per-course reports and a SHA-256 digest of those;
+   `admission:'preview-non-production'`, `productionTrusted:false`. A runner
+   exception records `failed` (no metrics, no digest). An abort or a crash
+   writes nothing: the lease expires and the request is reclaimable; a zombie
+   finishing after takeover gets `lease-lost` and writes nothing.
+5. **Never fresh.** `inspectCompatibility` and the executor return
+   `idle:'baseline', stats:'stale'` regardless; a preview result is not a
+   trusted evaluation. `inspectReevaluationExecution` reports
+   pending|leased|done|failed metadata.
+
+Determinism: the digest covers only {executor ABI, SIM_REVISION, model ABI,
+evaluation-set id, brain SHA-256, episode reports}. The same brain, revision and
+set give the same digest (tested with a stub and with the real SimWorld).
+
+Evaluation sets (frozen; any change needs a new id), from the Phase 0 linear27
+held-out convention (`docs/lab/evidence/phase0-linear27-sim9-20261129.json`):
+biomeMask 0, level 1, daily rule 2026-11-29, seeds
+`phase0-independent-v2-20261128-heldout-01..N`.
+
+| id | courses | ticks |
+|---|---|---|
+| `phase0-heldout4-t1200-v1` (default) | 4 | 1200 |
+| `phase0-smoke2-t120-v1` (dev smoke/tests) | 2 | 120 |
+
+Tests: `tests/brain/brain-reevaluation-executor.test.js` (stub runner, in-memory
+IndexedDB double in `tests/brain/reevalTestKit.js`: claim races, lease expiry,
+abort, supersession, ABI refusal, determinism) and
+`brain-reevaluation-executor-real.test.js` (real SimWorld, 120 ticks). Run:
+`npm test -- tests/brain/brain-reevaluation`.
+
+**Still required to close #452:** the reviewed #24 production model ABI (the
+preview ABI is not one); an Idle consumer with baseline fallback and the
+eligibility rules that may turn a result into current fitness; a policy for
+which evaluation set/tick budget is production-grade; real-device and native
+Chromium IndexedDB acceptance of the claim/lease rows (the executor is tested
+against an in-memory IDB double only); and independently trusted fitness bound
+to campaign, ABI, SIM revision, checkpoint digest and generation. The executor
+result alone authorizes no scores, idle rewards or historical physics support.

@@ -40,6 +40,40 @@ function absentStorage(){return Object.freeze({
  write:async(key,value)=>badKey(key)?{ok:false,code:'invalid-key'}:typeof value!=='string'?{ok:false,code:'invalid-value'}:unavailable(),
  remove:async key=>badKey(key)?{ok:false,code:'invalid-key'}:unavailable(),
 });}
+// Desktop-only: stricter than badKey (mirrors desktop/saveBridge.cjs validKey).
+const badNativeKey=key=>badKey(key)||key.includes('..')||key.startsWith('/')||key.endsWith('/')||key.includes('//');
+const NATIVE_CODES=['invalid-key','invalid-value','oversized','conflict','locked','corrupt','io-failure',
+ 'uncertain-commit','backup-corrupt','quota-exceeded','forbidden','invalid-request'];
+const bridgeUsable=b=>!!b&&['read','write','remove'].every(k=>typeof b[k]==='function');
+/** Storage over the Electron preload bridge (`globalThis.bbNativeSave`, see
+ * desktop/preload.cjs). Results are rebuilt here: nothing the bridge returns is
+ * trusted beyond `{ok,found,value}` / an allow-listed failure code.
+ */
+function nativeStorage(provider){
+ const bridge=()=>{try{const b=typeof provider==='function'?provider():provider;return bridgeUsable(b)?b:null;}catch{return null;}};
+ const failure=r=>({ok:false,code:r&&r.ok===false&&NATIVE_CODES.includes(r.code)?r.code:'unavailable'});
+ const call=async(name,...args)=>{
+  const b=bridge();if(!b)return unavailable();
+  try{return await b[name](...args);}catch{return unavailable();}
+ };
+ return Object.freeze({
+  async read(key){
+   if(badNativeKey(key))return {ok:false,code:'invalid-key'};
+   const r=await call('read',key);
+   if(!r||r.ok!==true)return failure(r);
+   return r.found===true&&typeof r.value==='string'?{ok:true,found:true,value:r.value}:{ok:true,found:false,value:null};
+  },
+  async write(key,value){
+   if(badNativeKey(key))return {ok:false,code:'invalid-key'};
+   if(typeof value!=='string')return {ok:false,code:'invalid-value'};
+   const r=await call('write',key,value);return r&&r.ok===true?{ok:true}:failure(r);
+  },
+  async remove(key){
+   if(badNativeKey(key))return {ok:false,code:'invalid-key'};
+   const r=await call('remove',key);return r&&r.ok===true?{ok:true}:failure(r);
+  },
+ });
+}
 function adapter(id,capabilities,storage,ownership,requestReward){
  return Object.freeze({id,abi:PLATFORM_ABI,capabilities:Object.freeze({...capabilities}),
   storage,ownership:Object.freeze({get:ownership}),requestReward});
@@ -55,6 +89,16 @@ export function createWebPlatform({storage=()=>globalThis.localStorage}={}){
 export function createDeferredPlatform(id){
  if(!['crazygames','steam'].includes(id))throw new TypeError('Unknown deferred platform');
  return adapter(id,{storage:false,ownership:false,rewards:false},absentStorage(),deniedOwnership,deniedReward);
+}
+/** Steam/desktop: file-backed storage ONLY when the Electron preload bridge is
+ * present at creation; otherwise identical to the deferred (unavailable) port.
+ * Ownership and rewards stay 'unavailable': a save bridge proves no entitlement.
+ */
+export function createSteamPlatform({bridge=()=>globalThis.bbNativeSave}={}){
+ let present=false;
+ try{present=bridgeUsable(typeof bridge==='function'?bridge():bridge);}catch{present=false;}
+ if(!present)return createDeferredPlatform('steam');
+ return adapter('steam',{storage:true,ownership:false,rewards:false},nativeStorage(bridge),deniedOwnership,deniedReward);
 }
 /** Test-only deterministic fake; no browser APIs, billing, or ad SDK. */
 export function createFakePlatform({rewards=['no-ad'],owned=[],storageEnabled=true}={}){
@@ -84,6 +128,7 @@ export function createFakePlatform({rewards=['no-ad'],owned=[],storageEnabled=tr
 /** Web is the ONLY live implementation currently selected by production boot. */
 export function createPlatformForTarget(id='web',options={}){
  if(id==='web')return createWebPlatform(options);
+ if(id==='steam')return createSteamPlatform(options);
  if(id==='fake')return createFakePlatform(options);
  return createDeferredPlatform(id);
 }

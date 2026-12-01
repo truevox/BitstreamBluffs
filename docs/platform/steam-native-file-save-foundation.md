@@ -1,8 +1,9 @@
 # P0 #443 — Steam Cloud-ready native file substrate (not yet active)
 
 This is **phase 1** of #443, stacked on #442's secure Electron shell.
-`desktop/nativeSaveStore.cjs` is a platform-*local backend*, not yet called
-by the production Phaser game or an Electron IPC endpoint. Current browser
+`desktop/nativeSaveStore.cjs` is a platform-*local backend*. Phase 1b (below)
+adds a minimal reviewed preload/IPC bridge to it, but the production Phaser game
+still registers the web platform, so nothing calls it yet. Current browser
 `SaveStore` and Lab checkpoints are unchanged. It is **not Steamworks,
 Steam Cloud sync, or a player-facing export/import UI**. No verified score,
 wallet/Shard entitlement, human identity, or purchase authority comes from
@@ -83,3 +84,55 @@ real device power loss, Windows/Deck fsync behavior, or Steam-distributed
 install/recovery. Keep #443 open for those requirements; #442 secure desktop
 shell is a separate prerequisite PR. Use Valve's current Cloud docs:
 https://partner.steamgames.com/doc/features/cloud .
+
+## Phase 1b — allow-listed preload bridge (renderer to native store)
+
+Surface (the only preload and the only IPC in the shell):
+
+- `desktop/preload.cjs` (sandboxed; only `require('electron')`) does
+  `contextBridge.exposeInMainWorld('bbNativeSave', Object.freeze({read,write,remove}))`.
+  All three are async and return plain `{ok,code,found,value}` objects, rebuilt
+  from primitives. No `ipcRenderer`, Node, paths, tokens or Errors reach the page.
+- `desktop/saveBridge.cjs` registers `ipcMain.handle` for exactly
+  `bb-native-save:read|write|remove`. `main.cjs` calls only `registerSaveBridge`.
+- Key rules (adapter `badKey` plus extras): string, 1-128 chars, `[a-zA-Z0-9._/-]`,
+  no `..`, no leading/trailing `/`, no `//`. Values: strings only, at most 4 MiB
+  UTF-8. Exact arity per channel. Preload validates to fail fast; **main
+  re-validates everything**.
+- Keys are never filesystem paths. Each slot holds one `{v:1,entries:{key:value}}`
+  JSON payload inside the existing `bsb-file-v1` envelope; keys beginning `lab/`
+  go to the `lab` slot, all others to `game`. Writes are read-modify-write with
+  the store's `expectedToken` (CAS), serialised per slot in-process. A stale
+  token (e.g. a Steam-synced replacement) returns `conflict`; a corrupt file
+  returns `corrupt`. Neither is ever overwritten automatically.
+- `src/platform/adapter.js` `createSteamPlatform` uses `globalThis.bbNativeSave`
+  when present; otherwise it is the old unavailable port. Ownership and rewards
+  stay `unavailable`. `src/services.js` still registers the web platform.
+
+Threat model:
+
+- Compromised/buggy renderer: cannot choose paths or slots, escape the save
+  directory, exceed the size cap, call other IPC, or learn filesystem layout.
+- Foreign frames/origins: each handler checks `event.senderFrame` is a top-level
+  frame at `app://game` (no port or credentials); anything else gets `forbidden`
+  before storage is touched. Navigation, popups, webviews, permissions and CSP
+  are unchanged, so no remote page should run with the bridge.
+- Renderer-supplied values are opaque untrusted strings; nothing here grants
+  score, entitlement or ownership. The preload mirrors the main-side constants
+  (sandboxed preloads cannot require local files); a test pins them equal.
+- Not addressed: a malicious *local* user editing files (out of scope), and
+  the final recheck-to-rename race against a live Steam Cloud download.
+
+QA coverage: `desktop/tests/saveBridge.test.cjs` (validation, traversal, size,
+type, sender origin, plain replies, conflict, preload in a fake sandbox),
+`security.test.cjs` (exact privilege surface), plus the platform contract suite
+run against a fake `bbNativeSave`. The Electron smoke now also round-trips the
+bridge in the disposable QA profile. A `file-save-portability` job runs the
+store and bridge tests on Windows/macOS informationally.
+
+Remaining for #443 (not done here): migrate SaveStore/IndexedDB profile data to
+the native store with originals preserved; selecting the desktop platform at
+boot; player-facing conflict/recovery UI (choose local/cloud/keep both, restore
+backup, export/import) since the bridge exposes no recovery calls; Steamworks
+Auto-Cloud configuration for `cloud-v1/*.bsb`; real two-device, offline-to-online,
+Windows and Steam Deck QA including Windows directory-fsync behavior.
