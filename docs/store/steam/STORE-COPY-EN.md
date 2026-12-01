@@ -34,7 +34,11 @@ Neon scenery, CRT-styled menus and music-reactive presentation make every run fe
 
 The soundtrack is sung by **Maxi**, the game's virtual host and resident singer. She's an AI-generated virtual artist with a fully synthetic voice, and the soundtrack follows her through every biome. Listen to the full launch soundtrack via the YouTube link on this page.
 
+All screenshots are captured from the actual game.
+
 **Early Access direction:** More ways to play are in active development. The Evolution Lab and frozen-brain Autopilot are **planned**, not features of the present playable Ride pre-alpha. Their inclusion, exact scope and schedule are not confirmed until a tested Steam build exists. No release date or availability claim is made in this draft.
+
+**Screenshot claim:** the line "All screenshots are captured from the actual game." must stay true. Upload only files listed in the screenshot manifests (`syntheticGameplay: false`), never capsule composites or edited images. Today's captures are scripted runs, so do not say "real play sessions" unless you recapture from human play.
 
 ## Store page links (Store Page Editor → Basic Info)
 
