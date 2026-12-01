@@ -159,6 +159,26 @@
  * @property {Object<string, Object<string,string>>} palettes  palette name -> partial overrides,
  *                                  merged over the ACTIVE palette. Partial so colour-blind keys the
  *                                  biome does not name survive. `danger` is never overridable.
+ * @property {BiomeTerrainProfile} [terrain]  optional slope-feel profile (see below). Absent = the biome's
+ *                                  chunks are byte-identical to the unprofiled generator.
+ */
+
+/**
+ * Optional `terrain` block of a BiomeDef, normalised by `resolveBiomeTerrain` (TerrainGenerator.js; every value is
+ * clamped, bad values fall back to the default). A profiled biome also gets template preference for noise chunks (ids
+ * in `chunks`) and, when `chunks` lists any bridge template, only those bridges. All safety clamps still apply.
+ * @typedef {Object} BiomeTerrainProfile
+ * @property {number} [amplitude=1]       [0.6,1.6] multiplies the spline/bridge profile height scale.
+ * @property {number} [jumpChance=1]      [0,2] multiplies the generated-jump chance (still one draw).
+ * @property {number} [noiseWeightMul=1]  [0,3] multiplies noise-chunk weights at a pack end.
+ * @property {{downDeg?:number, crestDeg?:number, noiseDownDeg?:number}} [limits]  max descent for spline chunks
+ *                                  (<=46), crest turn for non-sharp spline chunks [2,10], max descent for noise (<=42).
+ * @property {{betaDeg?:number, approachPx?:number, lipUpDeg?:number}} [jump]  generated-jump shape: fall-away angle
+ *                                  [30,46], approach length [600,1400] (default 900), compression ramp [8,18] (default 12).
+ * @property {{kind:'washboard'|'ripple'|'terrace'|'facet'|'pebble', ampPx?:number, wavelengthPx?:number}} [texture]
+ *                                  overlay on spline and noise chunks (never the opener, jumps, bridges or breathers);
+ *                                  ampPx [0,28], wavelengthPx [48,1200]. Applied before the slope clamps. `terrace`
+ *                                  steps by ampPx and ignores wavelengthPx.
  */
 
 /**
