@@ -90,7 +90,7 @@ test('matches seed, mask, rule and exact canonical paid loadout, and keeps Daily
   const purchased = { hashV: 3, modded: true, boosts: ['headStart', 'errorCorrection'], upgradeRanks: { bsodGrace: 1 } };
   const draft = {
     ...daily, hashV: 4, dailyOfficial: true, dailyMode: 'draft', modded: true,
-    draftRulesVersion: DRAFT_RULES_VERSION, draftBudget: DRAFT_BUDGET, upgradeRanks: { bsodGrace: 1 },
+    draftRulesVersion: DRAFT_RULES_VERSION, draftBudget: DRAFT_BUDGET, upgradeRanks: { speed: 3, bsodGrace: 1 },
   };
   const history = [
     record('base'),
@@ -118,7 +118,7 @@ test('matches seed, mask, rule and exact canonical paid loadout, and keeps Daily
   expect(ids(calculateLocalRankings(history, { ...daily, board: 'clean' }))).toEqual(['practice']);
   expect(ids(calculateLocalRankings(history, { ...daily, board: 'daily-classic' }))).toEqual(['classic']);
   expect(ids(calculateLocalRankings(history, {
-    ...daily, board: 'daily-draft', upgradeRanks: { bsodGrace: 1 },
+    ...daily, board: 'daily-draft', upgradeRanks: { speed: 3, bsodGrace: 1 },
   }))).toEqual(['draft']);
   expect(ids(calculateLocalRankings(history, { ...daily, board: 'daily-draft' }))).toEqual(['zero-rank-draft']);
   expect(calculateLocalRankings(history, {

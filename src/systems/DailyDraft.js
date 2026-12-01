@@ -45,7 +45,7 @@ export function validDraftRanks(input){
   if(Object.keys(input).some(k=>!DRAFT_IDS.includes(k)))return false;
   return DRAFT_IDS.every(id=>input[id]===undefined||
     (Number.isSafeInteger(input[id])&&input[id]>=0))&&draftCost(input)<=DRAFT_BUDGET&&
-    DRAFT_IDS.every(id=>upgradePrereqMet(id,input));
+    DRAFT_IDS.every(id=>!(input[id]>0)||upgradePrereqMet(id,input));
 }
 
 /** Normalize persisted settings safely without silently spending the player's bank. */

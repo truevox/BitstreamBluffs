@@ -4,7 +4,7 @@ import { ProfileStore, PROFILE_KEY } from '../../src/systems/ProfileStore.js';
 import fs from 'node:fs';
 import {
   UPGRADE_CATALOG, UPGRADE_IDS, UPGRADE_PREREQS, UPGRADE_PREREQ_RANK, emptyUpgradeRanks,
-  nextUpgradePrice, purchaseUpgrade, upgradeEffects, upgradeLoadoutForRun, upgradePrereq, upgradePrereqMet,
+  nextUpgradePrice, purchaseUpgrade, treeRanks, upgradeEffects, upgradeLoadoutForRun, upgradePrereq, upgradePrereqMet,
 } from '../../src/systems/PermanentUpgrades.js';
 import { DRAFT_UPGRADES, validDraftRanks } from '../../src/systems/DailyDraft.js';
 
@@ -149,26 +149,44 @@ describe('purchase gating', () => {
   });
 });
 
-describe('gated ranks already owned keep their effects; prerequisites are shop-only', () => {
-  test('an old save with divebomb 4 and hop 0 keeps the divebomb effect', () => {
-    const ranks = { divebomb: 4 };
-    expect(upgradeEffects(ranks).divebombMul).toBeGreaterThan(1);
-    expect(upgradeEffects(ranks).divebombMul).toBe(upgradeEffects({ divebomb: 4, hop: 0 }).divebombMul);
+describe('one tree rule everywhere: runs and Daily Draft obey the prerequisites', () => {
+  test('raw effects still read the sheet they are handed (treeRanks is applied before it)', () => {
+    expect(upgradeEffects({ divebomb: 4 }).divebombMul).toBeGreaterThan(1);
   });
 
-  test('upgradeLoadoutForRun does not consult prerequisites', () => {
-    const p = { ...defaultProfile(), bank: 0, upgradesEnabled: true, upgrades: { ...emptyUpgradeRanks(), divebomb: 4, flowKeeper: 2 } };
+  test('upgradeLoadoutForRun drops orphaned ranks and keeps satisfied ones', () => {
+    const p = { ...defaultProfile(), bank: 0, upgradesEnabled: true, upgrades: { ...emptyUpgradeRanks(), divebomb: 4, flowKeeper: 2, speed: 3, afterburner: 2 } };
     const loadout = upgradeLoadoutForRun(p);
     expect(loadout.enabled).toBe(true);
-    expect(loadout.ranks).toEqual({ divebomb: 4, flowKeeper: 2 });
-    expect(loadout.effects.divebombMul).toBeGreaterThan(1);
-    expect(loadout.effects.flowTimeoutMul).toBeGreaterThan(1);
+    expect(loadout.ranks).toEqual({ speed: 3, afterburner: 2 });
+    expect(loadout.effects.divebombMul).toBe(1);
+    expect(loadout.effects.flowTimeoutMul).toBe(1);
+    expect(loadout.effects.landingBoostMul).toBeGreaterThan(1);
+    const onlyOrphans = upgradeLoadoutForRun({ ...p, upgrades: { ...emptyUpgradeRanks(), divebomb: 4 } });
+    expect(onlyOrphans.enabled).toBe(false);
+    expect(onlyOrphans.ranks).toEqual({});
   });
 
-  test('Daily Draft accepts gated ids without their parents', () => {
-    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(expect.arrayContaining(['divebomb', 'flip', 'magnetMeasure']));
-    expect(validDraftRanks({ ...emptyUpgradeRanks(), divebomb: 5 })).toBe(true);
-    expect(validDraftRanks({ ...emptyUpgradeRanks(), hop: 0, flip: 1 })).toBe(true);
+  test('treeRanks cascades through a grandchild chain and leaves valid sheets alone', () => {
+    expect(treeRanks({ hop: 2, flip: 5, flowKeeper: 4 })).toMatchObject({ hop: 2, flip: 0, flowKeeper: 0 });
+    expect(treeRanks({ hop: 3, flip: 2, flowKeeper: 4 })).toMatchObject({ hop: 3, flip: 2, flowKeeper: 0 });
+    const ok = { ...emptyUpgradeRanks(), hop: 3, flip: 3, flowKeeper: 4, speed: 9, bsodGrace: 1 };
+    expect(treeRanks(ok)).toEqual(ok);
+    expect(treeRanks(null)).toEqual(emptyUpgradeRanks());
+  });
+
+  test('catalogue order puts every parent before its children (treeRanks relies on it)', () => {
+    for (const [child, { id: parent }] of Object.entries(UPGRADE_PREREQS)) {
+      expect(UPGRADE_IDS.indexOf(parent)).toBeGreaterThanOrEqual(0);
+      expect(UPGRADE_IDS.indexOf(parent)).toBeLessThan(UPGRADE_IDS.indexOf(child));
+    }
+  });
+
+  test('Daily Draft is all twelve tracks and refuses gated ids without their parents', () => {
+    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_IDS);
+    expect(validDraftRanks({ ...emptyUpgradeRanks(), divebomb: 5 })).toBe(false);
+    expect(validDraftRanks({ ...emptyUpgradeRanks(), hop: 0, flip: 1 })).toBe(false);
+    expect(validDraftRanks({ ...emptyUpgradeRanks(), hop: 3, divebomb: 5 })).toBe(true);
   });
 });
 

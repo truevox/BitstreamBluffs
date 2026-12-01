@@ -62,7 +62,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     }
   });
   test('tables keep exactly the causal columns (curveK/cap and the price columns stay; only the label goes)', () => {
-    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].draft', '[].id', '[].priceScale']);
+    expect(keyPaths(doc.tables.upgradeCatalog)).toEqual(['[].basePrice', '[].cap', '[].curveK', '[].id', '[].priceScale']);
     expect(keyPaths(doc.tables.upgradeMilestones)).toEqual(['[].id', '[].rank']);
     expect(keyPaths(doc.tables.dailyRules)).toEqual(expect.arrayContaining(['[].id']));
     expect(keyPaths(doc.tables.dailyRules).some((p) => /name|description/.test(p))).toBe(false);

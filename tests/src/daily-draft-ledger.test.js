@@ -37,7 +37,7 @@ test('v4 Draft ledger signs every competition rule independently from old v2/v3'
   expect(verifyLedgerHash(r)).toBe(true);
   const persisted=sanitizeRun(r);
   expect(verifyLedgerHash(persisted)).toBe(true);
-  expect(persisted).toMatchObject({dailyMode:'draft',draftRulesVersion:2,
+  expect(persisted).toMatchObject({dailyMode:'draft',draftRulesVersion:DRAFT_RULES_VERSION,
     draftBudget:1200,upgradeRanks:{canopy:3}});
   for(const [k,v] of Object.entries({
     dailyMode:'classic',draftRulesVersion:1,draftBudget:1250,

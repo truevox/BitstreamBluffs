@@ -163,12 +163,13 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(upgradeMilestonesReached({flowKeeper:5,canopy:12,afterburner:5}).map(m=>m.label))
       .toEqual(['BLUFF REFILL','NITRO TAIL','SOFT LANDING']);
   });
-  test('Daily Draft is unchanged: original ten, rules v2, full rank sheet with new ids at 0 stays valid',()=>{
-    expect(DRAFT_UPGRADES).toHaveLength(10);
-    expect(DRAFT_UPGRADES.map(u=>u.id)).not.toEqual(expect.arrayContaining(['afterburner']));
-    expect(DRAFT_RULES_VERSION).toBe(2);
+  test('Daily Draft v3: all twelve tracks (AFTERBURNER + FLOW KEEPER join), tree enforced',()=>{
+    expect(DRAFT_UPGRADES).toHaveLength(12);
+    expect(DRAFT_UPGRADES.map(u=>u.id)).toEqual(UPGRADE_IDS);
+    expect(DRAFT_RULES_VERSION).toBe(3);
     expect(validDraftRanks({...emptyUpgradeRanks(),speed:3})).toBe(true);
     expect(validDraftRanks({...emptyUpgradeRanks(),afterburner:1})).toBe(false);
+    expect(validDraftRanks({...emptyUpgradeRanks(),speed:3,afterburner:1})).toBe(true);
   });
   test('shop rows tease the next visible milestone, fit the panel, never mention the secret one',()=>{
     expect(upgradeMilestoneNote('afterburner',0)).toBe('NEXT R5 NITRO TAIL');

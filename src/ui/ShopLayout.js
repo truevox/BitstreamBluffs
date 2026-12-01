@@ -285,6 +285,14 @@ export function upgradeMilestoneNote(id, rank) {
   return reached.length ? `${reached[reached.length - 1].label} ON` : '';
 }
 
+/** The locked-row wording shared by the shop and the Daily Draft editor: `NEEDS <PARENT LABEL> R3`, '' for a root. */
+export function upgradeLockText(id) {
+  const prereq = upgradePrereq(id);
+  if (!prereq) return '';
+  const parent = UPGRADE_CATALOG.find(u => u.id === prereq.id);
+  return `NEEDS ${parent ? parent.label : upper(prereq.id)} R${UPGRADE_PREREQ_RANK}`;
+}
+
 /** Pure page for the permanent-upgrade catalog; shares the shop's single-row geometry. */
 export function upgradeShopLayout(o = {}) {
   const profile = o.profile || {};
@@ -296,7 +304,6 @@ export function upgradeShopLayout(o = {}) {
     { kind: 'upgradeToggle', key: 'upgradeToggle', label: 'UPGRADE MODE', state: profile.upgradesEnabled === true ? 'ON' : 'OFF' },
     { kind: 'header', key: 'header', label: 'PURCHASE PERMANENT RANKS' },
   ];
-  const labelOf = (id) => (UPGRADE_CATALOG.find(u => u.id === id) || { label: upper(id) }).label;
   for (const spec of UPGRADE_CATALOG) {
     const rank = ranks[spec.id];
     const price = nextUpgradePrice(spec.id, rank);
@@ -307,7 +314,7 @@ export function upgradeShopLayout(o = {}) {
     if (locked) {
       rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
         label: spec.label + ' R' + rank,
-        state: `NEEDS ${labelOf(prereq.id)} R${UPGRADE_PREREQ_RANK}`,
+        state: upgradeLockText(spec.id),
         note: '', locked: true, disabled: true,
       });
       continue;
