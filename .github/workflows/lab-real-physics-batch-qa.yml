@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/lab-real-physics-batch-qa.yml'
       - 'tools/lab/qa-real-physics-*'
+      - 'tools/lab/qa-simworld-*'
+      - 'tools/lab/test-simworld-worker-browser.mjs'
+      - 'src/systems/lab/SimWorld.js'
       - 'tools/lab/test-real-physics-batch-browser.mjs'
       - 'tools/lab/episode-batch.mjs'
       - 'src/systems/lab/LabResourceGovernor.js'
@@ -18,6 +21,9 @@ on:
     paths:
       - '.github/workflows/lab-real-physics-batch-qa.yml'
       - 'tools/lab/qa-real-physics-*'
+      - 'tools/lab/qa-simworld-*'
+      - 'tools/lab/test-simworld-worker-browser.mjs'
+      - 'src/systems/lab/SimWorld.js'
       - 'tools/lab/test-real-physics-batch-browser.mjs'
       - 'tools/lab/episode-batch.mjs'
       - 'src/systems/lab/LabResourceGovernor.js'
@@ -61,3 +67,7 @@ jobs:
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           node tools/lab/test-real-physics-batch-browser.mjs
+      - name: Verify real SimWorld control seam inside compiled Chromium module Workers against historic source-locked QA runner
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/test-simworld-worker-browser.mjs
