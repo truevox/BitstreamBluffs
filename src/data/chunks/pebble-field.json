@@ -2,7 +2,7 @@
   "id": "pebble-field",
   "kind": "noise",
   "weight": 3,
-  "minDistanceM": 0,
+  "minDistanceM": 150,
   "lengthPx": 900,
   "noise": {
     "amplitudePx": 10,
