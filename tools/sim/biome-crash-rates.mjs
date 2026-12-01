@@ -86,10 +86,14 @@ const rows = Object.entries(report.biomes).map(([id, r]) => {
   const o = r.own;
   return { id, km: o.km, crashes: o.crashes, perKm: o.km ? o.crashes / o.km : 0, causes: o.causes };
 });
+// Crashes the GROUND itself caused (not hazards or the BSOD wall): bad landings, head/torso into terrain, chasm falls.
+// Hazard deaths dominate a hop bot's runs and are noise for a terrain-shape comparison; these are the signal.
+const TERRAIN_CAUSES = ['badLanding', 'terrain', 'chasm'];
+for (const r of rows) r.terrainPerKm = r.km ? TERRAIN_CAUSES.reduce((a, c) => a + (r.causes[c] || 0), 0) / r.km : 0;
 const base = rows.find((r) => r.id === 'debutmont');
-console.log('biome                    km-in-biome  crashes  crash/km  vs-debutmont  causes');
+console.log('biome                    km-in-biome  crashes  crash/km  vs-debutmont  terrain/km  causes');
 for (const r of rows) {
   const rel = base && base.perKm ? `${(((r.perKm / base.perKm) - 1) * 100).toFixed(0)}%` : '-';
-  console.log(`${r.id.padEnd(24)} ${r.km.toFixed(2).padStart(11)} ${String(r.crashes).padStart(8)} ${r.perKm.toFixed(3).padStart(9)} ${rel.padStart(13)}  ${JSON.stringify(r.causes)}`);
+  console.log(`${r.id.padEnd(24)} ${r.km.toFixed(2).padStart(11)} ${String(r.crashes).padStart(8)} ${r.perKm.toFixed(3).padStart(9)} ${rel.padStart(13)} ${r.terrainPerKm.toFixed(3).padStart(11)}  ${JSON.stringify(r.causes)}`);
 }
 if (args.out) { writeFileSync(args.out, JSON.stringify(report, null, 1)); console.log('wrote', args.out); }
