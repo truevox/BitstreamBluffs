@@ -47,7 +47,10 @@ const id=pattern('^[A-Za-z0-9_-]{1,128}$'),hazardId=pattern('^(0|[1-9][0-9]{0,7}
 const zoneKey=pattern('^[A-Za-z0-9_-]{1,128}:-?[0-9]{1,15}$');
 const powerEffect=path('^/powerups/[A-Za-z0-9_-]{1,128}/effect$');
 const launch=path('^/terrainMods/[A-Za-z0-9_-]{1,128}/launch$');
-const phys=obj({...many('gravityPxS2 frictionAir groundFriction tiltTorqueDegS2 airControl bounceMul speedMul hopMul flipMul airbrakeLiftMul divebombMul steerMul groundResist quadDrag pushForceMul beltDrivePxS2 scrambleJitterDegS2 restitution landingRebound',F),
+/** Every PhysicsTuner.getEffective() field a savestate carries; tests/src/savestate-phys-fields.test.js keeps them in sync. */
+export const CURRENT_PHYS_NUMERIC_FIELDS=Object.freeze('gravityPxS2 frictionAir groundFriction tiltTorqueDegS2 airControl bounceMul speedMul hopMul flipMul airbrakeLiftMul divebombMul steerMul groundResist quadDrag pushForceMul beltDrivePxS2 scrambleJitterDegS2 restitution landingRebound doubleHopFrac'.split(' '));
+export const CURRENT_PHYS_OTHER_FIELDS=Object.freeze(['tiltSign','beltDirection','geyserLaunch']);
+const phys=obj({...many(CURRENT_PHYS_NUMERIC_FIELDS.join(' '),F),
  tiltSign:one(-1,1),beltDirection:one(-1,1),geyserLaunch:nullable(launch)});
 const ward=obj({id,msLeft:F,mods:array(id,128),hazards:array(id,128),effects:array(id,128),speedFactor:F});
 const bearDef=anyOf(...Object.values(KODIAK_DEFS).map(d=>obj(Object.fromEntries(Object.entries(d).map(([k,v])=>[k,k==='color'?visual:lit(v)])))));
