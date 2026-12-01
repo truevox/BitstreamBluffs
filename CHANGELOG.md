@@ -1,13 +1,15 @@
 # Changelog
 
-## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree (2026-12-01)
+## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree, rank-5 perks (2026-12-01)
 
 ### ✨ Added
 - **VELOCITY BONUS.** A trick completed while the sled's horizontal speed is FAST / BLAZING / LUDICROUS (490 / 620 / 780 px/s) is worth x1.15 / x1.3 / x1.5. Thresholds were calibrated from 110 simulated trick events to qualify roughly 35% / 12% / 3% of tricks; bot-only sample, retune after human play. The trick popup names the tier.
 - **Speed HUD.** The KM/H readout tints by tier (horizontal speed, with 10% hysteresis); BLAZING and LUDICROUS shout a callout at most once every 4 s.
 - **AFTERBURNER** (permanent upgrade): bigger clean-landing boost and boost cap. **R5 NITRO TAIL:** x1.5 low-drag boost window.
 - **FLOW KEEPER** (permanent upgrade): longer flow timeout. **R5 SOFT LANDING:** a sloppy landing keeps flow (timeouts and shield hits still halve). The HUD flow bar drains at the run's real timeout.
-- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER, AIRBRAKE LIFT → PARACHUTE FUEL), DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
+- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER → STYLE DIVIDEND, AIRBRAKE LIFT → PARACHUTE FUEL), DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
+- **Rank-5 perk on every track** (new behaviour, not bigger numbers; the shop shows `NEXT R5 <PERK>`): SLIPSTREAM (RACE SPEED: x0.85 drag at BLAZING+), **DOUBLE HOP** (HOP HEIGHT: one post-apex air hop per jump at 65%; shares the AirBrake kick's once-per-flight latch, so it is hop *or* kick), STICK IT (FLIP CONTROL: +8 deg landing tolerance), KICKFLIP (AIRBRAKE LIFT: the kick is a combo-step trick), THERMAL (PARACHUTE FUEL: each rotation with the chute closed refunds 25% of the tank mid-air), METEOR (DIVEBOMB: clean divebomb landing boosts as if one trick), ADRENALINE (BSOD HEAD START: x1.1 speed with the wall in danger range), NITRO TAIL, SOFT LANDING, FLOW FEED (MAGNET MAGNITUDE: magnet shards add 0.5 s of flow), AFTERGLOW (MAGNET MEASURE: magnet shards extend the magnet up to full), LODESTONE (MYRIAD MAGNETS: start with a 5 s magnet; not counted as a mission pickup).
+- **STYLE DIVIDEND** (economy track after FLOW KEEPER R3): banked trick points pay Data Shards at credit (R10 ≈ +50% shards on a solid trick run). Never a run modifier: runs stay unmodded and replays never see it. Not in Daily Draft (free credits must not buy real-shard income). Game Over shows `STYLE DIVIDEND +N`.
 
 ### 🔒 Replay / competition
 - **SIM_REVISION 10** (unreleased; `LAST_RELEASED_SIM_REVISION` stays 9 until this ships). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
