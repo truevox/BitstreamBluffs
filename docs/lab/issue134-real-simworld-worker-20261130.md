@@ -15,17 +15,24 @@ governor**, not a new scheduler or synthetic RNG test. Four independent
 real-Matter episodes are checked against historical RunScene evidence in the
 main browser thread and the actual Worker, down to native 120-tick causal
 fingerprint checkpoints, tick/score/distance, terminal crash and recorder
-outcome. A real hazard/terrain death can clear the recorder; the test explicitly
+outcome. The recorder is retained across production crash cleanup and every
+checkpoint is checked against native GhostRecorder; any failure fails closed (including an injected native recorder failure at tick 120). A real hazard/terrain death can clear the recorder; the test explicitly
 captures checkpoints at each tick boundary **before** production finalization
 clears the recorder. The original unmodified runner independently witnesses
 the same checkpoints on a natural tick-618 crash. Includes per-policy and
-all-biome-mask cases, 1-worker vs 2-worker deterministic aggregation, Ride
+all-biome-mask cases, 1-worker vs physically overlapping 2-worker deterministic aggregation
+(peak Worker lifecycle counts), independently verified indexed seeds, pinned
+Node/Chromium historical golden, Ride
 admission denial and a fail-closed oversized episode request.
 
 ## Deliberate boundaries
 
 - **QA-only** Vite entrypoint with a narrow `phaser` alias: does not modify the
-  player's bundled Phaser, physics, save files, musical score, or game UI.
+  player's bundled Phaser, physics, save files, musical score, or game UI. The
+  fresh, disposable localhost Playwright origin may receive ordinary
+  RunScene tutorial-hint `localStorage` keys; no production user origin,
+  genuine save slot, or player session is present. Do NOT reuse with a live
+  website origin or claim the QA runner performs absolutely zero storage writes.
 - Existing simulated test-only requests for **two diagnostic Workers** do not
   authorize another web Sim-Slot. Web remains one authorized slot.
 - A fresh Worker is still created per episode; this does not implement a
