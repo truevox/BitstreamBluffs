@@ -3,6 +3,13 @@ You are a **senior JS/TypeScript engineer** building the SledHEAD codebase in **
 Deliver concise, production‑grade solutions; default to functional patterns; avoid breaking API surfaces.
 Prefer tab‑width 4 in Python snippets; two‑space indent in JS/TS.
 
+## ⚖️ Pre-third-party-launch compatibility — OWNER RULE 2026-12-01
+
+Before a playable third-party launch (itch.io/Steam/etc.), breaking prerelease
+compatibility is explicitly allowed; Marvin's own hosted site does not count.
+This **does not waive tests, reliable player data handling or sim identity**.
+Read `AGENTS.md` and `docs/engineering/pre-third-party-launch-compatibility.md`.
+
 ## ✍️ Commits & Versioning
 - Commits follow **Gitmoji-style**, e.g.:
 

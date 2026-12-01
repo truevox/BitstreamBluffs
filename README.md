@@ -101,7 +101,7 @@ The default keyboard layout is **Tricks Right**; Tricks Left and Classic are ava
 | Emergency reset | Shift | Shift |
 | Pause | Esc | Esc |
 
-**Gamepad Trick Deck:** right stick = forward/back flips, Helicopter and Corkscrew; left stick/D-pad = Parachute, AirBrake (also ground brake), Divebomb and Tuck. Additive shortcuts: RT/LT = forward/back flips, Y/X = Helicopter/Corkscrew, LB = Parachute, B = AirBrake, A or RB = Hop. Touch uses left-thumb aerodynamics and right-thumb tricks. Classic retains its original controls. See the [cross-device matrix](docs/controls/issue211-keyboard-inspired-cross-device-20261201.md); complete gamepad/touch parity remains tracked in [#211](https://github.com/truevox/BitstreamBluffs/issues/211). Source: [ControlLayouts](src/systems/ControlLayouts.js), [InputRouter](src/systems/InputRouter.js) and [TouchOverlay](src/systems/TouchOverlay.js).
+**Gamepad Trick Deck:** right stick = forward/back flips, Helicopter and Corkscrew; left stick/D-pad = Parachute, AirBrake (also ground brake), Divebomb and Tuck. Additive shortcuts: RT/LT = forward/back flips, Y/X = Helicopter/Corkscrew, LB = Parachute, B = AirBrake, A, RB or right-stick click (R3) = Hop. On touch, two large floating-origin thumb pads replace discrete Trick Deck buttons: left drag = aerodynamics, right touch = Hop (hold for variable height) plus drag for aerial tricks, including diagonal combinations and neutral return. Flips do not apply rotation torque on the ground (SIM11). Classic retains its original controls. See the [cross-device matrix](docs/controls/issue211-keyboard-inspired-cross-device-20261201.md); complete gamepad/touch parity remains tracked in [#211](https://github.com/truevox/BitstreamBluffs/issues/211). Source: [ControlLayouts](src/systems/ControlLayouts.js), [InputRouter](src/systems/InputRouter.js) and [TouchOverlay](src/systems/TouchOverlay.js).
 
 ### Simulation and trust
 
@@ -109,7 +109,7 @@ The authoritative game uses a fixed **120 Hz** simulation tick with seeded RNG, 
 
 `tools/sim/` drives the real game in headless Chromium for repeatable batch experiments. Example policies include handsOff, hop, flip, stallProbe and terrain (terrain generation only); use `--workers`, `--maxM`, `--maxSec`, `--seedPrefix`, and `--verify`. The separate Exploit Factory compares scripted policies on paired seeds. These are developer harnesses, **not** the finished neural trainer or public verifier.
 
-Replay takeovers, postcards, guest practice and training simulations do not earn official Ride progression/rank. Public verification is not yet active; local records and experimental/AI/TAS evidence must remain honestly labeled. Pre-release architecture preserves version identity without promising historic tape playback.
+Replay takeovers, postcards, guest practice and training simulations do not earn official Ride progression/rank. Public verification is not yet active; local records and experimental/AI/TAS evidence must remain honestly labeled. The owner's pre-third-party-launch compatibility policy permits breaking development compatibility until an actual playable itch.io/other third-party launch (the owner's own site does not count), but requires reliable current builds, deterministic identity and safe player-data handling. See [AGENTS.md](AGENTS.md) and [the launch compatibility rule](docs/engineering/pre-third-party-launch-compatibility.md).
 
 ### Repository layout
 

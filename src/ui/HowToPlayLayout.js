@@ -86,7 +86,7 @@ export const GAMEPAD_ROWS = Object.freeze([
 ]);
 
 /** Trick Deck follows the owner-approved keyboard hand split: right stick =
- * arrow tricks; left stick/D-pad = WASD aerodynamics. A/RB can both Hop. */
+ * arrow tricks; left stick/D-pad = WASD aerodynamics. A/RB/R3 all Hop. */
 export const GAMEPAD_TRICK_ROWS = Object.freeze([
   { glyphs: [{ text: 'R↑', shape: 'pill', color: 'cyan' }, { text: 'RT', shape: 'pill', color: 'cyan' }], join: '/', label: 'TILT FWD' },
   { glyphs: [{ text: 'R↓', shape: 'pill', color: 'cyan' }, { text: 'LT', shape: 'pill', color: 'cyan' }], join: '/', label: 'TILT BACK' },
@@ -96,13 +96,14 @@ export const GAMEPAD_TRICK_ROWS = Object.freeze([
   { glyphs: [{ text: 'L←', shape: 'pill', color: 'amber' }, { text: 'B', shape: 'face', color: 'amber' }], join: '/', label: 'AIR/GND BRAKE' },
   { glyphs: [{ text: 'L↓', shape: 'pill', color: 'magenta' }], label: 'DIVEBOMB' },
   { glyphs: [{ text: 'L→', shape: 'pill', color: 'lime' }], label: 'TUCK' },
-  { glyphs: [{ text: 'A', shape: 'face', color: 'lime' }, { text: 'RB', shape: 'pill', color: 'lime' }], join: '/', label: 'HOP' },
+  { glyphs: [{ text: 'A', shape: 'face', color: 'lime' }, { text: 'RB', shape: 'pill', color: 'lime' }, { text: 'R3', shape: 'pill', color: 'lime' }], join: '/', label: 'HOP' },
   { glyphs: [{ text: 'BACK', shape: 'pill', color: 'amber' }], label: 'RESET' },
   { glyphs: [{ text: 'START', shape: 'pill', color: 'amber' }], label: 'PAUSE' },
 ]);
 export const gamepadRows = (layout) => normalizeControlLayout(layout) === 'classic' ? GAMEPAD_ROWS : GAMEPAD_TRICK_ROWS;
 
 /** Touch help is derived from the actual active thumb clusters, not a second binding table. */
+// Trick Deck exposes the same virtual controls through two drag zones, not buttons.
 const TOUCH_ORDER = Object.freeze({
   classic: { LEFT: ['tiltBack', 'tiltForward', 'brake', 'tuck'], RIGHT: ['hop', 'push', 'parachute', 'heliLeft', 'heliRight', 'airBrake'] },
   trickDeck: { LEFT: ['parachute', 'airBrake', 'divebomb', 'tuck'], RIGHT: ['tiltForward', 'tiltBack', 'corkscrew', 'heliRight', 'hop'] },

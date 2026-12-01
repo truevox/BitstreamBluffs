@@ -1,14 +1,15 @@
 /**
- * Marvin decision 8 (2026-11-14): "Sugar Rush preserves ground steering and player agency." (audit T4)
+ * Owner override 2026-12-01: flip/tilt cannot torque a grounded sled. Sugar Rush
+ * still reduces AIR control, preserving player agency during aerial tricks.
  *
  * sugarRush (Candy Cane Canyon's mod) carries `steerMul` 0.6. PhysicsTuner folds a zone's steerMul into
  * `airControl` only; the effective `steerMul` (parachute lock, tucked daily rule) is untouched by zones. So
- * on the ground the sled leans exactly as hard as anywhere else, and only the air tilt authority is cut.
+ * ground tilt authority is zero in every zone; only AIR tilt authority is cut.
  *
  * The ground torque is computed in Sled.js (a Phaser entity this suite cannot construct), so the test
  * reproduces that formula from PhysicsTuner's PURE output, and a source check pins the Sled line the
  * reproduction mirrors so the two cannot drift apart silently:
- *   torqueDeg = tiltTorqueDegS2 * (grounded ? TUNING.groundTiltMul : airControl) * tilt
+ *   torqueDeg = grounded ? 0 : tiltTorqueDegS2 * airControl * tilt
  *   tilt      = input * tiltSign * steerMul
  */
 import fs from 'fs';
@@ -20,22 +21,23 @@ const SUGAR = JSON.parse(fs.readFileSync('src/data/terrainMods/sugar-rush.json',
 /** Sled.js's torque at full input, from an EffectivePhysics. */
 function torqueAtFullInput(eff, grounded) {
   const tilt = 1 * (eff.tiltSign == null ? 1 : eff.tiltSign) * (eff.steerMul == null ? 1 : eff.steerMul);
-  return eff.tiltTorqueDegS2 * (grounded ? TUNING.groundTiltMul : eff.airControl) * tilt;
+  return grounded ? 0 : eff.tiltTorqueDegS2 * eff.airControl * tilt;
 }
 
 const eff = (ctx) => new PhysicsTuner().getEffective(ctx);
 
-describe('decision 8: Sugar Rush keeps ground steering', () => {
+describe('owner override: only airborne tilt, Sugar Rush modifies airborne authority', () => {
   test('the data still cuts steering (otherwise this suite tests nothing)', () => {
     expect(SUGAR.id).toBe('sugarRush');
     expect(SUGAR.physics.steerMul).toBeGreaterThan(0);
     expect(SUGAR.physics.steerMul).toBeLessThan(1);
   });
 
-  test('ground tilt response inside a sugarRush zone equals the base', () => {
+  test('ground tilt is zero inside and outside Sugar Rush', () => {
     const base = eff({});
     const sugar = eff({ zones: [SUGAR] });
-    expect(torqueAtFullInput(sugar, true)).toBe(torqueAtFullInput(base, true));
+    expect(torqueAtFullInput(sugar, true)).toBe(0);
+    expect(torqueAtFullInput(base, true)).toBe(0);
     expect(sugar.steerMul).toBe(base.steerMul);
     expect(sugar.tiltTorqueDegS2).toBe(base.tiltTorqueDegS2);
   });
@@ -56,7 +58,8 @@ describe('decision 8: Sugar Rush keeps ground steering', () => {
 
   test('Sled.js still computes torque the way this suite reproduces it', () => {
     const src = fs.readFileSync('src/entities/Sled.js', 'utf8');
-    expect(src).toContain('const torqueDeg = phys.tiltTorqueDegS2 * (g ? TUNING.groundTiltMul : phys.airControl) * tilt;');
+    expect(src).toContain('const torqueDeg = g ? 0 : phys.tiltTorqueDegS2 * phys.airControl * tilt;');
+    expect(src).toContain('this._lastTilt = g ? 0 : tilt;');
     expect(src).toMatch(/\* \(phys\.steerMul == null \? 1 : phys\.steerMul\);/);
   });
 

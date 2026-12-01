@@ -51,18 +51,19 @@ describe('Trick Deck layouts and settings', () => {
     expect(router.poll().tilt).toBe(1);
     router.destroy();
   });
-  test('touch overlay replaces dead controls in Trick Deck and restores Classic buttons', () => {
+  test('Trick Deck touch uses dual drag pads; Classic restores legacy buttons', () => {
     const pad=new VirtualPad();
     pad.mountTouchOverlay(document.body, { touchOverlay:'on', controlLayout:'tricksRight' });
     pad.setOverlayContext(true);
-    const all = () => [...pad.overlay.root.querySelectorAll('[data-btn]')].map(x=>x.dataset.btn);
-    expect(all()).toEqual(expect.arrayContaining(['corkscrew','divebomb','parachute','airBrake']));
-    expect(all()).not.toContain('push');
+    const names=()=>[...pad.overlay.root.querySelectorAll('[data-btn]')].map(x=>x.dataset.btn);
+    expect([...pad.overlay.root.querySelectorAll('[data-zone]')].map(x=>x.dataset.zone)).toEqual(['left','right']);
+    expect(names().sort()).toEqual(['pause','reset']);
     pad.mountTouchOverlay(document.body, { touchOverlay:'on', controlLayout:'classic' });
-    expect(all()).toEqual(expect.arrayContaining(['push','heliLeft']));
-    expect(all()).not.toContain('corkscrew');
+    expect(names()).toEqual(expect.arrayContaining(['push','heliLeft','hop']));
+    expect(pad.overlay.root.querySelectorAll('[data-zone]')).toHaveLength(0);
     pad.destroy();
   });
+
   test('classic preserves W push, S brake, arrow heli and parachute', () => {
     const g=game(), router=new InputRouter(g);
     router.applySettings({...defaultSettings(),controlLayout:'classic'});

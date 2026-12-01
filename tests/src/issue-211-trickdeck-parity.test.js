@@ -51,7 +51,7 @@ describe('#211 Trick Deck controller follows default Tricks Right keyboard', () 
   test('trigger and face aliases are additive, not replacements', () => {
     const cases = [
       [6,'tiltBack'],[7,'tiltForward'],[2,'corkscrew'],[3,'heliRight'],
-      [0,'hop'],[5,'hop'],[1,'airBrake'],[4,'parachute']
+      [0,'hop'],[5,'hop'],[11,'hop'],[1,'airBrake'],[4,'parachute']
     ];
     for (const [button,action] of cases) {
       const {router,pad} = setup();
@@ -65,7 +65,7 @@ describe('#211 Trick Deck controller follows default Tricks Right keyboard', () 
     }
   });
 
-  test('A and RB can overlap and release independently without double Hop edge', () => {
+  test('A, RB, and R3 overlap/release without extra Hop edges', () => {
     const {router,pad} = setup();
     press(pad,0);
     expect(router.poll().pressed.hop).toBe(true);
@@ -73,7 +73,11 @@ describe('#211 Trick Deck controller follows default Tricks Right keyboard', () 
     expect(router.poll().pressed.hop).toBe(false);
     press(pad,0,0);
     expect(router.poll().hop).toBe(true);
+    press(pad,11);
+    expect(router.poll().pressed.hop).toBe(false);
     press(pad,5,0);
+    expect(router.poll().hop).toBe(true);
+    press(pad,11,0);
     expect(router.poll().hop).toBe(false);
     press(pad,5);
     expect(router.poll().pressed.hop).toBe(true);
@@ -139,26 +143,90 @@ describe('#211 Trick Deck controller follows default Tricks Right keyboard', () 
 });
 
 describe('#211 touch thumb clusters', () => {
-  test('left holds aero while right can hold trick/Hop concurrently', () => {
-    const parent = document.createElement('div');
+  test('left aero drag and right Hop+trick are simultaneous without a third finger', () => {
+    const parent=document.createElement('div');
     document.body.appendChild(parent);
-    const pad = new VirtualPad();
+    const pad=new VirtualPad();
     pad.mountTouchOverlay(parent,{touchOverlay:'on',controlLayout:'tricksRight'});
     pad.setOverlayContext(true);
-    const {overlay} = pad;
-    const clusters = touchClustersFor('trickDeck');
-    expect(clusters.LEFT.map(b => b.name)).toEqual(['parachute','airBrake','divebomb','tuck']);
-    expect(clusters.RIGHT.map(b => b.name)).toContain('corkscrew');
-    overlay._assign(1,'parachute');
-    overlay._assign(2,'corkscrew');
-    overlay._assign(3,'hop');
-    expect(pad.poll()).toMatchObject({parachute:true,corkscrew:true,hop:true});
-    overlay._onUp({preventDefault() {},pointerId:2});
-    expect(pad.poll()).toMatchObject({parachute:true,corkscrew:false,hop:true});
-    overlay.releaseAll();
-    expect(pad.poll()).toMatchObject({parachute:false,hop:false});
+    const overlay=pad.overlay;
+    const zones=[...overlay.root.querySelectorAll('[data-zone]')];
+    const ev=(id,el,x,y)=>({preventDefault(){},pointerId:id,target:el,clientX:x,clientY:y});
+    overlay._onDown(ev(1,zones[0],100,100));
+    expect(pad.poll().pressed.hop).toBe(false); // left alone cannot accidentally Hop
+    overlay._onMove(ev(1,zones[0],100,45)); // chute
+    overlay._onDown(ev(2,zones[1],260,100)); // Hop on right contact
+    expect(pad.poll()).toMatchObject({parachute:true,hop:true,pressed:{hop:true}});
+    overlay._onMove(ev(2,zones[1],210,100)); // corkscrew
+    expect(pad.poll()).toMatchObject({parachute:true,hop:true,corkscrew:true,pressed:{hop:false}});
+    overlay._onUp(ev(2,zones[1],210,100));
+    expect(pad.poll()).toMatchObject({parachute:true,hop:false,corkscrew:false});
+    overlay._onUp(ev(1,zones[0],100,45));
+    expect(pad.poll().parachute).toBe(false);
     pad.destroy();
     parent.remove();
+  });
+
+  test('right touch jumps immediately; returning to the floating origin neutralizes tricks but preserves Hop', () => {
+    const parent=document.createElement('div');
+    const pad=new VirtualPad();
+    pad.mountTouchOverlay(parent,{touchOverlay:'on',controlLayout:'tricksRight'});
+    pad.setOverlayContext(true);
+    const overlay=pad.overlay, zone=overlay.root.querySelector('[data-zone="right"]');
+    const ev=(x,y,id=5)=>({preventDefault(){},pointerId:id,target:zone,clientX:x,clientY:y});
+    overlay._onDown(ev(90,90));
+    expect(pad.poll()).toMatchObject({hop:true,tilt:0,pressed:{hop:true}});
+    overlay._onMove(ev(90,45));
+    expect(pad.poll()).toMatchObject({hop:true,tilt:1,pressed:{hop:false}});
+    // Slight jitter inside the exit threshold must NOT release or press another trick.
+    overlay._onMove(ev(90,79));
+    expect(pad.poll()).toMatchObject({hop:true,tilt:1});
+    overlay._onMove(ev(90,90));
+    expect(pad.poll()).toMatchObject({hop:true,tilt:0});
+    overlay._onUp(ev(90,90));
+    expect(pad.poll()).toMatchObject({hop:false,tilt:0});
+    pad.destroy();
+  });
+
+  test('diagonal gestures hold two independent actions and cancel releases safely', () => {
+    const parent=document.createElement('div');
+    const pad=new VirtualPad();
+    pad.mountTouchOverlay(parent,{touchOverlay:'on',controlLayout:'tricksRight'});
+    pad.setOverlayContext(true);
+    const overlay=pad.overlay;
+    const left=overlay.root.querySelector('[data-zone="left"]');
+    const right=overlay.root.querySelector('[data-zone="right"]');
+    const ev=(target,id,x,y)=>({preventDefault(){},pointerId:id,target,clientX:x,clientY:y});
+    overlay._onDown(ev(left,1,100,100));
+    overlay._onMove(ev(left,1,55,55)); // chute+ground/air brake
+    overlay._onDown(ev(right,2,240,100));
+    overlay._onMove(ev(right,2,285,55)); // forward+heli
+    expect(pad.poll()).toMatchObject({parachute:true,airBrake:true,hop:true,tilt:1,heli:1});
+    overlay._onUp(ev(right,2,285,55)); // cancel or lost capture
+    expect(pad.poll()).toMatchObject({parachute:true,airBrake:true,hop:false,tilt:0,heli:0});
+    pad.setOverlayContext(false); // scene pause/hide tears down all held action state
+    expect(pad.poll()).toMatchObject({parachute:false,airBrake:false,hop:false});
+    pad.destroy();
+  });
+
+  test('Trick Deck top Reset/Pause buttons remain active next to drag surfaces', () => {
+    const parent=document.createElement('div');
+    const pad=new VirtualPad();
+    pad.mountTouchOverlay(parent,{touchOverlay:'on',controlLayout:'tricksRight'});
+    pad.setOverlayContext(true);
+    const overlay=pad.overlay;
+    for(const name of ['pause','reset']){
+      const target=overlay.root.querySelector('[data-btn="'+name+'"]');
+      const prev=document.elementFromPoint;
+      document.elementFromPoint=()=>target;
+      try{
+        overlay._onDown({preventDefault(){},pointerId:3,target,clientX:0,clientY:0});
+        expect(pad.held[name].has('touch')).toBe(true);
+        overlay._onUp({preventDefault(){},pointerId:3,target});
+        expect(pad.held[name].size).toBe(0);
+      }finally{document.elementFromPoint=prev;}
+    }
+    pad.destroy();
   });
 
   test('layout switches release fingers and rebuild real button actions', () => {
@@ -167,9 +235,12 @@ describe('#211 touch thumb clusters', () => {
     const pad = new VirtualPad();
     pad.mountTouchOverlay(parent,{touchOverlay:'on',controlLayout:'tricksRight'});
     pad.setOverlayContext(true);
-    pad.overlay._assign(1,'corkscrew');
+    const zone=pad.overlay.root.querySelector('[data-zone="right"]');
+    pad.overlay._onDown({preventDefault(){},pointerId:1,target:zone,clientX:100,clientY:100});
+    pad.overlay._onMove({preventDefault(){},pointerId:1,target:zone,clientX:50,clientY:100});
+    expect(pad.poll()).toMatchObject({hop:true,corkscrew:true});
     pad.overlay.setControlLayout('classic');
-    expect(pad.poll().corkscrew).toBe(false);
+    expect(pad.poll()).toMatchObject({corkscrew:false,hop:false});
     expect([...pad.overlay.root.querySelectorAll('[data-btn]')].map(b=>b.dataset.btn)).toContain('heliLeft');
     expect([...pad.overlay.root.querySelectorAll('[data-btn]')].map(b=>b.dataset.btn)).not.toContain('corkscrew');
     pad.destroy();

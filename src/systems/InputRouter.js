@@ -78,7 +78,7 @@ const GP_BINDINGS = [
 ];
 
 // Trick Deck: right stick = the four arrow-key tricks, left stick/D-pad = the four
-// WASD aerodynamic moves. RB duplicates A/Hop so jumping need not interrupt
+// WASD aerodynamic moves. RB and R3 duplicate A/Hop so jumping need not interrupt
 // a right-stick trick. The face/trigger aliases keep important moves accessible.
 const GP_TRICK_BINDINGS = [
   { id: 'A', test: (g) => btn(g, 0), pad: 'hop', actions: ['hop', 'confirm'], confirm: true },
@@ -87,6 +87,7 @@ const GP_TRICK_BINDINGS = [
   { id: 'Y', test: (g) => btn(g, 3), pad: 'heliRight', actions: [] },
   { id: 'LB', test: (g) => btn(g, 4), pad: 'parachute', actions: ['parachute'] },
   { id: 'RB', test: (g) => btn(g, 5), pad: 'hop', actions: ['hop'] },
+  { id: 'R3', test: (g) => btn(g, 11), pad: 'hop', actions: ['hop'] },
   { id: 'LT', test: (g) => trig(g, 6, 0.4), pad: 'tiltBack', actions: [] },
   { id: 'RT', test: (g) => trig(g, 7, 0.25), pad: 'tiltForward', actions: [] },
   { id: 'Back', test: (g) => btn(g, 8), pad: 'reset', actions: ['reset'] },

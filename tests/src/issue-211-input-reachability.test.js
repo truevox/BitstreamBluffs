@@ -241,14 +241,31 @@ describe('issue #211 matrix: touch overlay', () => {
     parent.remove();
   });
 
-  test('trick deck swaps physical thumb responsibilities and keeps every action reachable', () => {
+  test('Trick Deck reaches every action through two drag pads and a top bar', () => {
     const { pad, parent, names } = mount('tricksRight');
-    const reachable = new Set(names());
-    expect(reachable).toEqual(new Set(['parachute','airBrake','divebomb','tuck','tiltForward','tiltBack','corkscrew','heliRight','hop','reset','pause']));
-    for (const n of names()) {
-      pad.overlay._assign(1, n);
-      expect(pad.held[n].size).toBeGreaterThan(0);
-      pad.overlay._assign(1, null);
+    const overlay=pad.overlay;
+    const zones=[...overlay.root.querySelectorAll('[data-zone]')];
+    expect(zones.map(z=>z.dataset.zone)).toEqual(['left','right']);
+    expect(names().sort()).toEqual(['pause','reset']);
+    const event=(id,el,x=100,y=100)=>({
+      pointerId:id,clientX:x,clientY:y,target:el,preventDefault(){},
+    });
+    const expected={ left:{ up:'parachute',down:'divebomb',left:'airBrake',right:'tuck' },
+      right:{ up:'tiltForward',down:'tiltBack',left:'corkscrew',right:'heliRight' } };
+    const offsets={up:[0,-45],down:[0,45],left:[-45,0],right:[45,0]};
+    for(const el of zones){
+      const side=el.dataset.zone;
+      for(const [direction,name] of Object.entries(expected[side])){
+        const id=side==='left'?1:2;
+        overlay._onDown(event(id,el));
+        if(side==='right')expect(pad.held.hop.size).toBe(1);
+        const [dx,dy]=offsets[direction];
+        overlay._onMove(event(id,el,100+dx,100+dy));
+        expect(pad.held[name].has('touch')).toBe(true);
+        overlay._onUp(event(id,el,100+dx,100+dy));
+        expect(pad.held[name].size).toBe(0);
+        expect(pad.held.hop.size).toBe(0);
+      }
     }
     pad.destroy();
     parent.remove();

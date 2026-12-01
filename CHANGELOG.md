@@ -2,10 +2,14 @@
 
 ## v2.28.2 — Keyboard-inspired controller and touch Trick Deck (#211, 2026-12-01)
 
+- **Owner compatibility rule:** Until the first playable itch.io/other third-party launch, breaking pre-release compatibility is allowed. Marvin's own site does not trigger the gate. Current-build tests, deterministic identity and player-data integrity remain required. The old public-plus-10-player threshold is superseded. See AGENTS.md.
+- **SIM_REVISION 11:** Grounded pitch/flip input now exerts zero player rotation torque and flip-lean animation (owner decision). Airborne control is unchanged.
+- **Touch:** Two floating-origin oversized drag pads replace the Trick Deck button grid. Left handles aerodynamics, right contact immediately Hop-presses, holding preserves variable height, dragging chooses tricks. Diagonals, neutral return and hysteresis do not require a third finger.
+- **Gamepad:** R3 (right-stick click) is an additional Hop alias alongside A and RB.
 - Keep the owner-approved Tricks Right, Tricks Left and Classic keyboard layouts unchanged. During a Trick Deck run, map **right stick to the arrow-key tricks** (forward/back tilt, single-direction Helicopter, Corkscrew) and **left stick/D-pad to WASD aerodynamics** (Parachute, Air/Ground Brake, Divebomb, Tuck); keep Classic's original controller mapping.
-- Add controller shortcuts without replacing directional controls: RT/LT = forward/back tilt, Y/X = Helicopter/Corkscrew, LB = Parachute, B = Air/Ground Brake, A or RB = Hop. Aggregate physical Hop aliases before VirtualPad writes so release of one cannot cancel another or generate a phantom Hop press.
-- Organize Trick Deck touch as left-thumb aerodynamics and right-thumb tricks with central Hop; retain Classic touch, pointer release/cancel and multi-touch behavior. Update the How To Play glyphs/legends from matching layout action data and preserve menu navigation.
-- Add keyboard/gamepad/touch reachability, aliases, inter-device holds, layout switches, disconnect, touch release and real compiled Chromium QA, plus source matrix and documentation. No changes to physics, scoring, replay protocol, SIM_REVISION or public trust; physical controller/mobile ergonomics and full cross-app #211 closure remain pending. [skip netlify]
+- Add controller shortcuts without replacing directional controls: RT/LT = forward/back tilt, Y/X = Helicopter/Corkscrew, LB = Parachute, B = Air/Ground Brake, A, RB or R3 = Hop. Aggregate physical Hop aliases before VirtualPad writes so release of one cannot cancel another or generate a phantom Hop press.
+- Organize Trick Deck touch as left-thumb aerodynamics and right-thumb tricks with right-contact Hop; retain Classic touch, pointer release/cancel and multi-touch behavior. Update the How To Play glyphs/legends from matching layout action data and preserve menu navigation.
+- Add keyboard/gamepad/touch reachability, aliases, inter-device holds, layout switches, disconnect, touch release and real compiled Chromium QA, plus source matrix and documentation. SIM11 changes grounded torque; no score formula, replay schema or public trust changes; physical controller/mobile ergonomics and full cross-app #211 closure remain pending. [skip netlify]
 
 
 ## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)

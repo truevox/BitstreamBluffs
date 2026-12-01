@@ -271,7 +271,7 @@ describe('HowToPlayLayout', () => {
     expect(rows.find(x => x.label === 'TILT BACK').glyphs.map(x => x.text)).toEqual(['R↓', 'LT']);
     expect(rows.find(x => x.label === 'CORKSCREW').glyphs.map(x => x.text)).toEqual(['R←', 'X']);
     expect(rows.find(x => x.label === 'SPIN').glyphs.map(x => x.text)).toEqual(['R→', 'Y']);
-    expect(rows.find(x => x.label === 'HOP').glyphs.map(x => x.text)).toEqual(['A', 'RB']);
+    expect(rows.find(x => x.label === 'HOP').glyphs.map(x => x.text)).toEqual(['A', 'RB', 'R3']);
     expect(rows.find(x => x.label === 'AIR/GND BRAKE').glyphs.map(x => x.text)).toEqual(['L←', 'B']);
     expect(gamepadRows('tricksLeft')).toEqual(rows);
     expect(gamepadRows('classic')).toBe(GAMEPAD_ROWS);

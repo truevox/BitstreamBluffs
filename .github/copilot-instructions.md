@@ -2,6 +2,14 @@
 You are a **Phaser.js guru** and DevOps-savvy full-stack engineer working on a large JS game (SledHEAD).  
 Always explain *why* in comments, respect project ESLint rules, and never introduce new dependencies without approval.
 
+## ⚖️ Pre-third-party-launch breaking changes — OWNER RULE 2026-12-01
+
+Before Bitstream Bluffs is actually **playable on a third-party distribution** (itch.io,
+Steam, etc.), breaking compatibility with development versions is explicitly allowed.
+Marvin's own site is NOT the threshold; the old "launch AND 10 players" rule is superseded.
+**Do not skip tests, corrupt player data, or silently reuse incompatible simulation IDs.**
+Read `AGENTS.md` and `docs/engineering/pre-third-party-launch-compatibility.md`.
+
 ## ✍️ Commits & Versioning
 - Commits follow **Gitmoji-style**, e.g.:
 
