@@ -15,7 +15,7 @@ import { isOfficialDaily } from './Ranking.js';
 import { COSMETIC_ITEMS } from './Cosmetics.js';
 import { sanitizeBiomeProgress, mergeBiomeVisits } from './BiomeDiscovery.js';
 import { canonicalBiomeId, canonicalLegacyId } from '../data/biomeAliases.js';
-import { sanitizeUpgradeRanks, purchaseUpgrade } from './PermanentUpgrades.js';
+import { sanitizeUpgradeRanks, purchaseUpgrade, treeRanks, styleDividendShards } from './PermanentUpgrades.js';
 import { COURSE_ARCHIVE_VERSION, archiveCapacity, sanitizeCourseArchive, grandfatherArchives, purchaseArchiveSlot } from './ghost/CourseArchiveCapacity.js';
 import { BSOD_GYM_PRICE, sanitizeGymSetup } from './BsodGym.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,sanitizeDraftRanks,draftCost} from './DailyDraft.js';
@@ -121,6 +121,7 @@ function sanitizeLifetime(raw) {
     maxAirtimeMs: nonNeg(o.maxAirtimeMs),
     dailyRuns: nonNeg(o.dailyRuns),
     bestStreak: nonNeg(o.bestStreak),
+    styleDividend: nonNeg(o.styleDividend),
   };
 }
 
@@ -411,13 +412,18 @@ export function creditRun(profile, record, levels, extra = {}) {
   // purpose - `lifetime.shards` is what the player has EARNED and never goes down when they spend, and
   // `bank` is the balance. This is the one place a run pays, so a replay that returns null above pays
   // neither, and missions fold their shards in through applyMissions below.
-  next.bank = base.bank + nonNeg(record.shards);
+  // STYLE DIVIDEND (economy track): the profile's tree-valid owned rank pays shards on this run's banked trick points.
+  // It is an economy perk, not a run modifier, so it applies to every credited run (Daily Classic and Draft included).
+  // It sits below the `credited` early-return above, so a duplicate record pays nothing.
+  const dividend = styleDividendShards(treeRanks(base.upgrades).styleDividend, nonNeg(record.trickPoints));
+  next.bank = base.bank + nonNeg(record.shards) + dividend;
   const L = next.lifetime;
   L.runs += 1;
   L.distanceM += nonNeg(record.distanceM);
   L.playMs += nonNeg(record.durationMs);
   L.score += nonNeg(record.score);
   L.shards += nonNeg(record.shards);
+  L.styleDividend += dividend;
   L.nearMisses += nonNeg(record.nearMisses);
   L.bestScore = Math.max(L.bestScore, nonNeg(record.score));
   L.bestDistanceM = Math.max(L.bestDistanceM, nonNeg(record.distanceM));
@@ -466,6 +472,7 @@ export function creditRun(profile, record, levels, extra = {}) {
     rewards,
     rewardsEarned,
     title: rewards ? rewards.title : null,
+    styleDividend: dividend,
     // The Game Over toast list (decision 9): this run's achievement defs in the one sort order, then its
     // biome grants (biomes is the last group, and a grant names its biome). A grant entry has a name and a
     // desc like a def but is never stamped into profile.achievements.

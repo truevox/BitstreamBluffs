@@ -1,4 +1,4 @@
-name: P0 Phase 0 preregistered frozen champion fresh 40-course replay
+name: P0 Phase 0 preregistered frozen champion 40-course receipt (historical SIM9 evidence)
 on:
   pull_request:
     paths:
@@ -6,6 +6,7 @@ on:
       - 'tools/lab/spike/prospective-frozen-generalization.mjs'
       - 'tools/lab/spike/test-prospective-plan.mjs'
       - 'tools/lab/spike/test-prospective-receipt.mjs'
+      - 'tools/lab/spike/test-prospective-cli.mjs'
       - 'tools/lab/spike/evidence/phase0-prospective-v1-*'
       - 'docs/lab/evidence/phase0-linear27-sim9-20261129.json'
       - 'docs/lab/phase0-prospective-frozen-generalization.md'
@@ -22,6 +23,7 @@ on:
       - 'tools/lab/spike/prospective-frozen-generalization.mjs'
       - 'tools/lab/spike/test-prospective-plan.mjs'
       - 'tools/lab/spike/test-prospective-receipt.mjs'
+      - 'tools/lab/spike/test-prospective-cli.mjs'
       - 'tools/lab/spike/evidence/phase0-prospective-v1-*'
       - 'docs/lab/evidence/phase0-linear27-sim9-20261129.json'
       - 'src/scenes/RunScene.js'
@@ -56,10 +58,10 @@ jobs:
           node tools/ruleset/build-ruleset.mjs --check
           node tools/ruleset/build-ruleset.mjs --check-identity
       - name: Validate preregistration and archival receipt arithmetic
-        run: node --test tools/lab/spike/test-prospective-plan.mjs tools/lab/spike/test-prospective-receipt.mjs
+        run: node --test tools/lab/spike/test-prospective-plan.mjs tools/lab/spike/test-prospective-receipt.mjs tools/lab/spike/test-prospective-cli.mjs
       - name: Install real Chromium
         run: npx playwright install --with-deps chromium
-      - name: Independently rerun all 120 real Matter frozen-policy episodes
+      - name: Verify the SIM9 receipt (historical-only when live SIM_REVISION differs; full 120-episode Chromium replay only when it equals the plan's revision)
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
           node tools/lab/spike/prospective-frozen-generalization.mjs --verify-receipt tools/lab/spike/evidence/phase0-prospective-v1-results.json

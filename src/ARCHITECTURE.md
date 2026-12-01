@@ -733,6 +733,10 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
 * **bestFlow in the record**: the scene may add an optional `bestFlow` (from `snapshot.bestFlow`) to the RunRecord. It is NOT covered by
   the v1 `computeLedgerHash` (which hashes a fixed field list), so old saved runs stay valid. SUPERSEDED by decision 6: SaveStore now
   whitelists `bestFlow` and the v2 hash covers it (absent = 0); readers default it to 1 for display.
+* **VELOCITY BONUS (SIM_REVISION 10)**: `RunScene.handleTricksAndLanding` passes `speedPxS: |fs.vx|` into `addTrick`; the trick's worth is
+  multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
+  tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
+  carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in

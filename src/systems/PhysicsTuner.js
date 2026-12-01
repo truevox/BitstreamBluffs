@@ -10,11 +10,12 @@
  * a 1000/60 ms base step, not to the actual sub-step. So "px/s -> Matter" is `pxPerSecToStep(v, BASE_STEP_MS)`. The
  * helpers still accept a delta so they stay correct if that ever changes.
  */
-import { PHYSICS, MAX_PHYSICS_STEP_MS } from '../constants.js';
+import { PHYSICS, MAX_PHYSICS_STEP_MS, SCORING } from '../constants.js';
 import { AIR_NEAR_MISS_BELOW_PX } from './TerrainGenerator.js';
 import { isWarded } from './Wards.js';
 import { glideDrag } from './BiomeEffects.js';
 import pmath from './pmath.js';
+import { DOUBLE_HOP_IMPULSE_FRAC } from './PermanentUpgrades.js';
 
 /** Matter's internal base delta in ms (Body._baseDelta). */
 export const BASE_STEP_MS = 1000 / 60;
@@ -262,6 +263,7 @@ export const TUNING = Object.freeze({
  * @property {number} airControl         multiplier on tilt torque while airborne.
  * @property {number} bounceMul
  * @property {number} speedMul           overall speed multiplier for boosts/slows (applied as drag scaling).
+ * @property {number} [doubleHopFrac]    DOUBLE HOP impulse fraction (0 = no double hop).
  * @property {number} [steerMul]         0 = steering locked (parachute), 1 normal, tucked daily rule may reduce.
  * @property {number} [tiltSign]         -1 when scrambled (inverted controls).
  * @property {number} [groundResist]     manual runner resistance 1/s.
@@ -461,6 +463,9 @@ export class PhysicsTuner {
     if (ctx.stabilizeBounceMul > 0) landingRebound *= ctx.stabilizeBounceMul * ctx.stabilizeBounceMul;
 
     let speedMul = (ctx.speedBoost || 1) * zoneSpeedMul * glide.speedMul * (ctx.upgradeEffects?.speedMul || 1);
+    // ADRENALINE (R5 bsodGrace): faster while the BSOD wall is inside its danger range (ctx.bsodDanger, from the
+    // previous frame's authoritative BsodPursuit snapshot).
+    if (ctx.bsodDanger) speedMul *= ctx.upgradeEffects?.adrenalineSpeedMul || 1;
     if (ctx.slowed) speedMul *= ctx.slowFactor || b.slowFactor;
     let dragMul = 1;
     let steerMul = 1;
@@ -485,6 +490,9 @@ export class PhysicsTuner {
       gravityMul *= 1 + t.scrambleGravityWobble * pmath.sin(tm * 11) * pmath.cos(tm * 4.3);
     }
 
+    // SLIPSTREAM (R5 speed): linear drag only, while |vx| is at the BLAZING tier or faster (ctx.sledVx, Matter state).
+    if (Math.abs(ctx.sledVx) >= SCORING.speedStyle[1].minPxS) dragMul *= ctx.upgradeEffects?.slipstreamDragMul || 1;
+
     const resistBase = t.groundResist * frictionMul + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);
     const frictionBrake = ctx.braking && !ctx.airborne ? t.brakeFrictionMul : 1;
 
@@ -498,6 +506,8 @@ export class PhysicsTuner {
       bounceMul,
       speedMul,
       hopMul: ctx.upgradeEffects?.hopMul || 1,
+      // DOUBLE HOP (R5 hop): impulse fraction of the normal hop, 0 = unavailable.
+      doubleHopFrac: ctx.upgradeEffects?.doubleHop ? DOUBLE_HOP_IMPULSE_FRAC : 0,
       flipMul: ctx.upgradeEffects?.flipMul || 1,
       airbrakeLiftMul: ctx.upgradeEffects?.airbrakeLiftMul || 1,
       divebombMul: ctx.upgradeEffects?.divebombMul || 1,

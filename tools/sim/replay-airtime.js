@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DailyPatch } from '../../src/systems/DailyPatch.js';
 import { BOOSTS } from '../../src/systems/Boosts.js';
 import { KODIAK_VERSION } from '../../src/systems/Kodiaks.js';
-import { UPGRADE_IDS } from '../../src/systems/PermanentUpgrades.js';
+import { SLED_UPGRADE_IDS as UPGRADE_IDS } from '../../src/systems/PermanentUpgrades.js';
 import { RUN_RANDOM_VERSION, RUN_STREAMS } from '../../src/systems/RunRandom.js';
 import { SIM_TICK_HZ } from '../../src/systems/SimClock.js';
 import { tapeCompatible } from '../../src/systems/ghost/GhostLibrary.js';

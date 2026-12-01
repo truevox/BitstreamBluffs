@@ -1,0 +1,34 @@
+name: P0 #134 SimWorld worker-count bench (manual, informational)
+# Timing on shared runners is noisy: manual dispatch only, never a PR/required check.
+# No deploy, no secrets, read-only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - run: npx playwright install --with-deps chromium
+      - name: Run worker-count throughput/memory/cancellation bench
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          nproc; uptime
+          node tools/lab/bench-simworld-workers.mjs --json "$RUNNER_TEMP/bench.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simworld-worker-bench
+          path: ${{ runner.temp }}/bench.json
+          if-no-files-found: ignore
