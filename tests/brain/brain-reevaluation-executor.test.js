@@ -17,7 +17,7 @@ const rows=env=>env.idb._data;
 test('pins: runnable ABI and weight count match the quarantined preview; revision is current',()=>{
  expect(RUNNABLE_PREVIEW_ABI).toBe(PHASE0_PREVIEW_ABI);
  expect(PREVIEW_WEIGHT_COUNT).toBe(PARAMS);
- expect(SIM_REVISION).toBe(9);
+ expect(SIM_REVISION).toBe(10); // canary: re-review the preview evaluation set whenever SIM_REVISION moves (reviewed for SIM10)
  expect(EVALUATION_SETS[DEFAULT_EVALUATION_SET_ID]).toMatchObject({ticks:1200,dailyRuleUtcDate:'2026-11-29',biomeMask:0,level:1});
  expect(Object.isFrozen(EVALUATION_SETS)).toBe(true);
 });
