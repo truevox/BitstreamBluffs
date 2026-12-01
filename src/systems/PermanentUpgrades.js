@@ -22,11 +22,11 @@ export const UPGRADE_CATALOG = Object.freeze([
   { id: 'magnetMagnitude', label: 'MAGNET MAGNITUDE', basePrice: 32, priceScale: 5, curveK: 10, cap: 1.5 },
   { id: 'magnetMeasure', label: 'MAGNET MEASURE', basePrice: 30, priceScale: 5, curveK: 10, cap: 1.0 },
   { id: 'magnetMyriad', label: 'MYRIAD MAGNETS', basePrice: 36, priceScale: 6, curveK: 12, cap: 1.0 },
-  // Speed & Style pass (rev 10). `draft: false` keeps Daily Draft rules v2 (the original ten) untouched.
+  // Speed & Style pass (rev 10). Both join the Daily Draft (rules v3) and obey the same prerequisite tree as the shop.
   // AFTERBURNER: landing-boost burst, its cap, and (R5 milestone) a longer low-drag window.
-  { id: 'afterburner', label: 'AFTERBURNER', basePrice: 30, priceScale: 5, curveK: 10, cap: .60, draft: false },
+  { id: 'afterburner', label: 'AFTERBURNER', basePrice: 30, priceScale: 5, curveK: 10, cap: .60 },
   // FLOW KEEPER: flow timeout length and (R5 milestone) sloppy landings keep all flow.
-  { id: 'flowKeeper', label: 'FLOW KEEPER', basePrice: 32, priceScale: 5, curveK: 12, cap: .80, draft: false },
+  { id: 'flowKeeper', label: 'FLOW KEEPER', basePrice: 32, priceScale: 5, curveK: 12, cap: .80 },
 ]);
 /**
  * High-tier canopy milestone: successful BSOD Bluffing pressurizes the sail.
@@ -137,19 +137,9 @@ export function upgradeEffects(input) {
 }
 
 /**
- * A run snapshot is taken ONCE at run start. Daylies must refuse all upgrades;
- * a purchased rank alone has no effect until UPGRADE MODE is explicitly enabled.
- */
-export function upgradeLoadoutForRun(profile, { daily = false } = {}) {
-  const ranks = activeUpgradeRanks(profile?.upgrades);
-  const enabled = profile?.upgradesEnabled === true && daily !== true && Object.keys(ranks).length > 0;
-  return { enabled, ranks: enabled ? ranks : {}, effects: upgradeEffects(enabled ? ranks : {}) };
-}
-
-/**
- * Shop purchase gating ONLY. A child track stays locked until the player owns `UPGRADE_PREREQ_RANK` ranks of its
- * parent. Runs never read these: a run records ranks and `upgradeEffects` applies whatever is owned, so an old save
- * that already holds a gated rank keeps its effect. Daily Draft ignores them too.
+ * One rule everywhere: a child track needs `UPGRADE_PREREQ_RANK` ranks of its parent. The shop refuses locked
+ * purchases, Daily Draft refuses/clamps locked builds, and runs never apply ranks the tree does not allow
+ * (`treeRanks`). Pre-release: no exception for old saves that hold an orphaned rank.
  */
 export const UPGRADE_PREREQ_RANK = 3;
 export const UPGRADE_PREREQS = Object.freeze({
@@ -175,6 +165,27 @@ export function upgradePrereqMet(id, ranksInput) {
   const p = upgradePrereq(id);
   if (!p) return true;
   return sanitizeUpgradeRanks(ranksInput)[p.id] >= p.rank;
+}
+
+/**
+ * Sanitized ranks with the prerequisite tree enforced. Catalogue order has every parent before its children, so a
+ * single pass cascades: a child whose parent was zeroed (or never reached rank 3) is zeroed too.
+ */
+export function treeRanks(input) {
+  const ranks = sanitizeUpgradeRanks(input);
+  for (const id of UPGRADE_IDS) if (!upgradePrereqMet(id, ranks)) ranks[id] = 0;
+  return ranks;
+}
+
+/**
+ * A run snapshot is taken ONCE at run start. Daylies must refuse all upgrades;
+ * a purchased rank alone has no effect until UPGRADE MODE is explicitly enabled.
+ * Ranks the prerequisite tree does not allow are dropped, never applied.
+ */
+export function upgradeLoadoutForRun(profile, { daily = false } = {}) {
+  const ranks = activeUpgradeRanks(treeRanks(profile?.upgrades));
+  const enabled = profile?.upgradesEnabled === true && daily !== true && Object.keys(ranks).length > 0;
+  return { enabled, ranks: enabled ? ranks : {}, effects: upgradeEffects(enabled ? ranks : {}) };
 }
 
 /** Atomic pure transaction: return original identity on any refusal. */

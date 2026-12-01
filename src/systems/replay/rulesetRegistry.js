@@ -213,8 +213,9 @@ export const RULESET_SOURCES = Object.freeze([
       FLOW_KEEPER_SOFT_LANDING_RANK: inc('constants.permanentUpgrades.FLOW_KEEPER_SOFT_LANDING_RANK'),
       NITRO_TAIL_DRAG_MUL: inc('constants.permanentUpgrades.NITRO_TAIL_DRAG_MUL'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
-      UPGRADE_PREREQS: exc('shop purchase gating only: runs record ranks and never read prerequisites; Draft ignores them'),
-      UPGRADE_PREREQ_RANK: exc('shop purchase gating only: runs record ranks and never read prerequisites; Draft ignores them'),
+      // Rev 10 (WP5): the tree gates run loadouts (treeRanks) and Draft legality (validDraftRanks), so it is competition identity.
+      UPGRADE_PREREQS: inc('tables.upgradePrereqs'),
+      UPGRADE_PREREQ_RANK: inc('constants.permanentUpgrades.UPGRADE_PREREQ_RANK'),
     },
   },
   {
@@ -231,7 +232,7 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       DRAFT_BUDGET: inc('tables.draft.budget'),
       DRAFT_RULES_VERSION: inc(['tables.draft.rulesVersion', 'versions.draftRules']),
-      DRAFT_UPGRADES: exc('derived: UPGRADE_CATALOG filtered by `draft !== false` (the `draft` flag is itself in the catalogue)'),
+      DRAFT_UPGRADES: exc('derived: equals UPGRADE_CATALOG (every track is Draft-legal)'),
     },
   },
   {

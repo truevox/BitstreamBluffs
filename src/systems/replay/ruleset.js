@@ -73,6 +73,7 @@ import * as matterPortableNs from '../MatterPortable.js';
 //    remove held AirBrake float, and fingerprint one-per-flight activation state.
 // 10: Speed & Style pass (owner-requested 2026-11-30): VELOCITY BONUS — tricks pay SCORING.speedStyle multipliers by horizontal speed.
 //     Also rev 10: AFTERBURNER / FLOW KEEPER upgrade tracks (landing-boost scale + NITRO TAIL drag window, flow timeout + SOFT LANDING) and UPGRADE_MILESTONES.
+//     Also rev 10 (WP5): Daily Draft rules v3 - all 12 tracks are Draft-legal and Draft + run loadouts obey the base upgrade prerequisite tree (UPGRADE_PREREQS).
 export const SIM_REVISION = 10;
 
 /**
