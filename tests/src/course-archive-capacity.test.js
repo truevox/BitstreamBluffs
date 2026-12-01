@@ -4,7 +4,7 @@ import {ProfileStore, PROFILE_KEY, sanitizeProfile} from '../../src/systems/Prof
 import {GhostLibrary,MAX_GHOSTS_PER_COURSE,courseGhostRuns} from '../../src/systems/ghost/GhostLibrary.js';
 import {INCLUDED_COURSE_ARCHIVES,archiveCapacity,activateCourseArchiveLimit,grandfatherArchives,mayArchiveNewCourse,
   nextArchiveSlotPrice,purchaseArchiveSlot,sanitizeCourseArchive} from '../../src/systems/ghost/CourseArchiveCapacity.js';
-import {upgradeShopLayout,courseArchiveManagerLayout} from '../../src/ui/ShopLayout.js';
+import {upgradeShopLayout,shopLayout,courseArchiveManagerLayout} from '../../src/ui/ShopLayout.js';
 
 const sample=(n,changes={})=>({runId:`archive-run-${n}`,seed:`seed-${n}`,biomeMask:7,
   mode:'normal',distanceM:10+n,endedAt:1000+n,simRevision:9,trace:'AAAA',inputs:[[1,0,0]],...changes});
@@ -100,9 +100,11 @@ test('manager demands a separate explicit confirm row and page layout never over
   const archives=Array.from({length:17},(_,i)=>({key:`seed-${i}|00000007`,seed:`seed-${i}`,biomeMask:7,
     favorites:i===0?['A',null,null]:[null,null,null]}));
   const p={...defaultProfile(),bank:999};
-  const upgrade=upgradeShopLayout({profile:p});
+  // The slot purchase and the manager live on the main shop page (the upgrades page has no room for them).
+  const upgrade=shopLayout({profile:p});
   expect(upgrade.rows.find(x=>x.kind==='archiveBuy')).toMatchObject({state:'40',disabled:false});
   expect(upgrade.rows.some(x=>x.kind==='archiveLink')).toBe(true);
+  expect(upgradeShopLayout({profile:p}).rows.some(x=>x.kind==='archiveBuy'||x.kind==='archiveLink')).toBe(false);
   const pages=[0,1,2].map(page=>courseArchiveManagerLayout({profile:p,archives,page}));
   expect(pages.map(x=>x.page)).toEqual([0,1,2]);
   expect(pages[0].rows.filter(r=>r.kind==='archiveEntry')).toHaveLength(7);

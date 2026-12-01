@@ -17,7 +17,7 @@
  * list, so rebuilding after a purchase redraws all of it.
  */
 import { measureText } from './PixelFont.js';
-import { UPGRADE_CATALOG, sanitizeUpgradeRanks, nextUpgradePrice } from '../systems/PermanentUpgrades.js';
+import { UPGRADE_CATALOG, UPGRADE_MILESTONES, UPGRADE_PREREQ_RANK, nextUpgradeMilestone, sanitizeUpgradeRanks, nextUpgradePrice, upgradePrereq, upgradePrereqMet } from '../systems/PermanentUpgrades.js';
 import {archiveCapacity,nextArchiveSlotPrice} from '../systems/ghost/CourseArchiveCapacity.js';
 import { BSOD_GYM_PRICE, gymVisible, gymOwned, gymAdvanced, gymSetupForProfile, GYM_SETUP_OPTIONS } from '../systems/BsodGym.js';
 import { SHOP_ITEMS, isOwned } from '../systems/ProfileStore.js';
@@ -157,6 +157,12 @@ export function shopLayout(o = {}) {
     .join('  ');
   rows.push({ kind: 'static', key: 'loadout', label: loadoutText, color: 'text' });
   rows.push({ kind: 'upgradeLink', key: 'upgradeLink', label: 'PERMANENT UPGRADES', state: 'OPEN' });
+  // Course archive slots (moved here from the upgrades page, which ran out of room): buy one more, or manage them.
+  const archivePrice = nextArchiveSlotPrice(profile.courseArchive?.purchased || 0);
+  rows.push({ kind: 'archiveBuy', key: 'archiveBuy', label: `COURSE SLOT +1 (${archiveCapacity(profile)} TOTAL)`,
+    state: archivePrice === null ? 'UNAVAILABLE' : String(archivePrice),
+    disabled: archivePrice === null || bank < archivePrice });
+  rows.push({ kind: 'archiveLink', key: 'archiveLink', label: 'MANAGE COURSE ARCHIVES', state: 'OPEN' });
 
   // Lay the rows out and measure every drawn string. Because y comes from this single loop, a row's text
   // and the menu's own row geometry cannot disagree.
@@ -175,11 +181,11 @@ export function shopLayout(o = {}) {
         { key: `${r.key}-label`, text: r.label, x: PAD + 6, y, w: measureText(r.label), h: GLYPH_H, color: 'magenta' },
         { key: `${r.key}-right`, text: r.state, x: SHOP_PANEL.w - PAD - 6 - rw, y, w: rw, h: GLYPH_H, color: 'magenta' },
       ];
-    } else if (r.kind === 'upgradeLink') {
+    } else if (r.kind === 'upgradeLink' || r.kind === 'archiveBuy' || r.kind === 'archiveLink') {
       const rw = measureText(r.state);
       r.texts = [
-        { key: r.key + '-label', text: r.label, x: PAD + 6, y, w: measureText(r.label), h: GLYPH_H, color: 'lime' },
-        { key: r.key + '-right', text: r.state, x: SHOP_PANEL.w - PAD - 6 - rw, y, w: rw, h: GLYPH_H, color: 'lime' },
+        { key: r.key + '-label', text: r.label, x: PAD + 6, y, w: measureText(r.label), h: GLYPH_H, color: r.kind === 'archiveBuy' ? 'text' : 'lime' },
+        { key: r.key + '-right', text: r.state, x: SHOP_PANEL.w - PAD - 6 - rw, y, w: rw, h: GLYPH_H, color: r.kind === 'archiveBuy' ? 'amber' : 'lime' },
       ];
     } else if (r.kind === 'item') {
       if (firstSelectable < 0) firstSelectable = i;
@@ -253,7 +259,8 @@ export function shopMenuItems(layout) {
     if (r.kind === 'page') {
       return { kind: 'action', rowKind: 'page', label: r.label, sub: r.state, page: r.page, disabled: false, onSelect: null };
     }
-    if (r.kind === 'upgradeLink') return { kind: 'action', rowKind: 'upgradeLink', label: r.label, sub: r.state, disabled: false };
+    if (r.kind === 'upgradeLink' || r.kind === 'archiveLink') return { kind: 'action', rowKind: r.kind, label: r.label, sub: r.state, disabled: false };
+    if (r.kind === 'archiveBuy') return { kind: 'action', rowKind: 'archiveBuy', label: r.label, sub: r.state, disabled: r.disabled === true };
     if (r.kind === 'item') {
       return { kind: 'action', id: r.id, label: r.label, sub: r.state, rowKind: 'item', disabled: r.disabled, onSelect: null };
     }
@@ -273,13 +280,62 @@ export function shopMenuItems(layout) {
   });
 }
 
+/**
+ * Milestone teaser for one upgrade row: `NEXT R5 NITRO TAIL` while pending, `NITRO TAIL ON` once the last advertised
+ * milestone is reached, '' for tracks without one. Hidden (secret) milestones are never mentioned. The pixel font has
+ * no star glyph, so the reached marker is plain text.
+ */
+export function upgradeMilestoneNote(id, rank) {
+  const next = nextUpgradeMilestone(id, rank, { visibleOnly: true });
+  if (next) return `NEXT R${next.rank} ${next.label}`;
+  const reached = UPGRADE_MILESTONES.filter(m => m.id === id && !m.hidden && m.rank <= rank);
+  return reached.length ? `${reached[reached.length - 1].label} ON` : '';
+}
+
+/** The locked-row wording shared by the shop and the Daily Draft editor: `NEEDS <PARENT LABEL> R3`, '' for a root. */
+export function upgradeLockText(id) {
+  const prereq = upgradePrereq(id);
+  if (!prereq) return '';
+  const parent = UPGRADE_CATALOG.find(u => u.id === prereq.id);
+  return `NEEDS ${parent ? parent.label : upper(prereq.id)} R${UPGRADE_PREREQ_RANK}`;
+}
+
+/**
+ * The PERMANENT UPGRADES page lists 13 tracks, a toggle and a heading, plus (once discovered) the Gym rows: up
+ * to 18 rows. COURSE SLOT and MANAGE COURSE ARCHIVES used to sit at the bottom of it and pushed the list under
+ * BACK, so they now live on the main shop page (which has room). The list starts at y 17, just under the title
+ * tab (BANK keeps y 8 on its own line), so the tallest page ends 2 px above BACK at the usual 11 px pitch.
+ */
+export const UPGRADE_LIST_TOP = 17;
+/** Clear pixels kept between the last row's chip and BACK. */
+const UPGRADE_BACK_AIR = 2;
+/** The state chip is painted 1 px below the row top and is CHIP_H tall (see paintShopDeco). */
+const UPGRADE_CHIP_BOTTOM = 1 + 9;
+/** Where BACK starts, measured from the panel top (View.js pins it at h - 22). Rows must end above it. */
+export const UPGRADE_BACK_TOP = SHOP_PANEL.h - 22;
+/** Clear pixels between a milestone note and the state chip to its right. */
+export const UPGRADE_NOTE_GAP = 6;
+// Mirrors ViewChrome.paintStateChip: chip width = text + 6 + 8 (glyph), and Views paints it 3 px past the
+// text's right edge. Phaser-free tests measure the real chip through these.
+const CHIP_PAD = 6, CHIP_GLYPH_W = 8, CHIP_OVERHANG = 3, CHIP_H = 9;
+
+/** The state chip's box for a state string, `right` being where MenuList right-aligns its sub text. */
+export function stateChipBox(stateText, right, y, glyph = true) {
+  const w = measureText(String(stateText)) + CHIP_PAD + (glyph ? CHIP_GLYPH_W : 0);
+  return { x: right + CHIP_OVERHANG - w, y, w, h: CHIP_H };
+}
+
 /** Pure page for the permanent-upgrade catalog; shares the shop's single-row geometry. */
 export function upgradeShopLayout(o = {}) {
   const profile = o.profile || {};
   const bank = Number.isSafeInteger(profile.bank) ? profile.bank : 0;
   const ranks = sanitizeUpgradeRanks(profile.upgrades);
+  const band = { x: PAD - 6, y: UPGRADE_LIST_TOP, w: SHOP_PANEL.w - (PAD - 6) * 2 };
+  // These are where MenuList really draws: label at band.x + 14, sub right-aligned at band.x + w - 8.
+  const LEFT = band.x + 14, RIGHT = band.x + band.w - 8;
+  // BANK is drawn on its own line in the title band (y 8), not as a list row, so the list can start at y 17.
+  const head = { kind: 'head', key: 'head', label: '', right: 'BANK ' + bank, y: 8 };
   const rows = [
-    { kind: 'head', key: 'head', label: '', right: 'BANK ' + bank },
     { kind: 'upgradeBack', key: 'upgradeBack', label: '← BACK TO SHOP', state: '' },
     { kind: 'upgradeToggle', key: 'upgradeToggle', label: 'UPGRADE MODE', state: profile.upgradesEnabled === true ? 'ON' : 'OFF' },
     { kind: 'header', key: 'header', label: 'PURCHASE PERMANENT RANKS' },
@@ -287,10 +343,23 @@ export function upgradeShopLayout(o = {}) {
   for (const spec of UPGRADE_CATALOG) {
     const rank = ranks[spec.id];
     const price = nextUpgradePrice(spec.id, rank);
+    // A child track is shown but locked until its parent reaches UPGRADE_PREREQ_RANK. The locked state is the
+    // word, not only the colour: it names the parent the player has to raise (purchaseUpgrade refuses it too).
+    const prereq = upgradePrereq(spec.id);
+    const locked = prereq !== null && !upgradePrereqMet(spec.id, ranks);
+    if (locked) {
+      rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
+        label: spec.label + ' R' + rank,
+        state: upgradeLockText(spec.id),
+        note: '', locked: true, disabled: true,
+      });
+      continue;
+    }
     rows.push({ kind: 'upgradeItem', key: 'upgrade-' + spec.id, id: spec.id,
       label: spec.label + ' R' + rank,
       state: price == null ? 'UNAVAILABLE' : '' + price,
-      disabled: price == null,
+      note: upgradeMilestoneNote(spec.id, rank),
+      locked: false, disabled: price == null,
     });
   }
   // The Gym remains entirely absent until the first legitimately scored
@@ -304,37 +373,43 @@ export function upgradeShopLayout(o = {}) {
     if (gymAdvanced(profile)) rows.push({ kind: 'gymSetupLink', key: 'bsodGymSetup',
       id: 'bsodGymSetup', label: 'GYM SETUP', state: 'OPEN' });
   }
-  // Replaces two old footer hints rather than pushing the 236px panel
-  // over its fixed BACK control in the advanced Gym page.
-  const archiveRank=profile.courseArchive?.purchased||0;
-  const archivePrice=nextArchiveSlotPrice(archiveRank);
-  rows.push({kind:'archiveBuy',key:'archiveBuy',label:`COURSE SLOT +1 (${archiveCapacity(profile)} TOTAL)`,
-    state:archivePrice===null?'UNAVAILABLE':String(archivePrice),
-    disabled:archivePrice===null||bank<archivePrice});
-  rows.push({kind:'archiveLink',key:'archiveLink',label:'MANAGE COURSE ARCHIVES',state:'OPEN'});
-  const texts = [];
-  let y = 8;
+  const hw = measureText(head.right);
+  head.texts = [{ key: 'head-bank', text: head.right, x: SHOP_PANEL.w - PAD - hw, y: head.y, w: hw, h: GLYPH_H, color: 'amber' }];
+  const texts = [...head.texts];
+  // Row count is computed, not assumed: keep the 11 px pitch unless the last row's chip would end within
+  // UPGRADE_BACK_AIR of BACK (only the tallest page, with the advanced Gym rows), then use 10 px, which still
+  // leaves 2 px of clear air under an 8 px glyph.
+  const lastTop11 = band.y + ROW_H * (rows.length - 1);
+  const pitch = lastTop11 + UPGRADE_CHIP_BOTTOM + UPGRADE_BACK_AIR <= UPGRADE_BACK_TOP ? ROW_H : ROW_H - 1;
+  let y = band.y;
   for (const row of rows) {
     row.y = y;
-    if (row.kind === 'head') {
-      const w = measureText(row.right);
-      row.texts = [{ key: 'head-bank', text: row.right, x: SHOP_PANEL.w - PAD - w, y, w, h: GLYPH_H, color: 'amber' }];
-    } else {
-      const left = row.kind === 'header' || row.kind === 'static' ? PAD : PAD + 6;
-      row.texts = [{ key: row.key + '-label', text: row.label,
-        x: left, y, w: measureText(row.label), h: GLYPH_H,
-        color: row.kind === 'gym' ? 'cyan' : row.kind === 'upgradeItem' ? 'text' : row.kind === 'upgradeBack' ? 'cyan' : 'magenta' }];
-      if (row.state) {
-        const w = measureText(row.state);
-        row.texts.push({ key: row.key + '-state', text: row.state,
-          x: SHOP_PANEL.w - PAD - 6 - w, y, w, h: GLYPH_H, color: 'amber' });
+    const left = LEFT;
+    row.texts = [{ key: row.key + '-label', text: row.label,
+      x: left, y, w: measureText(row.label), h: GLYPH_H,
+      color: row.kind === 'gym' ? 'cyan' : row.kind === 'upgradeItem' ? 'text' : row.kind === 'upgradeBack' ? 'cyan' : 'magenta' }];
+    if (row.state) {
+      const w = measureText(row.state);
+      row.texts.push({ key: row.key + '-state', text: row.state,
+        x: RIGHT - w, y, w, h: GLYPH_H, color: row.locked ? 'text' : 'amber' });
+      // Only rows Views.chipStyle dresses get a chip (the toggle's value is a plain choice label).
+      if (row.kind === 'upgradeItem' || row.kind === 'gym' || row.kind === 'gymSetupLink') {
+        row.chip = stateChipBox(row.state, RIGHT, y + 1, row.kind !== 'gymSetupLink');
+      }
+      // The milestone teaser is its own text, right-aligned GAP px left of the chip, so it can never run under it.
+      if (row.note && row.chip) {
+        const nw = measureText(row.note);
+        const nx = row.chip.x - UPGRADE_NOTE_GAP - nw;
+        row.noteInset = RIGHT - (nx + nw);
+        row.texts.push({ key: row.key + '-note', text: row.note, x: nx, y, w: nw, h: GLYPH_H, color: 'amber' });
       }
     }
     texts.push(...row.texts);
-    y += ROW_H;
+    y += pitch;
   }
-  return { w: SHOP_PANEL.w, h: SHOP_PANEL.h, rows, texts, rowH: ROW_H,
-    band: { x: PAD - 6, y: 8, w: SHOP_PANEL.w - (PAD - 6) * 2 } };
+  // `listBottom` is the last row's bottom edge; everything must stay above UPGRADE_BACK_TOP.
+  return { w: SHOP_PANEL.w, h: SHOP_PANEL.h, rows, head, texts, rowH: pitch, band,
+    listBottom: y - pitch + GLYPH_H, backTop: UPGRADE_BACK_TOP };
 }
 
 /** The course manager never auto-deletes: select an archive, THEN a separate

@@ -5,7 +5,7 @@
  */
 import Phaser from 'phaser';
 import { View } from './View.js';
-import { DomTextBox } from './DomTextBox.js';
+import { GamepadTextEntry } from './GamepadTextEntry.js';
 import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
 import { ellipsize } from './PixelFont.js';
@@ -136,7 +136,7 @@ export class GhostLinkView extends View {
   this.status=new NeonText(scene,theme,12,24,
    'PASTE A LINK. NOTHING IS SAVED OR SUBMITTED.',{color:'cyan',outline:'none'});
   this.panel.add(this.status);
-  this.box=new DomTextBox(scene,theme,{
+  this.box=new GamepadTextEntry(scene,theme,{
    x:this.panel.x+PLOT.x,y:this.panel.y+39,w:394,h:45,maxLength:GHOST_LINK_MAX_URL,
    multiline:true,value:o.initial||'',placeholder:'PASTE GHOST LINK HERE (CTRL+V)',
    color:'magenta',onSubmit:()=>this.inspect(),onCancel:()=>this.close(),
@@ -434,7 +434,8 @@ export class GhostLinkView extends View {
   this.position.setText(ellipsize('GUEST '+Math.min(tick,this.tape.endTick)+'/'+this.tape.endTick+
    ' TICKS'+gap+'  UNRANKED',380));
  }
- handleAction(action){
+ handleAction(action, source){
+  if(this.box.handleAction(action, source))return true;
   if(action==='cancel'){this.close();return true;}
   if(action==='left'||action==='right'){this.scrub(action==='left'?-1:1);return true;}
   if(action==='confirm'){this.inspect();return true;}

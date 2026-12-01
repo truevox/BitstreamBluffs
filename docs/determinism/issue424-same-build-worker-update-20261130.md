@@ -1,0 +1,19 @@
+# P0 #424 — same-build service-worker update must not strand a playable save
+
+This is an **existing-issue, test-only release-safety gate** for P0 [#424](https://github.com/truevox/BitstreamBluffs/issues/424). It does not alter app code, save layout, worker implementation, eligibility, gameplay, scoring, rewards, or player trust. The parent #119 remains legitimately CLOSED, but player-level #424 remains OPEN for other acceptance criteria.
+
+## Distinct risk from the old-build case
+
+The existing cross-release workflow (`savestate-crossrelease-pwa-qa.yml`) properly holds v2.25.30/31/32/33 old READY saves as **incompatible** after upgrading the game, preserves bytes, and offers explicit backup and two-click erasure. It does not prove a **compatible** one-use READY survives a service-worker script update when the *game code, savestate build identity and envelope are all unchanged*. Silently dropping a same-build save would lose a player's run; falsely allowing both tabs to Resume would violate one-use semantics.
+
+## Strict real-browser proof
+
+The new `test-same-build-pwa-worker-update-browser.mjs` uses the **real compiled minified Pages PWA** and a temporary localhost static server. Server version A serves the exact built `sw.js`; B serves identical bytes with only a trailing inert QA comment. This forces a genuine browser ServiceWorker update without modifying the game JS, asset cache namespace, source digest, save envelope, or native record. Browser SW lifecycle must independently report a genuinely `installed` **waiting** B worker while the old active worker still controls **two** real open tabs. The test verifies those tabs both still see the **same native IndexedDB READY bytes and SHA-256** after the new worker downloads.
+
+A real stock RunScene starts normally, advances to tick >=180 (no synthetic physics step, teleport, or forged IDB row), enters normal Pause, and Playwright physically clicks the game's **SUSPEND RUN** target. It proves the original slot is READY with the original runId/tick, installed build ID and substantial actual native bytes.
+
+After the two original tabs actually close, B must activate. With the browser network disabled, a **fresh cold PWA page** must load from the installed service-worker cache, report the **identical game/build ID**, show the native `R RESUME SAVE` player button and retain exact READY bytes. Playwright physically clicks it; a native resumed `bb:runStart` must report the original runId/tick, IndexedDB must become EMPTY exactly once, and the recovered run must survive 120 more actual Matter ticks with the GhostRecorder synchronized and no errors. A third tab must see no stale READY. Any mutation request outside localhost or browser page error fails CI. The test never invokes the private restore API or any replay helper.
+
+**Local Chromium result on `main` `70989526` / PWA build** `sha256:7228bd8492da67bb44872c170e3d76c6f5e2b81f26a2fdea64049fd02adb06f9`: original READY at **tick 190**, 258,428 immutable bytes, worker script SHA changed from `79db2e74...` to `abf44dca...`; waiting installed with active still activated, two-tab slot retained; cold fully offline new worker activated, original ID and READY still valid; native resumed event tick **190**, continued through tick **310**, zero crash/recorder errors, no second use or JS errors. Tests run under ephemeral localhost in CI and do not touch production origin or user browser storage.
+
+**Not evidence for:** a true changed game-build v2.25.x→v2.27.x save becoming compatible (it must remain fail-closed), physical device/ChromeOS, actual OS disk-pressure/power-loss durability, external save import, upgraded/Kodiak/magnet runs, or a public Verified result. The only changed worker bytes are a comment, which proves the browser lifecycle and continuity of compatible saves, **not** compatibility across different executable game versions.

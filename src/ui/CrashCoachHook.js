@@ -35,7 +35,7 @@ export function coachHintVisible(scene) {
 /** @returns {{open:function, close:function}|null} */
 export function installCrashCoachHook(scene, theme) {
   if (!scene.input || !scene.input.keyboard) return null;
-  const hint = new NeonText(scene, theme, 6, GAME_HEIGHT - 14, 'C = CRASH COACH', { color: 'amber', vAnchor: 0.5, outline: 'none' });
+  const hint = new NeonText(scene, theme, 260, GAME_HEIGHT - 14, 'C = CRASH COACH', { color: 'amber', vAnchor: 0.5, outline: 'none' });
   hint.setAlpha(0.7);
   const syncHint = () => { try { if (hint.scene) hint.setVisible(coachHintVisible(scene)); } catch (e) { /* cosmetic */ } };
   syncHint();

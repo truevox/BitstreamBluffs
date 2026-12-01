@@ -1,10 +1,14 @@
 import fs from 'node:fs';
+import { SCORING } from '../../src/constants.js';
+import { DRAFT_RULES_VERSION, DRAFT_UPGRADES, validDraftRanks } from '../../src/systems/DailyDraft.js';
 import { defaultProfile } from '../../src/systems/Progression.js';
 import { ProfileStore, PROFILE_KEY, sanitizeProfile } from '../../src/systems/ProfileStore.js';
 import { UPGRADE_CATALOG, UPGRADE_IDS, emptyUpgradeRanks, sanitizeUpgradeRanks,
   activeUpgradeRanks, nextUpgradePrice, upgradeBenefit, upgradeEffects,
-  upgradeLoadoutForRun, purchaseUpgrade } from '../../src/systems/PermanentUpgrades.js';
-import { upgradeShopLayout, shopLayout } from '../../src/ui/ShopLayout.js';
+  upgradeLoadoutForRun, purchaseUpgrade, UPGRADE_MILESTONES, nextUpgradeMilestone, upgradeMilestonesReached,
+  CANOPY_BLUFF_RECOVERY_RANK, SLIPSTREAM_DRAG_MUL, STICK_IT_TOLERANCE_DEG, THERMAL_REFUND, ADRENALINE_SPEED_MUL,
+  thermalRefundedFuelMs } from '../../src/systems/PermanentUpgrades.js';
+import { upgradeShopLayout, shopLayout, SHOP_PANEL, upgradeMilestoneNote } from '../../src/ui/ShopLayout.js';
 import { SaveStore, sanitizeRun, verifyLedgerHash, UPGRADE_LEDGER_HASH_V } from '../../src/systems/SaveStore.js';
 
 const levels=JSON.parse(fs.readFileSync(new URL('../../src/data/progression/levels.json',import.meta.url),'utf8'));
@@ -14,8 +18,8 @@ const storage=()=>{
 };
 
 describe('permanent upgrade economy',()=>{
-  test('ten known tracks; ranks are validated and ordered, unknown junk ignored',()=>{
-    expect(UPGRADE_IDS).toHaveLength(10);
+  test('thirteen known tracks (twelve sled + STYLE DIVIDEND); ranks are validated and ordered, unknown junk ignored',()=>{
+    expect(UPGRADE_IDS).toHaveLength(13);
     expect(sanitizeUpgradeRanks({hop:6,speed:2,flip:-4,evil:999,canopy:'11'}))
       .toMatchObject({hop:6,speed:2,flip:0,canopy:0});
     expect(Object.keys(activeUpgradeRanks({hop:2,speed:1,evil:3}))).toEqual(['speed','hop']);
@@ -83,7 +87,7 @@ describe('permanent upgrade economy',()=>{
   test('a purchasable upgrades page fits, has no overlaps and survives rank changes',()=>{
     const p={...defaultProfile(),bank:1000};
     const layout=upgradeShopLayout({profile:p});
-    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(10);
+    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(13);
     expect(layout.rows.find(r=>r.kind==='upgradeToggle').state).toBe('OFF');
     expect(shopLayout({profile:p}).rows.some(r=>r.kind==='upgradeLink')).toBe(true);
     // Secret gameplay may not be explained or offered before discovery.
@@ -129,5 +133,93 @@ describe('upgrade run ledger v3',()=>{
     rec.ledgerHash=SaveStore.computeLedgerHash(rec);
     expect(verifyLedgerHash(sanitizeRun(rec))).toBe(true);
     expect(sanitizeRun(rec).upgradeRanks).toBeUndefined();
+  });
+});
+
+describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
+  test('new effects scale with rank; milestone effects switch on at R5; existing keys unchanged',()=>{
+    const e0=upgradeEffects({});
+    expect(e0).toMatchObject({landingBoostMul:1,flowTimeoutMul:1,boostDragMul:1,sloppyFlowKeep:SCORING.flowSloppyKeep});
+    const e4=upgradeEffects({afterburner:4,flowKeeper:4});
+    expect(e4.landingBoostMul).toBeGreaterThan(1);expect(e4.flowTimeoutMul).toBeGreaterThan(1);
+    expect(e4.boostDragMul).toBe(1);expect(e4.sloppyFlowKeep).toBe(SCORING.flowSloppyKeep);
+    const e5=upgradeEffects({afterburner:5,flowKeeper:5});
+    expect(e5.boostDragMul).toBe(1.5);expect(e5.sloppyFlowKeep).toBe(1);
+    expect(upgradeEffects({afterburner:1000000}).landingBoostMul).toBeLessThan(1.6);
+    expect(upgradeEffects({flowKeeper:1000000}).flowTimeoutMul).toBeLessThan(1.8);
+    expect(Object.isFrozen(e5)).toBe(true);
+    expect(e5.speedMul).toBe(1);expect(e5.bsodAccelerationMul).toBe(1);
+  });
+  test('rank-5 perks (SLIPSTREAM STICK IT KICKFLIP THERMAL METEOR ADRENALINE): neutral below R5, active at R5',()=>{
+    const neutral={slipstreamDragMul:1,stickItToleranceDeg:0,kickflip:false,thermalRefund:0,meteor:false,doubleHop:false,adrenalineSpeedMul:1};
+    expect(upgradeEffects({})).toMatchObject(neutral);
+    expect(upgradeEffects({hop:4,speed:4,flip:4,airbrake:4,canopy:4,divebomb:4,bsodGrace:4})).toMatchObject(neutral);
+    expect(upgradeEffects({hop:5,speed:5,flip:5,airbrake:5,canopy:5,divebomb:5,bsodGrace:5}))
+      .toMatchObject({slipstreamDragMul:SLIPSTREAM_DRAG_MUL,stickItToleranceDeg:STICK_IT_TOLERANCE_DEG,kickflip:true,thermalRefund:THERMAL_REFUND,meteor:true,doubleHop:true,adrenalineSpeedMul:ADRENALINE_SPEED_MUL});
+    expect(SLIPSTREAM_DRAG_MUL).toBe(0.85);expect(STICK_IT_TOLERANCE_DEG).toBe(8);expect(THERMAL_REFUND).toBe(0.25);expect(ADRENALINE_SPEED_MUL).toBe(1.1);
+  });
+  test('thermalRefundedFuelMs refunds a fraction, clamps to full, never lowers fuel',()=>{
+    expect(thermalRefundedFuelMs(0,1000,0.3)).toBe(300);
+    expect(thermalRefundedFuelMs(900,1000,0.3)).toBe(1000);
+    expect(thermalRefundedFuelMs(1000,1000,0.3)).toBe(1000);
+    expect(thermalRefundedFuelMs(500,1000,0)).toBe(500);
+    expect(thermalRefundedFuelMs(NaN,1000,0.3)).toBe(1000);
+  });
+  test('milestone data and helpers',()=>{
+    expect(Object.isFrozen(UPGRADE_MILESTONES)).toBe(true);
+    expect(UPGRADE_MILESTONES.find(m=>m.id==='canopy').rank).toBe(CANOPY_BLUFF_RECOVERY_RANK);
+    for(const m of UPGRADE_MILESTONES){expect(UPGRADE_IDS).toContain(m.id);expect(m.desc.length).toBeLessThanOrEqual(24);expect(m.desc).toBe(m.desc.toUpperCase());}
+    expect(nextUpgradeMilestone('afterburner',0).label).toBe('NITRO TAIL');
+    expect(nextUpgradeMilestone('afterburner',4).rank).toBe(5);
+    expect(nextUpgradeMilestone('afterburner',5)).toBeNull();
+    expect(nextUpgradeMilestone('speed',0).label).toBe('SLIPSTREAM');
+    expect(nextUpgradeMilestone('speed',5)).toBeNull();
+    expect(nextUpgradeMilestone('canopy',3).label).toBe('THERMAL');
+    expect(nextUpgradeMilestone('canopy',5).rank).toBe(12);
+    expect(nextUpgradeMilestone('canopy',5,{visibleOnly:true})).toBeNull();
+    expect(upgradeMilestonesReached({}).map(m=>m.label)).toEqual([]);
+    expect(upgradeMilestonesReached({flowKeeper:5,canopy:12,afterburner:5}).map(m=>m.label))
+      .toEqual(['BLUFF REFILL','NITRO TAIL','SOFT LANDING','THERMAL']);
+  });
+  test('every track shows a visible NEXT R5 perk in the shop (magnet tracks included); desc fits',()=>{
+    const perks={hop:'DOUBLE HOP',speed:'SLIPSTREAM',flip:'STICK IT',canopy:'THERMAL',airbrake:'KICKFLIP',divebomb:'METEOR',bsodGrace:'ADRENALINE',afterburner:'NITRO TAIL',flowKeeper:'SOFT LANDING',magnetMagnitude:'FLOW FEED',magnetMeasure:'AFTERGLOW',magnetMyriad:'LODESTONE'};
+    for(const [id,label] of Object.entries(perks)){
+      expect(upgradeMilestoneNote(id,0)).toBe(`NEXT R5 ${label}`);
+    }
+    expect([...new Set(UPGRADE_MILESTONES.filter(m=>!m.hidden).map(m=>m.id))].sort()).toEqual(Object.keys(perks).sort());
+    for(const m of UPGRADE_MILESTONES)expect(m.desc.length).toBeLessThanOrEqual(24);
+  });
+  test('Daily Draft v3: all twelve tracks (AFTERBURNER + FLOW KEEPER join), tree enforced',()=>{
+    expect(DRAFT_UPGRADES).toHaveLength(12);
+    expect(DRAFT_UPGRADES.map(u=>u.id)).toEqual(UPGRADE_IDS.filter(id=>id!=='styleDividend'));
+    expect(DRAFT_RULES_VERSION).toBe(3);
+    expect(validDraftRanks({...emptyUpgradeRanks(),speed:3})).toBe(true);
+    expect(validDraftRanks({...emptyUpgradeRanks(),afterburner:1})).toBe(false);
+    expect(validDraftRanks({...emptyUpgradeRanks(),speed:3,afterburner:1})).toBe(true);
+  });
+  test('shop rows tease the next visible milestone, fit the panel, never mention the secret one',()=>{
+    expect(upgradeMilestoneNote('afterburner',0)).toBe('NEXT R5 NITRO TAIL');
+    expect(upgradeMilestoneNote('flowKeeper',4)).toBe('NEXT R5 SOFT LANDING');
+    expect(upgradeMilestoneNote('flowKeeper',5)).toBe('SOFT LANDING ON');
+    expect(upgradeMilestoneNote('canopy',0)).toBe('NEXT R5 THERMAL');
+    expect(upgradeMilestoneNote('canopy',12)).toBe('THERMAL ON');
+    expect(upgradeMilestoneNote('speed',9)).toBe('SLIPSTREAM ON');
+    expect(upgradeMilestoneNote('magnetMagnitude',0)).toBe('NEXT R5 FLOW FEED');
+    expect(upgradeMilestoneNote('magnetMagnitude',5)).toBe('FLOW FEED ON');
+    expect(upgradeMilestoneNote('magnetMyriad',4)).toBe('NEXT R5 LODESTONE');
+    // speed:3 and flip:3 are the prerequisite ranks (UPGRADE_PREREQS) so the gated afterburner / flowKeeper rows are unlocked.
+    const p={...defaultProfile(),bank:1000,upgrades:{...emptyUpgradeRanks(),flowKeeper:123,afterburner:4,canopy:12,speed:3,flip:3}};
+    const layout=upgradeShopLayout({profile:p});
+    const row=layout.rows.find(r=>r.id==='afterburner');
+    expect(row.note).toBe('NEXT R5 NITRO TAIL');
+    const stateText=row.texts.find(t=>t.key.endsWith('-state'));
+    const labelText=row.texts.find(t=>t.key.endsWith('-label'));
+    // The note is its own text, left of the price (geometry: shop-upgrade-geometry.test.js).
+    const noteText=row.texts.find(t=>t.key.endsWith('-note'));
+    expect(noteText.text).toBe('NEXT R5 NITRO TAIL');
+    expect(stateText.text).toBe(String(row.state));
+    expect(noteText.x).toBeGreaterThan(labelText.x+labelText.w);
+    for(const t of layout.texts){expect(t.x).toBeGreaterThanOrEqual(0);expect(t.x+t.w).toBeLessThanOrEqual(SHOP_PANEL.w);}
+    expect(layout.texts.some(t=>/BLUFF/i.test(t.text))).toBe(false);
   });
 });
