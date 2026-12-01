@@ -14,9 +14,10 @@ import {openBlindPeerCoordinator} from './blindPeerCoordinator.mjs';
 import {openProvisionalLedger} from './provisional.mjs';
 import {createPrivateVerificationHttpHandler,PRIVATE_VERIFICATION_CONTENT_TYPE as TYPE} from './privateVerificationHttp.mjs';
 
-const current=parseCanonical(readFileSync(new URL('../../tools/ruleset/current.json',import.meta.url)));
-const trustedRuleset={rulesetId:current.rulesetId,ruleset:parseCanonical(readFileSync(new URL('../../'+current.archivePath,import.meta.url)))};
+// The scripted peer fixture is an archived SIM9 tape; verify it against the ruleset it was recorded under (versioned replay), not whatever is current.
 const bytes=Uint8Array.from(readFileSync(new URL('../../tests/fixtures/trust/peer-scripted-evidence.json',import.meta.url)));
+const fixtureRulesetId=parseCanonical(bytes).manifest.causal.sim.rulesetId;
+const trustedRuleset={rulesetId:fixtureRulesetId,ruleset:parseCanonical(readFileSync(new URL('../../tools/ruleset/archive/'+fixtureRulesetId.slice(7)+'.json',import.meta.url)))};
 const observation=parseCanonical(readFileSync(new URL('../../tests/fixtures/trust/peer-scripted-observation.json',import.meta.url)));
 const prepared=prepareReplayEvidence(bytes,trustedRuleset);
 assert.equal(prepared.ok,true);
