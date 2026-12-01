@@ -1,0 +1,76 @@
+# #424 late / varied suspend-point whole-run parity (complements #612)
+
+PR #612 (`test-player-suspend-terminal-compiled-browser.mjs`) proves terminal
+equivalence for saves at tick ~181 on seed `compiled-biome-mask` (masks 1/3,
+shared opening geometry, no input). This slice covers what it leaves open:
+**deep and airborne save ticks, different seeds/geometry, and a fixed non-empty
+per-tick input tape**, with a negative control. QA only: no production change.
+
+## What `test-resume-whole-run-parity-browser.mjs` does
+
+Per scenario (seed, biome mask):
+
+1. Arm A: uninterrupted stock run, fixed seed + fixed input tape, to natural crash.
+   Samples (read-only) whether the sled is airborne at each frame start.
+2. Arm B (per K): fresh browser context; same seed/tape; the run is stopped at
+   exactly tick K; real `PauseScene` -> physical SUSPEND RUN click -> durable
+   IndexedDB slot; source page closed; context set **offline**; page cold-opened from the
+   service-worker cache; physical R RESUME SAVE click; the SAME tape continues from
+   tick K to natural crash; real end-of-run `lastGhostTape`, `lastRecord` and persisted replay evidence.
+3. Asserts: pause at exactly K, source input/checkpoint prefix equals A's, resumed
+   run id/tick equal the saved ones, slot consumed on Resume and absent at the end,
+   final tape runId equals the ORIGINAL suspended run id, and causal GhostTape (all
+   fields except runId/startedAt/endedAt), RunRecord (all except id/startedAt/endedAt/ledgerHash)
+   and evidence inputs/checkpoints/exact/claims equal A's (deep-equal + SHA-256 of canonical JSON).
+   Exclusions mirror #612 (comparison logic is mirrored, not imported: #612 exports nothing).
+4. Negative control (first scenario, first K): identical Suspend/Resume but tilt is forced
+   to -1 for 40 ticks starting 90 ticks after K. The run MUST differ from A in tape digest.
+
+Input tape (QA hook, no production edit): the test replaces `SimClock.prototype.padsFor` so the pad for
+sim tick t is a pure function of t (push always, tilt steps every 150 ticks, 24-tick hops at ticks
+240/700/1150/1600, periodic tuck), independent of display frame timing; the hook also withholds ticks > K so
+Pause lands exactly on K. Pause, Suspend, slot, Resume, recorder and terminal are the production path.
+
+K tokens: `airN` = first sampled tick >= N where the reference sled is airborne; `lateN` = last sampled
+tick <= terminal-N. Ticks where `hitStopMs<0` are skipped (see finding below).
+
+## Commands
+
+    node tools/pwa/build-pages-site.mjs / dist-parity-qa
+    export CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome   # local only
+    node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
+    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,late150' [--no-control]
+
+Workflow: `.github/workflows/compiled-resume-whole-run-parity-qa.yml` (path filtered, no deploy).
+
+## Observed (local Chromium 1243, build index sha256 6a5d17b5..., ~165 s)
+
+| seed | mask | reference terminal | resumed K (airborne?) | suffix | result |
+|---|---|---|---|---|---|
+| whole-run-parity-424 | 1 | 1256 (score/dist 219, crash) | 485 (yes), 1151 (yes) | 771, 105 | tape/record/evidence digests identical |
+| whole-run-parity-b | 3 | 1231 (score 256, crash) | 700 (yes), 786 (no) | 531, 445 | identical |
+
+Reference tape digests (causal, 12 hex): 424/1 `f40df68954bb`, b/3 `2f4e29845af2`; record digests `7152109a82ad`, `c3c15eb9b358`;
+10 checkpoints each. Negative control (K=485, tilt perturbed from tick 575 for 40 ticks): tapeDigest
+`80766a6b...` differs; endTick 1255 vs 1256, score 220 vs 219, differing fields tapeDigest, recordDigest,
+evidenceCoreDigest, endTick, score, distanceM, inputRows. Zero page errors, no non-GET outbound requests
+(GET of the remote audio catalog is blocked by the route and only logged).
+K values vary by a tick between executions because airborne samples are frame-aligned; each run re-derives K from its own reference.
+
+## Finding: Suspend refused after a hit-stop timer undershoot
+
+In seed `whole-run-parity-b`, mask 3, from about tick 786 to the crash at 1231 (observed refusals at ticks 1080
+and 1081) the production Suspend click fails with `SUSPEND FAILED: SUSPEND REFUSED`. The
+validator error is `scene-remainder:timer-range` (`src/systems/savestate/sceneRemainderState.js`,
+`relations()` requires every listed timer >= 0); the live `RunScene.hitStopMs` was `-5.000000000000009`
+(floating-point undershoot, not clamped). Fail-closed (slot untouched, run still paused), so no corruption, but
+a legitimate stock run cannot be saved while that timer stays negative. Not fixed here (no production change);
+the test skips such ticks so the rest of the matrix stays valid. Candidate fix: clamp `hitStopMs` at 0 in the sim
+or tolerate the residual in the validator, then add a regression to this script.
+
+## Remaining for #424
+
+Upgraded/magnet/Kodiak native restore (refused by design today); more hazard types and later-biome contacts;
+Chromebook hardware, OS storage-pressure/eviction and real power loss; optional old-build importer; the hit-stop
+refusal above; saves within the last ~100 ticks and mid-hazard-effect states under a tape; a real Pause key press
+(Pause is still invoked through the test hook for exact-tick K).
