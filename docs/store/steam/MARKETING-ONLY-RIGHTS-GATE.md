@@ -62,6 +62,45 @@ image or final live screenshot set requires another inventory update. This is
 desirable: new promotional assets cannot slide into a publication package
 unnoticed.
 
+## Owner answers recorded (2026-12-01)
+
+Marvin (owner) supplied these answers; they are now reflected in
+`marketing-rights-review.json`:
+
+- **Tools:** every image, store asset and song was made with Claude, ChatGPT,
+  Kie.ai or Suno. Songs were generated on the **Suno Pro** plan.
+- **Rights:** the owner states they hold **full commercial rights** to every
+  image and song in the project.
+- **Maxi** (the soundtrack's singer and in-game Virtual Host) is a virtual
+  female character. Her voice is **fully synthetic and not derived from any
+  real person**.
+- **Music sources:** the 33 song packs were taken from the owner's own YouTube
+  uploads of their Suno songs (folder names carry those video IDs).
+- **Content Survey answers:** pre-generated music **yes**, art **yes**, voice
+  **yes**, store art **yes**; live-generated game content **no**. The Lab's
+  "AI riders" are small learning programs trained on the game's own physics,
+  not generative AI. Every candidate image is recorded as `aiOrigin: yes`.
+
+Draft "describe your AI use" text for Steamworks (owner to confirm before submitting):
+
+> Bitstream Bluffs was made by a solo developer working with AI tools. The
+> game's code, visual art and store artwork were created with Claude, ChatGPT
+> and Kie.ai, then selected, edited and assembled by the developer. The
+> soundtrack, including the vocals of the game's virtual host and singer
+> Maxi, was created with Suno; Maxi's voice is fully synthetic and not
+> modelled on any real person. The game does not generate AI content while
+> you play; the Lab's "AI riders" are small learning programs trained on the
+> game's own physics, not generative AI.
+
+Still open for the Dec 31 page (bookkeeping, not a doubt about the answers above):
+
+- Submit the survey in Steamworks. Then set `aiDisclosureReviewed` and
+  `matureContentReviewed` to true and add a `private-register:` reference.
+- Choose the final 5 screenshots and 4 capsules. Mark each one cleared,
+  selected and approved, with a `private-register:` reference to where you
+  keep proof (for example the Suno Pro receipt).
+- Add the owner sign-off record.
+
 ## Two intentionally different commands
 
 ```bash
