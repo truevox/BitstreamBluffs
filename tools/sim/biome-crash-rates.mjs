@@ -70,8 +70,13 @@ if (args.from) {
       '--maxM', String(report.settings.maxM), '--maxSec', String(args.maxSec || 300), '--biomeMask', String(mask),
       '--workers', String(args.workers || 4), '--quiet', '--out', out];
     const env = { ...process.env, CHROMIUM_EXECUTABLE: process.env.CHROMIUM_EXECUTABLE || '/opt/pw-browsers/chromium' };
-    const res = spawnSync(process.execPath, cli, { cwd: root, env, stdio: ['ignore', 'inherit', 'inherit'] });
-    if (res.status !== 0) throw new Error(`sim failed for ${id}`);
+    let res = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      res = spawnSync(process.execPath, cli, { cwd: root, env, stdio: ['ignore', 'inherit', 'inherit'] });
+      if (res.status === 0) break;
+      console.error(`[biome-crash-rates] sim attempt ${attempt} failed for ${id}`);
+    }
+    if (res.status !== 0) { console.error(`[biome-crash-rates] SKIPPED ${id}: sim failed 3 times`); continue; }
     const runs = JSON.parse(readFileSync(out, 'utf8')).results.map((r) => ({ seed: r.seed, distM: r.distM, crash: r.crash ? { distM: r.crash.distM, cause: r.crash.cause } : null }));
     report.biomes[id] = { mask, runs, own: attribute(runs, mask)[id] || { km: 0, crashes: 0, causes: {} } };
   }
