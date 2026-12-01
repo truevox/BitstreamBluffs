@@ -193,7 +193,7 @@ function pressTitle(values, label, over) {
 
 
 const { PIXELS_PER_METER } = await import('../../src/constants.js');
-const { biomeForSector, SECTOR_M } = await import('../../src/systems/TerrainGenerator.js');
+const { SECTOR_M } = await import('../../src/systems/TerrainGenerator.js');
 const { ProgressionService } = await import('../../src/systems/ProgressionService.js');
 const { ProfileStore } = await import('../../src/systems/ProfileStore.js');
 const fs = await import('fs');

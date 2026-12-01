@@ -8,7 +8,7 @@ const { installPhaserStub, createRun, makeContent } = await import('./headlessRu
 installPhaserStub(jest);
 const { RunScene } = await import('../../src/scenes/RunScene.js');
 const { REG, PIXELS_PER_METER } = await import('../../src/constants.js');
-const { biomeForSector, SECTOR_M, BASE_SECTORS } = await import('../../src/systems/TerrainGenerator.js');
+const { biomeForRegion, BIOME_REGION_M, BASE_REGIONS } = await import('../../src/systems/TerrainGenerator.js');
 const { captureCausalState } = await import('../../src/systems/replay/fingerprintCapture.js');
 const { fingerprintState, FP_SUBSYSTEMS } = await import('../../src/systems/replay/fingerprint.js');
 
@@ -97,12 +97,13 @@ describe('#122 every named non-home biome individually admitted into real terrai
   expect(shown.biomeMask).toBe(bit);
   expect(hidden.biomeMask).toBe(bit);
   const defs=shown.terrain.biomeDefs;
-  const sector=Array.from({length:96},(_,i)=>BASE_SECTORS+i)
-   .find(i=>biomeForSector(seed,i,bit,defs)===biomeId);
-  expect(sector).toBeDefined();
+  const region=Array.from({length:96},(_,i)=>BASE_REGIONS+i)
+   .find(i=>biomeForRegion(seed,i,bit,defs)===biomeId);
+  expect(region).toBeDefined();
   // This is a REAL future chunk/biome palette lookup in the same production
-  // generator class; it does NOT teleport the player into that sector.
-  const x=(sector*SECTOR_M+250)*PIXELS_PER_METER;
+  // generator class; it does NOT teleport the player into that region.
+  // 1100 m in: past the longest capped arcade bridge (660 m) that may open the region (2026-12-01 1500 m regions).
+  const x=(region*BIOME_REGION_M+1100)*PIXELS_PER_METER;
   expect(shown.terrain.biomeAtX(x)).toBe(biomeId);
   expect(hidden.terrain.biomeAtX(x)).toBe(biomeId);
   expect(shown.terrain.getChunkAt(x)?.biome).toBe(biomeId);
