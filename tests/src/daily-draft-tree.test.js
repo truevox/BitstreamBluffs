@@ -6,6 +6,14 @@ import { DRAFT_PANEL_H, DRAFT_PANEL_Y, draftEditorLayout } from '../../src/ui/Dr
 import { GAME_HEIGHT } from '../../src/constants.js';
 
 const sheet = (o) => ({ ...emptyUpgradeRanks(), ...o });
+// The ranks a child needs to be legal: every ancestor at exactly UPGRADE_PREREQ_RANK, root first.
+const chainBase = (id, out = {}) => {
+  const parent = UPGRADE_PREREQS[id]?.id;
+  if (!parent) return out;
+  chainBase(parent, out);
+  out[parent] = UPGRADE_PREREQ_RANK;
+  return out;
+};
 
 describe('Daily Draft rules v3', () => {
   test('all twelve base tracks, version 3, budget unchanged', () => {
@@ -22,9 +30,8 @@ describe('Daily Draft rules v3', () => {
     for (const [child, { id: parent }] of Object.entries(UPGRADE_PREREQS)) {
       expect(validDraftRanks(sheet({ [child]: 1 }))).toBe(false);
       expect(validDraftRanks(sheet({ [parent]: UPGRADE_PREREQ_RANK - 1, [child]: 1 }))).toBe(false);
-      // the parent may itself be gated (flip needs hop): satisfy its chain with the exact ranks
-      const base = child === 'flowKeeper' ? { hop: 3, flip: 3 } : { [parent]: UPGRADE_PREREQ_RANK };
-      expect(validDraftRanks(sheet({ ...base, [child]: 1 }))).toBe(true);
+      // the parent may itself be gated (flip needs hop, canopy needs airbrake needs flip): satisfy the whole chain
+      expect(validDraftRanks(sheet({ ...chainBase(child), [child]: 1 }))).toBe(true);
     }
     expect(validDraftRanks({ divebomb: 5 })).toBe(false);
     expect(validDraftRanks({ hop: 3, divebomb: 5 })).toBe(true);
@@ -36,6 +43,9 @@ describe('Daily Draft rules v3', () => {
     expect(sanitizeDraftRanks({ hop: 3, flip: 3, flowKeeper: 2 })).toEqual(sheet({ hop: 3, flip: 3, flowKeeper: 2 }));
     expect(validDraftRanks(sanitizeDraftRanks({ speed: 1e7, afterburner: 1e7, hop: 1e7, flip: 1e7, flowKeeper: 1e7 }))).toBe(true);
     expect(draftActiveRanks({ divebomb: 5, speed: 3 })).toEqual({ speed: 3 });
+    // canopy precedes its parent airbrake in UPGRADE_CATALOG; sanitizing must not depend on that order
+    expect(sanitizeDraftRanks({ hop: 3, flip: 2, airbrake: 3, canopy: 5 })).toEqual(sheet({ hop: 3, flip: 2 }));
+    expect(sanitizeDraftRanks({ hop: 3, flip: 3, airbrake: 3, canopy: 5 })).toEqual(sheet({ hop: 3, flip: 3, airbrake: 3, canopy: 5 }));
   });
 
   test('changeDraftRank: +1 on a locked child is refused with reason locked and the parent named', () => {
@@ -43,6 +53,23 @@ describe('Daily Draft rules v3', () => {
     expect(r).toMatchObject({ ok: false, reason: 'locked', needs: { id: 'hop', rank: 3 } });
     expect(r.ranks).toEqual(sheet({ hop: 2 }));
     expect(changeDraftRank(sheet({ hop: 3 }), 'divebomb', 1)).toMatchObject({ ok: true, cleared: [] });
+  });
+
+  test('changeDraftRank: flip 3->2 cascades through airbrake to canopy and reports all three cleared', () => {
+    const cur = sheet({ hop: 3, flip: 3, flowKeeper: 2, airbrake: 3, canopy: 1 });
+    const r = changeDraftRank(cur, 'flip', -1);
+    expect(r).toMatchObject({ ok: true });
+    expect(r.ranks).toEqual(sheet({ hop: 3, flip: 2 }));
+    expect(r.cleared.sort()).toEqual(['airbrake', 'canopy', 'flowKeeper']);
+    expect(validDraftRanks(r.ranks)).toBe(true);
+    // airbrake and canopy stay when flip is still at rank 3 after the -1 (nothing cascades)
+    expect(changeDraftRank(sheet({ hop: 3, flip: 4, airbrake: 3, canopy: 1 }), 'flip', -1))
+      .toMatchObject({ ok: true, cleared: [] });
+  });
+
+  test('changeDraftRank: +1 on canopy is refused with reason locked and airbrake named', () => {
+    expect(changeDraftRank(sheet({ hop: 3, flip: 3, airbrake: 2 }), 'canopy', 1))
+      .toMatchObject({ ok: false, reason: 'locked', needs: { id: 'airbrake', rank: 3 } });
   });
 
   test('changeDraftRank: -1 taking a parent below 3 clears its descendants (cascading) and reports them', () => {

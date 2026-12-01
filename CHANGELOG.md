@@ -7,7 +7,7 @@
 - **Speed HUD.** The KM/H readout tints by tier (horizontal speed, with 10% hysteresis); BLAZING and LUDICROUS shout a callout at most once every 4 s.
 - **AFTERBURNER** (permanent upgrade): bigger clean-landing boost and boost cap. **R5 NITRO TAIL:** x1.5 low-drag boost window.
 - **FLOW KEEPER** (permanent upgrade): longer flow timeout. **R5 SOFT LANDING:** a sloppy landing keeps flow (timeouts and shield hits still halve). The HUD flow bar drains at the run's real timeout.
-- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER), AIRBRAKE LIFT, DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, PARACHUTE FUEL, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
+- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER, AIRBRAKE LIFT → PARACHUTE FUEL), DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
 
 ### 🔒 Replay / competition
 - **SIM_REVISION 10** (unreleased; `LAST_RELEASED_SIM_REVISION` stays 9 until this ships). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.

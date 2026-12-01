@@ -11,11 +11,12 @@ import { DRAFT_UPGRADES, validDraftRanks } from '../../src/systems/DailyDraft.js
 const levels = JSON.parse(fs.readFileSync(new URL('../../src/data/progression/levels.json', import.meta.url), 'utf8'));
 const EXPECTED = Object.freeze({
   afterburner: 'speed', bsodGrace: 'speed',
-  flip: 'hop', airbrake: 'hop', divebomb: 'hop',
+  flip: 'hop', divebomb: 'hop',
+  airbrake: 'flip', canopy: 'airbrake',
   flowKeeper: 'flip',
   magnetMeasure: 'magnetMagnitude', magnetMyriad: 'magnetMagnitude',
 });
-const ROOTS = ['speed', 'hop', 'canopy', 'magnetMagnitude'];
+const ROOTS = ['speed', 'hop', 'magnetMagnitude'];
 const PAD = 12;
 
 /** A profile with the bank and rank sheet set explicitly. */
@@ -52,7 +53,7 @@ describe('upgrade prerequisite tree (data)', () => {
     }
   });
 
-  test('roots are exactly speed, hop, canopy and magnetMagnitude', () => {
+  test('roots are exactly speed, hop and magnetMagnitude', () => {
     const roots = UPGRADE_IDS.filter((id) => upgradePrereq(id) === null);
     expect(roots.sort()).toEqual([...ROOTS].sort());
     for (const id of ROOTS) expect(upgradePrereq(id)).toBeNull();
@@ -76,7 +77,8 @@ describe('upgrade prerequisite tree (data)', () => {
 describe('upgradePrereqMet', () => {
   test('roots and unknown tracks are always met', () => {
     expect(upgradePrereqMet('speed', {})).toBe(true);
-    expect(upgradePrereqMet('canopy', emptyUpgradeRanks())).toBe(true);
+    expect(upgradePrereqMet('hop', emptyUpgradeRanks())).toBe(true);
+    expect(upgradePrereqMet('canopy', emptyUpgradeRanks())).toBe(false);
     expect(upgradePrereqMet('unknown', {})).toBe(true);
   });
 
@@ -145,6 +147,8 @@ describe('purchase gating', () => {
     expect(store.profile).toBe(before);
     expect(data).toBe(snapshot);
     store.save({ ...store.profile, upgrades: { ...store.profile.upgrades, hop: 3 } });
+    expect(store.buyUpgrade('airbrake').ok).toBe(false); // flip still at 0
+    store.save({ ...store.profile, upgrades: { ...store.profile.upgrades, flip: 3 } });
     expect(store.buyUpgrade('airbrake').ok).toBe(true);
   });
 });
@@ -170,16 +174,27 @@ describe('one tree rule everywhere: runs and Daily Draft obey the prerequisites'
   test('treeRanks cascades through a grandchild chain and leaves valid sheets alone', () => {
     expect(treeRanks({ hop: 2, flip: 5, flowKeeper: 4 })).toMatchObject({ hop: 2, flip: 0, flowKeeper: 0 });
     expect(treeRanks({ hop: 3, flip: 2, flowKeeper: 4 })).toMatchObject({ hop: 3, flip: 2, flowKeeper: 0 });
-    const ok = { ...emptyUpgradeRanks(), hop: 3, flip: 3, flowKeeper: 4, speed: 9, bsodGrace: 1 };
+    const ok = { ...emptyUpgradeRanks(), hop: 3, flip: 3, flowKeeper: 4, airbrake: 3, canopy: 9, speed: 9, bsodGrace: 1 };
     expect(treeRanks(ok)).toEqual(ok);
     expect(treeRanks(null)).toEqual(emptyUpgradeRanks());
   });
 
-  test('catalogue order puts every parent before its children (treeRanks relies on it)', () => {
-    for (const [child, { id: parent }] of Object.entries(UPGRADE_PREREQS)) {
-      expect(UPGRADE_IDS.indexOf(parent)).toBeGreaterThanOrEqual(0);
-      expect(UPGRADE_IDS.indexOf(parent)).toBeLessThan(UPGRADE_IDS.indexOf(child));
+  test('treeRanks is order-independent: canopy (catalogue index before airbrake) is still dropped with its chain', () => {
+    // canopy sits BEFORE its parent airbrake in UPGRADE_CATALOG: the resolver must not depend on that order.
+    expect(UPGRADE_IDS.indexOf('canopy')).toBeLessThan(UPGRADE_IDS.indexOf('airbrake'));
+    expect(treeRanks({ flip: 2, airbrake: 5, canopy: 9 })).toMatchObject({ flip: 0, airbrake: 0, canopy: 0 });
+    expect(treeRanks({ hop: 3, flip: 3, airbrake: 2, canopy: 9 })).toMatchObject({ hop: 3, flip: 3, airbrake: 2, canopy: 0 });
+    expect(treeRanks({ hop: 3, flip: 3, airbrake: 3, canopy: 9 })).toMatchObject({ airbrake: 3, canopy: 9 });
+    // cascade through the whole chain from the root
+    expect(treeRanks({ hop: 1, flip: 3, airbrake: 3, canopy: 3 })).toMatchObject({ hop: 1, flip: 0, airbrake: 0, canopy: 0 });
+  });
+
+  test('every track is parented by an id, and the tree has no cycle (checked independently of order)', () => {
+    for (const id of UPGRADE_IDS) {
+      const parent = upgradePrereq(id);
+      if (parent) expect(UPGRADE_IDS).toContain(parent.id);
     }
+    expect(UPGRADE_IDS.every((id) => upgradePrereq(id) === null || upgradePrereq(id).id !== id)).toBe(true);
   });
 
   test('Daily Draft is all twelve tracks and refuses gated ids without their parents', () => {
@@ -203,12 +218,23 @@ describe('shop rows for locked and unlocked tracks', () => {
     expect(layout.rows.filter((r) => r.kind === 'upgradeItem')).toHaveLength(12);
   });
 
+  test('canopy is locked behind AIRBRAKE LIFT R3 and the shop row names it', () => {
+    const layout = upgradeShopLayout({ profile: withRanks({ flip: 3, airbrake: 2 }) });
+    const row = rowOf(layout, 'canopy');
+    expect(row).toMatchObject({ locked: true, disabled: true, state: 'NEEDS AIRBRAKE LIFT R3', note: '' });
+    expect(textOf(layout, row, 'state').text).toBe('NEEDS AIRBRAKE LIFT R3');
+    const open = rowOf(upgradeShopLayout({ profile: withRanks({ flip: 3, airbrake: 3 }) }), 'canopy');
+    expect(open).toMatchObject({ locked: false, disabled: false, state: String(nextUpgradePrice('canopy', 0)) });
+  });
+
   test('locked rows use the catalogue label of the parent, including the longest one', () => {
     const layout = upgradeShopLayout({ profile: withRanks({}) });
+    expect(rowOf(layout, 'airbrake').state).toBe('NEEDS FLIP CONTROL R3');
     expect(rowOf(layout, 'magnetMeasure').state).toBe('NEEDS MAGNET MAGNITUDE R3');
     expect(rowOf(layout, 'magnetMyriad').state).toBe('NEEDS MAGNET MAGNITUDE R3');
     expect(rowOf(layout, 'flowKeeper').state).toBe('NEEDS FLIP CONTROL R3');
     expect(rowOf(layout, 'afterburner').state).toBe('NEEDS RACE SPEED R3');
+    expect(rowOf(layout, 'canopy').state).toBe('NEEDS AIRBRAKE LIFT R3');
   });
 
   test('a locked row is unlocked the moment the parent reaches rank 3', () => {
@@ -222,6 +248,9 @@ describe('shop rows for locked and unlocked tracks', () => {
     const layout = upgradeShopLayout({ profile: withRanks({ speed: 0, hop: 0, flip: 0, magnetMagnitude: 0 }) });
     const locked = layout.rows.filter((r) => r.kind === 'upgradeItem' && r.locked);
     expect(locked.map((r) => r.id).sort()).toEqual(Object.keys(EXPECTED).sort());
+    const canopyState = textOf(layout, rowOf(layout, 'canopy'), 'state');
+    expect(canopyState.text).toBe('NEEDS AIRBRAKE LIFT R3');
+    expect(canopyState.x + canopyState.w).toBeLessThanOrEqual(SHOP_PANEL.w - PAD);
     for (const row of locked) {
       const label = textOf(layout, row, 'label');
       const state = textOf(layout, row, 'state');
@@ -247,6 +276,8 @@ describe('shop rows for locked and unlocked tracks', () => {
     expect(speed).toMatchObject({ locked: false, disabled: false, label: 'RACE SPEED R0', state: String(nextUpgradePrice('speed', 0)) });
     const flip = rowOf(layout, 'flip');
     expect(flip).toMatchObject({ locked: false, disabled: false, state: String(nextUpgradePrice('flip', 0)) });
+    expect(rowOf(layout, 'airbrake').locked).toBe(true);
+    expect(rowOf(upgradeShopLayout({ profile: withRanks({ flip: 3 }) }), 'airbrake').locked).toBe(false);
     const afterburner = rowOf(layout, 'afterburner');
     expect(afterburner.locked).toBe(true);
     expect(rowOf(layout, 'magnetMyriad').locked).toBe(true);

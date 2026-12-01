@@ -20,6 +20,19 @@ export const DRAFT_RULES_VERSION=3;
 /** Draft catalogue: every shop upgrade (rules v3: all twelve). */
 export const DRAFT_UPGRADES=UPGRADE_CATALOG;
 const DRAFT_IDS=DRAFT_UPGRADES.map(u=>u.id);
+// Ancestors-first walk of the prerequisite tree (ties keep catalogue order). Catalogue order is display/ruleset
+// identity and need not put every parent before its children, so sanitizing walks this order instead.
+const DRAFT_TREE_ORDER=(()=>{
+  const out=[];const seen=new Set();
+  const visit=(id,depth)=>{
+    if(seen.has(id)||depth>DRAFT_IDS.length)return;
+    const parent=upgradePrereq(id);
+    if(parent)visit(parent.id,depth+1);
+    seen.add(id);out.push(id);
+  };
+  for(const id of DRAFT_IDS)visit(id,0);
+  return out;
+})();
 export const DRAFT_BUDGET=1200;
 
 /** Sum every rank's canonical shop price (no free ranks, no shard spending). */
@@ -55,8 +68,8 @@ export function sanitizeDraftRanks(input){
   if(!input||typeof input!=='object'||Array.isArray(input))return out;
   // Clamp rather than trust a wildly over-budget saved blob. The catalogue
   // order is stable, making the result deterministic and restart-safe.
-  // Parents precede children, so a child whose parent was clamped below the prerequisite stays at 0.
-  for(const id of DRAFT_IDS){
+  // Ancestors-first (DRAFT_TREE_ORDER), so a child whose parent was clamped below the prerequisite stays at 0.
+  for(const id of DRAFT_TREE_ORDER){
     if(!upgradePrereqMet(id,out))continue;
     const target=Number.isSafeInteger(input[id])&&input[id]>0?input[id]:0;
     for(let rank=0;rank<Math.min(target,DRAFT_BUDGET);rank++){

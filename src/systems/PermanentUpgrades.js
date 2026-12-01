@@ -146,7 +146,8 @@ export const UPGRADE_PREREQS = Object.freeze({
   afterburner: Object.freeze({ id: 'speed', rank: UPGRADE_PREREQ_RANK }),
   bsodGrace: Object.freeze({ id: 'speed', rank: UPGRADE_PREREQ_RANK }),
   flip: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
-  airbrake: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
+  airbrake: Object.freeze({ id: 'flip', rank: UPGRADE_PREREQ_RANK }),
+  canopy: Object.freeze({ id: 'airbrake', rank: UPGRADE_PREREQ_RANK }),
   divebomb: Object.freeze({ id: 'hop', rank: UPGRADE_PREREQ_RANK }),
   flowKeeper: Object.freeze({ id: 'flip', rank: UPGRADE_PREREQ_RANK }),
   magnetMeasure: Object.freeze({ id: 'magnetMagnitude', rank: UPGRADE_PREREQ_RANK }),
@@ -168,12 +169,19 @@ export function upgradePrereqMet(id, ranksInput) {
 }
 
 /**
- * Sanitized ranks with the prerequisite tree enforced. Catalogue order has every parent before its children, so a
- * single pass cascades: a child whose parent was zeroed (or never reached rank 3) is zeroed too.
+ * Sanitized ranks with the prerequisite tree enforced. Independent of catalogue order: a child whose parent was
+ * zeroed (or never reached rank 3) is zeroed, and that cascades down through any depth. Repeats until nothing
+ * changes; ranks only ever fall to 0, so this terminates within one pass per tree level.
  */
 export function treeRanks(input) {
   const ranks = sanitizeUpgradeRanks(input);
-  for (const id of UPGRADE_IDS) if (!upgradePrereqMet(id, ranks)) ranks[id] = 0;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of UPGRADE_IDS) {
+      if (ranks[id] > 0 && !upgradePrereqMet(id, ranks)) { ranks[id] = 0; changed = true; }
+    }
+  }
   return ranks;
 }
 

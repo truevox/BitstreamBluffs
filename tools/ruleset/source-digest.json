@@ -3,9 +3,10 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 10,
-  "attestation": "behavior-change-unreleased: rev 10 Draft v3 joins base upgrade tree and all 12 tracks",
+  "attestation": "behavior-change-unreleased: rev 10 PARACHUTE FUEL moved behind AIRBRAKE LIFT behind FLIP CONTROL",
   "changedFiles": [
-    "src/systems/DailyDraft.js"
+    "src/systems/DailyDraft.js",
+    "src/systems/PermanentUpgrades.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
@@ -20,13 +21,13 @@
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
     "src/systems/BsodBluffTracker.js": "sha256:5864ba78934609faea37fa8193161edb25ccd05e39b3c1ba7a985c0a67c2638f",
     "src/systems/BsodPursuit.js": "sha256:1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
-    "src/systems/DailyDraft.js": "sha256:16a92ea820c77fb49305cd1e16c3ed5450419e3f6f9f28824e17a94f3e24195c",
+    "src/systems/DailyDraft.js": "sha256:d5f832f63599c837b704d27ae25ce69b6fb6643144b913d1885b2ae8f21a4cb9",
     "src/systems/DailyPatch.js": "sha256:220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c",
     "src/systems/HazardMotion.js": "sha256:448d21f50a945d2130f61637b448ad2b4e6ec24186454ed205a218a82cb9ad71",
     "src/systems/Kodiaks.js": "sha256:fa7cce50cea0eeaa8c5ae4b4950aa9a5c2f599d9829937ccb887a2aa3618f134",
     "src/systems/MarkerLayout.js": "sha256:97f7d45f0ad7bf3a930a594053ed69f3c73c47a2389a8e262645f5db1821ac2e",
     "src/systems/MatterPortable.js": "sha256:65a6659eaa3f1116b054fc646ea40870a5f68d9eaf2ce814afadeb57fb73f555",
-    "src/systems/PermanentUpgrades.js": "sha256:ce3e678d29c186d54dfbf0a29edfe8924d7354e55066bf5b6d2465060915abf6",
+    "src/systems/PermanentUpgrades.js": "sha256:647aecb3000fdebb298d956e54a2e0527302ffb83b2b6548f8f740e1617b1f18",
     "src/systems/PhysicsTuner.js": "sha256:5724f1003eddd626647ae823382b81e9c201e1873169fbe0ef9ff37789691c2f",
     "src/systems/Rng.js": "sha256:950df8048d13be4d5e46d2084e84d6838a73053bdf3eda49b8e6ac380ffcbfd0",
     "src/systems/pmath-stdlib-lock.json": "sha256:78f7e9b94d1ecd8a5831b824e57d79a4e0099ac71eca42f6faacb71ba65a808b",

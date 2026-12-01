@@ -15,7 +15,7 @@ function draft(over={}){
     bestCombo:1,bestFlow:1,maxAirtimeMs:0,cause:'crash',
     hashV:4,dailyOfficial:true,modded:true,boosts:[],
     dailyMode:'draft',draftRulesVersion:DRAFT_RULES_VERSION,
-    draftBudget:DRAFT_BUDGET,upgradeRanks:{canopy:3},
+    draftBudget:DRAFT_BUDGET,upgradeRanks:{hop:3,flip:3,airbrake:3,canopy:3},
     initials:'MAR',ledgerHash:'',...over};
   r.ledgerHash=SaveStore.computeLedgerHash(r);
   return r;
@@ -38,10 +38,10 @@ test('v4 Draft ledger signs every competition rule independently from old v2/v3'
   const persisted=sanitizeRun(r);
   expect(verifyLedgerHash(persisted)).toBe(true);
   expect(persisted).toMatchObject({dailyMode:'draft',draftRulesVersion:DRAFT_RULES_VERSION,
-    draftBudget:1200,upgradeRanks:{canopy:3}});
+    draftBudget:1200,upgradeRanks:{hop:3,flip:3,airbrake:3,canopy:3}});
   for(const [k,v] of Object.entries({
     dailyMode:'classic',draftRulesVersion:1,draftBudget:1250,
-    upgradeRanks:{canopy:4},boosts:['headStart'],modded:false,
+    upgradeRanks:{hop:3,flip:3,airbrake:3,canopy:4},boosts:['headStart'],modded:false,
     score:777,dailyOfficial:false,seed:'daily-2030-01-01',
   })){
     expect(verifyLedgerHash({...r,[k]:v})).toBe(false);
