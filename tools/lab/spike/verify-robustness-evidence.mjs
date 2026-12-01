@@ -31,7 +31,7 @@ export function verifyRobustnessReport(data,{requireFull=false}={}){
  assert.equal(data.kind,'DEVELOPER-ONLY-PHASE0-30-INDEPENDENT-STARTS');
  assert.equal(data.study,ROBUSTNESS_STUDY);
  assert.equal(data.qaRuleDateUTC,ROBUSTNESS_RULE_UTC);
- assert.equal(data.simRevision,SIM_REVISION);
+ assert.equal(data.simRevision,9); // historical SIM9 evidence receipt
  assert.equal(data.sourceDirty,false);
  assert.match(data.sourceCommit,/^[0-9a-f]{40}$/);
  const c=validatedStudy(data.config),s=preregisteredSeeds(c);
