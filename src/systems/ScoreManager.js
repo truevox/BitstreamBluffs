@@ -157,16 +157,21 @@ export function comboName(tricks, maxChars = SCORING.comboNameMaxChars) {
 }
 
 export class ScoreManager {
-  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number}} [options] */
+  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number, extraComboStepTypes?:string[]}} [options]
+   *   `extraComboStepTypes` (KICKFLIP, R5 airbrake): trick types that count as combo steps in addition to
+   *   SCORING.comboStepTypes (default none). */
   constructor(options = {}) {
     // Run CONFIG (not mutable state): upgrade tracks lengthen the flow timeout (FLOW KEEPER) and, at the SOFT LANDING
     // milestone, let a sloppy landing keep all flow. Timeouts and shield hits always halve at SCORING.flowSloppyKeep.
     // Resolved values live inside `options` (a savestate-schema field) so a restored scene keeps them.
     const t = options && options.flowTimeoutMs, k = options && options.flowSloppyKeep;
+    const extra = options && Array.isArray(options.extraComboStepTypes)
+      ? [...new Set(options.extraComboStepTypes.filter((x) => typeof x === 'string'))] : [];
     this.options = {
       ...options,
       flowTimeoutMs: Number.isFinite(t) && t > 0 ? t : SCORING.flowTimeoutMs,
       flowSloppyKeep: Number.isFinite(k) && k >= 0 && k <= 1 ? k : SCORING.flowSloppyKeep,
+      extraComboStepTypes: extra,
     };
     /** @type {Object<string,number>} points already paid this combo, per trick type. */
     this.paid = {};
@@ -204,6 +209,11 @@ export class ScoreManager {
     return Math.floor(meters) > before;
   }
 
+  /** True for a combo-step trick: SCORING.comboStepTypes plus the run's `extraComboStepTypes` option (KICKFLIP). */
+  _isComboStep(type) {
+    return SCORING.comboStepTypes.includes(type) || this.options.extraComboStepTypes.includes(type);
+  }
+
   /**
    * Register a trick performed mid-air (from TrickTracker). Provisional until landing.
    * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number,speedPxS?:number}} trick TrickEvent from
@@ -217,7 +227,7 @@ export class ScoreManager {
     const base = SCORING.trickBase[trick.type] || 0;
     const firstOfType = !this.comboTricks.includes(trick.type);
     if (firstOfType) this.comboTricks.push(trick.type);
-    const isNew = firstOfType && SCORING.comboStepTypes.includes(trick.type);
+    const isNew = firstOfType && this._isComboStep(trick.type);
     this.counts[trick.type] = Math.max(this.counts[trick.type] || 0, Math.floor(trick.count) || 1);
     const tier = speedTier(trick.speedPxS);
     const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs) * (tier ? tier.mul : 1);
@@ -253,7 +263,10 @@ export class ScoreManager {
       return { banked: 0, bonus: 0, multiplierUsed, flowUsed, flowChange: this._clearFlow('crash'), comboName: name };
     }
     const hadTricks = this.comboTricks.length > 0;
-    const hadStep = this.comboTricks.some((t) => SCORING.comboStepTypes.includes(t));
+    // KICKFLIP's extra step types never farm flow from a micro-touch (a short AirBrake touchdown pays no boost either).
+    const microTouch = !!(landing && landing.shortAirBrakeTouchdown);
+    const hadStep = this.comboTricks.some((t) => SCORING.comboStepTypes.includes(t)
+      || (!microTouch && this.options.extraComboStepTypes.includes(t)));
     const q = landing && landing.quality;
     const clean = q === 'perfect' || q === 'good';
     let flowChange;
@@ -395,7 +408,7 @@ export class ScoreManager {
 
   /** @returns {number} current multiplier = 1 + 0.25 * unique flip / helicopter types (SCORING.comboStepTypes). */
   getMultiplier(trickTypes = this.comboTricks) {
-    const steps = trickTypes.filter((t) => SCORING.comboStepTypes.includes(t)).length;
+    const steps = trickTypes.filter((t) => this._isComboStep(t)).length;
     return SCORING.comboStart + SCORING.comboStep * steps;
   }
 

@@ -25,7 +25,7 @@ import {
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
-import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs } from '../systems/PermanentUpgrades.js';
+import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs, thermalRefundedFuelMs } from '../systems/PermanentUpgrades.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from '../systems/DailyDraft.js';
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
@@ -364,6 +364,8 @@ export class RunScene extends Phaser.Scene {
       // FLOW KEEPER: longer flow timeout; SOFT LANDING: sloppy landings keep flow. Config only, never saved state.
       flowTimeoutMs: SCORING.flowTimeoutMs * (this.upgradeFx?.flowTimeoutMul || 1),
       flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
+      // KICKFLIP (R5 airbrake): the AirBrake kick counts as a combo-step trick. Config, not saved run state.
+      extraComboStepTypes: this.upgradeFx?.kickflip ? ['airBrake'] : [],
     });
     this.score.reset();
     this.tricks = new TrickTracker();
@@ -1966,6 +1968,8 @@ export class RunScene extends Phaser.Scene {
         * openingSpeedMul(this.opening, this.bsodGym
           ? this.runTimeMs - this.gymAttemptStartTimeMs : this.runTimeMs),
       upgradeEffects: this.upgradeFx,
+      sledVx: sled.vx,
+      bsodDanger: !!(this.bsodState?.active && this.bsodState.proximity01 > 0),
       timeMs: this.runTimeMs,
       parachute: !!pad.parachute && !sled.grounded && (sled.parachuteFuelMs ?? PHYSICS.parachuteDurationMs) > 0,
       airBrake: !!pad.airBrake && !sled.grounded,
@@ -2135,7 +2139,9 @@ export class RunScene extends Phaser.Scene {
   /** Grade once at the actual contact, before a later pickup can change tolerance. */
   gradeLanding(landing) {
     if (!landing) return null;
-    let l = resolveLanding(landing, this.stabilizeMs > 0 ? this.stabilizeDeg : 0, TUNING);
+    // STICK IT (R5 flip) adds its degrees to the Gravity Stabilizer tolerance (0 when none); resolveLanding clamps.
+    const tolDeg = (this.stabilizeMs > 0 ? this.stabilizeDeg : 0) + (this.upgradeFx?.stickItToleranceDeg || 0);
+    let l = resolveLanding(landing, tolDeg, TUNING);
     if (l.shortAirBrakeTouchdown && l.quality === 'perfect') l = { ...l, quality: 'good' };
     return l;
   }
@@ -2288,6 +2294,12 @@ export class RunScene extends Phaser.Scene {
       if (l.quality === 'sloppy') this.sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
+    // THERMAL (R5 canopy): a PERFECT landing refunds canopy fuel. This is the one place a real landing's physics runs
+    // (ledger path: settlePhysicalTouchdown; direct path: handleTricksAndLanding), so it fires exactly once per landing.
+    if (l.quality === 'perfect' && this.upgradeFx?.thermalRefund > 0) {
+      const s = this.sled;
+      s.parachuteFuelMs = thermalRefundedFuelMs(s.parachuteFuelMs, s.canopyFuelFullMs, this.upgradeFx.thermalRefund);
+    }
     const event = this.applyLandingBoost(l, mult, nTricks, fs, publish);
     this.applySpringRebound(l, fs);
     return event;
@@ -2319,6 +2331,11 @@ export class RunScene extends Phaser.Scene {
     // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
     const boostMul = this.upgradeFx?.landingBoostMul || 1;
     const boostCap = TUNING.boostCapPxS * boostMul;
+    // METEOR (R5 divebomb): a clean landing with divebomb held at touchdown boosts as if one trick was landed. The held
+    // state is the sled's last applied pad (fingerprinted/saved input), never UI.
+    if (this.upgradeFx?.meteor && sled._lastPad?.divebomb && (l.quality === 'good' || l.quality === 'perfect')) {
+      nTricks = Math.max(nTricks, 1);
+    }
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));

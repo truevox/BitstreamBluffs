@@ -47,11 +47,34 @@ export function canopyBluffRecoveryMs(rank, chain, fullMs) {
   return Math.max(0, Math.min(fullMs, fullMs * fraction));
 }
 
+/** THERMAL: canopy fuel after a refund of `fraction` of the full tank, never above full and never lowered. */
+export function thermalRefundedFuelMs(fuelMs, fullMs, fraction) {
+  if (!Number.isFinite(fullMs) || fullMs <= 0 || !(fraction > 0)) return Number.isFinite(fuelMs) ? fuelMs : fullMs;
+  const cur = Number.isFinite(fuelMs) ? Math.max(0, fuelMs) : fullMs;
+  return Math.max(cur, Math.min(fullMs, cur + fullMs * fraction));
+}
+
 /** Milestone ranks that unlock a new behaviour (not just a bigger number). */
 export const AFTERBURNER_NITRO_RANK = 5;
 export const FLOW_KEEPER_SOFT_LANDING_RANK = 5;
 /** Landing-boost low-drag window multiplier once NITRO TAIL is reached. */
 export const NITRO_TAIL_DRAG_MUL = 1.5;
+
+/** Rank-5 perks of the remaining tracks (rev 10). Each is a new behaviour, not a bigger number. */
+export const SLIPSTREAM_RANK = 5;
+export const STICK_IT_RANK = 5;
+export const KICKFLIP_RANK = 5;
+export const THERMAL_RANK = 5;
+export const METEOR_RANK = 5;
+export const ADRENALINE_RANK = 5;
+/** SLIPSTREAM: linear air drag multiplier while |vx| >= the BLAZING tier (`SCORING.speedStyle[1].minPxS`). */
+export const SLIPSTREAM_DRAG_MUL = 0.85;
+/** STICK IT: extra landing tolerance in degrees, added to any active Gravity Stabilizer tolerance. */
+export const STICK_IT_TOLERANCE_DEG = 8;
+/** THERMAL: fraction of full canopy fuel a PERFECT landing refunds. */
+export const THERMAL_REFUND = 0.3;
+/** ADRENALINE: speedMul multiplier while the BSOD wall is inside its danger range. */
+export const ADRENALINE_SPEED_MUL = 1.1;
 
 /**
  * Milestones per track, in catalogue order. `rank` and `id` are causal (ruleset); `label`/`desc`/`hidden` are display
@@ -61,6 +84,12 @@ export const UPGRADE_MILESTONES = Object.freeze([
   Object.freeze({ id: 'canopy', rank: CANOPY_BLUFF_RECOVERY_RANK, label: 'BLUFF REFILL', desc: 'BLUFFS REFILL FUEL', hidden: true }),
   Object.freeze({ id: 'afterburner', rank: AFTERBURNER_NITRO_RANK, label: 'NITRO TAIL', desc: 'LONGER BOOST WINDOW' }),
   Object.freeze({ id: 'flowKeeper', rank: FLOW_KEEPER_SOFT_LANDING_RANK, label: 'SOFT LANDING', desc: 'SLOPPY KEEPS FLOW' }),
+  Object.freeze({ id: 'speed', rank: SLIPSTREAM_RANK, label: 'SLIPSTREAM', desc: 'LESS DRAG AT BLAZING' }),
+  Object.freeze({ id: 'flip', rank: STICK_IT_RANK, label: 'STICK IT', desc: 'WIDER LANDING WINDOW' }),
+  Object.freeze({ id: 'airbrake', rank: KICKFLIP_RANK, label: 'KICKFLIP', desc: 'KICK COUNTS AS TRICK' }),
+  Object.freeze({ id: 'canopy', rank: THERMAL_RANK, label: 'THERMAL', desc: 'PERFECT REFUELS CHUTE' }),
+  Object.freeze({ id: 'divebomb', rank: METEOR_RANK, label: 'METEOR', desc: 'DIVE COUNTS AS TRICK' }),
+  Object.freeze({ id: 'bsodGrace', rank: ADRENALINE_RANK, label: 'ADRENALINE', desc: 'SPEED UP NEAR BSOD' }),
 ]);
 
 /** Next milestone of a track above `rank`, or null. Hidden milestones are skipped when `visibleOnly`. */
@@ -133,6 +162,13 @@ export function upgradeEffects(input) {
     boostDragMul: ranks.afterburner >= AFTERBURNER_NITRO_RANK ? NITRO_TAIL_DRAG_MUL : 1,
     // 1 = a sloppy landing keeps all flow (SOFT LANDING); otherwise SCORING.flowSloppyKeep. Timeouts always halve.
     sloppyFlowKeep: ranks.flowKeeper >= FLOW_KEEPER_SOFT_LANDING_RANK ? 1 : SCORING.flowSloppyKeep,
+    // Rank-5 perks (neutral below rank 5): drag x, +deg tolerance, bool, refund fraction, bool, speed x.
+    slipstreamDragMul: ranks.speed >= SLIPSTREAM_RANK ? SLIPSTREAM_DRAG_MUL : 1,
+    stickItToleranceDeg: ranks.flip >= STICK_IT_RANK ? STICK_IT_TOLERANCE_DEG : 0,
+    kickflip: ranks.airbrake >= KICKFLIP_RANK,
+    thermalRefund: ranks.canopy >= THERMAL_RANK ? THERMAL_REFUND : 0,
+    meteor: ranks.divebomb >= METEOR_RANK,
+    adrenalineSpeedMul: ranks.bsodGrace >= ADRENALINE_RANK ? ADRENALINE_SPEED_MUL : 1,
   });
 }
 

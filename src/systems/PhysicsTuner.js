@@ -10,7 +10,7 @@
  * a 1000/60 ms base step, not to the actual sub-step. So "px/s -> Matter" is `pxPerSecToStep(v, BASE_STEP_MS)`. The
  * helpers still accept a delta so they stay correct if that ever changes.
  */
-import { PHYSICS, MAX_PHYSICS_STEP_MS } from '../constants.js';
+import { PHYSICS, MAX_PHYSICS_STEP_MS, SCORING } from '../constants.js';
 import { AIR_NEAR_MISS_BELOW_PX } from './TerrainGenerator.js';
 import { isWarded } from './Wards.js';
 import { glideDrag } from './BiomeEffects.js';
@@ -461,6 +461,9 @@ export class PhysicsTuner {
     if (ctx.stabilizeBounceMul > 0) landingRebound *= ctx.stabilizeBounceMul * ctx.stabilizeBounceMul;
 
     let speedMul = (ctx.speedBoost || 1) * zoneSpeedMul * glide.speedMul * (ctx.upgradeEffects?.speedMul || 1);
+    // ADRENALINE (R5 bsodGrace): faster while the BSOD wall is inside its danger range (ctx.bsodDanger, from the
+    // previous frame's authoritative BsodPursuit snapshot).
+    if (ctx.bsodDanger) speedMul *= ctx.upgradeEffects?.adrenalineSpeedMul || 1;
     if (ctx.slowed) speedMul *= ctx.slowFactor || b.slowFactor;
     let dragMul = 1;
     let steerMul = 1;
@@ -484,6 +487,9 @@ export class PhysicsTuner {
       const tm = (ctx.timeMs || 0) / 1000;
       gravityMul *= 1 + t.scrambleGravityWobble * pmath.sin(tm * 11) * pmath.cos(tm * 4.3);
     }
+
+    // SLIPSTREAM (R5 speed): linear drag only, while |vx| is at the BLAZING tier or faster (ctx.sledVx, Matter state).
+    if (Math.abs(ctx.sledVx) >= SCORING.speedStyle[1].minPxS) dragMul *= ctx.upgradeEffects?.slipstreamDragMul || 1;
 
     const resistBase = t.groundResist * frictionMul + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);
     const frictionBrake = ctx.braking && !ctx.airborne ? t.brakeFrictionMul : 1;
