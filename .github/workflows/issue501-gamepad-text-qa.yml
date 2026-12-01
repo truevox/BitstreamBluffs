@@ -8,8 +8,11 @@ on:
       - 'src/ui/GhostLinkView.js'
       - 'src/ui/Views.js'
       - 'src/scenes/TitleScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/ui/PostcardOpenView.js'
       - 'src/scenes/GameOverScene.js'
       - 'tests/src/gamepad-text-entry*.test.js'
+      - 'tools/qa/issue501-remaining-input-browser.mjs'
       - 'tests/src/initials-entry-gamepad.test.js'
       - 'tests/src/gameover-shop-buy.test.js'
       - 'tools/qa/issue501-gamepad-text-browser.mjs'
@@ -23,8 +26,11 @@ on:
       - 'src/ui/GhostLinkView.js'
       - 'src/ui/Views.js'
       - 'src/scenes/TitleScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/ui/PostcardOpenView.js'
       - 'src/scenes/GameOverScene.js'
       - 'tools/qa/issue501-gamepad-text-browser.mjs'
+      - 'tools/qa/issue501-remaining-input-browser.mjs'
 permissions:
   contents: read
 jobs:
@@ -50,7 +56,7 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: Frozen gamepad contract and Game Over regression
-        run: npm test -- --runInBand tests/src/gamepad-text-entry.test.js tests/src/gamepad-text-entry-links.test.js tests/src/gamepad-text-entry-wiring.test.js tests/src/initials-entry-gamepad.test.js tests/src/gameover-shop-buy.test.js tests/src/ghost-link.test.js tests/src/ghost-link-preview.test.js tests/src/title-hierarchy-slice.test.js
+        run: npm test -- --runInBand tests/src/gamepad-text-entry.test.js tests/src/gamepad-text-entry-links.test.js tests/src/gamepad-text-entry-all-flows.test.js tests/src/gamepad-text-entry-wiring.test.js tests/src/initials-entry-gamepad.test.js tests/src/gameover-shop-buy.test.js tests/src/ghost-link.test.js tests/src/ghost-link-preview.test.js tests/src/title-hierarchy-slice.test.js
       - name: Deterministic source identity
         run: |
           node tools/ruleset/build-ruleset.mjs --check
@@ -61,3 +67,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify Gamepad API controller routing, real DOM field, Ghost Link and initials in Chromium
         run: node tools/qa/issue501-gamepad-text-browser.mjs
+      - name: Verify every remaining editable text field in real Phaser Chromium views
+        run: node tools/qa/issue501-remaining-input-browser.mjs

@@ -1526,11 +1526,18 @@ export class GameOverScene extends Phaser.Scene {
     if (action === 'montage' && !this.shopOpen && !this.entry) { this._openMontage(); return; }
     if (action === 'localranks' && !this.shopOpen && !this.entry) { this._openLocalRankings(); return; }
     if (this.shopOpen) {
+      // An active course-search text editor owns controller A/B/D-pad edges
+      // until it dismisses its own keyboard and modal; never retry or close
+      // the shop while editing a seed/filter.
+      if (this.shopView?.archiveSearchBox) {
+        this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
+        return;
+      }
       // Decision 7: in an ARMED shop Enter / pad A buy, equip, unequip or turn the page on the highlighted
       // row (ShopView's own rules, the same as Title -> Profile -> Shop). In an unarmed autoprompt shop
       // they keep the old close-and-retry, so a retry press already on its way is never swallowed.
       if (action === 'confirm') {
-        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm'); return; }
+        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm', ...(source===undefined?[]:[source])); return; }
         this._closeShop();
         this.retry();
         return;
@@ -1543,7 +1550,7 @@ export class GameOverScene extends Phaser.Scene {
       // drive _onAction on partial stubs.
       const move = action === 'up' || action === 'down' || action === 'left' || action === 'right';
       if (move && typeof this._armShop === 'function') this._armShop();
-      if (this.shopView) this.shopView.handleAction(action);
+      if (this.shopView) this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
       return;
     }
     if (this.entry) {

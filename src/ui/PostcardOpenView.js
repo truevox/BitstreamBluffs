@@ -5,7 +5,7 @@
  * (fingerprint-only) -> READY.
  */
 import { View } from './View.js';
-import { DomTextBox } from './DomTextBox.js';
+import { GamepadTextEntry } from './GamepadTextEntry.js';
 import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
 import { openPostcardText } from '../systems/replay/PostcardOpen.js';
@@ -28,7 +28,7 @@ export class PostcardOpenView extends View {
     const text = (x, y, value, color = 'text') => { const t = new NeonText(scene, theme, x, y, value, { color, outline: 'none' }); this.panel.add(t); return t; };
     text(12, 22, 'UNRANKED PRACTICE: NOT LEADERBOARD ELIGIBLE', 'amber');
     this.status = text(12, 33, 'PASTE A POSTCARD CODE OR OPEN A FILE. NOTHING LEAVES THIS DEVICE.', 'cyan');
-    this.box = new DomTextBox(scene, theme, {
+    this.box = new GamepadTextEntry(scene, theme, {
       x: this.panel.x + 12, y: this.panel.y + 46, w: 396, h: 56, multiline: true, maxLength: MAX_ENCODED_POSTCARD_CHARS * 2, value: o.initialCode || '',
       placeholder: 'PASTE POSTCARD CODE HERE (CTRL+V)', color: 'amber', onSubmit: () => this.open(), onCancel: () => this.close(),
     });
@@ -85,6 +85,13 @@ export class PostcardOpenView extends View {
     if (!r.ok) { this.say(`REFUSED: ${r.message}`, 'danger'); return; }
     this.say('POSTCARD OK: RE-SIMULATING...', 'lime');
     this.onOpen(r.descriptor, r.postcard);
+  }
+
+  handleAction(action, source) {
+    if (this.box?.handleAction(action, source)) return true;
+    if (action === 'cancel') this.close();
+    else if (action === 'confirm') this.open();
+    return true;
   }
 
   destroy() {
