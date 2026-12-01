@@ -18,7 +18,7 @@ const REEVALUATE='reevaluation';
 export const LAB_REEVALUATION_TICKET_ABI=1;
 const reevaluationKeys=['id','kind','version','status','campaignId','checkpointSha256',
  'generation','storedSimRevision','targetSimRevision','modelAbi'];
-const validReevaluationRow=r=>isObject(r)&&
+export const validReevaluationRow=r=>isObject(r)&&
  Object.keys(r).length===reevaluationKeys.length&&
  Object.keys(r).every(k=>reevaluationKeys.includes(k))&&
  r.id===REEVALUATE&&r.kind==='bb-lab-reevaluation'&&
