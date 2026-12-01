@@ -97,7 +97,10 @@ test('BrowserWindow privilege flags are unchanged and the preload is the one rev
   assert.match(code,/preload:path\.join\(__dirname,'preload\.cjs'\)/);
   assert.deepEqual(fs.readdirSync(path.join(__dirname,'..')).filter(f=>/preload/i.test(f)),['preload.cjs']);
   // Navigation, popup, webview and permission locks remain.
-  for(const lock of ["setWindowOpenHandler(()=>({action:'deny'}))","event.preventDefault()","will-attach-webview",
+  // Window opens go through the single allow-list handler, which always returns deny (externalLinks.test.cjs).
+  assert.equal((code.match(/setWindowOpenHandler\(/g)||[]).length,2);
+  assert.equal((code.match(/setWindowOpenHandler\(windowOpenHandler\)/g)||[]).length,2);
+  for(const lock of ["require('./externalLinks.cjs')","event.preventDefault()","will-attach-webview",
     'setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false))','setPermissionCheckHandler(()=>false)'])
     assert.ok(code.includes(lock),lock);
   assert.ok(code.includes("will-navigate"));
@@ -108,7 +111,10 @@ test('main registers IPC only through registerSaveBridge, with exactly three cha
   assert.doesNotMatch(code,/ipcMain\.handle\(/);
   assert.equal((code.match(/ipcMain/g)||[]).length,2); // require + one registerSaveBridge call
   assert.equal((code.match(/registerSaveBridge\(ipcMain,/g)||[]).length,1);
-  assert.doesNotMatch(code,/remote|shell\.|dialog\.|child_process|webContents\.send|postMessage|MessageChannelMain|utilityProcess/);
+  // The ONLY shell use is the reviewed system-browser hand-off for the allow-listed soundtrack URL.
+  const allowedShell='url=>shell.openExternal(url)';
+  assert.equal(code.split(allowedShell).length-1,1);
+  assert.doesNotMatch(code.split(allowedShell).join(''),/remote|shell\.|dialog\.|child_process|webContents\.send|postMessage|MessageChannelMain|utilityProcess/);
   const bridge=require('../saveBridge.cjs');
   assert.deepEqual(Object.values(bridge.CHANNELS).sort(),['bb-native-save:read','bb-native-save:remove','bb-native-save:write']);
   const registered=[];
