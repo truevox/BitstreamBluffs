@@ -1,3 +1,4 @@
+import {SIM_REVISION} from '../../src/systems/replay/ruleset.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadBsodClosure,verifyBsodClosure,
@@ -19,6 +20,18 @@ test('historical producer SHA stays immutable after Pulp camera changes',()=>{
  assert.equal(verifyBsodClosure(short,long,meta,{sourceMode:'invented'}).ok,false);
 });
 
+test('historical mode does not compare evidence to live SIM_REVISION or live BSOD constants',()=>{
+ // Passes with the live tree on any SIM revision; the live-coupled mode is opt-in.
+ assert.equal(check().ok,true);
+ const live=verifyBsodClosure(short,long,meta);
+ assert(!live.errors.includes('unapproved-wall-or-provenance'),JSON.stringify(live.errors));
+ if(SIM_REVISION!==9)assert(live.errors.includes('live-revision-or-wall-differs-from-sim9'));
+ // Recorded provenance remains enforced in historical mode.
+ const wrongRev=clone(meta);wrongRev.simRevision=10;
+ assert(check(short,long,wrongRev).errors.includes('unapproved-wall-or-provenance'));
+ const wrongWall=clone(meta);wrongWall.ownerWall.dangerRangePx=1;
+ assert(check(short,long,wrongWall).errors.includes('unapproved-wall-or-provenance'));
+});
 test('source-locked real SIM9 24×4 90s baseline and eight×four 240s pursuit both have all planned arms',()=>{
  const a=check();
  assert.equal(a.ok,true,JSON.stringify(a.errors));
@@ -114,4 +127,17 @@ test('independent native Chromium recapture contract requires all six exact seed
  assert.equal(verifyRecapturedBsodPanel(recapture,long).ok,false);
  recapture.runs.pop();
  assert.equal(verifyRecapturedBsodPanel(recapture,long).ok,false);
+});
+test('CLI: historical audit passes, and a live recapture is refused when SIM_REVISION differs from the evidence',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const tool=new URL('../../tools/sim/verify-bsod-sim9-closure.mjs',import.meta.url).pathname;
+ const a=spawnSync(process.execPath,[tool,'--historical'],{encoding:'utf8'});
+ assert.equal(a.status,0,a.stderr);
+ assert.match(a.stdout,/HISTORICAL_SIM9_EVIDENCE/);
+ assert.match(a.stdout,/"liveCodeEquivalenceChecked":false/);
+ if(SIM_REVISION!==meta.simRevision){
+  const b=spawnSync(process.execPath,[tool,'--historical','--compare-recapture','/nonexistent.json'],{encoding:'utf8'});
+  assert.equal(b.status,2);
+  assert.match(b.stderr,/BSOD_RECAPTURE_NOT_COMPARABLE/);
+ }
 });
