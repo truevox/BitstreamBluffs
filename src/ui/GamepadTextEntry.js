@@ -7,7 +7,7 @@ const ALPHANUM='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const ROWS=Object.freeze(Array.from({length:6},(_,i)=>Object.freeze([...ALPHANUM.slice(i*6,i*6+6)])));
 export class GamepadTextEntryModel {
  constructor({value='',maxLength=32,onSubmit=null,onCancel=null,onChange=null,onRandomName=null}={}){
-  this.maxLength=Number.isSafeInteger(maxLength)&&maxLength>=1?Math.min(maxLength,8192):32;
+  this.maxLength=Number.isSafeInteger(maxLength)&&maxLength>=1?Math.min(maxLength,1048576):32;
   this.onSubmit=onSubmit;this.onCancel=onCancel;this.onChange=onChange;this.onRandomName=onRandomName;
   this.layout=[...ROWS,['-','_','.',':','/','#'],['?','=','+','%','&','@'],
    ['SPACE','BACKSPACE','CLEAR','SHIFT','DONE',...(onRandomName?['RANDOM']:[])]];

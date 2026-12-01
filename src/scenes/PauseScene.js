@@ -172,7 +172,7 @@ export class PauseScene extends Phaser.Scene {
     addScanlines(this, 1, { roll: true });
     this._playIntro();
 
-    this.input_ = new MenuInput(this, (a) => this._onAction(a), { graceMs: 250 });
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { graceMs: 250 });
     // The same shared soundtrack; pause scene does not own a music player.
     this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
     this.events.once('shutdown',()=>{
@@ -252,10 +252,10 @@ export class PauseScene extends Phaser.Scene {
     });
   }
 
-  _onAction(action) {
+  _onAction(action, source) {
     if (this.leaving||this._menuOpening) return;
     if (this.view) {
-      this.view.handleAction(action);
+      this.view.handleAction(action, source);
       return;
     }
     if (action === 'cancel') {
