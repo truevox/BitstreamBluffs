@@ -47,6 +47,9 @@ export function canopyBluffRecoveryMs(rank, chain, fullMs) {
   return Math.max(0, Math.min(fullMs, fullMs * fraction));
 }
 
+/** THERMAL: rotation TrickEvent types that refund canopy fuel (never airBrake or parachute). */
+export const THERMAL_ROTATION_TYPES = Object.freeze(['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW', 'corkscrew']);
+
 /** THERMAL: canopy fuel after a refund of `fraction` of the full tank, never above full and never lowered. */
 export function thermalRefundedFuelMs(fuelMs, fullMs, fraction) {
   if (!Number.isFinite(fullMs) || fullMs <= 0 || !(fraction > 0)) return Number.isFinite(fuelMs) ? fuelMs : fullMs;
@@ -67,12 +70,15 @@ export const KICKFLIP_RANK = 5;
 export const THERMAL_RANK = 5;
 export const METEOR_RANK = 5;
 export const ADRENALINE_RANK = 5;
+export const DOUBLE_HOP_RANK = 5;
+/** DOUBLE HOP: the extra mid-air hop's impulse as a fraction of the normal hop launch (hopMul applies). */
+export const DOUBLE_HOP_IMPULSE_FRAC = 0.65;
 /** SLIPSTREAM: linear air drag multiplier while |vx| >= the BLAZING tier (`SCORING.speedStyle[1].minPxS`). */
 export const SLIPSTREAM_DRAG_MUL = 0.85;
 /** STICK IT: extra landing tolerance in degrees, added to any active Gravity Stabilizer tolerance. */
 export const STICK_IT_TOLERANCE_DEG = 8;
-/** THERMAL: fraction of full canopy fuel a PERFECT landing refunds. */
-export const THERMAL_REFUND = 0.3;
+/** THERMAL: fraction of full canopy fuel each in-air rotation trick event refunds (chute closed). */
+export const THERMAL_REFUND = 0.25;
 /** ADRENALINE: speedMul multiplier while the BSOD wall is inside its danger range. */
 export const ADRENALINE_SPEED_MUL = 1.1;
 
@@ -84,10 +90,11 @@ export const UPGRADE_MILESTONES = Object.freeze([
   Object.freeze({ id: 'canopy', rank: CANOPY_BLUFF_RECOVERY_RANK, label: 'BLUFF REFILL', desc: 'BLUFFS REFILL FUEL', hidden: true }),
   Object.freeze({ id: 'afterburner', rank: AFTERBURNER_NITRO_RANK, label: 'NITRO TAIL', desc: 'LONGER BOOST WINDOW' }),
   Object.freeze({ id: 'flowKeeper', rank: FLOW_KEEPER_SOFT_LANDING_RANK, label: 'SOFT LANDING', desc: 'SLOPPY KEEPS FLOW' }),
+  Object.freeze({ id: 'hop', rank: DOUBLE_HOP_RANK, label: 'DOUBLE HOP', desc: 'ONE AIR HOP PER JUMP' }),
   Object.freeze({ id: 'speed', rank: SLIPSTREAM_RANK, label: 'SLIPSTREAM', desc: 'LESS DRAG AT BLAZING' }),
   Object.freeze({ id: 'flip', rank: STICK_IT_RANK, label: 'STICK IT', desc: 'WIDER LANDING WINDOW' }),
   Object.freeze({ id: 'airbrake', rank: KICKFLIP_RANK, label: 'KICKFLIP', desc: 'KICK COUNTS AS TRICK' }),
-  Object.freeze({ id: 'canopy', rank: THERMAL_RANK, label: 'THERMAL', desc: 'PERFECT REFUELS CHUTE' }),
+  Object.freeze({ id: 'canopy', rank: THERMAL_RANK, label: 'THERMAL', desc: 'FLIPS REFILL CHUTE' }),
   Object.freeze({ id: 'divebomb', rank: METEOR_RANK, label: 'METEOR', desc: 'DIVE COUNTS AS TRICK' }),
   Object.freeze({ id: 'bsodGrace', rank: ADRENALINE_RANK, label: 'ADRENALINE', desc: 'SPEED UP NEAR BSOD' }),
 ]);
@@ -168,6 +175,7 @@ export function upgradeEffects(input) {
     kickflip: ranks.airbrake >= KICKFLIP_RANK,
     thermalRefund: ranks.canopy >= THERMAL_RANK ? THERMAL_REFUND : 0,
     meteor: ranks.divebomb >= METEOR_RANK,
+    doubleHop: ranks.hop >= DOUBLE_HOP_RANK,
     adrenalineSpeedMul: ranks.bsodGrace >= ADRENALINE_RANK ? ADRENALINE_SPEED_MUL : 1,
   });
 }

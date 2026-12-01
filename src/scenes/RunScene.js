@@ -25,7 +25,7 @@ import {
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
-import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs, thermalRefundedFuelMs } from '../systems/PermanentUpgrades.js';
+import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs, thermalRefundedFuelMs, THERMAL_ROTATION_TYPES } from '../systems/PermanentUpgrades.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from '../systems/DailyDraft.js';
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
@@ -2240,6 +2240,14 @@ export class RunScene extends Phaser.Scene {
       const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
       const r = this.score.addTrick({ ...t, speedPxS });
       const n = Math.max(1, t.count || 1);
+      // THERMAL (R5 canopy): each rotation TrickEvent that arrives while airborne with the chute closed refunds canopy
+      // fuel (clamped to full). Events are consumed exactly once here (the ledger path commits through this loop too);
+      // the contact frame of a touchdown is grounded, so no refund there (the tank refills on touchdown anyway).
+      if (this.upgradeFx?.thermalRefund > 0 && THERMAL_ROTATION_TYPES.includes(t.type) && fs && !fs.grounded
+          && !(fs.input && fs.input.parachute)) {
+        const sl = this.sled;
+        sl.parachuteFuelMs = thermalRefundedFuelMs(sl.parachuteFuelMs, sl.canopyFuelFullMs, this.upgradeFx.thermalRefund);
+      }
       this.trickCounts[t.type] = (this.trickCounts[t.type] || 0) + n;
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
@@ -2293,12 +2301,6 @@ export class RunScene extends Phaser.Scene {
       // Micro-touches cannot manufacture boost/rebound, but still pay wobble.
       if (l.quality === 'sloppy') this.sled.wobble(TUNING.sloppySpeedKeep);
       return;
-    }
-    // THERMAL (R5 canopy): a PERFECT landing refunds canopy fuel. This is the one place a real landing's physics runs
-    // (ledger path: settlePhysicalTouchdown; direct path: handleTricksAndLanding), so it fires exactly once per landing.
-    if (l.quality === 'perfect' && this.upgradeFx?.thermalRefund > 0) {
-      const s = this.sled;
-      s.parachuteFuelMs = thermalRefundedFuelMs(s.parachuteFuelMs, s.canopyFuelFullMs, this.upgradeFx.thermalRefund);
     }
     const event = this.applyLandingBoost(l, mult, nTricks, fs, publish);
     this.applySpringRebound(l, fs);

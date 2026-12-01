@@ -127,42 +127,51 @@ function landingScene({ fx, fuel = 0, full = 1000, pad = null }) {
   scene.sled = { x: 0, y: 0, vx: 300, vy: 0, speed: 300, squash: 0, parachuteFuelMs: fuel, canopyFuelFullMs: full, _lastPad: pad,
     addForwardSpeed: jest.fn(), wobble: jest.fn() };
   scene.emitCombo = () => {}; scene.emitFlow = () => {}; scene.emitScore = () => {}; scene.emitIf = () => {}; scene.shake = () => {};
-  scene._zoneScoreMulAt = () => 1;
+  scene._zoneScoreMulAt = () => 1; scene.tutDoneId = () => {};
   scene.applySpringRebound = jest.fn();
   return { scene, events };
 }
 const fsAt = () => ({ x: 0, y: 0, timeMs: 1000, vx: 300, vy: 0 });
 const perfect = { quality: 'perfect', angleDeg: 0, impactSpeedPxS: 100, airtimeMs: 700 };
 
-describe('THERMAL (canopy R5): a PERFECT landing refunds 30% canopy fuel exactly once', () => {
-  test('direct landing path (handleTricksAndLanding) refunds once', () => {
+describe('THERMAL (canopy R5): each in-air rotation event refunds 25% canopy fuel, chute closed', () => {
+  const air = (extra = {}) => ({ x: 0, y: 0, timeMs: 1000, vx: 300, vy: 0, grounded: false, input: { parachute: false }, ...extra });
+  const ev = (type, count = 1) => ({ type, count, rotationDeg: 360 * count, airtimeMs: 600 });
+  const run = (ranks, tricks, fs, fuel = 0) => {
+    const { scene } = landingScene({ fx: upgradeEffects(ranks), fuel });
+    scene.handleTricksAndLanding({ tricks }, fs);
+    return scene.sled.parachuteFuelMs;
+  };
+  test('one refund per rotation TrickEvent (a double flip is two events), all five rotation types', () => {
+    expect(run({ canopy: 5 }, [ev('backflip')], air())).toBe(250);
+    expect(run({ canopy: 5 }, [ev('backflip', 1), ev('backflip', 2)], air())).toBe(500);
+    for (const t of ['frontflip', 'helicopterCCW', 'helicopterCW', 'corkscrew']) expect(run({ canopy: 5 }, [ev(t)], air())).toBe(250);
+  });
+  test('clamps at full', () => {
+    expect(run({ canopy: 5 }, [ev('backflip')], air(), 900)).toBe(1000);
+    expect(run({ canopy: 5 }, [ev('backflip'), ev('frontflip'), ev('backflip'), ev('frontflip'), ev('backflip')], air())).toBe(1000);
+  });
+  test('nothing while the chute is deployed, when grounded, or for airBrake / parachute events', () => {
+    expect(run({ canopy: 5 }, [ev('backflip')], air({ input: { parachute: true } }))).toBe(0);
+    expect(run({ canopy: 5 }, [ev('backflip')], air({ grounded: true }))).toBe(0);
+    expect(run({ canopy: 5 }, [ev('airBrake'), ev('parachute')], air())).toBe(0);
+  });
+  test('nothing below R5', () => {
+    expect(run({ canopy: 4 }, [ev('backflip')], air())).toBe(0);
+  });
+  test('fires once per event on the ledger/touchdown path too (contact frame is grounded: no refund, no double count)', () => {
+    const { scene } = landingScene({ fx: upgradeEffects({ canopy: 5 }) });
+    scene.tricks = { update: () => ({ tricks: [ev('backflip')], landing: perfect, airtimeMs: 700 }) };
+    const ledger = { entries: [], combo: null, airTricks: 0 };
+    scene.settlePhysicalTouchdown(air({ grounded: true }), ledger);
+    scene.commitTouchdownLedger(ledger, true);
+    expect(scene.sled.parachuteFuelMs).toBe(0);
+    expect(scene.trickCounts.backflip).toBe(1);
+  });
+  test('a PERFECT landing itself refunds nothing', () => {
     const { scene } = landingScene({ fx: upgradeEffects({ canopy: 5 }) });
     scene.handleTricksAndLanding({ tricks: [], landing: perfect }, fsAt());
-    expect(scene.sled.parachuteFuelMs).toBe(300);
-    expect(scene._landings).toBe(1);
-  });
-  test('physical-touchdown ledger path refunds once, and its commit does not refund again', () => {
-    const { scene } = landingScene({ fx: upgradeEffects({ canopy: 5 }) });
-    scene.tricks = { update: () => ({ tricks: [], landing: perfect, airtimeMs: 700 }) };
-    const ledger = { entries: [], combo: null, airTricks: 0 };
-    scene.settlePhysicalTouchdown(fsAt(), ledger);
-    expect(scene.sled.parachuteFuelMs).toBe(300);
-    scene.commitTouchdownLedger(ledger, true);
-    expect(scene.sled.parachuteFuelMs).toBe(300);
-    expect(scene._landings).toBe(1);
-  });
-  test('never above full, never on good / sloppy / short-AirBrake touchdowns, never below R5', () => {
-    const near = landingScene({ fx: upgradeEffects({ canopy: 5 }), fuel: 900 });
-    near.scene.handleTricksAndLanding({ tricks: [], landing: perfect }, fsAt());
-    expect(near.scene.sled.parachuteFuelMs).toBe(1000);
-    for (const l of [{ ...perfect, quality: 'good' }, { ...perfect, quality: 'sloppy' }, { ...perfect, shortAirBrakeTouchdown: true }]) {
-      const { scene } = landingScene({ fx: upgradeEffects({ canopy: 5 }) });
-      scene.handleTricksAndLanding({ tricks: [], landing: l }, fsAt());
-      expect(scene.sled.parachuteFuelMs).toBe(0);
-    }
-    const r4 = landingScene({ fx: upgradeEffects({ canopy: 4 }) });
-    r4.scene.handleTricksAndLanding({ tricks: [], landing: perfect }, fsAt());
-    expect(r4.scene.sled.parachuteFuelMs).toBe(0);
+    expect(scene.sled.parachuteFuelMs).toBe(0);
   });
 });
 
@@ -183,5 +192,13 @@ describe('METEOR (divebomb R5): a clean landing with divebomb held boosts as if 
     expect(boost({ divebomb: 5 }, perfect, 0, { divebomb: true })).toBe(Math.round(TUNING.boostBasePxS * TUNING.boostPerfectMul));
     expect(boost({ divebomb: 5 }, perfect, 3, { divebomb: true })).toBe(boost({ divebomb: 0 }, perfect, 3, { divebomb: true }));
     expect(boost({ divebomb: 5 }, { ...good, quality: 'sloppy' }, 0, { divebomb: true })).toBe(0);
+  });
+});
+
+describe('DOUBLE HOP (hop R5): tuner exposes the impulse fraction only at R5', () => {
+  test('doubleHopFrac is 0.65 at R5, 0 below', () => {
+    const f = (hop) => new PhysicsTuner().getEffective({ upgradeEffects: upgradeEffects({ hop }), zones: [] }).doubleHopFrac;
+    expect(f(5)).toBe(0.65);
+    expect(f(4)).toBe(0);
   });
 });

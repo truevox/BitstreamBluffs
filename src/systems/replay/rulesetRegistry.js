@@ -221,6 +221,9 @@ export const RULESET_SOURCES = Object.freeze([
       SLIPSTREAM_DRAG_MUL: inc('constants.permanentUpgrades.SLIPSTREAM_DRAG_MUL'),
       STICK_IT_TOLERANCE_DEG: inc('constants.permanentUpgrades.STICK_IT_TOLERANCE_DEG'),
       THERMAL_REFUND: inc('constants.permanentUpgrades.THERMAL_REFUND'),
+      DOUBLE_HOP_RANK: inc('constants.permanentUpgrades.DOUBLE_HOP_RANK'),
+      DOUBLE_HOP_IMPULSE_FRAC: inc('constants.permanentUpgrades.DOUBLE_HOP_IMPULSE_FRAC'),
+      THERMAL_ROTATION_TYPES: inc('constants.permanentUpgrades.THERMAL_ROTATION_TYPES'),
       ADRENALINE_SPEED_MUL: inc('constants.permanentUpgrades.ADRENALINE_SPEED_MUL'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
       // Rev 10 (WP5): the tree gates run loadouts (treeRanks) and Draft legality (validDraftRanks), so it is competition identity.

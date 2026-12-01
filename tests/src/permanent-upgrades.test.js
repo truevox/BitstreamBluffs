@@ -151,12 +151,12 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
     expect(e5.speedMul).toBe(1);expect(e5.bsodAccelerationMul).toBe(1);
   });
   test('rank-5 perks (SLIPSTREAM STICK IT KICKFLIP THERMAL METEOR ADRENALINE): neutral below R5, active at R5',()=>{
-    const neutral={slipstreamDragMul:1,stickItToleranceDeg:0,kickflip:false,thermalRefund:0,meteor:false,adrenalineSpeedMul:1};
+    const neutral={slipstreamDragMul:1,stickItToleranceDeg:0,kickflip:false,thermalRefund:0,meteor:false,doubleHop:false,adrenalineSpeedMul:1};
     expect(upgradeEffects({})).toMatchObject(neutral);
-    expect(upgradeEffects({speed:4,flip:4,airbrake:4,canopy:4,divebomb:4,bsodGrace:4})).toMatchObject(neutral);
-    expect(upgradeEffects({speed:5,flip:5,airbrake:5,canopy:5,divebomb:5,bsodGrace:5}))
-      .toMatchObject({slipstreamDragMul:SLIPSTREAM_DRAG_MUL,stickItToleranceDeg:STICK_IT_TOLERANCE_DEG,kickflip:true,thermalRefund:THERMAL_REFUND,meteor:true,adrenalineSpeedMul:ADRENALINE_SPEED_MUL});
-    expect(SLIPSTREAM_DRAG_MUL).toBe(0.85);expect(STICK_IT_TOLERANCE_DEG).toBe(8);expect(THERMAL_REFUND).toBe(0.3);expect(ADRENALINE_SPEED_MUL).toBe(1.1);
+    expect(upgradeEffects({hop:4,speed:4,flip:4,airbrake:4,canopy:4,divebomb:4,bsodGrace:4})).toMatchObject(neutral);
+    expect(upgradeEffects({hop:5,speed:5,flip:5,airbrake:5,canopy:5,divebomb:5,bsodGrace:5}))
+      .toMatchObject({slipstreamDragMul:SLIPSTREAM_DRAG_MUL,stickItToleranceDeg:STICK_IT_TOLERANCE_DEG,kickflip:true,thermalRefund:THERMAL_REFUND,meteor:true,doubleHop:true,adrenalineSpeedMul:ADRENALINE_SPEED_MUL});
+    expect(SLIPSTREAM_DRAG_MUL).toBe(0.85);expect(STICK_IT_TOLERANCE_DEG).toBe(8);expect(THERMAL_REFUND).toBe(0.25);expect(ADRENALINE_SPEED_MUL).toBe(1.1);
   });
   test('thermalRefundedFuelMs refunds a fraction, clamps to full, never lowers fuel',()=>{
     expect(thermalRefundedFuelMs(0,1000,0.3)).toBe(300);
@@ -182,7 +182,7 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
       .toEqual(['BLUFF REFILL','NITRO TAIL','SOFT LANDING','THERMAL']);
   });
   test('every non-magnet track shows a visible NEXT R5 perk in the shop; desc fits',()=>{
-    const perks={speed:'SLIPSTREAM',flip:'STICK IT',canopy:'THERMAL',airbrake:'KICKFLIP',divebomb:'METEOR',bsodGrace:'ADRENALINE',afterburner:'NITRO TAIL',flowKeeper:'SOFT LANDING'};
+    const perks={hop:'DOUBLE HOP',speed:'SLIPSTREAM',flip:'STICK IT',canopy:'THERMAL',airbrake:'KICKFLIP',divebomb:'METEOR',bsodGrace:'ADRENALINE',afterburner:'NITRO TAIL',flowKeeper:'SOFT LANDING'};
     for(const [id,label] of Object.entries(perks)){
       expect(upgradeMilestoneNote(id,0)).toBe(`NEXT R5 ${label}`);
     }

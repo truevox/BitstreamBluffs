@@ -15,6 +15,7 @@ import { AIR_NEAR_MISS_BELOW_PX } from './TerrainGenerator.js';
 import { isWarded } from './Wards.js';
 import { glideDrag } from './BiomeEffects.js';
 import pmath from './pmath.js';
+import { DOUBLE_HOP_IMPULSE_FRAC } from './PermanentUpgrades.js';
 
 /** Matter's internal base delta in ms (Body._baseDelta). */
 export const BASE_STEP_MS = 1000 / 60;
@@ -262,6 +263,7 @@ export const TUNING = Object.freeze({
  * @property {number} airControl         multiplier on tilt torque while airborne.
  * @property {number} bounceMul
  * @property {number} speedMul           overall speed multiplier for boosts/slows (applied as drag scaling).
+ * @property {number} [doubleHopFrac]    DOUBLE HOP impulse fraction (0 = no double hop).
  * @property {number} [steerMul]         0 = steering locked (parachute), 1 normal, tucked daily rule may reduce.
  * @property {number} [tiltSign]         -1 when scrambled (inverted controls).
  * @property {number} [groundResist]     manual runner resistance 1/s.
@@ -504,6 +506,8 @@ export class PhysicsTuner {
       bounceMul,
       speedMul,
       hopMul: ctx.upgradeEffects?.hopMul || 1,
+      // DOUBLE HOP (R5 hop): impulse fraction of the normal hop, 0 = unavailable.
+      doubleHopFrac: ctx.upgradeEffects?.doubleHop ? DOUBLE_HOP_IMPULSE_FRAC : 0,
       flipMul: ctx.upgradeEffects?.flipMul || 1,
       airbrakeLiftMul: ctx.upgradeEffects?.airbrakeLiftMul || 1,
       divebombMul: ctx.upgradeEffects?.divebombMul || 1,
