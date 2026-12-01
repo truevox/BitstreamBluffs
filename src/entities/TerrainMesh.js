@@ -13,6 +13,7 @@
 import Phaser from 'phaser';
 import { CAT } from './Sled.js';
 import pmath from '../systems/pmath.js';
+import { groundStyleFor, drawGroundContours, drawGroundGrid, drawGroundDecor, drawGroundTicks } from './GroundStyles.js';
 
 const Matter = Phaser.Physics.Matter.Matter;
 const { Bodies, Vertices } = Matter;
@@ -208,19 +209,13 @@ export class TerrainMesh {
       }
     }
     if (run.length) runs.push(run);
-    const contours = [[22, 0.2], [52, 0.12], [100, 0.07], [170, 0.04]];
-    for (const r of runs) {
-      for (const [off, al] of contours) {
-        gfx.lineStyle(1, pal.cyan, al);
-        gfx.strokePoints(r.map((p) => ({ x: p.x, y: p.y + off })), false, false);
-      }
-    }
-    // vertical grid lines + data ticks
-    gfx.lineStyle(1, pal.cyan, 0.07);
-    for (let i = 0; i < pts.length; i += 2) {
-      const p = pts[i];
-      gfx.lineBetween(p.x, p.y + 4, p.x, p.y + 200);
-    }
+    // Per-biome ground style (GroundStyles.js): contour pattern, grid motif and edge decoration. Draw-only; the
+    // decoration goes BEFORE the edge stroke so zone-coloured edges stay on top. No biome = the arcade look.
+    const style = groundStyleFor(chunk.biome);
+    const gctx = { pts, runs, zoneAt };
+    drawGroundContours(gfx, pal, runs, style);
+    drawGroundGrid(gfx, pal, gctx, style);
+    drawGroundDecor(gfx, pal, gctx, style);
 
     // glowing edge, coloured per segment by zone
     for (const i of segs) {
@@ -235,12 +230,8 @@ export class TerrainMesh {
       gfx.lineStyle(1.6, col, 1);
       gfx.lineBetween(a.x, a.y, b.x, b.y);
     }
-    // small tick marks below the edge
-    gfx.lineStyle(1, pal.text, 0.35);
-    for (let i = 0; i < pts.length; i += 3) {
-      const p = pts[i];
-      gfx.lineBetween(p.x, p.y + 3, p.x, p.y + 7);
-    }
+    // small tick marks below the edge (style-dependent)
+    drawGroundTicks(gfx, pal, gctx, style);
 
     // zone markers: chevrons (high bandwidth), down-arrows (compression), dots (bridge)
     for (const z of zones) {
