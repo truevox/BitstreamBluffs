@@ -38,4 +38,40 @@ Regression suite verifies no fabricated worker count or slot rights;
 Ride/visibility and school backoff, real/unknown battery and pressure signals,
 API denial, deterministic recalculation and input validation. Existing
 #134 golden seeded episode batch test runs alongside this policy suite in
-exact-head CI. #453 stays open for wiring and physical hardware acceptance.
+exact-head CI. #453 stays open for finer ownership and physical hardware acceptance.
+
+## Real Ride/page signal wiring (slice 2)
+
+`src/systems/lab/labPlaySignals.js` feeds the governor from real signals only:
+
+- Ride: read-only subscription to the Phaser `RunScene` scene events
+  (`start`/`wake` => active; `shutdown`/`sleep`/`destroy` => inactive) plus the
+  scene's current `sys` status at start. No production gameplay file is touched.
+  A PAUSED Ride still counts as active (the governor has no paused-Ride input;
+  none was invented). With no Ride source, Ride is treated as active (fail closed).
+- `document.visibilityState` / `visibilitychange`; `navigator.hardwareConcurrency`
+  and `navigator.deviceMemory` when present; `navigator.getBattery()` level and
+  charging plus `levelchange`/`chargingchange`. Absent/refused => unknown, which
+  the governor already maps to its conservative defaults. `pressure` stays
+  `unknown` (no browser source).
+- Event-driven, no timers, nothing attached until a Lab caller invokes
+  `start()` (the app does not import it at boot), fully removed by `dispose()`.
+  `budgetInputs()` returns the exact `evaluateLabWorkerBudget` arguments; the
+  caller still supplies `authorizedSlots`, `requestedSlots` and the true
+  `activeWorkers`. `tools/lab/governed-worker-batch.mjs` accepts an optional
+  `playSignals` to take Ride state from it and to abort a batch when a Ride
+  starts mid-flight.
+
+Verification: `tests/lab/play-signals.test.js` (fake scene/document/navigator,
+battery absent/present/refused, dispose) and
+`tools/lab/test-play-signals-browser.mjs` (real built game in Chromium: title
+admits 3 on a 4-core/16 GiB-hint machine, a real Ride started via
+`TitleScene.startRun` drops admission to 0 with `ride-priority`, returning to
+Title restores 3). Headless Chromium cannot truly hide a page, so the
+hidden-tab step is emulated (`visibilityState` override + real
+`visibilitychange` event) and labelled as such by the script.
+
+Still remaining: finer multi-slot ownership/leasing (the origin lease is
+coarse), physical Chromebook FPS/thermal/memory/battery acceptance, paid
+entitlements and Steam Sim-Slots, a browser pressure signal, and an actual
+production Lab worker caller (none exists yet; this is the signal side).

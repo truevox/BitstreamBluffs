@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)
+
+- Add **SOUNDTRACK BY MAXI - YOUTUBE** to the Music Library. It opens Maxi's launch soundtrack playlist in a new tab (`noopener,noreferrer`) without changing settings or playback.
+- Desktop shell: every window-open request is still denied. Only that exact playlist URL is handed to the system browser (`desktop/externalLinks.cjs`). Lookalike URLs, other schemes and extra parameters are refused, and the Electron QA smoke verifies it with a stubbed opener.
+- Steam store copy credits Maxi as the game's AI-generated virtual host and singer (no description links; the playlist goes in the Basic Info link field). Add a draft itch.io page copy with the playlist linked inline.
+- Re-capture the pinned title demo from the compiled v2.28.1 build; the exact-build ID is the only changed field. No physics, scoring, replay or SIM_REVISION change. [skip netlify]
+
+
 ## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree, rank-5 perks (2026-12-01)
 
 ### ✨ Added
