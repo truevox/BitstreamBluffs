@@ -47,7 +47,10 @@ describe('slot rule: base streams untouched', () => {
     // First recorded on 00978f6 (v2.5.0, B0) with the same projection: 2 seeds x 200 chunks of JSON.stringify(getChunk(i)).
     // re-pinned for #65 on the #121 (portable math) build: Debutmont base + arcade bridges (all five digests moved: base terrain is now Debutmont, and
     // biome changes are bridged). Mask 1 is the home bit, so it is the same terrain as mask 0.
-    const PINNED = { 1: '2af6aff54f97d978', 2: 'f6f6494742aa0b4a', 8: '8dd6019a1fa4c387', 64: '938d3837e2932a36', [ALL]: 'f29bc0ae347569af' };
+    // re-pinned for package 4b (biome regions of 1500 m, bridges 300-440 m): mask 1 (home only, = mask 0) is UNCHANGED
+    // ('2af6aff54f97d978'); masks 2/8/64/ALL moved from f6f64947.. / 8dd6019a.. / 938d3837.. / f29bc0ae.. because biomes now
+    // start at 1500 m multiples with longer bridges, so the first 200 chunks differ.
+    const PINNED = { 1: '2af6aff54f97d978', 2: '545060f4afddbb17', 8: 'f333e78e850b835e', 64: '25d11e9c24a05b1e', [ALL]: '97be29ad983e360d' };
     // Audit T2 (v2.6.x) moved Micro Mountain's dew swell INTO the chunk points on purpose, so the ALL mask (it contains
     // Micro, bit 512) now has other bytes. To keep this pin about the slot rule, the masks are hashed with the swell
     // stripped from content: that reproduces the 00978f6 bytes exactly, so nothing else moved. The shipped-content

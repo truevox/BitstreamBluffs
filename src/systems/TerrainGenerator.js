@@ -490,7 +490,15 @@ export function biomeAtPosition(seed, xM, biomeMask, biomeDefs, chunk) {
   return fits ? null : biome;
 }
 
+/** generator -> Map(biome id -> resolved terrain profile); see the constructor. */
+const BIOME_TERRAIN = new WeakMap();
+
 export class TerrainGenerator {
+  /** @type {Map<string, Readonly<object>>} biome id -> resolved terrain feel profile (only biomes that declare one). */
+  get biomeTerrain() {
+    return BIOME_TERRAIN.get(this);
+  }
+
   /** @param {TerrainGeneratorOptions} options */
   constructor(options) {
     this.options = options;
@@ -529,12 +537,14 @@ export class TerrainGenerator {
     /** Biome defs (W3, additive): drives sector assignment, palettes and biome chunk preference. */
     this.biomeDefs = toList(options.biomeDefs).sort(byId);
     this.biomeMask = Number.isFinite(options.biomeMask) ? options.biomeMask >>> 0 : 0;
-    /** @type {Map<string, Readonly<object>>} biome id -> resolved terrain feel profile (only biomes that declare one). */
-    this.biomeTerrain = new Map();
+    // Resolved terrain feel profiles live in a module WeakMap, not on the instance: savestate/terrainState.js pins the
+    // generator's exact own-field inventory, and this cache is derived from biomeDefs (config), never state.
+    const profiles = new Map();
     for (const d of this.biomeDefs) {
       const tp = d && resolveBiomeTerrain(d);
-      if (tp) this.biomeTerrain.set(d.id, tp);
+      if (tp) profiles.set(d.id, tp);
     }
+    BIOME_TERRAIN.set(this, profiles);
 
     /** @type {Map<number, import('../data/schemas.js').TerrainChunk>} */
     this.active = new Map();
