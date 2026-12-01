@@ -10,7 +10,7 @@
  * optional event HUD_SPEED_EVENT with {speedPxS} (about 10 Hz) for an exact reading (see ARCHITECTURE.md UI addenda).
  *
  * Layout (480x270): score top-left, combo top-right, zone chip + warnings top-centre, trick popups below them, power-up
- * timers bottom-left, seed / daily rule bottom-right. The middle band where the rider lives stays clear.
+ * timers bottom-left with the run minimap fixed directly below them (never top-right; the rider or a banner fades it), seed / daily rule bottom-right. The middle band where the rider lives stays clear.
  * Centre banners (warnings, BOOST, PERFECT LANDING, sector strip, bank line, crash banner, popups) never share a slot:
  * `_layout()` stacks the visible ones top to bottom (ui/HudLayout.js `stackY`) from their classic y, pushing them under the fixed
  * HUD rows, the zone chip and the touch buttons they would touch. The sector / mission strip is a full-width band and takes its
@@ -27,10 +27,19 @@ import { measureText } from '../ui/PixelFont.js';
 import { addScanlines } from '../ui/Scanlines.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
-import { stackY, placeX, STRIP_BAND } from '../ui/HudLayout.js';
+import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack } from '../ui/HudLayout.js';
+import { hudTierStep } from '../ui/SpeedTierHud.js';
 import { killerName } from '../systems/CrashReport.js';
 import { RunMinimap } from '../ui/RunMinimap.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
+import { TakeoverHud } from '../ui/TakeoverHud.js';
+import { PostcardReady } from '../ui/PostcardReady.js';
+import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
+import { applyHudResync } from '../ui/HudResync.js';
+
+/** #72: the HUD tag of a Replay Takeover run (guest practice keeps its own). */
+const TAKEOVER_TAG = 'TAKEOVER // UNRANKED PRACTICE';
+const ATTRACT_DEMO_TAG = 'ATTRACT DEMO // UNRANKED';
 
 /** Optional extra event (additive): payload {speedPxS:number}. */
 export const HUD_SPEED_EVENT = 'bb:hudSpeed';
@@ -111,6 +120,12 @@ const POPUP_MAX_W = 440;
 const flowColor = (f) => (f >= 2.5 ? 'magenta' : f >= 2 ? 'amber' : f >= 1.5 ? 'lime' : 'cyan');
 /** 1.5 -> '1.5', 1.25 -> '1.25', 2 -> '2'. */
 const fmtShort = (n) => String(Math.round(n * 100) / 100);
+/** Speed readout colour per VELOCITY BONUS tier index (-1 = none). Palette keys only (DESIGN.md 3.2). */
+const SPEED_TIER_COLORS = ['lime', 'amber', 'magenta'];
+const speedTierColor = (index) => SPEED_TIER_COLORS[index] || 'cyan';
+/** Speed callouts: only tiers from this index up shout, and at most once per cooldown (run-clock ms). */
+const SPEED_CALLOUT_MIN_TIER = 1;
+const SPEED_CALLOUT_COOLDOWN_MS = 4000;
 
 /** The named-combo bank line (the payoff) is its own big line; the small popups stack under it. */
 const BANK_Y = 80;
@@ -129,8 +144,8 @@ const STRIP_TIMING = {
   normal: { inMs: 220, holdMs: 500, outMs: 220 },
   runEnd: { inMs: 200, holdMs: 400, outMs: 200 },
 };
-const POWER_Y = GAME_HEIGHT - 28;
-const POWER_PITCH = 62;
+const POWER_Y = BOTTOM_LEFT_BANDS.boosts.y; // boosts row sits ABOVE the minimap (ui/HudLayout.js BOTTOM_LEFT_BANDS)
+const POWER_PITCH = BOTTOM_LEFT_BANDS.boosts.pitch;
 const HINT_ROWS = [GAME_HEIGHT - 23, GAME_HEIGHT - 44];
 
 export class UIScene extends Phaser.Scene {
@@ -151,6 +166,7 @@ export class UIScene extends Phaser.Scene {
     this.meters = 0;
     this.multiplier = 1;
     this.speedMs = 0;
+    this.speedTierIndex = -1;
     this.lastDist = { m: 0, t: 0 };
     this.exactSpeedUntil = 0;
     this.powerups = new Map();
@@ -177,6 +193,7 @@ export class UIScene extends Phaser.Scene {
     this.flowStep = 0;
     this.zoneY = 3;
     this.powerX = 8;
+    this.powerY = POWER_Y;
     this.hintX = 0;
     this.hintY = HINT_ROWS[0];
     this.touchRects = [];
@@ -234,6 +251,9 @@ export class UIScene extends Phaser.Scene {
     // W2: toast the moment a mission is met, not just at run end.
     on(EVT.MISSION_COMPLETED, this.onMissionCompleted);
     on(EVT.MUSIC_TRACK_CHANGED, this.onMusicTrackChanged);
+    on(EVT.HUD_RESYNC, (s) => applyHudResync(this, s)); // #72: takeover handoff rebuilds the whole HUD from sim state
+    this.takeoverHud = new TakeoverHud(this, this.theme, this.hud); // #72: SEEKING n% / READY banner
+    this.postcardReady = new PostcardReady(this, this.theme, this.hud); // #67: P = postcard at READY, window countdown
 
     const cleanup = () => {
       for (const [evt, fn] of this.listeners) this.game.events.off(evt, fn, this);
@@ -283,6 +303,11 @@ export class UIScene extends Phaser.Scene {
     // zone chip (graphics repainted on palette change)
     this.zoneG = new Phaser.GameObjects.Graphics(this);
     this.hud.add(this.zoneG);
+    const runScene=this.scene.get(SCENES.RUN);
+    const demoTakeover = runScene?.takeover?.descriptor?.source === ATTRACT_DEMO_SOURCE;
+    this.practiceTag=this._t(cx,16,demoTakeover?ATTRACT_DEMO_TAG:(runScene?.takeover?TAKEOVER_TAG:'GUEST PRACTICE / UNRANKED'),
+      {color:'magenta',anchor:'center',outline:'none'});
+    this.practiceTag.setVisible(runScene?.unrankedPractice===true);
     this.zoneText = this._t(cx, 6, '', { color: 'cyan', anchor: 'center', outline: 'none' });
     this.zoneChip = { w: 0, key: 'cyan' };
     this.theme.bind(() => this._paintZone());
@@ -406,7 +431,7 @@ export class UIScene extends Phaser.Scene {
       const key = this._powerColor(id);
       const c = pal[key];
       const x = this.powerX + i * POWER_PITCH;
-      const y = POWER_Y;
+      const y = this.powerY;
       const blink = p.total > 0 && p.remaining < 1000 && Math.floor(this.nowMs / 120) % 2 === 0;
       g.fillStyle(pal.bg, 0.75);
       g.fillRect(x, y, 20, 20);
@@ -553,6 +578,8 @@ export class UIScene extends Phaser.Scene {
   // ---------------------------------------------------------------- events
 
   onRunStart(p) {
+    this.practiceTag?.setText?.(p?.takeover===true?TAKEOVER_TAG:'GUEST PRACTICE / UNRANKED');
+    this.practiceTag?.setVisible?.(p?.practice===true);
     // First Gym launch gets the same frozen READY cue as later catches.
     this.gymReadyText?.setVisible?.(p?.gym === true);
     this.missionToastsThisRun.clear();
@@ -560,6 +587,7 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.meters = 0;
     this.speedMs = 0;
+    this._setSpeedTier(-1);
     this.lastDist = { m: 0, t: this.nowMs };
     this.multiplier = 1;
     this.scoreText.setText('0');
@@ -597,6 +625,7 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.meters = 0;
     this.multiplier = 1;
+    this._setSpeedTier(-1);
     this.lastDist = { m: 0, t: this.nowMs };
     this.scoreText.setText('0');
     this.distText.setText('0 M');
@@ -731,7 +760,7 @@ export class UIScene extends Phaser.Scene {
     // speed readout flash
     this.speedText.setColorKey('amber');
     this._pop(this.speedText, 1, perfect ? 1.4 : 1.3); // the shard row is 12 px below: a bigger pop would run into it
-    this.time.delayedCall(450, () => { if (this.speedText.scene) this.speedText.setColorKey('cyan'); });
+    this.time.delayedCall(450, () => { if (this.speedText.scene) this.speedText.setColorKey(speedTierColor(this.speedTierIndex)); });
     uiSfx(this, 'boost', { intensity: perfect ? 1 : 0.35 });
   }
 
@@ -887,6 +916,17 @@ export class UIScene extends Phaser.Scene {
     this.exactSpeedUntil = this.nowMs + 600;
     this.speedMs = (p.speedPxS || 0) / PIXELS_PER_METER;
     this.speedText.setText(`${fmtInt(this.speedMs * 3.6)} KM/H`);
+    // VELOCITY BONUS tiers are scored on HORIZONTAL speed, so the readout uses vx when RunScene sends it (a steep
+    // fall must not shout BLAZING when the trick would not get it).
+    const tierSpeed = Number.isFinite(p.vxPxS) ? Math.abs(p.vxPxS) : p.speedPxS;
+    const tier = hudTierStep(this.speedTierIndex, tierSpeed);
+    if (tier.index !== this.speedTierIndex) this._setSpeedTier(tier.index);
+    // FAST is common (about a third of tricks) so it only tints; higher tiers get a callout, at most one per cooldown.
+    if (tier.rose && tier.index >= SPEED_CALLOUT_MIN_TIER && this.nowMs >= (this.speedCalloutUntil || 0)) {
+      this.speedCalloutUntil = this.nowMs + SPEED_CALLOUT_COOLDOWN_MS;
+      this._popup(`${SCORING.speedStyle[tier.index].label}!`, speedTierColor(tier.index));
+    }
+    if (Number.isFinite(p.flowTimeoutMs) && p.flowTimeoutMs > 0) this.flowTimeoutMs = p.flowTimeoutMs;
     // flow resync (also covers a missed FLOW_* event and a timeout refresh at the x3.0 cap)
     if (p.flow != null) {
       if (p.flow > 1.001 && (Math.abs(p.flow - this.flow) > 1e-6 || Math.abs((p.flowFrac || 0) - this.flowFrac) > 0.02)) {
@@ -900,7 +940,9 @@ export class UIScene extends Phaser.Scene {
   onTrick(p) {
     const name = TRICK_NAMES[p.type] || idToLabel(p.type);
     const count = p.count > 1 ? ` X${p.count}` : '';
-    this._popup(`${p.isNew ? 'NEW ' : ''}${name}${count} +${fmtInt(p.value)}`, p.isNew ? 'lime' : 'cyan');
+    // speedTier: optional label from ScoreManager (null when slow); ASCII separator, the pixel font has no middle dot
+    const tierTag = typeof p.speedTier === 'string' && p.speedTier ? ` / ${p.speedTier}` : '';
+    this._popup(`${p.isNew ? 'NEW ' : ''}${name}${count} +${fmtInt(p.value)}${tierTag}`, p.isNew ? 'lime' : 'cyan');
   }
 
   onLanding(p) {
@@ -1048,7 +1090,7 @@ export class UIScene extends Phaser.Scene {
   _layoutPowerups() {
     let i = 0;
     for (const [, p] of this.powerups) {
-      p.text.setPosition(this.powerX + i * POWER_PITCH + 24, GAME_HEIGHT - 24);
+      p.text.setPosition(this.powerX + i * POWER_PITCH + 24, this.powerY + 4);
       i++;
     }
   }
@@ -1196,6 +1238,12 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: b, alpha: 0, delay: 900, duration: 250 });
   }
 
+  /** Records the HUD speed tier and tints the speed readout to match (none = the default cyan). */
+  _setSpeedTier(index) {
+    this.speedTierIndex = index;
+    if (this.speedText && this.speedText.scene) this.speedText.setColorKey(speedTierColor(index));
+  }
+
   _popup(text, color) {
     // older popups drop one slot (positions come from _layout, which glides them down)
     for (const p of this.popups) this.tweens.killTweensOf(p);
@@ -1262,7 +1310,7 @@ export class UIScene extends Phaser.Scene {
       if (cr.width > 0 && cr.height > 0) {
         const sx = GAME_WIDTH / cr.width;
         const sy = GAME_HEIGHT / cr.height;
-        for (const el of root.querySelectorAll('.bb-cl')) {
+        for (const el of root.querySelectorAll('.bb-cl, .bb-thumb')) {
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) out.push({ x: (r.left - cr.left) * sx, y: (r.top - cr.top) * sy, w: r.width * sx, h: r.height * sy });
         }
@@ -1320,7 +1368,7 @@ export class UIScene extends Phaser.Scene {
     if (this._shown(this.banner)) add(this.banner, measureText(this.banner.main.text) * this.bannerScale, 8 * this.bannerScale, SLOT.banner, 'mid');
     for (const p of this.popups) add(p, measureText(p.main.text), 8, SLOT.popup, 'top');
     const ys = stackY(slots, { cx, startY: 0, gap: 3, width: GAME_WIDTH, keepOuts: keep });
-    // The minimap dims under these instead of pushing the full-width strip down into the playfield.
+    // The minimap dims under these instead of pushing the full-width strip down into the playfield (and never moves for them).
     this._minimapOccluders = slots.map((sl, i) => (sl.full
       ? { x: 0, y: ys[i], w: GAME_WIDTH, h: sl.h }
       : { x: cx - sl.w / 2, y: ys[i], w: sl.w, h: sl.h }));
@@ -1336,26 +1384,26 @@ export class UIScene extends Phaser.Scene {
       this._glide(sl.obj, sl.kind === 'mid' ? ys[i] + sl.h / 2 : ys[i], dt);
     });
 
-    // bottom row: power-up timers (clear of the touch buttons), then the tutorial chip (clear of both and of the seed lines)
+    // bottom-left column: boosts row over the minimap (always bottom-left, never top-right). Only the touch buttons,
+    // a DOM overlay the map cannot fade under, move it: the column lifts above them or slides right of them.
     const n = this.powerups.size;
-    const rowW = n ? (n - 1) * POWER_PITCH + 56 : 0;
-    let px = 8;
-    if (n) {
-      const free = placeX(rowW, POWER_Y, 26, 8, touch, { min: 8, max: GAME_WIDTH - 8 });
-      px = free === null ? 8 : free;
-    }
-    if (px !== this.powerX) {
-      this.powerX = px;
+    const stack = bottomLeftStack(n, touch);
+    const py = stack.boosts.y;
+    if (stack.boosts.x !== this.powerX || py !== this.powerY) {
+      this.powerX = stack.boosts.x;
+      this.powerY = py;
       this._paintPowerups();
       this._layoutPowerups();
     }
     const bottom = touch.slice();
-    if (n) bottom.push({ x: px, y: POWER_Y, w: rowW, h: 26 });
+    if (n) bottom.push({ x: stack.boosts.x, y: py, w: stack.boosts.w, h: stack.boosts.h });
     if (this.seedText && this.seedText.visible) bottom.push(this._trect(this.seedText), this._trect(this.ruleText));
-    // The minimap keeps clear of everything in `bottom` so far (touch buttons, power-ups, seed lines);
-    // the tutorial chip then yields to the minimap, never the other way round (no ping-pong).
-    this._minimapKeepOuts = keep.concat(bottom);
-    if (this.minimap && this.minimap.rect) bottom.push(this.minimap.rect);
+    // Everything that is not the touch cluster only DIMS the map (rider, banners, song billboard, fixed HUD rows, seed lines).
+    this._minimapSlot = { ...stack.minimap, corner: stack.slot };
+    this._minimapDimmers = this._fixedRects().concat(chipBox ? [chipBox] : [], this._minimapOccluders || [],
+      this.seedText && this.seedText.visible ? [this._trect(this.seedText), this._trect(this.ruleText)] : []);
+    // The tutorial chip yields to the minimap, never the other way round.
+    bottom.push(stack.minimap);
     if (this.hintChip.w) {
       const w = this.hintChip.w;
       let hx = null;
@@ -1407,6 +1455,7 @@ export class UIScene extends Phaser.Scene {
     // speed decays when no distance ticks arrive
     if (this.nowMs >= this.exactSpeedUntil && this.nowMs - this.lastDist.t > 1500 && this.speedMs > 0) {
       this.speedMs = 0;
+      this._setSpeedTier(-1);
       this.speedText.setText('0 KM/H');
     }
     // the on-screen touch controls own the bottom-right corner: hide the seed / daily rule lines while they are shown
@@ -1419,22 +1468,22 @@ export class UIScene extends Phaser.Scene {
     }
     // glitch jitter of the HUD (subtle)
     if (this.nowMs < this.glitchUntil) {
-      this.hud.setPosition(Phaser.Math.Between(-this.glitchPower, this.glitchPower), 0);
+      this.hud.setPosition(cosmeticRandom('ui/glitch').int(-this.glitchPower, this.glitchPower), 0);
       this.hud.setAlpha(cosmeticRandom('ui/glitch').next() < 0.3 ? 0.6 : 1);
     } else if (this.hud.x !== 0 || this.hud.alpha !== 1) {
       this.hud.setPosition(0, 0).setAlpha(1);
     }
     // flow timeout drains in run time (resynced ~10 Hz by HUD_SPEED_EVENT)
     if (this.flow > 1.001) {
-      this.flowFrac = Math.max(0, this.flowFrac - delta / SCORING.flowTimeoutMs);
+      this.flowFrac = Math.max(0, this.flowFrac - delta / (this.flowTimeoutMs || SCORING.flowTimeoutMs));
       this._paintFlow();
     }
     this._layout(delta);
-    // A passing song billboard is a keep-out too: the minimap must not paint over the sign.
+    // A passing song billboard only dims the minimap; it never moves it.
     let sign = null;
     try { sign = this.scene.get(SCENES.RUN)?.songBillboard?.screenRect?.() ?? null; } catch { /* run scene gone */ }
-    const keepOuts = sign ? (this._minimapKeepOuts || []).concat(sign) : this._minimapKeepOuts;
-    this.minimap?.update(delta, { keepOuts, occluders: this._minimapOccluders });
+    const occluders = sign ? (this._minimapDimmers || []).concat(sign) : this._minimapDimmers;
+    this.minimap?.update(delta, { slot: this._minimapSlot, occluders });
     // zone chip pulse
     if (this.zoneText.visible) this.zoneG.setAlpha(0.75 + 0.25 * Math.sin(this.nowMs * 0.008));
     // tutorial chip fallback timeout, shard chain expiry

@@ -21,11 +21,11 @@
 import Phaser from 'phaser';
 import {
   SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, PHYSICS, STORAGE, TIMING,
-  TERRAIN,
+  TERRAIN, SCORING,
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
-import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs } from '../systems/PermanentUpgrades.js';
+import { upgradeLoadoutForRun, upgradeEffects, ECONOMY_UPGRADE_IDS, canopyBluffRecoveryMs, thermalRefundedFuelMs, THERMAL_ROTATION_TYPES } from '../systems/PermanentUpgrades.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from '../systems/DailyDraft.js';
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
@@ -39,15 +39,19 @@ import { resolveCosmetics } from '../systems/Cosmetics.js';
 import { PhysicsTuner, stepWorld, TUNING, BASE_STEP_MS, pxPerSecToStep } from '../systems/PhysicsTuner.js';
 import { runRandomStreams } from '../systems/RunRandom.js';
 import { SimClock } from '../systems/SimClock.js';
-import { GhostRecorder, TapePlayer, quantizeTilt } from '../systems/ghost/GhostTape.js';
+import { GhostRecorder, TapePlayer, quantizeTilt, TRACE_EVERY } from '../systems/ghost/GhostTape.js';
 import { runRandomState } from '../systems/RunRandom.js';
 import { GhostRider } from '../entities/GhostRider.js';
+import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
+import { validateTakeoverDescriptor, takeoverEligible, createTakeoverRecorder, seekStep, traceOf, SEEK_MAX_TICKS_PER_FRAME, SEEK_BUDGET_MS, COVERAGE_FINGERPRINT_ONLY, REFUSALS as TAKEOVER_REFUSALS } from '../systems/replay/Takeover.js';
+import { liveFingerprint } from '../systems/replay/PostcardChallenge.js';
 import { BlackHole } from '../entities/BlackHole.js';
 import { isReducedMotion } from '../ui/Motion.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { resolveReplaySetup } from '../systems/replay/manifest.js';
-import { scheduleRunEvidence, RULESET_KEY } from '../systems/replay/evidenceCapture.js';
+import { scheduleRunEvidence, RULESET_KEY, BUILD_ID_KEY } from '../systems/replay/evidenceCapture.js';
 import { SIM_REVISION } from '../systems/replay/ruleset.js';
+import { CURRENT_RULESET_ID } from '../systems/replay/currentRulesetId.js';
 import { magnetStrength, pullStep, magnetSpawn, magnetHolePos, magnetsDropFor } from '../systems/ShardMagnet.js';
 import { kodiaksEnabledFor, kodiakEncounter, spawnKodiakPack, stepKodiakPack, kodiakBox, kodiakHits, kodiakKnockback, KODIAK_KNOCK, KODIAK_VERSION, KODIAK_DEFS } from '../systems/Kodiaks.js';
 import { KodiakRider } from '../entities/KodiakRider.js';
@@ -65,8 +69,9 @@ import { Hazard } from '../entities/Hazard.js';
 import { PowerUp } from '../entities/PowerUp.js';
 import { TrailParticles } from '../entities/TrailParticles.js';
 import { Background } from '../entities/Background.js';
+import { beesAt } from '../systems/MicroBees.js';
 import { BiomeFx } from '../entities/BiomeFx.js';
-import { bridgeLook } from '../systems/BiomeTransition.js';
+import { bridgeLook, bridgeProgress } from '../systems/BiomeTransition.js';
 import { WorldDanceEnvelope, worldDanceMotionAllowed, readWorldDanceAudio } from '../systems/WorldDance.js';
 import { SongBillboard } from '../entities/SongBillboard.js';
 import { Fx } from '../entities/Fx.js';
@@ -79,6 +84,7 @@ import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
 import { planTelegraphMarks as planTelegraph, TelegraphTracker } from '../systems/HazardTelegraph.js';
 import { speedZoom, ZOOM_FLOOR } from '../systems/CameraZoom.js';
+import {droneCameraIntent,effectivePulpLevel,PULP_SAFE} from '../systems/PulpCameraIntent.js';
 import { installTerrainContactFix } from '../systems/TerrainContact.js';
 import { installPortableMatter } from '../systems/MatterPortable.js';
 import { HintScheduler } from '../systems/HintScheduler.js';
@@ -87,6 +93,8 @@ import { bsodWindVisualStrength } from '../systems/BsodWindVisual.js';
 import { GYM_READY_MS, gymSetupForProfile, placeGymWall, GYM_MASTERY_CHAIN, advanceGymReadyMs, gymBeatSuggestion } from '../systems/BsodGym.js';
 import { BsodBluffTracker } from '../systems/BsodBluffTracker.js';
 import pmath from '../systems/pmath.js';
+import { installRenderGuard } from '../systems/replay/renderGuard.js';
+import {takePrivateRunSceneStage} from '../systems/savestate/privateStageOwnership.js';
 
 const DEG = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -155,7 +163,70 @@ export class RunScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ lifecycle
 
-  create() {
+  /**
+   * #66 Crash Coach: a descriptor handed over as SCENE DATA (`scene.launch(RUN, {coachSim})`, never through the registry,
+   * so a stale one can never turn the next ordinary run into a hidden simulation) re-runs a (candidate) tape on this scene
+   * HIDDEN, SILENT and UNRANKED, so the coach can ask the real engine whether a nearby input change survives. It rides the
+   * ordinary tape-replay path (REG.GHOST_REPLAY) and the unranked write policy; update() does nothing (the coach drives it
+   * through seekTo), no HUD scene is launched and no event escapes. A tape this build cannot replay faithfully, or a search
+   * that was cancelled before the scene started, is REFUSED (fail closed).
+   */
+  create(data) {
+    const stage=takePrivateRunSceneStage(this.game);
+    if(stage){
+      // PRIVATE application-owned stage. SceneManager sets status RUNNING
+      // AFTER create() returns, then emits Systems.CREATE: pause THERE so
+      // no real update/render/input can run before the async IDB claim commits.
+      if(data?.coachSim){stage.fail(Error('suspend-stage:coach-descriptor'));return;}
+      this.coachSim=null;
+      this.crashInfo=null;
+      this._suspendStageActive=true;
+      const restore=this._muteForSeek();
+      try{this._create();}
+      catch(e){stage.fail(e);throw e;}
+      finally{delete this._suspendStageActive;restore();}
+      this.sys.setVisible(false);
+      this.sys.events.once(Phaser.Scenes.Events.CREATE,()=>{
+        try{
+          this.sys.setVisible(false);
+          this.sys.pause();
+          this.inputRouter?.setEnabled?.(false);
+          if(!this.sys.isPaused()||this.sys.settings.visible)
+            throw Error('suspend-stage:scene-not-hidden-and-paused');
+          stage.accept(this);
+        }catch(e){stage.fail(e);}
+      });
+      return;
+    }
+    const reg = this.registry;
+    const desc = data && data.coachSim;
+    // Phaser preserves scene start data when a later start omits it. Consume
+    // this private one-shot descriptor so a normal retry cannot reuse it.
+    if (desc && this.sys?.settings) this.sys.settings.data = {};
+
+    this.coachSim = null;
+    this.crashInfo = null;
+    if (!desc) { this.sys?.setVisible?.(true); return this._create(); }
+    this.unrankedPractice = true;
+    const restore = this._muteForSeek();
+    try {
+      let verdict = { ok: false, reason: 'undecodable' };
+      if (desc.live && desc.live.cancelled) verdict = { ok: false, reason: 'cancelled' };
+      else if (desc.kind === 'bb-coach-sim' && desc.tape) verdict = takeoverEligible(desc.tape, 1, { rulesetId: CURRENT_RULESET_ID });
+      this.coachSim = { token: desc.token ?? null, live: desc.live, created: false, refused: verdict.ok ? null : { reason: verdict.reason, message: verdict.message } };
+      if (verdict.ok) {
+        reg.set(REG.GHOST_REPLAY, desc.tape); // consumed (and removed) by _create() just below
+        this._create();
+        try { this.sys.setVisible(false); } catch (e) { /* headless */ }
+      }
+    } finally {
+      restore();
+      if (this.coachSim) this.coachSim.created = true;
+    }
+  }
+
+  _create() {
+    installRenderGuard(this); // dev/test only: renderFrame must never write sim state (issue 1D)
     const reg = this.registry;
     this.content = reg.get(REG.CONTENT) || { chunks: [], hazards: {}, powerups: {}, terrainMods: {}, palettes: {} };
     this.inputRouter = reg.get(REG.INPUT) || null;
@@ -176,6 +247,31 @@ export class RunScene extends Phaser.Scene {
     // upgrades, never the current profile (which may have levelled up and enabled new biomes since).
     this._replayTape = reg.get(REG.GHOST_REPLAY) || null;
     if (this._replayTape) reg.remove(REG.GHOST_REPLAY);
+    // Fail closed: even a malformed or externally planted handoff may only
+    // start an unranked practice session, NEVER an ordinary credited run.
+    // (a coach simulation is neither: it neither reads nor clears a primed guest / takeover handoff meant for a later start)
+    const candidate = this.coachSim ? undefined : reg.get(REG.GUEST_PRACTICE);
+    if (!this.coachSim) reg.remove(REG.GUEST_PRACTICE);
+    this.guestPractice = candidate !== undefined && candidate !== null;
+    this.guestPracticeTape = this.guestPractice && guestPracticeEligible(candidate) ? candidate : null;
+    // An untrusted guest must never be promoted into TapePlayer/input replay,
+    // even if a stale earlier replay handoff was still in the registry.
+    if(this.guestPractice)this._replayTape=null;
+    // #72 Replay Takeover: a one-shot descriptor (REG.TAKEOVER), read and cleared like GUEST_PRACTICE. FAIL CLOSED: a
+    // descriptor that does not validate against THIS build never falls through to an ordinary (ranked) run. The sim
+    // prefix is re-simulated from the tape (authoritative), then control is handed over; the whole run is UNRANKED.
+    const takeoverCandidate = this.coachSim ? undefined : reg.get(REG.TAKEOVER);
+    if (!this.coachSim) reg.remove(REG.TAKEOVER);
+    this.takeover = null;
+    if (takeoverCandidate !== undefined && takeoverCandidate !== null) {
+      const verdict = validateTakeoverDescriptor(takeoverCandidate, { rulesetId: CURRENT_RULESET_ID, guestPractice: this.guestPractice });
+      if (!verdict.ok) { this._refuseTakeover(verdict); return; }
+      this.takeover = { descriptor: takeoverCandidate, phase: 'seeking', targetTick: takeoverCandidate.tick, seekTicks: 0, seekMs: 0, seekFrames: 0 };
+      this._replayTape = takeoverCandidate.tape; // TapePlayer drives ticks 1..N, then it is dropped at handoff
+    }
+    // Takeover and guest practice share one predicate for every write site (record, XP, shards, missions, ghost library,
+    // evidence, tutorial flags, progression stores). Set before tick 0 and never changed mid-run.
+    this.unrankedPractice = this.guestPractice || !!this.takeover || !!this.coachSim;
     const replay = this._replayTape;
     // Replay Contract R-1..R-4: a replay resolves daily rule, Sync Level and Kodiak/magnet flags from the recorded
     // tape/manifest, never from the clock, the live profile or the live registry flags.
@@ -200,7 +296,7 @@ export class RunScene extends Phaser.Scene {
     // The today check means a retry or a pause-restart after 00:00 UTC cannot back-fill yesterday.
     const seedDay = DailyPatch.dateKeyFromSeed(this.seed);
     const todayKey = DailyPatch.getDailyInfo().dateKey;
-    this.dailyOfficial = !replay && reg.get(REG.DAILY_OFFICIAL) === true && seedDay !== null && seedDay === todayKey;
+    this.dailyOfficial = !replay && !this.guestPractice && !this.unrankedPractice && reg.get(REG.DAILY_OFFICIAL) === true && seedDay !== null && seedDay === todayKey;
     // Separate ranked Daily lane. A typed seed, Gym or stale-date retry
     // can NEVER turn itself into an official competitive Draft.
     this.dailyMode=this.dailyOfficial&&reg.get(REG.DAILY_MODE)==='draft'?'draft':'classic';
@@ -214,7 +310,7 @@ export class RunScene extends Phaser.Scene {
     // The owned set (`unlocked.boosts`, granted at Sync Level 8 / 15) gates them: a toggle switched on
     // before the boost is unlocked does nothing and does not mark the run modded (Boosts.boostEffects).
     const prof = this.registry.get(REG.PROFILE) || {};
-    this.bsodGym = !replay && reg.get(REG.BSOD_GYM) === true && prof.bsodGym?.owned === true;
+    this.bsodGym = !replay && !this.guestPractice && !this.unrankedPractice && reg.get(REG.BSOD_GYM) === true && prof.bsodGym?.owned === true;
     this.loadout = { boosts: (prof && prof.boosts && typeof prof.boosts === 'object') ? { ...prof.boosts } : {} };
     const owned = prof && prof.unlocked && typeof prof.unlocked === 'object' ? prof.unlocked.boosts : null;
     this.unlockedBoosts = owned && typeof owned === 'object' ? { ...owned } : {};
@@ -230,6 +326,7 @@ export class RunScene extends Phaser.Scene {
     if (replay) {
       // The recorded upgrade ranks and boosts, exactly; nothing from the live profile.
       const ranks = replay.upgradeRanks && typeof replay.upgradeRanks === 'object' ? { ...replay.upgradeRanks } : {};
+      for (const id of ECONOMY_UPGRADE_IDS) delete ranks[id]; // economy tracks never enter a run, even from a foreign tape
       this.upgradeRun = { enabled: Object.keys(ranks).length > 0, ranks, effects: upgradeEffects(ranks) };
       const boosts = Array.isArray(replay.boosts) ? replay.boosts : [];
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };
@@ -263,7 +360,14 @@ export class RunScene extends Phaser.Scene {
     // when a Gym attempt restarts at its ORIGINAL launch position.
     this.terrain = this.createTerrainGenerator();
     this.heightFn = (x) => this.terrain.heightAt(x); // allocated once; reads this.terrain at call time
-    this.score = new ScoreManager({ pxPerMeter: PIXELS_PER_METER });
+    this.score = new ScoreManager({
+      pxPerMeter: PIXELS_PER_METER,
+      // FLOW KEEPER: longer flow timeout; SOFT LANDING: sloppy landings keep flow. Config only, never saved state.
+      flowTimeoutMs: SCORING.flowTimeoutMs * (this.upgradeFx?.flowTimeoutMul || 1),
+      flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
+      // KICKFLIP (R5 airbrake): the AirBrake kick counts as a combo-step trick. Config, not saved run state.
+      extraComboStepTypes: this.upgradeFx?.kickflip ? ['airBrake'] : [],
+    });
     this.score.reset();
     this.tricks = new TrickTracker();
     this.glitch = new GlitchDirector({ seed: this.seed });
@@ -408,9 +512,13 @@ export class RunScene extends Phaser.Scene {
     this.opening = headStartOpening(this.loadout, boostOpts);
     if (this.boostFx.shieldCharges > 0) {
       this.shieldCharges = (this.shieldCharges || 0) + this.boostFx.shieldCharges;
-      this.sled.shield = true;
     }
     if (this.boostFx.speedFactor !== 1) this.sled.scaleVelocity(this.boostFx.speedFactor);
+    // LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+    // magnets drop. Applied here, once per run start (like the boosts): a savestate restore overwrites magnetMs/
+    // magnetEff/magnetId from its snapshot, and resetBsodGym (Gym / practice retry) never re-enters create(), so it is
+    // not granted again. The HUD pickup event is emitted below, once the HUD scene is up.
+    const lodestoneEvent = this.grantLodestone();
     // An actual Gym attempt starts at a prepared launch pose. After that,
     // NORMAL sled physics, boosts, aero, progression and pursuer acceleration
     // are authoritative. Never override an upgrade or rank-12 refill rule.
@@ -493,8 +601,10 @@ export class RunScene extends Phaser.Scene {
 
     // post-FX + HUD + go
     GlitchPipeline.install(this);
-    this.scene.stop(SCENES.UI);
-    this.scene.launch(SCENES.UI);
+    if (!this.coachSim&&!this._suspendStageActive) { // no HUD in a private, pre-commit staging scene
+      this.scene.stop(SCENES.UI);
+      this.scene.launch(SCENES.UI);
+    }
     // A track may already be playing from the Title jukebox. Introduce it
     // once when entering the first run, never once per scene retry.
     try {
@@ -503,11 +613,15 @@ export class RunScene extends Phaser.Scene {
         this.songBillboard?.showTrack(playing.current,this.registry.get(REG.AUDIO));
     } catch { /* a throwing audio engine must not stop the run from starting (issue #140) */ }
     this._initGhosts();
+    if (this.coachSim||this._suspendStageActive) return; // suppress all observers until stage COMMIT
+    if (lodestoneEvent) this.game.events.emit(EVT.POWERUP_COLLECTED, lodestoneEvent);
     this.game.events.emit(EVT.RUN_START, {
       runId: this.runId, seed: this.seed, dailyRuleId: this.dailyRuleId, startedAt: this.startedAt,
       dailyOfficial: this.dailyOfficial, // additive (decision 2): lets the HUD tell the Daily from practice
       dailyMode:this.dailyMode,
-      gym: this.bsodGym === true, // non-ranked practice must never trigger live mission-completion toasts
+      gym: this.bsodGym === true, // Gym READY remains an independent mode
+      practice: this.unrankedPractice === true, // explicitly unranked: suppress mission/award toasts
+      ...(this.takeover ? { takeover: true } : {}), // #72: UNRANKED PRACTICE / TAS
     });
   }
 
@@ -521,8 +635,17 @@ export class RunScene extends Phaser.Scene {
     const replay = this._replayTape;
     this.tapePlayer = replay ? new TapePlayer(replay) : null;
     // Ghosts are cosmetic: a recorder that cannot start must never stop the run from starting.
-    try { this.ghostRecorder = this.bsodGym || replay ? null : new GhostRecorder(this._ghostHeader()); }
+    try { this.ghostRecorder = this.bsodGym || replay || this.guestPractice ? null : new GhostRecorder(this._ghostHeader()); }
     catch (e) { this.ghostRecorder = null; }
+    if(this.guestPractice){
+      // Just ONE visual-only guest, never a Matter body or an input driver;
+      // no asynchronous local library fetch and no persistence.
+      if(this.guestPracticeTape){
+        try {this.ghostRiders=[new GhostRider(this,{tape:this.guestPracticeTape,roles:['guest']},this.palette)];}
+        catch{this.ghostRiders=[];}
+      }
+      return;
+    }
     const lib = this.registry.get(REG.GHOSTS);
     if (!lib || this.bsodGym || replay) return;
     const st = this.settings || {};
@@ -548,6 +671,11 @@ export class RunScene extends Phaser.Scene {
       // compile-time SIM_REVISION is the safe fallback, not legacy physicsVersion.
       simRevision: this.registry.get(RULESET_KEY)?.doc?.simRevision === SIM_REVISION
         ? this.registry.get(RULESET_KEY).doc.simRevision : SIM_REVISION,
+      // #72: the exact ruleset id of THIS build (compile-time, synchronous; never null in a real build) and, once the
+      // ruleset has loaded, its build id. A takeover refuses tapes without a matching rulesetId. Header only: neither
+      // field is a causal input, a checkpoint, a fingerprint channel or part of the RunRecord / ledger hash.
+      rulesetId: CURRENT_RULESET_ID,
+      buildId: typeof this.registry.get(BUILD_ID_KEY) === 'string' ? this.registry.get(BUILD_ID_KEY) : null,
       mode: this.bsodGym ? 'gym' : this.dailyMode === 'draft' ? 'daily-draft' : this.dailyOfficial ? 'daily' : 'normal',
       dailyRuleId: this.dailyRuleId || null,
       dailyRuleSource: DailyPatch.dateKeyFromSeed(this.seed) ? 'seed-date' : 'clock-at-start',
@@ -568,6 +696,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   _saveGhostTape(record) {
+    if (this.unrankedPractice) { this.ghostRecorder = null; return; } // #72: never a library tape or an evidence capture
     const rec = this.ghostRecorder;
     this.ghostRecorder = null;
     if (!rec) return;
@@ -710,6 +839,7 @@ export class RunScene extends Phaser.Scene {
    * resolution. The actual audio subscriber additionally handles its own errors,
    * so a failing mixer cannot suppress unrelated listeners. */
   publishBsodState(state) {
+    if (this.coachSim) return; // #66: a hidden simulation never tells the audio engine about its BSOD
     try { this.game?.events?.emit?.(EVT.BSOD_STATE_CHANGED, state); }
     catch (e) {
       if (!this._bsodObserverErrorLogged) {
@@ -821,8 +951,8 @@ export class RunScene extends Phaser.Scene {
     // Stamp the actual live achievement BEFORE the store marks the Gym as
     // discovered. Otherwise legacy-migration logic would infer a historical
     // unlock at timestamp zero and swallow the real first-time reveal toast.
-    const achieved = !this.bsodGym ? store?.recordBsodBluff?.(event.chain,Date.now()) : null;
-    const discovered = !this.bsodGym && store?.discoverBsodGym?.();
+    const achieved = !this.bsodGym && !this.unrankedPractice ? store?.recordBsodBluff?.(event.chain,Date.now()) : null;
+    const discovered = !this.bsodGym && !this.unrankedPractice && store?.discoverBsodGym?.();
     if (discovered?.discovered || achieved?.added?.length)
       this.registry?.set?.(REG.PROFILE, store.profile);
     // The nested Easter egg is earned ONLY by five genuine scored escapes
@@ -1041,6 +1171,7 @@ export class RunScene extends Phaser.Scene {
 
   /** One-shot SFX through the registry audio (never throws). */
   playSfx(name, opts) {
+    if (this._seeking) return; // #72: a seek re-simulates seconds of play in a few frames; it must be silent
     try {
       const audio = this.registry.get(REG.AUDIO);
       if (audio) audio.playSfx(name, opts);
@@ -1201,7 +1332,6 @@ export class RunScene extends Phaser.Scene {
       // B2: a biome shield (Heat Shield) shares the pool but keeps its own HUD chip and charge count
       this.shieldSources = addShieldSource(this.shieldSources, def.id, eff.charges || 1);
       charges = shieldChargesFor(this.shieldSources, def.id, this.shieldCharges);
-      this.sled.shield = true;
     } else if (eff.kind === 'ward') {
       // B0: switches off its listed mods / hazards / effects for 4-6 s (Wards.js; PhysicsTuner and onHazard consult it)
       this.wards = addWard(this.wards, def.id, eff);
@@ -1220,7 +1350,7 @@ export class RunScene extends Phaser.Scene {
     } else if (eff.kind === 'magnet') {
       // Shard Magnet: pulls shards in for durationMs. Strength = def x MAGNET PULL upgrade (never time).
       // MAGNET MEASURE stretches the duration.
-      durationMs = Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+      durationMs = this.magnetDurationFor(eff);
       this.magnetMs = durationMs;
       this.magnetEff = eff;
       this.magnetId = def.id;
@@ -1290,6 +1420,7 @@ export class RunScene extends Phaser.Scene {
 
   update(time, delta) {
     if (!this.sled) return;
+    if (this.coachSim) return; // #66: driven only by seekTo()
     const dt = clamp(Number.isFinite(delta) ? delta : 16.7, 0, 50);
     this._frameDt = dt;
 
@@ -1297,6 +1428,9 @@ export class RunScene extends Phaser.Scene {
       this.updateCrashed(dt);
       return;
     }
+
+    // #72: SEEKING (re-simulating the tape prefix) and READY (frozen at tick N) are not live play.
+    if (this.takeover && this.takeover.phase !== 'live') { this._updateTakeoverPrelude(); return; }
 
     // Every attempt first freezes real-time gameplay for ~1000ms. Only at
     // that boundary can MUSIC SUGGEST a verified regular pulse <=300ms away.
@@ -1352,24 +1486,98 @@ export class RunScene extends Phaser.Scene {
     let pad = polled;
     for (const tickPad of pads) {
       pad = tickPad;
-      const tick = ++this.simClock.tick;
-      // Air brake on the ground brakes: decided per tick, not per display frame.
-      tickPad.brake = !!tickPad.brakeHeld || (!!tickPad.airBrake && !!this.sled?.grounded);
-      this.ghostRecorder?.input(tick, tickPad);
-      const r = this.simTick(this.simClock.tickMs, tickPad);
-      if (!this.crashed) {
-        this.ghostRecorder?.afterTick(tick, this);
-        this.tapePlayer?.check(tick, this);
-      }
+      const r = this._stepTick(tickPad);
       if (r === 'hold') { this.renderFrame(0); return; }
       if (this.crashed) break;
+      // #67: the postcard window ends on its exact tick, whatever the display rate (extra ticks of this frame are dropped).
+      if (this.takeover && this.takeover.windowEndTick && this.simClock.tick >= this.takeover.windowEndTick) { this._endPostcardWindow(); return; }
+    }
+    if (this.takeover && this.takeover.windowEndTick && !this._leaving) {
+      this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'window', tick: this.simClock.tick, windowTicks: this.takeover.windowTicks,
+        remainingTicks: Math.max(0, this.takeover.windowEndTick - this.simClock.tick) });
     }
     for (const g of this.ghostRiders || []) g.update(this.simClock.tick);
     this.renderFrame(dt, pad);
   }
 
   /**
-   * One fixed simulation tick: every causal gameplay system (timers, physics, contacts,
+   * The per-tick body shared by live play, tape replay and the takeover seek (#72): advance the tick counter, record the
+   * pad, run the simulation tick, then checkpoint / verify. One definition, so a seeked prefix cannot drift from a replay.
+   * @returns {'hold'|undefined}
+   */
+  _stepTick(tickPad, verify = true) {
+    const tick = ++this.simClock.tick;
+    // Air brake on the ground brakes: decided per tick, not per display frame.
+    tickPad.brake = !!tickPad.brakeHeld || (!!tickPad.airBrake && !!this.sled?.grounded);
+    this.ghostRecorder?.input(tick, tickPad);
+    const r = this.simTick(this.simClock.tickMs, tickPad);
+    if (!this.crashed) {
+      this.ghostRecorder?.afterTick(tick, this);
+      if (verify) this.tapePlayer?.check(tick, this);
+    }
+    return r;
+  }
+
+  /** One authoritative replay tick from the TapePlayer (the replay branch of update(), without the frame). */
+  stepReplayTick(opts = {}) {
+    const verify = opts.verify !== false;
+    const r = this._stepTick(this.tapePlayer.padAt(this.simClock.tick + 1), verify);
+    if (verify) this._verifyTraceSample();
+    // The camera and `_view` are presentation (the simulation does not read them), but the diagnostic kit still hashes them as
+    // PRESENTATION_READ_BY_SIM. Advance them once per tick, as a replay shown at 120 display frames per second does, so the
+    // state at N matches such a replay exactly. A replay shown at another display rate differs in the camera's dt-dependent
+    // sub-pixel position only: cosmetic. Draw, fx, audio and particles stay skipped.
+    if (!this.crashed) { this.updateCamera(this.simClock.tickMs); this._updateView(); }
+    return r;
+  }
+
+  /**
+   * #72: checkpoints are 1 s apart; the tape's pose trace is every TRACE_EVERY ticks and was stored as float32. On every
+   * trace tick of a seek the sled pose must equal it EXACTLY (after fround), which narrows undetected divergence from 119
+   * ticks to 3. Reuses TapePlayer.desync, so the seek driver aborts on it like on a failed checkpoint.
+   */
+  _verifyTraceSample() {
+    const tp = this.tapePlayer, tick = this.simClock.tick;
+    if (!tp || tp.desync || this.crashed || tick % TRACE_EVERY !== 0) return;
+    const trace = traceOf(tp.tape); // works with or without a takeover; a truncated trace verifies only the samples it has
+    const i = (tick / TRACE_EVERY - 1) * 3;
+    if (i + 2 >= trace.length) return;
+    const b = this.sled.body;
+    const got = [Math.fround(b.position.x), Math.fround(b.position.y), Math.fround(b.angle)];
+    if (got[0] !== trace[i] || got[1] !== trace[i + 1] || got[2] !== trace[i + 2]) {
+      tp.desync = { tick, via: 'trace', want: [trace[i], trace[i + 1], trace[i + 2]], got };
+    }
+  }
+
+  /**
+   * Re-simulate the loaded tape up to tick `target` (default: the takeover tick), at most `maxTicks` / `budgetMs` per call,
+   * with presentation suppressed (events, SFX, music reads). Every sim-read system still runs, because it is the real
+   * simTick: terrain streaming, chunk take/drop, hazards, telegraph, BSOD, tricks, score. Callable without a takeover
+   * (#66 will re-simulate candidates off-screen through this).
+   * @returns {{done:boolean, tick:number, steps:number, desync?:object, crashed?:boolean}}
+   */
+  seekTo(target = this.takeover?.targetTick, opts = {}) {
+    if (!this.tapePlayer || !Number.isFinite(target)) return { done: false, tick: this.simClock?.tick ?? 0, steps: 0, desync: { tick: this.simClock?.tick ?? 0, reason: this.tapePlayer ? 'no-target' : 'no-tape' } };
+    const restore = this._muteForSeek();
+    try { return seekStep(this, target, opts); } finally { restore(); }
+  }
+
+  /** Suppress presentation side effects of a seek; returns the function that undoes it. */
+  _muteForSeek() {
+    const ev = this.game && this.game.events;
+    const own = ev && Object.prototype.hasOwnProperty.call(ev, 'emit');
+    const prior = ev && ev.emit;
+    this._seeking = true;
+    if (ev) ev.emit = () => true;
+    return () => {
+      this._seeking = false;
+      if (!ev) return;
+      if (own) ev.emit = prior; else delete ev.emit;
+    };
+  }
+
+  /**
+   * One simulation tick: every causal gameplay system (timers, physics, contacts,
    * BSOD, tricks, score, pickups, hazards, streaming, glitch schedule). `dt` is always
    * SimClock.tickMs; slow-mo, blink and hit-stop scale the physics delta inside it.
    * @returns {'hold'|undefined} 'hold' when a Gym retry froze the new attempt.
@@ -1381,7 +1589,8 @@ export class RunScene extends Phaser.Scene {
       this._hudMs = 0;
       // flow fields resync the HUD meter (timeout drains in run-clock time, which slow-mo stretches)
       this.game.events.emit(HUD_SPEED_EVENT, {
-        speedPxS: this.sled.speed, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+        flowTimeoutMs: this.score.options.flowTimeoutMs, // non-causal HUD sync: FLOW KEEPER lengthens the drain
       });
     }
 
@@ -1400,6 +1609,10 @@ export class RunScene extends Phaser.Scene {
     sled.scrambled = this.scrambleMs > 0 && !isWarded(this.wards, { effect: 'scramble' });
     const phys = this.tuner.getEffective(this.physicsContext(pad, zoneDefs));
     this.currentPhys = phys;
+    // Read-only same-tick geyser cooldown witness for music: an ordinary
+    // jump cannot count as a geyser, and audio never feeds back into physics.
+    const geyserCooldownBeforeMs = Number.isFinite(sled.geyserCooldownMs)
+      ? Math.max(0, sled.geyserCooldownMs) : 0;
 
     // sub-stepped physics; slow-mo scales the delta, never the 8 ms limit
     sled.dropAheadDeg = this.dropAhead(sled);
@@ -1503,13 +1716,41 @@ export class RunScene extends Phaser.Scene {
     // only surviving ticks may commit the landing awards.
 
     // SFX with no event: push / hop (+ wind speed every frame)
-    const audio = this.registry.get(REG.AUDIO);
+    const audio = this._seeking ? null : this.registry.get(REG.AUDIO);
     if (audio) {
       try {
         if (sled.hopPulse) audio.playSfx('hop');
         if (sled.pushPulse) audio.playSfx('push');
         if (audio.setSpeed) audio.setSpeed(sled.speed);
         if (audio.setAirborne) audio.setAirborne(!sled.grounded);
+        // Music consumes authentic physical observations ONLY. No changes
+        // to controls, replay frames, causal RNG, force or recorded beats.
+        audio.setGeyserMotion?.({
+          beforeCooldownMs: geyserCooldownBeforeMs,
+          afterCooldownMs: sled.geyserCooldownMs || 0,
+          launchAvailable: !!phys.geyserLaunch,
+          vy: sled.vy,
+        });
+        audio.setThermalMotion?.({
+          active: zoneDefs.some(def => def?.id === 'thermalUpdraft') &&
+            !isWarded(this.wards, { modId: 'thermalUpdraft' }),
+          gravityPxS2: phys.gravityPxS2, vy: sled.vy, grounded: !!sled.grounded,
+        });
+        // #306: audio must sample the already-JOINED collision mesh,
+        // never TerrainGenerator.heightAt() (whose _chunkAt mutates caches
+        // and can queue new terrain). No joined sample => no new audio input.
+        if (this.mesh?.chunks) {
+          const terrainY = joinedMarkerHeight(sled.x, this.mesh.chunks);
+          if (Number.isFinite(terrainY)) {
+            audio.setSpaceMotion?.({
+              gravityPxS2: phys.gravityPxS2,
+              terrainY, riderY: sled.y, vy: sled.vy, grounded: !!sled.grounded,
+            });
+            audio.setHydrostaticMotion?.({
+              terrainY, riderY: sled.y, vy: sled.vy, grounded: !!sled.grounded,
+            });
+          }
+        }
       } catch (e) { /* audio must never break the loop */ }
     }
     if (sled.hopPulse) this._lastHopMs = this.runTimeMs; // crash report: the hop verdict
@@ -1615,9 +1856,8 @@ export class RunScene extends Phaser.Scene {
   renderFrame(dt) {
     const sled = this.sled;
     if (!sled || !this.cameras.main) return;
-    sled.shield = this.shieldCharges > 0;
     if (!this.crashed) {
-      sled.render(dt);
+      sled.render(dt, { shield: this.shieldCharges > 0 }); // shield visual derives from sim state per frame; no mirror field
       // trail anchored at the rear runner
       const a = sled.body.angle;
       const c = pmath.cos(a);
@@ -1628,10 +1868,7 @@ export class RunScene extends Phaser.Scene {
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
     this.updateCamera(dt);
     const cam = this.cameras.main;
-    const halfW = GAME_WIDTH / (2 * cam.zoom);
-    const left = cam.scrollX + GAME_WIDTH / 2 - halfW;
-    const right = cam.scrollX + GAME_WIDTH / 2 + halfW;
-    this._view = { left, right, top: cam.scrollY + GAME_HEIGHT / 2 - GAME_HEIGHT / (2 * cam.zoom), bottom: cam.scrollY + GAME_HEIGHT / 2 + GAME_HEIGHT / (2 * cam.zoom) };
+    const { left, right } = this._updateView();
     this.mesh.cull(left - 40, right + 40);
     const t = this.runTimeMs;
     for (const list of this.hazards.values()) for (const h of list) h.update(t, left, right);
@@ -1656,7 +1893,11 @@ export class RunScene extends Phaser.Scene {
       this.deathMarker.setPlacement(L.death);
     }
     this.drawStreaks(t);
-    if (this.groundTelegraph) this.groundTelegraph.update(t, this.crashed ? null : this._teleMarks, this._view, cam.zoom, this.terrain?.activeList);
+    // The hazard cue fallback classifier must use a viewport guaranteed
+    // visible AFTER the cosmetic drone roll. Other culling still receives
+    // the ordinary (wider) rect; physics/hazard cue TIMES stay untouched.
+    const cueView=this.pulpCueSafeView(this._view,cam.rotation||0,cam.zoom);
+    if (this.groundTelegraph) this.groundTelegraph.update(t, this.crashed ? null : this._teleMarks, cueView, cam.zoom, this.terrain?.activeList);
     // Visual-only world dance: no music player/beat-grid mutation, and no
     // hidden synthetic tempo. With a muted/paused song or reduced motion the
     // backdrop returns immediately to its original neutral geometry.
@@ -1666,12 +1907,52 @@ export class RunScene extends Phaser.Scene {
     // Never throws: a failing audio engine must not stop the frame (and with it Phaser's loop), issue #140.
     const {sample,meter}=readWorldDanceAudio(audio,danceAllowed);
     const dance=this.worldDance?.update(sample,dt,meter)||0;
-    this.bg.update(cam.scrollX, t, sled.speed,dance);
-    if (this.biomeFx) this.biomeFx.update(cam.scrollX, t, this._veil || 0, isReducedMotion(this));
+    // Reuse an actual original-mix onset from WorldDance; never fabricate
+    // a musical beat or let the cosmetic gear pulse change the run.
+    if (sample && this.worldDance?.lastAccentMs === sample.timeMs) {
+      try { audio?.onSteampunkRecordedAccent?.(sample); } catch {}
+    }
+    this.bg.update(cam.scrollX, t, sled.speed,this.worldDance?.visualStrength||0);
+    // The existing decorative bees OWN their positions. Sound follows
+    // them only when they are actually on screen in Micro Mountain.
+    // Optional WebAudio can fail while instantiating bee voices. It must NOT
+    // prevent the next physics/frame update or the rest of the UI from drawing.
+    try {
+      if (audio?.setMicroBees) {
+        const visible = this.bg.motif === 'dew-drops' && this.bg.bees === true && !this.crashed;
+        const positions = visible ? beesAt(cam.scrollX, t, this.bg.decorSeed) : [];
+        const riderScreenX = GAME_WIDTH / 2 +
+          (sled.x - (cam.scrollX + GAME_WIDTH / 2)) * cam.zoom;
+        audio.setMicroBees(positions, riderScreenX);
+      }
+    } catch { /* presentation-only audio must never stop Phaser's frame loop */ }
+    if (this.biomeFx) this.biomeFx.update(cam.scrollX, t, this._veil || 0, isReducedMotion(this), this.worldDance?.skylineBands);
     this.songBillboard?.update(dt,dance,!danceAllowed);
     this.drawBsodCues();
     if (this.flashRect.alpha > 0) this.flashRect.setAlpha(Math.max(0, this.flashRect.alpha - dt / 350));
     this.updateBlindOverlay();
+  }
+
+  /** Conservative inscribed viewport for HUD hazard-warning cue fit checks. */
+  pulpCueSafeView(view,roll,zoom){
+    if(!view||!this._cameraIntent||!Number.isFinite(roll)||Math.abs(roll)<1e-7)
+      return view;
+    const r=Math.min(Math.abs(roll),0.04),z=Math.max(.4,zoom||1);
+    const halfW=GAME_WIDTH/(2*z),halfH=GAME_HEIGHT/(2*z);
+    const insetX=pmath.sin(r)*halfH+(1-pmath.cos(r))*halfW;
+    const insetY=pmath.sin(r)*halfW+(1-pmath.cos(r))*halfH;
+    return {left:view.left+insetX,right:view.right-insetX,
+      top:view.top+insetY,bottom:view.bottom-insetY};
+  }
+
+  /** The visible world rectangle from the camera (`_view`). Shared by renderFrame and the takeover seek (#72). */
+  _updateView() {
+    const cam = this.cameras.main;
+    const halfW = GAME_WIDTH / (2 * cam.zoom);
+    const left = cam.scrollX + GAME_WIDTH / 2 - halfW;
+    const right = cam.scrollX + GAME_WIDTH / 2 + halfW;
+    this._view = { left, right, top: cam.scrollY + GAME_HEIGHT / 2 - GAME_HEIGHT / (2 * cam.zoom), bottom: cam.scrollY + GAME_HEIGHT / 2 + GAME_HEIGHT / (2 * cam.zoom) };
+    return this._view;
   }
 
   /**
@@ -1694,6 +1975,8 @@ export class RunScene extends Phaser.Scene {
         * openingSpeedMul(this.opening, this.bsodGym
           ? this.runTimeMs - this.gymAttemptStartTimeMs : this.runTimeMs),
       upgradeEffects: this.upgradeFx,
+      sledVx: sled.vx,
+      bsodDanger: !!(this.bsodState?.active && this.bsodState.proximity01 > 0),
       timeMs: this.runTimeMs,
       parachute: !!pad.parachute && !sled.grounded && (sled.parachuteFuelMs ?? PHYSICS.parachuteDurationMs) > 0,
       airBrake: !!pad.airBrake && !sled.grounded,
@@ -1733,6 +2016,40 @@ export class RunScene extends Phaser.Scene {
     if (this.magnetMs > 0) this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.magnetId, reason });
     this._resetBiomeEffects();
     this.updateBlindOverlay();
+  }
+
+  /**
+   * LODESTONE (magnetMyriad R5, rev 10): the run starts with a magnet, set exactly as onPowerUp sets one. Only where
+   * magnets drop (`magnetsDrop`). Called once, from create() at the run's spawn (like the boosts). Returns the
+   * POWERUP_COLLECTED payload for the caller to emit once the HUD is up, or null when nothing was granted.
+   */
+  grantLodestone() {
+    const def = this.content?.powerups?.shardMagnet;
+    const ms = this.upgradeFx?.lodestoneMs;
+    if (!(ms > 0) || this.magnetsDrop !== true || !def?.effect) return null;
+    this.magnetMs = ms;
+    this.magnetEff = def.effect;
+    this.magnetId = def.id;
+    // `granted`: a perk, not a pickup. The HUD and SFX treat it like one; missions must not count it (MissionsService).
+    return { id: def.id, durationMs: ms, charges: 0, granted: true };
+  }
+
+  /** A magnet's full duration (ms) for its effect: the timer onPowerUp sets, and the cap AFTERGLOW never exceeds. */
+  magnetDurationFor(eff) {
+    return Math.round(timedPowerupMs(eff) * (this.upgradeFx?.magnetDurationMul || 1));
+  }
+
+  /**
+   * Magnet perks (rev 10) for one shard collected while a magnet is active. Stateless: reads only current state.
+   * FLOW FEED feeds the flow timer (SCORING flow stays above 1 only); AFTERGLOW extends the magnet, never above its full duration.
+   */
+  onMagnetShardCollected() {
+    const fx = this.upgradeFx;
+    if (fx?.flowFeedMs > 0) this.score?.feedFlow?.(fx.flowFeedMs);
+    if (fx?.afterglowMs > 0 && this.magnetEff) {
+      const full = this.magnetDurationFor(this.magnetEff);
+      this.magnetMs = Math.max(this.magnetMs, Math.min(full, this.magnetMs + fx.afterglowMs));
+    }
   }
 
   /** B0 timers (real time, like the other effects). */
@@ -1863,7 +2180,9 @@ export class RunScene extends Phaser.Scene {
   /** Grade once at the actual contact, before a later pickup can change tolerance. */
   gradeLanding(landing) {
     if (!landing) return null;
-    let l = resolveLanding(landing, this.stabilizeMs > 0 ? this.stabilizeDeg : 0, TUNING);
+    // STICK IT (R5 flip) adds its degrees to the Gravity Stabilizer tolerance (0 when none); resolveLanding clamps.
+    const tolDeg = (this.stabilizeMs > 0 ? this.stabilizeDeg : 0) + (this.upgradeFx?.stickItToleranceDeg || 0);
+    let l = resolveLanding(landing, tolDeg, TUNING);
     if (l.shortAirBrakeTouchdown && l.quality === 'perfect') l = { ...l, quality: 'good' };
     return l;
   }
@@ -1958,11 +2277,22 @@ export class RunScene extends Phaser.Scene {
 
   handleTricksAndLanding(upd, fs, options = {}) {
     for (const t of upd.tricks || []) {
-      const r = this.score.addTrick(t);
+      // VELOCITY BONUS: horizontal speed at the moment the trick event fires (no bonus when the state has no vx)
+      const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
+      const r = this.score.addTrick({ ...t, speedPxS });
       const n = Math.max(1, t.count || 1);
+      // THERMAL (R5 canopy): each rotation TrickEvent that arrives while airborne with the chute closed refunds canopy
+      // fuel (clamped to full). Events are consumed exactly once here (the ledger path commits through this loop too);
+      // the contact frame of a touchdown is grounded, so no refund there (the tank refills on touchdown anyway).
+      if (this.upgradeFx?.thermalRefund > 0 && THERMAL_ROTATION_TYPES.includes(t.type) && fs && !fs.grounded
+          && !(fs.input && fs.input.parachute)) {
+        const sl = this.sled;
+        sl.parachuteFuelMs = thermalRefundedFuelMs(sl.parachuteFuelMs, sl.canopyFuelFullMs, this.upgradeFx.thermalRefund);
+      }
       this.trickCounts[t.type] = (this.trickCounts[t.type] || 0) + n;
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
+        speedTier: r.speedTier,
       });
       this._airTricks += n;
       if (/flip$/i.test(t.type)) this.tutDoneId('flip');
@@ -2041,21 +2371,29 @@ export class RunScene extends Phaser.Scene {
       sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
+    // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
+    const boostMul = this.upgradeFx?.landingBoostMul || 1;
+    const boostCap = TUNING.boostCapPxS * boostMul;
+    // METEOR (R5 divebomb): a clean landing with divebomb held at touchdown boosts as if one trick was landed. The held
+    // state is the sled's last applied pad (fingerprinted/saved input), never UI.
+    if (this.upgradeFx?.meteor && sled._lastPad?.divebomb && (l.quality === 'good' || l.quality === 'perfect')) {
+      nTricks = Math.max(nTricks, 1);
+    }
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));
       if (l.quality === 'perfect') amt *= TUNING.boostPerfectMul;
-      amt = Math.min(TUNING.boostCapPxS, amt);
+      amt = Math.min(boostCap, amt * boostMul);
     } else if (l.quality === 'perfect') {
-      amt = TUNING.boostPerfectNoTrickPxS;
+      amt = TUNING.boostPerfectNoTrickPxS * boostMul;
     }
     if (amt <= 0) return;
     sled.addForwardSpeed(amt);
-    sled.boostMs = TUNING.boostDragMs;
+    sled.boostMs = TUNING.boostDragMs * (this.upgradeFx?.boostDragMul || 1);
     this.lastBoost = { amountPxS: Math.round(amt), t: this.runTimeMs };
     const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks };
     if (publish) this.emitIf(EVT.LANDING_BOOST, event);
-    const k = amt / TUNING.boostCapPxS;
+    const k = Math.min(1, amt / boostCap);
     const sp = sled.speed || 1;
     const bx = fs.x - (sled.vx / sp) * 18;
     const by = fs.y - (sled.vy / sp) * 18 + 6;
@@ -2076,7 +2414,7 @@ export class RunScene extends Phaser.Scene {
       this.emitIf(EVT.TUTORIAL_HINT, e);
       if (e.id === 'tuck' && e.show) {
         this.tuckShows += 1;
-        if (!this.bsodGym) saveTuckShows(this.tuckShows);
+        if (!this.bsodGym && !this.unrankedPractice) saveTuckShows(this.tuckShows);
       } else if (!e.show && ((e.id === 'boost') || (e.id === 'tuck' && this.tuckShows >= TUNING.tuckHintMaxShows))) {
         this.tutDoneId(e.id); // explained once / shown often enough
       }
@@ -2089,7 +2427,7 @@ export class RunScene extends Phaser.Scene {
     const ev = this.hints.complete(id, this.runTimeMs);
     // Practice hints may be completed for this session, but never consume a
     // first-run hint in the player's permanent normal-game tutorial history.
-    if (!this.bsodGym) saveTutorialDone(this.tutDone);
+    if (!this.bsodGym && !this.unrankedPractice) saveTutorialDone(this.tutDone);
     this.applyHintEvents(ev);
   }
 
@@ -2118,6 +2456,7 @@ export class RunScene extends Phaser.Scene {
         this.emitIf(EVT.SHARD_COLLECTED, { chain: this.shardChain, points, total: this.shardTotal, count: this.shardCount, x: sh.x, y: sh.y });
         this.fx.ring(sh.x, sh.y, this.palette.lime, 16 + Math.min(14, this.shardChain * 2), 260);
         this.fx.sparks(sh.x, sh.y, this.palette.lime, 6 + Math.min(8, this.shardChain), 150);
+        if (this.magnetMs > 0) this.onMagnetShardCollected();
       }
     }
 
@@ -2193,9 +2532,22 @@ export class RunScene extends Phaser.Scene {
     // owed: a run with no biome content never repaints beyond a palette setting change. #65 presentation: the look
     // (what the world is painted as) can change at other x than that (inside an arcade bridge) and repaints the same way.
     this._updateLook(biomeNow, biomeChanged && (def !== null || !first));
+    // The real terrain generator, not the visual dissolve or a guessed
+    // timer, owns Arcade corridor position; music only reads its progress.
+    if (biomeNow === null || biomeNow === 'bitstream-bluffs') {
+      // The bridge corridor and terrain decisions are authoritative. Optional
+      // WebAudio/FX-param failures must not break this gameplay transition.
+      try {
+        const span = biomeNow === null ? this._bridgeSpan : null;
+        this.registry?.get?.(REG.AUDIO)?.setArcadeTransition?.({
+          bridge: !!span,
+          progress: span ? Math.max(0, Math.min(1, bridgeProgress(span, sled.x))) : 0,
+        });
+      } catch { /* a broken audio graph cannot interrupt terrain/simulation */ }
+    }
     if (this.bestM > 0 && !this.newBestDone && metres > this.bestM) {
       this.newBestDone = true;
-      this.emitIf(EVT.NEW_BEST, { distanceM: Math.floor(metres), previousBestM: this.bestM });
+      if(!this.unrankedPractice)this.emitIf(EVT.NEW_BEST, { distanceM: Math.floor(metres), previousBestM: this.bestM });
       if (this.bestMarker) this.bestMarker.markPassed();
       this.flashRect.setFillStyle(this.palette.amber, 1).setAlpha(0.28);
       this.fx.ring(sled.x, sled.y, this.palette.amber, 80, 700);
@@ -2491,7 +2843,6 @@ export class RunScene extends Phaser.Scene {
     // normal timed boosts and their duration restarting for the new attempt.
     this.shieldCharges = this.boostFx?.shieldCharges || 0;
     this.shieldSources = [];
-    sled.shield = this.shieldCharges > 0;
     this.openingGraces = 0;
     this.gymAttemptStartTimeMs = this.runTimeMs;
     this.gymAttemptStartX = x;
@@ -2550,6 +2901,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.crashed = true;
+    this.crashInfo = { cause: c.cause, hazardId: c.hazardId || null }; // #66: what the coach reads through seekTo({stopOnCrash})
     this.deactivateBsod();
     this.crashTimerMs = 0;
     this.emitFlow(this.score.onCrash());
@@ -2570,8 +2922,12 @@ export class RunScene extends Phaser.Scene {
     this.sled.vanish();
     this.shake(TUNING.shakeCrash);
     this.flashRect.setFillStyle(0xffffff, 1).setAlpha(0.55);
-    this.reportCrash(c, fs);
+    if(!this.unrankedPractice)this.reportCrash(c, fs);
 
+    // Untrusted guest practice and a takeover (#72) NEVER create a RunRecord, GhostLibrary tape, award, score submission,
+    // evidence capture or RUN_END. A guest ends with RUN_ABORT->Title; a takeover keeps its tape in memory only
+    // (REG.LAST_TAKEOVER_TAPE) and ends with RUN_ABORT->TakeoverEnd.
+    if(this.unrankedPractice){ this._storeTakeoverTape(c.cause); return; }
     // A replay is a re-simulation of an existing run: it never saves a record, awards progress or records a tape.
     if (this.tapePlayer) return;
     // persist + hand off
@@ -2649,11 +3005,236 @@ export class RunScene extends Phaser.Scene {
     }));
   }
 
+  // ------------------------------------------------------------------ #72 replay takeover (UNRANKED PRACTICE / TAS)
+
+  /** Fail closed: a takeover that does not validate NEVER becomes an ordinary run. Back to TITLE with a visible reason. */
+  _refuseTakeover(verdict) {
+    this.sled = null; // update() is a no-op until the next create(): nothing was built
+    this.ghostRecorder = null; // no recorder, no tape driver: a refused takeover never records anything
+    this.tapePlayer = null;
+    this.takeover = null;
+    this.unrankedPractice = true;
+    this._leaving = true;
+    this._postTakeoverNotice(verdict.reason, verdict.message);
+    try {
+      this.game.events.emit(EVT.RUN_ABORT, { runId: null, reason: 'takeover-refused', practice: true, takeover: true, why: verdict.reason });
+    } catch (e) { console.warn('Takeover refusal observer failed; continuing', e); }
+    try { this.scene.stop(SCENES.UI); } catch (e) { /* not launched */ }
+    this.scene.start(SCENES.TITLE);
+  }
+
+  _postTakeoverNotice(reason, message) {
+    try { this.registry.set(REG.TAKEOVER_NOTICE, { reason, message, at: Date.now() }); } catch (e) { /* the notice is optional */ }
+  }
+
+  /** A takeover that cannot continue (desync during the seek, prefix crash, recorder failure): visible reason, TITLE, never continue. */
+  _abortTakeover(reason, detail) {
+    if (this._leaving) return;
+    this._leaving = true;
+    const msg = reason === 'desync'
+      ? `the tape desynced at tick ${detail && detail.desync ? detail.desync.tick : '?'} (${detail && detail.desync && detail.desync.via === 'trace' ? 'pose' : 'checkpoint'}); takeover cancelled`
+      : reason === 'prefix-crash' ? 'the replay crashed before the chosen tick; takeover cancelled'
+        : reason === 'fingerprint' ? TAKEOVER_REFUSALS.fingerprint
+        : reason === 'error' ? `takeover failed (${String((detail && detail.message) || detail || 'error').slice(0, 80)})` : 'takeover could not start';
+    if (this.takeover) { this.takeover.phase = 'aborted'; this.takeover.abort = { reason, detail: detail || null }; }
+    this._postTakeoverNotice(reason, msg);
+    this.ghostRecorder = null;
+    this.tapePlayer = null;
+    try {
+      this.game.events.emit(EVT.RUN_ABORT, { runId: this.runId, reason: 'takeover-aborted', practice: true, takeover: true, why: reason });
+    } catch (e) { console.warn('Takeover abort observer failed; continuing', e); }
+    this.scene.stop(SCENES.UI);
+    this.scene.start(SCENES.TITLE);
+  }
+
+  /** SEEKING (bounded re-simulation of ticks 1..N) and READY (frozen at N, waiting for the player). */
+  _updateTakeoverPrelude() {
+    try { this._takeoverPreludeStep(); } catch (e) {
+      // An exception anywhere in the seek / READY path must end at the title with a reason, never a frozen black screen.
+      console.warn('Takeover failed; returning to the title', e);
+      this._abortTakeover('error', e);
+    }
+  }
+
+  _takeoverPreludeStep() {
+    const t = this.takeover;
+    if (!t || this._leaving) return;
+    if (t.phase === 'seeking') {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      // #67: a postcard has no checkpoints / trace to verify against; its authority is the fingerprint compared in _finishSeek.
+      const fpOnly = t.descriptor.coverage === COVERAGE_FINGERPRINT_ONLY;
+      const r = this.seekTo(t.targetTick, { maxTicks: SEEK_MAX_TICKS_PER_FRAME, budgetMs: SEEK_BUDGET_MS, ...(fpOnly ? { verify: false } : {}) });
+      t.seekMs += (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+      t.seekTicks += r.steps;
+      t.seekFrames++;
+      if (r.desync) { this._abortTakeover('desync', r); return; }
+      if (r.crashed) { this._abortTakeover('prefix-crash', r); return; }
+      if (r.done) { this._finishSeek(); return; }
+      this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'seeking', tick: r.tick, target: t.targetTick, pct: Math.floor(100 * r.tick / t.targetTick) });
+      return;
+    }
+    if (t.phase !== 'ready') return;
+    // READY: the sim is paused at tick N and the frame is drawn. The key that ends it is consumed here.
+    const polled = this.normalizePad(this.inputRouter ? this.inputRouter.poll() : null);
+    // #67: while the postcard view is open over READY (t.modal), the READY / pause keys belong to it, not to the run.
+    if (polled.pressed.pause && !t.modal) { this.pauseRun(); return; }
+    this.renderFrame(0);
+    if (!t.modal && (polled.pressed.hop || polled.pressed.confirm)) this._takeoverGo();
+  }
+
+  /**
+   * Everything the player-facing HUD shows, read from the AUTHORITATIVE sim state (#72): active power-up / ward / glide /
+   * stabilize / magnet / shield chips with their remaining time, timed hazard effects, terrain zones, combo, flow, score,
+   * distance and speed. UIScene is event driven and heard none of the muted seek, so it is rebuilt from this at tick N.
+   * Pure read: changes nothing.
+   */
+  hudSnapshot() {
+    const power = [];
+    const add = (id, remainingMs, charges = 0) => {
+      if (!id) return;
+      const eff = (this.content && this.content.powerups && this.content.powerups[id] && this.content.powerups[id].effect) || {};
+      const total = Math.max(remainingMs, Number.isFinite(eff.durationMs) ? eff.durationMs : 0);
+      power.push({ id, remainingMs: Math.round(remainingMs), totalMs: Math.round(total), charges });
+    };
+    if (this.boostMs > 0) add(this.boostId || 'packetBurst', this.boostMs);
+    if (this.slowmoMs > 0) add('clockPulse', this.slowmoMs);
+    for (const id of new Set(this.shieldSources || [])) {
+      const c = shieldChargesFor(this.shieldSources, id, this.shieldCharges);
+      if (c > 0) add(id, 0, c);
+    }
+    for (const w of (this.wards && this.wards.wards) || []) add(w.id, w.msLeft);
+    if (this.glideMs > 0) add(this.glideId, this.glideMs);
+    if (this.stabilizeMs > 0) add(this.stabilizeId, this.stabilizeMs);
+    if (this.magnetMs > 0) add(this.magnetId, this.magnetMs);
+    const effects = [];
+    if (this.slowMs > 0) effects.push({ effect: 'slow', remainingMs: Math.round(this.slowMs) });
+    if (this.scrambleMs > 0) effects.push({ effect: 'scramble', remainingMs: Math.round(this.scrambleMs) });
+    if (this.blindMs > 0) effects.push({ effect: 'blind', remainingMs: Math.round(this.blindMs) });
+    const snap = this.score.getSnapshot();
+    return {
+      power, effects, zones: [...(this.activeZones ? this.activeZones.values() : [])].map((z) => z.modId),
+      score: this.score.getTotal(), meters: Math.floor(this.score.distanceM), speedPxS: this.sled.speed,
+      multiplier: snap.multiplier, tricks: snap.comboTricks, pendingPoints: snap.pendingPoints,
+      flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
+    };
+  }
+
+  /** Seek reached tick N: drop the presentation debris of the re-simulation, draw the frame, wait for the player. */
+  _finishSeek() {
+    const t = this.takeover;
+    // #67: the postcard's trust check. The combined fingerprint of the state this build just re-simulated at tick N must equal
+    // the one the sender's build captured; otherwise this prefix does not reproduce here and the takeover is REFUSED.
+    if (t.descriptor.coverage === COVERAGE_FINGERPRINT_ONLY) {
+      let got = null;
+      try { got = liveFingerprint(this); } catch (e) { got = null; }
+      if (got !== t.descriptor.expectedFingerprint) { this._abortTakeover('fingerprint', { want: t.descriptor.expectedFingerprint, got, tick: this.simClock.tick }); return; }
+    }
+    t.phase = 'ready';
+    try {
+      // The seek made fx particles / shake / flash that were never updated or drawn: they belong to no frame the player saw.
+      if (this.fx) { for (const it of this.fx.items || []) it.on = false; this.fx.active = 0; this.fx.gfx?.clear?.(); }
+      this.flashRect?.setAlpha?.(0);
+    } catch (e) { /* presentation only */ }
+    // No frame is drawn here: the first READY update draws it (renderFrame(0)), so the state reached at N is left untouched.
+    // Keys pressed while the seek ran must not auto-confirm READY: only a fresh press after this point counts.
+    try { if (this.inputRouter) this.inputRouter.poll(); } catch (e) { /* ignore */ }
+    // The seek ran muted: bring EVERY HUD element to the state at tick N (UIScene only: no SFX, no popups).
+    this.emitScore();
+    this.game.events.emit(EVT.DISTANCE_CHANGED, { meters: Math.floor(this.score.distanceM) });
+    try { this.game.events.emit(EVT.HUD_RESYNC, this.hudSnapshot()); } catch (e) { console.warn('HUD resync failed; continuing', e); }
+    if (this.bsodState) this.publishBsodState(this.bsodState);
+    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'ready', tick: this.simClock.tick, target: t.targetTick, pct: 100 });
+  }
+
+  /**
+   * Handoff at tick N. Drop the tape driver, zero the sub-tick clock and every carried edge, drain the input router so the
+   * key that ended READY (and anything pressed while seeking) is consumed and can never become a hop / trick edge on tick
+   * N + 1, and start recording the independent live suffix.
+   */
+  _takeoverGo() {
+    const t = this.takeover;
+    if (!t || t.phase !== 'ready') return;
+    try {
+      this.ghostRecorder = createTakeoverRecorder(t.descriptor);
+    } catch (e) { console.warn('Takeover recorder failed', e); this._abortTakeover('recorder', null); return; }
+    this.tapePlayer = null;
+    this.simClock.accMs = 0;
+    this.simClock._edges = null;
+    this.simClock._timeline = null;
+    try { if (this.inputRouter) this.inputRouter.poll(); } catch (e) { /* ignore */ }
+    t.phase = 'live';
+    t.liveFromTick = this.simClock.tick;
+    // #67: a postcard is a bounded challenge: survive until N + windowTicks, or crash inside it. Ordinary takeovers have no window.
+    const pw = t.descriptor.postcard;
+    if (pw && Number.isSafeInteger(pw.windowTicks)) { t.windowTicks = pw.windowTicks; t.windowEndTick = t.targetTick + pw.windowTicks; }
+    this.game.events.emit(EVT.TAKEOVER_STATE, { phase: 'live', tick: this.simClock.tick, target: t.targetTick, pct: 100 });
+  }
+
+  /** Keep the live suffix tape in MEMORY ONLY (REG.LAST_TAKEOVER_TAPE). Never GhostLibrary, IDB, localStorage or evidence. */
+  _storeTakeoverTape(cause) {
+    const rec = this.ghostRecorder;
+    this.ghostRecorder = null;
+    if (!this.takeover) return;
+    this.takeover.cause = cause || 'crash';
+    this._recordPostcardOutcome(this.takeover.cause);
+    if (!rec) return;
+    try {
+      const snap = this.score.getSnapshot();
+      const tape = rec.finish({ runId: `${this.runId}:takeover`, distanceM: Math.floor(snap.distanceM), score: Math.max(0, Math.round(snap.total)), cause: this.takeover.cause });
+      this.takeover.endTick = tape.endTick;
+      this.registry.set(REG.LAST_TAKEOVER_TAPE, tape);
+    } catch (e) { /* the practice tape is a convenience; it must never break the end of a run */ }
+  }
+
+  /** #67: how a postcard attempt ended. `survived` = reached N + window; a crash / BSOD catch inside the window = `crashed` at +ticks. */
+  _recordPostcardOutcome(cause) {
+    const t = this.takeover;
+    if (!t || !t.windowEndTick || t.outcome) return;
+    const base = { windowTicks: t.windowTicks, atTick: this.simClock.tick };
+    if (cause === 'survived') t.outcome = { result: 'survived', crashOffsetTicks: null, ...base };
+    else if (cause === 'quit') t.outcome = { result: 'quit', crashOffsetTicks: null, ...base };
+    else t.outcome = { result: 'crashed', crashOffsetTicks: Math.max(1, this.simClock.tick - t.targetTick), cause, ...base };
+  }
+
+  /** #67: reached the last tick of the window alive. Same exit as a crash (tape in memory, RUN_ABORT, the end screen); never GAME_OVER. */
+  _endPostcardWindow() {
+    if (this._leaving || !this.takeover) return;
+    this._leaving = true;
+    this._storeTakeoverTape('survived');
+    this._leaveTakeover('survived');
+  }
+
+  /** End a takeover that is still going (PauseScene QUIT): keep the tape, then leave like a crash would. */
+  endTakeover(cause = 'quit') {
+    if (!this.takeover || this._leaving) return false;
+    if (this.takeover.phase === 'live') this._storeTakeoverTape(cause);
+    this._leaving = true;
+    this._leaveTakeover(cause);
+    return true;
+  }
+
+  /** RUN_ABORT {takeover-ended, practice, takeover}, then the small end screen: retry from the same tick, or back. Never GAME_OVER. */
+  _leaveTakeover(cause) {
+    const t = this.takeover;
+    try {
+      this.game.events.emit(EVT.RUN_ABORT, { runId: this.runId, reason: 'takeover-ended', practice: true, takeover: true, cause });
+    } catch (e) { console.warn('Takeover end observer failed; continuing', e); }
+    try { this.scene.stop(SCENES.UI); } catch (e) { /* ignore */ }
+    this.scene.start(SCENES.TAKEOVER_END, { descriptor: t.descriptor, cause, endTick: t.endTick ?? null, liveFromTick: t.liveFromTick ?? t.targetTick, outcome: t.outcome || null });
+  }
+
   updateCrashed(dt) {
     this.crashTimerMs += dt;
     this.renderFrame(dt);
     if (this.crashTimerMs >= CRASH_TO_GAMEOVER_MS && !this._leaving) {
       this._leaving = true;
+      if (this.takeover) { this._leaveTakeover(this.takeover.cause || 'crash'); return; }
+      if(this.guestPractice){
+        this.game.events.emit(EVT.RUN_ABORT,{runId:this.runId,reason:'guest-practice-ended',practice:true});
+        this.scene.stop(SCENES.UI);
+        this.scene.start(SCENES.TITLE);
+        return;
+      }
       this.scene.stop(SCENES.UI);
       this.scene.start(SCENES.GAME_OVER);
     }
@@ -2669,7 +3250,8 @@ export class RunScene extends Phaser.Scene {
     this._manualPausePending = true;
     const pauseToken = `${this.runId}:${++this._manualPauseSeq}`;
     const manual = { runTimeMs: this.runTimeMs, runId: this.runId,
-      reason: 'manual', pauseToken, gym: this.bsodGym === true };
+      reason: 'manual', pauseToken, gym: this.bsodGym === true, practice: this.guestPractice === true,
+      ...(this.takeover ? { takeover: true } : {}) };
     // The transition must complete even if an audio/third-party observer
     // throws while constructing its scratch. Nothing may hold gameplay hostage.
     try { this.game.events.emit(EVT.GAME_PAUSE, manual); }
@@ -2754,6 +3336,8 @@ export class RunScene extends Phaser.Scene {
   snapCamera() {
     const cam = this.cameras.main;
     const s = this.sled;
+    if(cam.setRotation)cam.setRotation(0);
+    this._cameraIntent=null;
     this._camX = s.x - GAME_WIDTH * 0.38;
     this._camY = s.y - GAME_HEIGHT / 3;
     this._zoom = 1;
@@ -2761,6 +3345,11 @@ export class RunScene extends Phaser.Scene {
     this.applyZoomCompensation(1);
     cam.scrollX = Math.round(this._camX);
     cam.scrollY = Math.round(this._camY);
+    // Scene boot and in-place respawns are visible before the first physics
+    // tick. Apply the same deterministic drone projection at tick ZERO so
+    // the first displayed frame never flashes the default camera framing.
+    if(effectivePulpLevel(this.settings?.pulp,isReducedMotion(this))==='drone')
+      this.updateCamera(0);
   }
 
   /** Screen-space layers (background, flash) live at scroll factor 0; counter-scale them so camera zoom does not shrink them. */
@@ -2774,9 +3363,112 @@ export class RunScene extends Phaser.Scene {
     if (this.blindRect) this.blindRect.setScale(k).setPosition(px, py);
   }
 
+  /** #155: uniform screen effects must never expose rotated viewport corners. */
+  applyPulpOverlayCoverage(zoom,roll){
+    if(!this.flashRect&&!this.blindRect)return;
+    const k=1/zoom,extra=Math.abs(roll)*2+0.02; // conservative bound on |sin(roll)|
+    const px=(GAME_WIDTH*(zoom-1))/(2*zoom);
+    const py=(GAME_HEIGHT*(zoom-1))/(2*zoom);
+    for(const rect of [this.flashRect,this.blindRect]){
+      if(!rect)continue;
+      rect.setScale(k*(1+extra));
+      rect.setPosition(px-GAME_WIDTH*k*extra/2,py-GAME_HEIGHT*k*extra/2);
+    }
+  }
+
   updateCamera(dt) {
     const cam = this.cameras.main;
     const s = this.sled;
+    // #155 Pulp: consume ONLY immutable pose/seed/clock snapshots, never
+    // mutate physics or RNG or feed rendered camera bounds to telegraph
+    // timing. The 2D drone is a pure camera-intent projection that is
+    // identical when a replay is rendered at a different display FPS.
+    const pulp=effectivePulpLevel(this.settings?.pulp,isReducedMotion(this));
+    if(pulp==='drone'){
+      // A landing, boost or explosion can still set these presentation
+      // impulses. Drain them NOW: returning to Original later must not
+      // replay stale shake or a long-obsolete zoom kick.
+      this.shakeAmp=0;this._zoomKick=0;
+      let hazardAheadPx=Infinity;
+      // Read existing generated hazards. No terrain generation, collision
+      // mutation or new RNG draw can be triggered by this camera query.
+      if(this.hazards?.values)for(const list of this.hazards.values()){
+        for(const h of list){
+          // Hazard instances expose current world centre as cx (not x).
+          // Read-only: do not update warning thresholds or hazard generation.
+          const dx=h.cx-s.x;
+          // A hazard's influence cannot disappear in a single 120 Hz tick
+          // when its center crosses the sled. Fade its framing pressure over
+          // the following 70 world pixels, not a one-frame snap to calm.
+          const effectiveDx=dx>=0?dx:dx>=-70?(-dx*3):Infinity;
+          if(Number.isFinite(effectiveDx)&&effectiveDx<hazardAheadPx)
+            hazardAheadPx=effectiveDx;
+        }
+      }
+      const intent=droneCameraIntent({
+        seed:this.seed,tick:this.simClock?.tick??0,
+        tickMs:this.simClock?.tickMs??1000/120,
+        x:s.x,y:s.y,vx:s.vx,vy:s.vy,speed:s.speed,
+        grounded:s.grounded,bsodProximity:this.bsodState?.proximity01??0,
+        hazardAheadPx,
+      });
+      this._cameraIntent=intent;
+      this._zoom=intent.zoom;
+      if(cam.zoom!==intent.zoom){
+        cam.setZoom(intent.zoom);
+        this.applyZoomCompensation(intent.zoom);
+      }
+      if(cam.setRotation)cam.setRotation(intent.roll);
+      let scrollX=intent.focusX-GAME_WIDTH/2;
+      const visibleLeft=scrollX+GAME_WIDTH/2-GAME_WIDTH/(2*intent.zoom);
+      // The spawn is x≈44: a hard -30 world-edge clamp would push the
+      // rider below the promised 94px safe margin. Allow a little extra
+      // empty world at spawn instead of making the rider unreadable.
+      const minLeft=Math.min(-30,s.x-(PULP_SAFE.minScreenX+6)/intent.zoom);
+      if(visibleLeft<minLeft)scrollX+=minLeft-visibleLeft;
+      cam.scrollX=Math.round(scrollX);
+      cam.scrollY=Math.round(intent.focusY-GAME_HEIGHT/2);
+      // Original's zoom-pivot math treats _camX/_camY as screen-pixel anchors
+      // (px0 = sled.x - _camX), not world offsets. Seed that handoff from the
+      // rider's actual projection after zoom, roll, rounding and spawn clamp.
+      const z=Math.max(0.0001,cam.zoom||1);
+      const viewLeft=cam.scrollX+GAME_WIDTH/2-GAME_WIDTH/(2*z);
+      const viewTop=cam.scrollY+GAME_HEIGHT/2-GAME_HEIGHT/(2*z);
+      const unrotatedX=(s.x-viewLeft)*z;
+      const unrotatedY=(s.y-viewTop)*z;
+      const dx=unrotatedX-GAME_WIDTH/2,dy=unrotatedY-GAME_HEIGHT/2;
+      const cos=pmath.cos(cam.rotation||0),sin=pmath.sin(cam.rotation||0);
+      this._camX=s.x-(GAME_WIDTH/2+dx*cos-dy*sin);
+      this._camY=s.y-(GAME_HEIGHT/2+dx*sin+dy*cos);
+      // Full-screen flash / blindness are uniform, screen-space effects,
+      // NOT a tilted painting attached to the terrain. Overscan their
+      // untextured quads enough to cover the viewport corners under roll.
+      // At max .025rad roll a 7% overscan exceeds both rotated corner gaps.
+      this.applyPulpOverlayCoverage(intent.zoom,intent.roll);
+      return;
+    }
+    // No residual camera roll or zoom from a prior 100% Pulp frame. The
+    // previous intent, not cam.rotation alone, marks a Drone exit: the last
+    // Drone tick can have exactly zero roll while its 2% overlay overscan is
+    // still applied. Restore those screen-space quads even in that case.
+    if(this._cameraIntent||cam.rotation){
+      if(cam.setRotation)cam.setRotation(0);
+      this.applyZoomCompensation(cam.zoom); // remove drone overlay overscan
+    }
+    this._cameraIntent=null;
+    if(pulp==='less'){
+      // 99% Less Pulp: no cosmetic shake, sway, speed-zoom or roll. Keep
+      // predictable rider framing without reusing or touching game RNG.
+      this.shakeAmp=0;
+      this._zoom=1;this._zoomKick=0;
+      if(cam.zoom!==1){cam.setZoom(1);this.applyZoomCompensation(1);}
+      this._camX=Math.max(-30,s.x-GAME_WIDTH*.38);
+      this._camY=s.y-GAME_HEIGHT/3;
+      cam.scrollX=Math.round(this._camX);
+      cam.scrollY=Math.round(this._camY);
+      return;
+    }
+    // Original Pulp: intentionally retain every existing calculation.
     // Look ahead in the direction of travel; Y keeps ~1/3 of the screen above the rider and peeks lower when falling.
     const look = clamp(s.vx * TUNING.lookAheadSec, -TUNING.lookAheadMaxPx * 0.5, TUNING.lookAheadMaxPx)
       + LOOK_FAR_EXTRA_PX * smooth01((s.vx - 600) / 400) + LOOK_ULTRA_EXTRA_PX * smooth01((s.vx - 850) / 450)
@@ -2794,7 +3486,10 @@ export class RunScene extends Phaser.Scene {
     else if (s.y - this._camY > GAME_HEIGHT - margin) this._camY = s.y - (GAME_HEIGHT - margin);
     let ox = 0;
     let oy = 0;
-    if (this.shakeAmp > 0.15) {
+    if (this.takeover && this.takeover.phase === 'ready') {
+      // #72: the frozen READY frame neither jitters nor decays nor consumes the visual camera RNG, so the state the seek
+      // reached at tick N is exactly the state of an uninterrupted replay at N, however long the player waits.
+    } else if (this.shakeAmp > 0.15) {
       // per-pixel RNG jitter, decaying
       ox = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);
       oy = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);

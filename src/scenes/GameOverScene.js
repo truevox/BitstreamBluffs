@@ -17,6 +17,7 @@ import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, SCORING } from '../constants.js';
 import { updateSetting } from '../services.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
+import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
 import {
@@ -43,6 +44,12 @@ import { enabledBiomeMask } from '../systems/ProfileStore.js';
 import { canAffordAnything, shopState } from '../systems/ShopPrompt.js';
 import { ShopView } from '../ui/Views.js';
 import { GhostFavoritesView } from '../ui/GhostFavoritesView.js';
+import { installTakeoverHook } from '../ui/TakeoverHook.js';
+import { ReplayEvidenceView } from '../ui/ReplayEvidenceView.js';
+import { LocalRankingsView } from '../ui/LocalRankingsView.js';
+import { CemeteryMontageView } from '../ui/CemeteryMontageView.js';
+import { sanitizeMontageStyle } from '../systems/ghost/montageSettings.js';
+import { ATTEMPT_HISTORY_KEY } from '../systems/ghost/attemptHistoryService.js';
 import { uiSfx } from '../ui/Sound.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { gameOverLine } from '../systems/CrashReport.js';
@@ -132,11 +139,16 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create() {
+    // Phaser reuses the same Scene instance on a later death. Never let a
+    // cosmetic camera shake from the previous life touch this new reveal.
+    this._clearSeededShake(false);
     this.leaving = false;
     this.alive = true;
     this.entry = null;
     this.saved = false;
     this.rows = [];
+    this.reportBtn=null; // scene reuse must not retain a previous run's evidence entry
+    this._reportBoardPending=true; // leaderboard qualifier owns keyboard until resolved
     this.rec = this.registry.get(REG.LAST_RECORD) || this._emptyRecord();
     const rec = this.rec;
     const theme = (this.theme = new Theme(this));
@@ -147,6 +159,15 @@ export class GameOverScene extends Phaser.Scene {
     this._buildHeader();
     this._buildStats();
     this.right = new Panel(this, theme, { x: 250, y: PANEL_Y, w: 216, h: PANEL_H, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
+    // Local-only optional Daily event result in the ledger's UNUSED title-tab
+    // band. No new row, no altered RunRecord, no hidden official payout.
+    const dailyGoal = dailyEventResult(rec);
+    if (dailyGoal.status === 'complete' || dailyGoal.status === 'incomplete') {
+      const feedback = `${dailyGoal.event.name} ${dailyGoal.status === 'complete' ? 'CLEAR' : 'RETRY'}`;
+      this.right.add(new NeonText(this, theme, 74, 4, ellipsize(feedback, 122), {
+        color: dailyGoal.status === 'complete' ? 'lime' : 'amber', outline: 'none',
+      }));
+    }
     this.board = new LeaderboardTable(this, theme, {
       x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
       rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,
@@ -155,6 +176,8 @@ export class GameOverScene extends Phaser.Scene {
     // from _buildStats() drew nothing at all because the panel was not constructed yet.
     this._buildMissions();
     this._buildButtons();
+    this._buildMontageButton();
+    this._buildLocalRankingsButton();
     this._buildProgression();
     this._buildAchievementToast();
     this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, 'SPACE / ENTER / A / TAP = RETRY SAME SEED', {
@@ -167,20 +190,53 @@ export class GameOverScene extends Phaser.Scene {
 
     // Input is live immediately; nothing below waits on async work.
     // retryAction: Space and pad RB also send 'retry', which retries even from inside the shop (decision 7).
-    this.input_ = new MenuInput(this, (a) => this._onAction(a), { retryAction: true });
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { retryAction: true });
+    installTakeoverHook(this, theme); // #72: T = Replay Takeover (unranked practice / TAS); all of it lives in ui/TakeoverHook.js
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
       // belongs to the shop's own rows, not to retry.
-      if (this.shopOpen || this.ghostView) return;
+      if (this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView) return;
+      // Capture the rendered REPORT hit BEFORE skipReveal changes alpha and
+      // geometry. A partially revealed visible control must never become a
+      // destructive background retry even while still non-activatable.
+      const reportWasReady=this._reportButtonReady();
+      const reportWasRendered=this._reportButtonRendered();
+      const zone=this.reportBtn?.zone;
+      let hitReport=false;
+      if(zone?.scene && pointer && typeof zone.getWorldTransformMatrix==='function'){
+        // Phaser pointer.x/y are canvas coordinates; the panel's transform
+        // expects world coordinates. Account for any still-active Game Over
+        // camera shake / scroll before consuming a REPORT hit.
+        const world=this.cameras?.main?.getWorldPoint?.(pointer.x,pointer.y)||pointer;
+        const pt=zone.getWorldTransformMatrix().applyInverse(world.x,world.y);
+        hitReport=pt.x>=0&&pt.x<=zone.width&&pt.y>=0&&pt.y<=zone.height;
+      }
       this.skipReveal();
       // A tap on the jukebox or its open queue is NOT a retry, even if
       // Phaser's over[] misses the translucent queue's backing Zone.
       if (this.jukebox?.ownsPointer(pointer)) return;
+      // Native pointerdown can reach this scene-wide retry handler before
+      // the nested button's own event. A visible REPORT hit is consumed even
+      // while its panel is still unfolding; the player can select it once
+      // fully ready. No click should silently switch to Retry.
+      if(hitReport && reportWasRendered){
+        // Even if the panel cannot be activated yet, a deliberate visible
+        // tap cancels the shop autoprompt just like every other user input.
+        this._cancelShopAutoprompt();
+        if(reportWasReady)this._openLocalReport();
+        return;
+      }
       this._cancelShopAutoprompt();
-      if (!this.entry && over.length === 0) this.retry();
+      // A *completely invisible* REPORT zone is not a visible target:
+      // preserve the original tap-to-retry behavior on blank background.
+      const visibleTargets=reportWasRendered ? over : over.filter(o=>o!==zone);
+      if (!this.entry && visibleTargets.length === 0) this.retry();
     };
     this.input.on('pointerdown', this._onPointer);
     this.events.once('shutdown', () => {
+      // A Retry/Title during the 220ms shake must restore the base scroll
+      // before Phaser reuses this Scene (even if it never ticked to zero).
+      this._clearSeededShake();
       this.jukebox?.destroy();this.jukebox=null;
       this.alive = false;
       this.input.off('pointerdown', this._onPointer);
@@ -258,6 +314,8 @@ export class GameOverScene extends Phaser.Scene {
     const trickCount = Object.values(rec.tricks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const shards = Number(rec.shards) || 0;
     const near = Number(rec.nearMisses) || 0;
+    // STYLE DIVIDEND (economy track): shards this run's trick points paid, from the credit result (never the record).
+    const dividend = Math.max(0, Math.floor(Number((this.registry.get(REG.LAST_AWARDS) || {}).styleDividend) || 0));
     const bonus = Number(rec.bonusPoints) || 0;
     // Shift resets are not stored in the record: whatever is left between the score and its parts is the reset penalty,
     // so the listed point rows always add up to the score (DISTANCE + TRICKS + BONUSES - RESET PENALTY).
@@ -275,6 +333,7 @@ export class GameOverScene extends Phaser.Scene {
       { pri: 5, row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
       chase.streak > 0 && { pri: 6, row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
       shards > 0 && { pri: 7, row: ['SHARDS', fmtInt(shards), ''] },
+      dividend > 0 && { pri: 7, row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
       near > 0 && { pri: 8, row: ['NEAR MISSES', fmtInt(near), ''] },
       { pri: 9, row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
       { pri: 10, row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
@@ -324,9 +383,18 @@ export class GameOverScene extends Phaser.Scene {
     // Issue #56: pin this run as a ghost favorite. In the panel's title row (right of the tab), the only
     // free band of a full report; shown only when this run actually recorded a ghost tape.
     const tape = this.registry.get(REG.LAST_GHOST_TAPE);
-    if (tape && tape.runId === rec.id && this.registry.get(REG.GHOSTS)) {
-      this.ghostBtn = new Button(this, theme, { x: 156, y: 1, w: 62, h: 12, label: 'GHOST FAV', color: 'magenta', onClick: () => this._openGhosts() });
-      p.add(this.ghostBtn);
+    if (tape && tape.runId === rec.id) {
+      // #78: direct entry to the existing explicit, local-only evidence
+      // export. Player must still choose EXPORT; nothing is uploaded.
+      // The title-tab gap ends at x155, where GHOST FAV begins.
+      this.reportBtn = new Button(this, theme, { x: 92, y: 1, w: 63, h: 12,
+        label: 'REPORT R/RT', color: 'amber', onClick: () => this._openLocalReport() });
+      this.reportBtn.setDisabled(true); // asynchronous qualification must resolve first
+      p.add(this.reportBtn);
+      if (this.registry.get(REG.GHOSTS)) {
+        this.ghostBtn = new Button(this, theme, { x: 156, y: 1, w: 62, h: 12, label: 'GHOST FAV', color: 'magenta', onClick: () => this._openGhosts() });
+        p.add(this.ghostBtn);
+      }
     }
     // The score is built at its final value; _startReveal() counts it up from zero (and shows the final
     // value at once under reduced motion or when the player skips).
@@ -619,6 +687,8 @@ export class GameOverScene extends Phaser.Scene {
         : (modded ? store.getModdedLeaderboard(10) : store.getLeaderboard(10)), []),
     ]).then(([qualifies, rows]) => {
       if (!this.alive || this.leaving) return;
+      this._reportBoardPending=false;
+      this.reportBtn?.setDisabled(false);
       this.rows = Array.isArray(rows) ? rows : [];
       const already = this.rows.some((r) => r.id === rec.id);
       const worthy = this.rows.length >= 3 || (rec.score || 0) >= 200;
@@ -672,6 +742,7 @@ export class GameOverScene extends Phaser.Scene {
       b.setAlpha(0.7);
       this.left.add([a, b]);
       if (key === 'lime') {
+        if (m > bestM) this._montageBest();
         this.tweens.add({ targets: a, alpha: { from: 1, to: 0.4 }, duration: 260, yoyo: true, repeat: -1 });
         uiSfx(this, 'newBest');
         if (typeof this._fanfare === 'function') this._fanfare('best');
@@ -704,6 +775,7 @@ export class GameOverScene extends Phaser.Scene {
     this.right.add([hint, hint2]);
     this.entryGroup = [t1, hint, hint2];
     this.input_.rawKeyHandler = (e) => this._rawKey(e);
+    this.reportBtn?.setDisabled(true); // never route report hotkeys through initials entry
     // While typing, keyboard B is a letter, not the shop key, so the hint would be a lie (audit UI-A).
     // _leaveEntry() puts it back once the entry is saved or skipped.
     this._hideShopHint();
@@ -739,6 +811,7 @@ export class GameOverScene extends Phaser.Scene {
   _leaveEntry() {
     if (this.entry) this.entry.destroy();
     this.entry = null;
+    this.reportBtn?.setDisabled(false);
     for (const t of this.entryGroup || []) t.destroy();
     this.entryGroup = [];
     this.input_.rawKeyHandler = null;
@@ -768,7 +841,8 @@ export class GameOverScene extends Phaser.Scene {
     if (this.saved) return true;
     const store = this.registry.get(REG.SAVE_STORE);
     try {
-      await store.setInitials(this.rec.id, initials);
+      const status = await store.setInitials(this.rec.id, initials);
+      if (status === undefined && store.getRunPersistence?.(this.rec.id) === 'unknown') return false;
       this.saved = true;
       this.rec.initials = initials;
       updateSetting(this.game, 'lastInitials', initials);
@@ -823,7 +897,22 @@ export class GameOverScene extends Phaser.Scene {
       : modded
         ? (highlightId ? 'MODDED // YOU ARE ON THE BOARD' : 'MODDED // TOP 10')
         : (highlightId ? 'LEDGER // YOU ARE ON THE BOARD' : 'LEDGER // TOP 10');
-    this.right.setTitle(title);
+    const store = this.registry?.get(REG.SAVE_STORE);
+    const runId = this.rec?.id;
+    const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'MODDED' : 'LEDGER';
+    const persistence = store?.getRunPersistence?.(runId);
+    const display = status => status === 'session-only' ? prefix + ' // SESSION ONLY'
+      : status === 'pending' ? prefix + ' // SAVING' : title;
+    this.right.setTitle(display(persistence));
+    if (persistence === 'pending') {
+      const token = {};
+      this._boardPersistenceToken = token;
+      store.whenRunSettled(runId).then(status => {
+        if (this.alive && !this.leaving && !this.entry &&
+            this.rec?.id === runId && this._boardPersistenceToken === token)
+          this.right.setTitle(display(status));
+      });
+    } else this._boardPersistenceToken = null;
     this.modded = modded === true;
   }
 
@@ -965,11 +1054,124 @@ export class GameOverScene extends Phaser.Scene {
   /** Ghost favorites over Game Over (issue #56): G, or the GHOST FAV button. */
   _openGhosts() {
     const tape = this.registry.get(REG.LAST_GHOST_TAPE), library = this.registry.get(REG.GHOSTS);
-    if (this.ghostView || this.shopOpen || !this.alive || this.leaving || !tape || tape.runId !== this.rec.id || !library) return;
+    if (this.ghostView || this.takeoverPicker || this.coachView || this.shopOpen || !this.alive || this.leaving || !tape || tape.runId !== this.rec.id || !library) return;
     if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
     if (typeof this.skipReveal === 'function') this.skipReveal();
     this.ghostDim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0, 0).setDepth(400).setInteractive();
-    this.ghostView = new GhostFavoritesView(this, this.theme, { library, tape, onClose: () => this._closeGhosts() });
+    this.ghostView = new GhostFavoritesView(this, this.theme, { library, tape, onClose: () => this._closeGhosts(), onEvidence: () => this._openEvidenceView() });
+  }
+
+  /** Partially unfolded panel: consume a hit, but do not yet activate it. */
+  _reportButtonRendered() {
+    const panel=this.left;
+    return Boolean(this.reportBtn?.zone?.scene && panel?.scene &&
+      panel.visible!==false && panel.alpha>0.02 &&
+      this.reportBtn.visible!==false && this.reportBtn.alpha>0.02);
+  }
+
+  /** Never interpret a tap on a still-hidden animated button as consent. */
+  _reportButtonReady() {
+    const panel=this.left;
+    return Boolean(this.reportBtn?.zone?.scene && !this.reportBtn.disabled &&
+      this._reportBoardPending !== true && !this.entry &&
+      panel?.scene && panel.visible !== false && panel.alpha >= 0.995 &&
+      Math.abs(panel.scaleX-1)<0.005 && Math.abs(panel.scaleY-1)<0.005);
+  }
+
+  /** #78: a visible REPORT entry for the exact finished run. This is a
+   * *local export entry*, not a report submission or proof of verification.
+   * Reuse the existing read-only, run-bound evidence controls: the player
+   * must explicitly click EXPORT and chooses whether to share the file.
+   */
+  _openLocalReport() {
+    const tape=this.registry.get(REG.LAST_GHOST_TAPE);
+    if (!this._reportButtonReady() || this.entry || this.ghostView ||
+        this.takeoverPicker || this.coachView ||
+        this.shopOpen || !this.alive || this.leaving || !tape ||
+        tape.runId !== this.rec.id) return;
+    if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
+    if (typeof this.skipReveal === 'function') this.skipReveal();
+    this.ghostDim=this.add.rectangle(0,0,GAME_WIDTH,GAME_HEIGHT,0x000000,0.6)
+      .setOrigin(0,0).setDepth(400).setInteractive();
+    this.ghostView=new ReplayEvidenceView(this,this.theme,{
+      tape,onClose:()=>this._closeGhosts(),
+    });
+  }
+
+  /** Keep the existing dimmed Game Over screen; only swap the overlay panel. */
+  _openEvidenceView() {
+    const tape=this.registry.get(REG.LAST_GHOST_TAPE);
+    if (!this.ghostView || !this.alive || this.leaving || !tape || tape.runId !== this.rec.id) return;
+    this.ghostView.destroy();
+    this.ghostView=new ReplayEvidenceView(this,this.theme,{tape,onClose:()=>this._returnToGhosts()});
+  }
+
+  _returnToGhosts() {
+    const tape=this.registry.get(REG.LAST_GHOST_TAPE),library=this.registry.get(REG.GHOSTS);
+    if (!this.ghostView || !this.alive || this.leaving || !tape || !library) { this._closeGhosts(); return; }
+    this.ghostView.destroy();
+    this.ghostView=new GhostFavoritesView(this,this.theme,{library,tape,onClose:()=>this._closeGhosts(),onEvidence:()=>this._openEvidenceView()});
+  }
+
+  /**
+   * Issue #68: Cemetery Montage entry point, above the RUN REPORT panel (the only free band at every board state:
+   * the LEDGER title row grows to 'LEDGER // YOU ARE ON THE BOARD'). Shown when this run recorded a ghost tape and
+   * the montage is not switched off; never opens by itself.
+   */
+  _buildMontageButton() {
+    const tape = this.registry.get(REG.LAST_GHOST_TAPE);
+    const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
+    this.montageBest = false;
+    if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
+    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'MONT M', color: 'lime', onClick: () => this._openMontage() });
+  }
+
+  /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
+  _montageBest() {
+    this.montageBest = true;
+    const b = this.montageBtn;
+    if (!b || !this.alive) return;
+    try { b.setLabel?.('NEW BEST  M'); } catch (e) { /* label is cosmetic */ }
+    if (!isReducedMotion(this) && this.tweens) this.tweens.add({ targets: b, alpha: { from: 1, to: 0.55 }, duration: 420, yoyo: true, repeat: 5 });
+  }
+
+  /** Reuses the ghost overlay slot (ghostView / ghostDim), so pointer, retry and shutdown handling stay identical. */
+  _openMontage() {
+    const tape = this.registry.get(REG.LAST_GHOST_TAPE);
+    if (!this.montageBtn || this.ghostView || this.takeoverPicker || this.coachView || this.shopOpen || !this.alive || this.leaving || !tape || tape.runId !== this.rec.id) return;
+    if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
+    if (typeof this.skipReveal === 'function') this.skipReveal();
+    this.ghostDim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7).setOrigin(0, 0).setDepth(400).setInteractive();
+    this.ghostView = new CemeteryMontageView(this, this.theme, {
+      history: this.registry.get(ATTEMPT_HISTORY_KEY) || null, library: this.registry.get(REG.GHOSTS) || null,
+      tape, heroIsBest: this.montageBest === true, onClose: () => this._closeGhosts(),
+    });
+  }
+
+  /** #82: the local-only readout reuses the existing modal slot/teardown. */
+  _buildLocalRankingsButton() {
+    this.localRanksBtn = new Button(this,this.theme,{
+      x:378,y:36,w:89,h:14,label:'RANKS L/VIEW',color:'cyan',
+      onClick:()=>this._openLocalRankings(),
+    });
+  }
+
+  _openLocalRankings() {
+    if (this.ghostView || this.takeoverPicker || this.coachView || this.shopOpen || this.entry || !this.alive || this.leaving) return;
+    if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
+    if (typeof this.skipReveal === 'function') this.skipReveal();
+    this.ghostDim=this.add.rectangle(0,0,GAME_WIDTH,GAME_HEIGHT,0x000000,0.7)
+      .setOrigin(0,0).setDepth(400).setInteractive();
+    const view=new LocalRankingsView(this,this.theme,{record:this.rec,onClose:()=>this._closeGhosts()});
+    this.ghostView=view;
+    const store=this.registry.get(REG.SAVE_STORE);
+    const live=()=>this.alive && !this.leaving && this.ghostView===view && view.alive;
+    // A failure or late completion after Retry must never affect another scene.
+    Promise.resolve().then(()=>{
+      if(!live()||!store||typeof store.getRecentRuns!=='function')throw new Error('History unavailable');
+      return store.getRecentRuns(1000);
+    }).then(history=>{if(live())view.showHistory(history);})
+      .catch(()=>{if(live())view.showFailure();});
   }
 
   _closeGhosts() {
@@ -1063,7 +1265,7 @@ export class GameOverScene extends Phaser.Scene {
     this._at(delay, () => {
       if (!panel.scene) return;
       if (this._skipping) { panel.setAlpha(1).setScale(1, 1); return; }
-      const t = transitionIn(this, panel, { w: panel.w, h: panel.h, color: this.theme.color(color), duration: 240 });
+      const t = transitionIn(this, panel, { w: panel.frameWidth, h: panel.h, color: this.theme.color(color), duration: 240 });
       if (t) (this._rt = this._rt || []).push(t);
     });
   }
@@ -1087,7 +1289,7 @@ export class GameOverScene extends Phaser.Scene {
     const panels = [this.left, this.right];
     if (this.reduced) {
       for (const o of quiet) { o.setAlpha(0); this._fadeIn(o, motionMs(200, true), 0); }
-      for (const pn of panels) transitionIn(this, pn, { w: pn.w, h: pn.h, duration: 120 });
+      for (const pn of panels) transitionIn(this, pn, { w: pn.frameWidth, h: pn.h, duration: 120 });
       this.revealDone = true;
       return;
     }
@@ -1131,7 +1333,12 @@ export class GameOverScene extends Phaser.Scene {
       this._flash();
       this._shockwave();
       const st = this.registry.get(REG.SETTINGS) || {};
-      if (st.screenShake !== false && this.cameras && this.cameras.main && typeof this.cameras.main.shake === 'function') this.cameras.main.shake(220, 0.006);
+      // Phaser camera Shake internally samples Math.random every render.
+      // Use a named cosmetic stream, not the authoritative run RNG.
+      const cam = this.cameras?.main;
+      if (st.screenShake !== false && cam && !isReducedMotion(this)) {
+        this._seededShake = { remaining: 220, x: cam.scrollX, y: cam.scrollY };
+      }
     });
     // 260: rule + crash line, 330/470: panels unfold, 700: buttons + footer
     this._fadeIn(this.rule, 200, 260);
@@ -1252,17 +1459,17 @@ export class GameOverScene extends Phaser.Scene {
         if (!g.scene) return;
         g.clear();
         const k = reduced ? 1 - raw : (0.5 + 0.5 * Math.sin(raw * Math.PI * 6 - Math.PI / 2)) * (1 - raw * 0.6);
-        glowRectPx(g, panel.x, panel.y, panel.w, panel.h, color, 1 + 5 * k);
+        glowRectPx(g, panel.x, panel.y, panel.frameWidth, panel.h, color, 1 + 5 * k);
         g.lineStyle(1, color, 0.5 * k);
-        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.w + 1, panel.h + 1);
+        g.strokeRect(panel.x - 0.5, panel.y - 0.5, panel.frameWidth + 1, panel.h + 1);
       },
       onComplete: () => { if (g.scene) g.destroy(); },
     });
     if (reduced) return;
-    if (kind === 'rank') this._sparkBurst(panel.x + panel.w / 2, panel.y + 70, 34);
+    if (kind === 'rank') this._sparkBurst(panel.x + panel.frameWidth / 2, panel.y + 70, 34);
     else {
       this._sparkBurst(panel.x + 56, panel.y + 52, 26);
-      this._sparkBurst(panel.x + panel.w - 30, panel.y + 24, 18);
+      this._sparkBurst(panel.x + panel.frameWidth - 30, panel.y + 24, 18);
     }
   }
 
@@ -1300,7 +1507,8 @@ export class GameOverScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ actions
 
-  _onAction(action) {
+  _onAction(action, source) {
+    if (this.takeoverPicker || this.coachView) return; // each modal owns its own MenuInput
     // Any input fast-forwards the results reveal to its final state, then still does what it always did.
     if (typeof this.skipReveal === 'function') this.skipReveal();
     // W4.1: any action cancels a pending auto-open — the player is already interacting.
@@ -1316,13 +1524,23 @@ export class GameOverScene extends Phaser.Scene {
       return;
     }
     if (this.ghostView) { this.ghostView.handleAction(action); return; }
+    if (action === 'report' && !this.shopOpen && !this.entry) { this._openLocalReport(); return; }
     if (action === 'ghost' && !this.shopOpen && !this.entry) { this._openGhosts(); return; }
+    if (action === 'montage' && !this.shopOpen && !this.entry) { this._openMontage(); return; }
+    if (action === 'localranks' && !this.shopOpen && !this.entry) { this._openLocalRankings(); return; }
     if (this.shopOpen) {
+      // An active course-search text editor owns controller A/B/D-pad edges
+      // until it dismisses its own keyboard and modal; never retry or close
+      // the shop while editing a seed/filter.
+      if (this.shopView?.archiveSearchBox) {
+        this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
+        return;
+      }
       // Decision 7: in an ARMED shop Enter / pad A buy, equip, unequip or turn the page on the highlighted
       // row (ShopView's own rules, the same as Title -> Profile -> Shop). In an unarmed autoprompt shop
       // they keep the old close-and-retry, so a retry press already on its way is never swallowed.
       if (action === 'confirm') {
-        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm'); return; }
+        if (this.shopArmed && this.shopView) { this.shopView.handleAction('confirm', ...(source===undefined?[]:[source])); return; }
         this._closeShop();
         this.retry();
         return;
@@ -1335,13 +1553,13 @@ export class GameOverScene extends Phaser.Scene {
       // drive _onAction on partial stubs.
       const move = action === 'up' || action === 'down' || action === 'left' || action === 'right';
       if (move && typeof this._armShop === 'function') this._armShop();
-      if (this.shopView) this.shopView.handleAction(action);
+      if (this.shopView) this.shopView.handleAction(action, ...(source===undefined?[]:[source]));
       return;
     }
     if (this.entry) {
       // gamepad / touch routed actions while entering initials
-      if (action === 'cancel' && !this.entry.handleAction('cancel')) this.skipEntry();
-      else if (action !== 'cancel') this.entry.handleAction(action);
+      if (action === 'cancel' && !this.entry.handleAction('cancel', source)) this.skipEntry();
+      else if (action !== 'cancel') this.entry.handleAction(action, source);
       return;
     }
     if (action === 'shop') {
@@ -1429,7 +1647,31 @@ export class GameOverScene extends Phaser.Scene {
     if (!ok) this.footer.setText(`CLIPBOARD BLOCKED - SEED: ${String(shareableSeed(this.rec) || '').toUpperCase()}`);
   }
 
+  /** Drop presentation-only shake; do not apply an OLD camera's saved scroll
+   * to a NEW Phaser camera when the same GameOverScene is recreated.
+   */
+  _clearSeededShake(restoreCamera = true) {
+    const shake = this._seededShake;
+    if (restoreCamera && shake) this.cameras?.main?.setScroll(shake.x, shake.y);
+    this._seededShake = null;
+  }
+
   update(time, delta) {
+    const shake = this._seededShake;
+    if (shake) {
+      const cam = this.cameras?.main;
+      shake.remaining = Math.max(0, shake.remaining - Math.max(0, delta));
+      if (cam) {
+        if (!shake.remaining || isReducedMotion(this)) {
+          cam.setScroll(shake.x, shake.y);
+          this._seededShake = null;
+        } else {
+          const rng = cosmeticRandom('gameover/shake');
+          cam.setScroll(shake.x + (rng.next() * 2 - 1) * cam.width * 0.006,
+            shake.y + (rng.next() * 2 - 1) * cam.height * 0.006);
+        }
+      } else this._seededShake = null;
+    }
     this.backdrop.update(time);
     if (this.board && this.board.visible) this.board.tick(delta);
     // glitchy header (held still while the slam plays, and under reduced motion)
@@ -1439,7 +1681,7 @@ export class GameOverScene extends Phaser.Scene {
       const j = cosmeticRandom('gameover/fx').next() < 0.25;
       this.ghostA.setX(GAME_WIDTH / 2 - (j ? 5 : 2));
       this.ghostB.setX(GAME_WIDTH / 2 + (j ? 5 : 2));
-      this.title.setX(GAME_WIDTH / 2 + (j ? Phaser.Math.Between(-2, 2) : 0));
+      this.title.setX(GAME_WIDTH / 2 + (j ? cosmeticRandom('gameover/fx').int(-2, 2) : 0));
       this.ghostT = j ? 90 : 700;
     }
   }

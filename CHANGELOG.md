@@ -1,5 +1,395 @@
 # Changelog
 
+## v2.28.3 — Keyboard-inspired controller and touch Trick Deck (#211, 2026-12-01)
+
+- **Owner compatibility rule:** Until the first playable itch.io/other third-party launch, breaking pre-release compatibility is allowed. Marvin's own site does not trigger the gate. Current-build tests, deterministic identity and player-data integrity remain required. The old public-plus-10-player threshold is superseded. See AGENTS.md.
+- **SIM_REVISION 11:** Grounded pitch/flip input now exerts zero player rotation torque and flip-lean animation (owner decision). Airborne control is unchanged.
+- **Touch:** Two floating-origin oversized drag pads replace the Trick Deck button grid. Left handles aerodynamics, right contact immediately Hop-presses, holding preserves variable height, dragging chooses tricks. Diagonals, neutral return and hysteresis do not require a third finger.
+- **Gamepad:** R3 (right-stick click) is an additional Hop alias alongside A and RB.
+- Keep the owner-approved Tricks Right, Tricks Left and Classic keyboard layouts unchanged. During a Trick Deck run, map **right stick to the arrow-key tricks** (forward/back tilt, single-direction Helicopter, Corkscrew) and **left stick/D-pad to WASD aerodynamics** (Parachute, Air/Ground Brake, Divebomb, Tuck); keep Classic's original controller mapping.
+- Add controller shortcuts without replacing directional controls: RT/LT = forward/back tilt, Y/X = Helicopter/Corkscrew, LB = Parachute, B = Air/Ground Brake, A, RB or R3 = Hop. Aggregate physical Hop aliases before VirtualPad writes so release of one cannot cancel another or generate a phantom Hop press.
+- Organize Trick Deck touch as left-thumb aerodynamics and right-thumb tricks with right-contact Hop; retain Classic touch, pointer release/cancel and multi-touch behavior. Update the How To Play glyphs/legends from matching layout action data and preserve menu navigation.
+- Add keyboard/gamepad/touch reachability, aliases, inter-device holds, layout switches, disconnect, touch release and real compiled Chromium QA, plus source matrix and documentation. SIM11 changes grounded torque; no score formula, replay schema or public trust changes; physical controller/mobile ergonomics and full cross-app #211 closure remain pending. [skip netlify]
+
+## v2.28.2 — Version label via early Profile; minimap stays bottom-left under the boosts (2026-12-01)
+
+- The build version no longer appears on the title screen. It shows only if the Profile screen is opened within the first 15 seconds the game is open (top-right of the Profile tab), once per page load, then fades as before.
+- In-run HUD: the minimap now sits below the boosts (power-up timers) in the bottom-left and never jumps to the top-right. When the rider, a banner or the song billboard passes over it, it fades instead of moving. On touch devices the boosts-and-map stack lifts above the on-screen buttons. HUD only; no physics, scoring, replay or SIM_REVISION change.
+- Re-capture the pinned title demo from the compiled v2.28.2 build; the exact-build ID is the only changed field. [skip netlify]
+
+
+## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)
+
+- Add **SOUNDTRACK BY MAXI - YOUTUBE** to the Music Library. It opens Maxi's launch soundtrack playlist in a new tab (`noopener,noreferrer`) without changing settings or playback.
+- Desktop shell: every window-open request is still denied. Only that exact playlist URL is handed to the system browser (`desktop/externalLinks.cjs`). Lookalike URLs, other schemes and extra parameters are refused, and the Electron QA smoke verifies it with a stubbed opener.
+- Steam store copy credits Maxi as the game's AI-generated virtual host and singer (no description links; the playlist goes in the Basic Info link field). Add a draft itch.io page copy with the playlist linked inline.
+- Re-capture the pinned title demo from the compiled v2.28.1 build; the exact-build ID is the only changed field. No physics, scoring, replay or SIM_REVISION change. [skip netlify]
+
+
+## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree, rank-5 perks (2026-12-01)
+
+### ✨ Added
+- **VELOCITY BONUS.** A trick completed while the sled's horizontal speed is FAST / BLAZING / LUDICROUS (490 / 620 / 780 px/s) is worth x1.15 / x1.3 / x1.5. Thresholds were calibrated from 110 simulated trick events to qualify roughly 35% / 12% / 3% of tricks; bot-only sample, retune after human play. The trick popup names the tier.
+- **Speed HUD.** The KM/H readout tints by tier (horizontal speed, with 10% hysteresis); BLAZING and LUDICROUS shout a callout at most once every 4 s.
+- **AFTERBURNER** (permanent upgrade): bigger clean-landing boost and boost cap. **R5 NITRO TAIL:** x1.5 low-drag boost window.
+- **FLOW KEEPER** (permanent upgrade): longer flow timeout. **R5 SOFT LANDING:** a sloppy landing keeps flow (timeouts and shield hits still halve). The HUD flow bar drains at the run's real timeout.
+- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER → STYLE DIVIDEND, AIRBRAKE LIFT → PARACHUTE FUEL), DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
+- **Rank-5 perk on every track** (new behaviour, not bigger numbers; the shop shows `NEXT R5 <PERK>`): SLIPSTREAM (RACE SPEED: x0.85 drag at BLAZING+), **DOUBLE HOP** (HOP HEIGHT: one post-apex air hop per jump at 65%; shares the AirBrake kick's once-per-flight latch, so it is hop *or* kick), STICK IT (FLIP CONTROL: +8 deg landing tolerance), KICKFLIP (AIRBRAKE LIFT: the kick is a combo-step trick), THERMAL (PARACHUTE FUEL: each rotation with the chute closed refunds 25% of the tank mid-air), METEOR (DIVEBOMB: clean divebomb landing boosts as if one trick), ADRENALINE (BSOD HEAD START: x1.1 speed with the wall in danger range), NITRO TAIL, SOFT LANDING, FLOW FEED (MAGNET MAGNITUDE: magnet shards add 0.5 s of flow), AFTERGLOW (MAGNET MEASURE: magnet shards extend the magnet up to full), LODESTONE (MYRIAD MAGNETS: start with a 5 s magnet; not counted as a mission pickup).
+- **STYLE DIVIDEND** (economy track after FLOW KEEPER R3): banked trick points pay Data Shards at credit (R10 ≈ +50% shards on a solid trick run). Never a run modifier: runs stay unmodded and replays never see it. Not in Daily Draft (free credits must not buy real-shard income). Game Over shows `STYLE DIVIDEND +N`.
+
+### 🔒 Replay / competition
+- **SIM_REVISION 10, released with this version** (`LAST_RELEASED_SIM_REVISION` = 10; further behaviour changes need SIM_REVISION 11). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
+- **Daily Draft rules v3**, consistent with the base shop: all 12 tracks, same prerequisite tree (a locked track cannot take ranks; lowering a parent below R3 clears its dependants and says so). Budget stays 1,200. Run loadouts apply the same tree (`treeRanks`), so ranks the tree does not allow are never applied. No legacy save/board compatibility shims (pre-release, owner decision 2026-12-01). Classic Daily remains zero-upgrade. [skip netlify]
+
+## v2.27.1 — Suspend/Resume post-landing validator fix (2026-12-01)
+
+- Fix stock player SUSPEND RUN being refused after landing hit-stop or near-miss blink timers expire slightly below zero. Accept only finite residuals inside one fixed simulation tick for `hitStopMs` and `blinkMs` while preserving exact f64 values; continue refusing negative clamping timers and malformed data.
+- Add compiled offline Chromium whole-run comparisons at late, airborne and grounded save points against independent uninterrupted natural-crash references, including an input-divergence negative control. No physics, scoring Metric, trust, Verified or reward changes. P0 #424 remains open for upgraded/magnet/Kodiak eligibility and physical-device/storage gates. [skip netlify]
+
+## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
+
+### ✨ Added
+- Provide a dedicated `npm run build:itch` ZIP release path: relative URLs for itch.io's nested HTML CDN, only necessary first-party gameplay art and tiny billboard metadata, **no bundled 468 MB multi-stem library**, and no source maps. The normal website and PWA build remain unchanged. The existing 33-song Cloudflare R2 music catalog and original OGG stems remain the online music source.
+- Fail closed on itch.io archive limits (1,000 files, 500 MB extracted, 200 MB each, 240-character paths) and reject symlinks, private media and source maps. The output is `bitstream-bluffs-itch-html5.zip` at the ZIP root; zero new npm dependencies.
+- Validate an actual nested-path iframe in Chromium, R2 catalog/pack/OGG CORS fetch, title-to-run transitions, relative assets and graceful gameplay when R2 is unavailable. Fix ghost-link public-base generation under nested portal paths without changing replay/score authority.
+- Repair the already failing Steam historical-source CI checkout by fetching all three manifest-pinned original source commits (not just the diverse capture producer). Keep historical digest and screenshot-review gates fully enabled; never rewrite or accept unverified capture evidence.
+- Re-capture the pinned 400-tick title demo from the actual compiled v2.27.0 build; the exact-build ID is the only changed field, with all physics checkpoints and inputs unchanged. The strict regression check remains enabled.
+- P3 #603 tracks optional offline per-song ZIP caching **after** public launch. No itch.io upload or rights clearance claimed: owner publication and #448 rights/AI-asset disclosure review remain separate gates. [skip netlify]
+
+
+## v2.26.0 — P1 #85 source-pinned historical Museum archive (2026-11-30)
+
+### ✨ Added
+- Add nine repository-pinned SIM6 (v2.19.21) synthetic conformance diagnostic pose traces to the Museum of Bad Physics. They are visibly separate from the current SIM9 simulator and visitor-selected **LOCAL / UNVERIFIED** imports. Each exhibit verifies the pinned provenance manifest, archived SIM6 ruleset and exact tape hash before display; verification failure displays no historical claims.
+- Preserve old captures as static pose traces only. Do not execute historical physics, claim human/player provenance, display or convert old scores, upload files, persist visitor selections, read account storage or make third-party requests. Original tape bytes remain unchanged.
+- Add source-commit/ruleset/tape provenance verification and compiled Chromium acceptance for the public root and `/BitstreamBluffs/` offline PWA. Preserve the existing 8 MiB offline-shell cap. [skip netlify]
+
+## v2.25.34 — #424 explain why a paused run cannot Suspend (2026-11-27)
+
+- When a player pauses an unsupported run, show a short, specific **SUSPEND OFF: ...** explanation in Pascal's Ledger instead of silently omitting the Suspend button. Purchased upgrades, magnet/Kodiak effects, active boosts, official Daily, BSOD Gym, replay/practice, mods, and invalid captures remain ineligible; the original paused run and other menu actions stay intact.
+- Derive the explanation from the SAME conservative predicate that controls native capture. A broad `modded` flag no longer obscures a more informative upgrade/magnet/Kodiak reason. No new IndexedDB writes, replay authority, eligibility, physics or SIM_REVISION changes.
+- Add 18 explanation/guard tests and compiled Pages PWA real-browser checks for upgrade/magnet/Kodiak denial plus stock nonzero-biome offline one-use Resume. Add the actual shipped v2.25.33 → v2.25.34 Chromium offline waiting-worker retention gate. **Cross-build policy remains exact:** a v2.25.33 READY slot becomes incompatible in v2.25.34, is preserved without automatic deletion and requires explicit two-step discard; no migration is claimed. Keep #424/#119 OPEN for supported nonstock runs, physical Chromebook, OS-pressure eviction and older save migration/export policy. [skip netlify]
+
+## v2.25.33 — #441 additive platform capability ABI-v1 foundation (2026-11-27)
+
+- Establish a versioned ad-free web adapter and deterministic test fake for namespaced local storage, ownership status, and rewarded-request status. The own-site web build explicitly returns UNAVAILABLE for rewarded ads; CrazyGames and Steam are honest unavailable stubs pending their own SDK integration and QA.
+- The platform adapter does not mint ownership, in-game currency, public Verified eligibility, or make network requests. Exact source identity and simulation ruleset acceptance preserved; platform integration remains a separate feature track. [skip netlify]
+
+## v2.25.32 — #424 source biome-mask one-use Resume repair (2026-11-27)
+
+- Restore legitimate unmodified stock runs using the ORIGINAL seed-bound recorder header biome mask (including nonzero unlocked masks), not the new page's profile mask. Strict native terrain/config digest still gates private staging and one-use consumption.
+- Actual compiled Pages PWA cold-offline player Resume for masks 1 and 3 passed; upgraded, magnet and Kodiak modes remain denied. Exact-head CI and Pages publication passed; no public Verified or entitlement authority granted. [skip netlify]
+
+## v2.25.31 — #424 production-only savestate constructor identity hotfix (2026-11-27)
+
+- Fix a **production-only real player Suspend failure** that was invisible to all prior development-browser and native-source tests: Vite/esbuild minification renamed semantic classes (e.g. `PowerUp` to `Gm`), while the typed native entity-state validator required canonical `PowerUp`/Hazard/Sled class IDs. A genuine stock RunScene with a power-up failed SUSPEND as `entity-state:powerups/0/0/class`. The game correctly stayed paused, but no usable save was produced.
+- Set `esbuild.keepNames: true` for the Vite build to preserve semantic constructor identities across real capture and new-world restore; retain strict schemas, source tripwire, physics/SIM_REVISION, no trust relaxation or wire format change.
+- Add a dedicated **actual compiled-production browser CI**: build real minified `dist` (NOT Vite dev), run genuine stock RunScene, manually pause, Suspend, reload, physically click Resume, verify the same run ID, exact original tick at the single resumed RUN_START event, and atomic slot consumed without network-mutating requests. Previous published bundles fail this test; corrected compiled release passes.
+- Keep #424/#119 OPEN for installed-PWA cross-release/eviction, physical Chromebook, broader upgraded/hazard/biome eligibility and old exact-build READY save migration policy. A pre-hotfix saved run is never silently deleted or treated as cross-build compatible. No public Verified or Shard entitlement. [skip netlify]
+
+## v2.25.30 — #424 explicit crash-held one-use Suspend recovery via exclusive browser lock (2026-11-27)
+
+- Preserve the exact single-use, local-only Suspend/Resume transaction. A resume attempt on browsers supporting the standard origin-scoped Web Locks API now holds one **exclusive lock across claim, native Matter/recorder reconstruction, atomic consume and scene release**. Two tabs cannot actively resume the same save; existing token/IDB ownership remains authoritative.
+- If the owner tab crashes after claiming but before consuming, its lease-backed IDB record stays held. Title offers **CHECK HELD SAVE**, which first verifies the cross-tab lock is actually free. A still-active owner is never preempted, and a genuine abandoned claim is released to READY **only on an explicit player click**, never automatically. A separate **R RESUME SAVE** action must then restore and consume it exactly once.
+- Old claims without this lock protocol, or browsers without Web Locks, remain nonrecoverable rather than using an unsafe TTL, stale token, double-resume or silent erase. No new leaderboard/rank/Shard trust is issued and no automatic upload occurs. Still stock-only; #119/#424 remain OPEN for physical Chromebook and installed-PWA cross-release/eviction/upgrade and broader upgraded/biome/hazard coverage.
+- Add two deterministic lock/legacy ownership tests and a real two-tab Chromium crash test that hangs the *real private stage* after claim, verifies the second tab cannot claim/clear while the owner lives, closes the owner without release, physically checks and recovers the abandoned slot, and physically resumes exactly once at the source tick. The existing normal click, late-restore rollback and corrupt-save confirmation gates remain intact. [skip netlify]
+
+## v2.25.29 — #119 actual local one-use player Suspend and Resume controls (2026-11-27)
+
+- Add real **SUSPEND RUN** to the Pause menu for eligible unmodified stock runs only, retaining their exact original GhostTape, run ID, live Matter state and causal tick. Write an existing exact-build one-use IndexedDB slot BEFORE stopping the original run; if unavailable or occupied, the game stays paused and reports an error.
+- Add a readonly-detected **R RESUME SAVE** chip to Title. Explicit player click atomically claims the existing slot, checks the identity/layout/header, stages a fresh, hidden and paused RunScene, restores full typed native state with zero replay ticks, and consumes only after successful reconstruction, before releasing the scene and issuing exactly ONE resumed RUN_START. Failure discards the altered stage, restores registry values, and releases the original claim for retry.
+- Add explicit two-click CLEAR OLD SAVE / CLEAR BAD SAVE control only for incompatible or corrupt READY saves; never silently delete a save or override a claimed slot. Catch postcommit observer errors without destroying the uniquely consumed continuation. No public Verified status, uploads or ranking authority are minted here.
+- Expand dedicated exact-head Chromium gate: physically mouse-click Pause > SUSPEND, page reload, mouse-click Title > RESUME, same run ID/tick and one-use consumption; intentionally corrupt native restore after mutating stage, assert exact registry rollback and subsequent successful retry; hostile observer after consume; and real corrupt IDB save requires TWO separate physical clicks to erase. Source and simulation revision unchanged.
+- Keep Pause menu actions noninteractive until its CRT opening transition finishes: a physical early click had a moving hit target and could otherwise select QUIT instead of SUSPEND. Real Chromium now clicks during the opening to verify the run remains safely paused, then clicks SUSPEND at its settled location.
+- Keep P0 #119 and child #424 OPEN for physical Chromebook and installed PWA lifecycle verification, more full state/config coverage, and claimed-slot crash recovery; #135 public peer Verified remains independent. [skip netlify]
+
+## v2.25.28 — #424 opt-in private game-owned RunScene stage, still no player UI (2026-11-27)
+
+- Register an application-only one-shot staging capability keyed by the actual Phaser Game (private WeakMap, never serialized, exposed in scene data, stored in the registry, or available to an untrusted file). Only Title-active, Run-inactive applications may arm it; a subsequent genuine RunScene.create consumes it exactly once. Ordinary game starts remain unchanged.
+- The armed RunScene internally suppresses its early observer events and HUD, finishes real Phaser SceneManager creation, then pauses and hides itself **before the first update/render/input**. Its caller still owns validation, one-use IndexedDB consume, and the explicit observer/HUD reveal after commit; no Save/Resume button or production trusted activation has been wired.
+- Expand real Chromium exact-head acceptance to use the application-owned stage at both ticks 481/936 with full native zero-tick 537-fingerprint remainder proof, a deliberately corrupted late-restore rollback/retry, zero RUN_START before commit and exactly one after; separately run the browser's NORMAL animation frame loop for a hidden/paused stage and verify an ordinary RunScene start is unaffected. Add four unit guard tests.
+- Attest the opt-in guarded RunScene code change as normal-run-simulation invariant in the committed source tripwire; no SIM_REVISION bump. Still no player-visible Suspend/Resume, public Verified authority, or Chromebook signoff. #119 and #424 stay OPEN. [skip netlify]
+
+## v2.25.27 — #424 actual Phaser staged native one-use restore acceptance (2026-11-26)
+
+- Add a THIRD dedicated Chromium acceptance path that actually leaves a paused RunScene, enters TitleScene, stages a NEW tick-zero RunScene behind an active title, reconstructs the full native Matter/recorder state, and consumes the exact one-use IndexedDB claimant before revealing the resumed continuation. The test checks zero simulated restore ticks and original 537-tick/terminal replay identity.
+- The research harness explicitly suppresses premature run-start events during the synchronous zero-delta stage and asserts **zero RUN_START before commit**, **one RUN_START after commit**. At tick 481 it deliberately fails AFTER mutating the fresh stage, destroys the partially restored scene, releases the token only from the authentic holder, and successfully retries the same saved run from an entirely new stage.
+- Add the exact-head Chromium acceptance to existing reopened-page QA, retaining all older reopen/pause tests. **No production UI or new runtime activation capability is exposed:** Phaser lifecycle is manually driven under a sleeping game in this diagnostic. #119/#424 stay OPEN pending production scene transaction, player menus, crash/PWA recovery and physical Chromebook proof. [skip netlify]
+
+## v2.25.26 — #424 read-only, non-reserving local Suspend slot preview foundation (2026-11-26)
+
+- Add a read-only IndexedDB status hint for the existing one-use local Suspend slot: empty / ready / claimed or incompatible / corrupt / unavailable. It validates a detached envelope snapshot outside the IDB read transaction, so merely opening a future Title/Resume view cannot reserve a token, mutate a slot or hold the cross-tab claim lock through large-file parsing.
+- Share strict envelope/header/identity bindings with the actual atomic claim path to avoid divergent acceptance. The preview returns only display metadata from a verified envelope and NEVER candidate bytes, ownership token, restorable scene, Verified authority or ranking eligibility. A READY hint may immediately become stale; the future player action must always claim atomically again.
+- Fake IndexedDB tests for invalid status, old build, corrupt saved binding, unavailable storage, cross-tab ownership, and read-only mode; real Chromium two-tab close/reload tests verify the entire empty -> ready -> claimed -> released -> consumed lifecycle and no HTTP writes.
+- This does NOT add a player-facing Suspend/Resume button, production isolated world handoff, automatic stale-claim recovery, or new DB. Parent #119 and child #424 remain OPEN. Also pin twelve affected Playwright CI jobs to Ubuntu 24.04 (not a disabled gate): GitHub runner Ubuntu 26.04 cannot install this locked Playwright version because fonts-freefont-ttf, fonts-unifont, and related distro dependencies are missing. Maintain all browser acceptance steps and retain the Pages deploy job runner unchanged. [skip netlify]
+
+
+## v2.25.25 — #135 authenticated private-verifier HTTP adapter reference (2026-11-26)
+
+- Add a **source-only, opt-in Node HTTP handler** for an externally authenticated account to request server-issued challenges, submit a pinned replay, receive random blinded peer work, provide observed local/peer results, privately check its own status, and request visibly UNVERIFIED publication after the local creator-clear gate. No listener or actual identity service is configured.
+- Exact canonical JSON/strict base64url wire contract; bearer identity comes exclusively from a trusted injected verifier, and both legal challenge issuance and publication consent/audience must be supplied by separate trusted callbacks. Default CORS deny, body bounds, origin allowlisting, per-account in-process abuse budget, no wallet/Verified/reward endpoint or client-visible peer identities.
+- Six real loopback HTTP tests plus 38 existing signed-admission/peer/provisional tests pass; 243 trust/replay regressions, current ruleset/build identity and production build isolation pass locally. This is NOT a deployable public Verified/Shard authority: no real account provider, externally signed run-origin witness, hosted evaluator, persistent abuse controls, privacy/consent rollout or independent security review. Keep #135 OPEN. [skip netlify]
+## v2.25.24 — #424 actual paused-run fresh-page one-use native restore acceptance (2026-11-26)
+
+- Extend the one-use browser diagnostic to close the original game page, reopen the SAME IndexedDB storage partition in a new page, fresh-boot a tick-zero RunScene, atomically claim the original candidate, reconstruct the complete live Matter world/recorder with zero simulated restore ticks and consume only after a successful, exact native proof. Competing claims fail and replay suffix, terminal score, GhostTape and RunRecord stay identical.
+- Exercise a real manual PauseScene transition at ticks 481 and 936. Capture only stock, unmodified, eligible runs; temporarily normalize the pending pause-only marker to a resumable state **during capture**, restore the original source's pause marker even if capture fails, and reject replay, takeover, daily, boosted and upgraded sources. Both source and new page continue to match the original native suffix.
+- Dedicated exact-head Chromium CI runs ordinary reopened-page and real manual PauseScene capture variants plus guards; no player-visible Suspend/Resume menu, crash-recovery policy, automated storage lease release, official verification, ranking change or network feature. #119 and #424 remain OPEN. [skip netlify]
+
+## v2.25.23 — #424 source-only one-use candidate envelope and IndexedDB bridge (2026-11-26)
+
+- Declare the reviewed eight-section native candidate layout in the exact-build layout descriptor, wrapping canonical candidate bytes in the existing bounded `bb-savestate-cache` Suspend envelope; preserve nested SHA-256 integrity, frozen complete header/section binding and strict current build, ruleset, tick and run identity. Format acceptance remains **envelope-only**, never automatic restore or Verified score admission.
+- Reuse the existing atomic `LocalSuspendSlot` rather than creating a second save database. New negative tests refuse forged, re-sealed inner file and inconsistent outer header before persistent mutation. A native Chromium diagnostic at ticks 481 and 936 stores actual 458,306/513,874-byte candidates into IndexedDB, claims each, restores a fresh scene with no simulated ticks, verifies original full replay suffix/tape and consumes the single-use token only **after successful restoration**.
+- Preserve the separately merged #425 PWA browser-test stabilization as the canonical timing fix (with exact settled-panel detection); the earlier local #424 test-only variant is superseded. Desktop and touch mobile storage-protection interactions passed against a genuine Pages PWA build. No in-game UI changes.
+- **Not yet a player-facing Suspend/Resume feature**: real scene handoff, fresh page/PWA reload flow, explicit UI, non-stock configurations, storage crash recovery and physical Chromebook validation remain in #424. Keep parent #119 OPEN. No gameplay, scoring, Shard, telemetry, account, network or official leaderboard behavior changes. [skip netlify]
+
+## v2.25.22 — issue 1D render-never-writes-sim guard (2026-11-27)
+
+- In dev and test builds, `RunScene.renderFrame` now runs under a deny-by-default guard: every own field of the live simulation owners (sled, scene, score, tricks, BSOD, hazards, pickups, terrain, kodiaks) becomes read-only for the frame, nested sim data comes back as read-only proxies, and any write throws a `RenderWriteError` naming `Class.field` at the offending line. Fields render legitimately owns are an explicit, justified allowlist (`RENDER_OWNED`). Production builds fold the guard away.
+- Fix the violations the suite exposed: the per-frame `Sled.shield` mirror is gone (the shield visual is passed to `Sled.render` from `shieldCharges`), and `Sled._draw` no longer re-syncs the sled's position/velocity aliases. Camera, view and lazily created visuals are allowlisted as presentation-only.
+- No gameplay, physics, scoring or replay digest change; source tripwire attested as no-behavior-change. [skip netlify]
+
+## v2.25.21 — #85 offline Museum of Bad Physics player preview (2026-11-26)
+
+- Expose the bounded, **local-file-only** Museum of Bad Physics static GhostTape v1 pose gallery through a new `M MUSEUM` Title chip and keyboard M. The Vite production-built gallery has Back to Game and never automatically reads saved games, uploads selected files, executes prior physics, accepts official scores or changes ranking.
+- An installed PWA explicitly precaches **only the Museum HTML** and existing first-party hashed JS, never user files or optional audio. Under the 8 MiB verified offline-shell budget, the title-to-gallery and return path work **with network disabled** at both `/` and `/BitstreamBluffs/` bases. Browser tests verify safe filenames/notes, malformed JSON rejection, Blob URL cleanup, pointer/keyboard/touch entry and no file-selection HTTP requests.
+- Preserve source from current v2.25.20 #135 creator-clear/private peer queue, v2.25.19 #119 dormant eight-section save foundation, and #425 test-only storage consent animation correction. This is a **preview of static unverified recorded poses**; #85 remains OPEN for genuine historical playback/provenance. [skip netlify]
+
+## v2.25.20 — local creator qualification and blind peer verification reference (2026-11-26)
+
+- #135: Add a **server-only private** player-requested local creator-clear and blind peer queue. A run may enter visible Unverified publication only after a reported local replay observation matches its pinned canonical evidence; 2–4 other server-selected peers can be assigned concurrently but never issue a Verified grant. Separate private Human/TAS challenge categories are guarded; the existing Human public trust policy is unchanged.
+- Work allocation samples the complete eligible set using cryptographic randomness by default, with server-private HMAC verifier tags, bounded assignments, restart-safe leases and per-device concurrency limits. Reject repeated causal replays by the same account even when challenge IDs or cosmetic manifest data change. No arbitrary client match votes are accepted.
+- Tests include 38 native server crypto/peer/provisional checks, a simultaneous cross-connection assignment test, and a **real three-Chromium-context** creator-plus-two-peers replay proof. The code does not enable any live public service, user account authentication, real trusted remote issuer, extra-track model verification, paid route or Shard payout. #135 remains OPEN. [skip netlify]
+
+## v2.25.19 — #119 integrated typed native savestate candidate source (2026-11-26)
+
+- Preserve the independently authored #412 scene subsystem, #415 deterministic terrain, #416 sled/hazard/pickup/shard entity state and #418 integrated candidate-file implementation in one non-force source merge onto v2.25.18. Add strict typed scene remainder, frozen configuration, exact cross-section bindings, canonical checksummed eight-section candidate and regenerated terrain; refuse malformed/foreign identity and alias collisions.
+- Native real Chromium candidate transport at ticks 481 and 936: 458,306 and 513,874 bytes; zero replay ticks, identical fatal tick 977, scores, full run records and tapes, and 537 exact subsequent fingerprints. Twenty-four early malformed/forged refusal controls pass; detached terrain reconstructs 40/40 future streaming/query batches. Source identity and 439 focused regression tests passed locally before this version bump.
+- **Internal dormant source only**: not a registered final production save layout, not an actual player Save/Resume button, cross-browser stored-slot lifecycle, atomic scene publish, general modified-configuration acceptance or public Verified run. Keep parent #119 OPEN. No new gameplay scoring, telemetry, account, Shard, service or network upload behavior. [skip netlify]
+
+## v2.25.18 — project scope and roadmap documentation (2026-11-26)
+
+- Refresh README to distinguish playable features, active foundations, and future AlphaBluffs, creator and Frequency scope. No gameplay, physics, audio, economy, telemetry or server behavior changes. [skip netlify]
+
+## v2.25.17 — coarse pre-alpha geography (2026-11-26)
+
+- On the playtest host only, optionally resolve country/region through ipapi.co once per browser per day, with a 2.5-second timeout, no referrer or credentials, and no raw IP retained. Failure does not block telemetry. Opt-out aborts lookup and deletes the cache. Inform testers that the external lookup provider sees their IP; revisit before launch.
+
+## v2.25.16 — returning playtest browsers (2026-11-26)
+
+- Attach a random persistent browser UUID to new telemetry batches while retaining a separate page-session UUID. Opt-out erases the browser UUID and unsent local data. No IP addresses, fingerprints or account identifiers are collected by game code. Storage-denied browsers remain session-only. Earlier batches cannot be linked retroactively.
+
+## v2.25.15 — cooperative PWA updates (2026-11-26)
+
+- Check for updates every minute and on foreground/online events. An idle title offers Update Now and automatically requests a verified waiting update after five safe seconds. All controlled tabs must confirm safe title state and settled durable storage before activation; active/paused runs and open menus block the handoff. No cache or save deletion. Legacy workers require a final close/reopen.
+
+## v2.25.14 — temporary default-on playtest telemetry (2026-11-26)
+
+- Enable the existing bounded gameplay telemetry on the normal simulate.sledhead.ing URL for the current adult pre-alpha test. Persist URL opt-out across visits and stop other open recording tabs. No overlay or change to gameplay. Other hosts remain opt-in. Remove default-on collection before public launch.
+
+## v2.25.13 — automatic playtest uploads (2026-11-26)
+
+- Dedicated playtest link sends bounded, pseudonymous gameplay event batches directly to the owner’s private Google Drive via a write-only Apps Script collector. No prompts, overlays, credentials, or network requests on ordinary game URLs. Pending uploads retry with stable IDs; opt-out erases unsent tab data.
+
+## v2.25.12 — local playtest telemetry (2026-11-26)
+
+- Dedicated playtest URL automatically records bounded, anonymous gameplay events and 1 Hz performance samples, without overlays or network transmission. Same-tab export and opt-out erase are available by URL. Normal game URLs do not record. No physics or replay authority changes.
+
+## v2.25.11 — #413 one-ledger UNVERIFIED provisional submission reference (2026-11-26)
+
+- Add a **server-only**, opt-in provisional submission adapter that reuses the *same* #411 signed challenge, account and frozen equipment tables, rather than inventing a competing public Shard balance. Require canonical `provisional-public` request bytes, authenticated account, independently trusted consent/audience, exact pinned course/equipment, server clock and one-use SQLite publication. No live HTTP endpoint or upload is enabled.
+- New SQL constraints permanently label entries UNVERIFIED and prohibit Verified rank/reward values. The public projection excludes account, tape, manifest and verifier-identifying details. Negative tests prove forged local billion-Shards/paid/Verified flags, wrong account, changed course, expired challenge, malformed bytes and repeated publication cannot mint eligible rank or currency.
+- Separate combined Node22 checks prove five new provisional cases alongside 15 existing real signed admission/wallet tests; pure free/paid verdict policy and compiled source/browser isolation remain unchanged. No physics/SIM, game settings, Shards, real server accounts or player-facing controls change.
+- **Not an active public verifier:** no authenticated production API, actual independent issuer/peer scheduler, evidence retention, Verified promotion, reward settlement policy, database migration or public-service privacy rollout. Parent #135 remains OPEN. The separate #410 competing wallet must never be merged. [skip netlify]
+
+## v2.25.10 — #135 signed evidence-bound server Shard and entitlement reference (2026-11-26)
+
+- Non-force preserve the original later #406 wallet/evidence-authority commits after the merged v2.25.9 canonical Matter section. Introduce private server-only `publicWallet` with zero public Shards initially, signed award settlement tied to prior authenticated admission, once-only per-run rewards, atomic server-catalogue upgrades and account-owned equipment frozen at challenge issuance.
+- Strict admission now binds each of three role-separated Ed25519 receipts to the exact independently replayed canonical evidence-bundle digest, pinned current ruleset and server-frozen effective modifiers. Changed checkpoints with otherwise valid signed headers and forged local wealth or unattained upgrade ranks refuse. Test-only unbound claim mode remains disabled by default; never enable it on real storage.
+- Keep original private dual-proof policy, local/offline play and v2.25.9 SIM9 world unchanged. No live HTTP API, key material, account issuer, public verifier, peer/paid route, actual payout or automatic uploads. #135 remains OPEN; the competing #410 provisional/public wallet remains on hold pending a single canonical authority. [skip netlify]
+
+## v2.25.9 — #119 explicit canonical Matter V3 state section (2026-11-26)
+
+- Introduce an opt-in, strictly typed **Matter-only** section codec in `src/systems/savestate/matterState.js` with exact current-build, run and tick binding; bounded body/part/vertex/contact arrays, current V3 relational preflight, explicit detector order/retired terrain projection, and finite binary64 strings for every physical double. Hidden/unknown fields, invalid references, duplicate IDs, unsupported constraints, noncanonical bytes, incompatible builds and malformed state fail closed. The section cannot execute constructors or mutate the current Matter world.
+- Real Chromium file-backed Matter transport tests the native fresh-world seam at tick **481** and **936**, with **399,357 / 442,998** canonical bytes and exact byte recapture; all **537** subsequent native fingerprints and final tape/record/score match, zero simulation ticks during restoration and existing hostile controls intact. Production-browser, deterministic/replay and CI safety gates remain mandatory.
+- **Not a complete persisted savestate or Save/Resume feature:** other scene-owned causal fields still use an internal diagnostic graph; there is no registered whole-world layout, atomic player-scene publication, one-use slot consumption, public rank eligibility or gameplay UI. The current v2.25.8 independent private proof work is preserved unchanged. #119 stays open. [skip netlify]
+
+## v2.25.8 — #135 server-only signed independent admission reference (2026-11-26)
+
+- Preserve draft #406's original source in a non-force merge onto the v2.25.7 main source. Add private, server-only Ed25519 issuer-role signing verification (simulation, authorization, consent), an atomic SQLite challenge/admission ledger, exact account/challenge/claim/expiry/verifier bindings, replay/duplicate/forgery rejection and private receipt audit digests. No HTTP endpoint, key material or production issuer is deployed.
+- Private compiled Chromium QA independently reruns canonical current-build race evidence to terminal crash, recomputes score, distance and fingerprints, and rejects tampered/edited incomplete inputs. Local, unverified and provisional runs cannot become trusted Verified through this adapter.
+- Current challenge TTL and globally unique tape/run digests remain explicitly **development assumptions**, not Marvin's public competition policy. Actual authoritative wallet/gear issuers, identity/consent, blind peer scheduling, paid/free parity, public provisional publication, rewards and abuse controls are not present.
+- No player upload, game simulation/SIM revision, local wallet, rank, UI or live public service change. Parent #135 remains OPEN. [skip netlify]
+
+## v2.25.7 — #119 strict full-Matter RunScene restore mechanism (2026-11-26)
+
+- Non-force-integrate the existing #404 real RunScene/Matter V3 contact and recorder restoration code onto shipped v2.25.6 RNG/clock and native GhostRecorder infrastructure. Internal opt-in ES-module interface supports complete normal-run capture and fresh-world full restore; no automatic global hook, storage, UI, ranking, or network writes.
+- Added strict pre-mutation completeness checks against the reviewed SIM field inventory, core fields, terrain/telegraph/Matter/camera sections and recorder snapshot; refuse truncated/unclassified content before mutation. Removed obsolete legacy pooled-collider reconstruction; nonempty old pools now fail closed and cannot violate SIM9 terrain-body creation. Experimental partial/ablation paths remain excluded from the operational API.
+- Real compiled browser regression checks contact-heavy and hazard-heavy 300/280-tick strict equality, recorder suffix and corruption controls. Version and source identity remain explicit; SIM9 physics unchanged.
+- This is **not** player Save/Resume: no registered serializable production layout, atomic fresh-scene lifecycle, one-time slot consumption after verified resume, UI, or public leaderboard authorization. Parent #119 stays OPEN. [skip netlify]
+
+## v2.25.6 — #119 native GhostRecorder prefix continuity (2026-11-25)
+
+- Add developer-only strict, complete native `GhostRecorder` tick-zero input/history checkpoint section codec. Actual game recorder is captured through bounded canonical bytes with F64-exact trace/checkpoints; decode checks current exact source build/ruleset, run/tick identity, input cursors (including repeated edge ticks), full trace/checkpoint/fingerprint coverage and source-sorted setup. A fresh matching recorder is restored as a **separate detached instance**, not a trusted gameplay or official-board authority.
+- Tests include 28/28 dedicated native recorders, a real Chromium production game at tick 481 continuing to natural fatal tick 977 with **identical final tape, record, fingerprint and zero JS errors** and 3 additional distinct review-only real stock/upgraded/boosted header acceptance cases. Validation and restoration refuse hostile, missing or inconsistent data without changing the fresh recorder.
+- **Not player Save/Resume:** no production Matter/RunScene total-world snapshot registry, full atomic world restore, UI, ranking/entitlements, replay authority or physics/SIM revision changes. The v2.25.3 local single-use slot is still inert; the v2.25.5 RNG/clock adapters remain separate until an integrated causal-world restore is proven.
+
+## v2.25.5 — #119 strict causal RNG/clock primitive adapters (2026-11-25)
+
+- Add developer-only explicit state adapters for the *actual* RunRandom four named streams and fixed-tick SimClock. Restore only into fresh, seed-state-matched instances; validate every own field and reject unknown fields, truncated streams, pending inputs, incompatible versions/configuration, aliasing and read-only targets **before modifying the target**.
+- Pure BB-CJSON round-trip tests prove 120 identical suffix draws in each named RNG stream and matching clock tick/input scheduling, floating-point accumulator, and dropped time across irregular frames and a long stall. New path-scoped CI checks these genuine production-class primitives and the build identity.
+- **Not a game Save/Resume feature:** no production Matter/scene layout, world capture/restore, recorder reattachment, official ranking/verification, UI, networking or physics/SIM revision changes. The v2.25.3 single-use envelope slot remains inert until the entire atomic resume path is proven.
+
+## v2.25.4 — #56 course-archive migration recovery hardening (2026-11-25)
+
+- Avoid permanently stamping an empty Ghost Library inventory as migrated when IndexedDB is unavailable or temporarily blocked at startup. Only a successfully opened/read authoritative IndexedDB course store enables the new archive capacity limit; memory-only mode stays uncapped while migration remains pending.
+- On the next successful boot, repair v2.25.2/v2.25.3 profiles already marked migrated whose actual stored course count exceeds their entitlement. Preserve all historical courses and purchased slots; account for already-purchased capacity without granting duplicate free slots. Require a durable profile write before claiming migration success.
+- Add outage/recovery, erroneously migrated profile, purchased-slot and no-persistent-storage regressions; preserve five ghosts per course and the original manual deletion-only behavior. No changes to SIM9 physics, scores, public trust, Shard purchases/prices, privacy, or automatic upload. [skip netlify]
+
+## v2.25.3 — #119 inert single-use local suspend-slot foundation (2026-11-25)
+
+- Introduces a private IndexedDB suspend-slot protocol with exact-build and registered-layout envelope admission, atomic cross-tab claim, owner-token-gated release/consume, reload-persistent claimed state and bounded 16 MiB input. An occupied/claimed slot cannot be overwritten by another tab.
+- The protocol is intentionally inert: there is **no registered production Matter savestate layout, real game restore or recorder continuation, player save/load UI, trust claim, score/ranking credit or upload**. A claim still means `envelope-only` validation. Browser crashes leave claims locked rather than granting an unsafe second resume; full player-facing recovery requires future policy and runtime work.
+- Developer tests prove rejected corrupt/incompatible envelopes and malformed persisted status (including attempted overwrite), two real Chromium tabs competing for one claim, persistence across reload, failed-storage denial, stale-token rejection and zero HTTP writes; no physics/replay revision changed.
+
+## v2.25.2 — #56 repeatable Course Archive Slots (2026-11-25)
+
+- The fixed display stays **Best, Latest and three Favorites** (at most five distinct ghosts) for each exact seed+biome course. Added capacity buys **more distinct retained courses**, never extra on-screen riders. Provisional pre-alpha economics: 8 included archives, +1 per deliberate shop purchase and an increasing Shard price (40 at first rank). These values were Friday-selected for implementation, **not** a historical Marvin economy decision.
+- Grandfather the full historical course inventory once, DURABLY before enabling a cap; an interrupted migration cannot mark the default as finished. On full capacity, decline only a NEW course's Ghost Library write, visibly explain SHOP > UPGRADES > COURSE SLOTS, and NEVER evict or silently discard pinned Favorites. Protected local replay evidence, RunRecords, physics and official rankings are untouched.
+- Shop > Permanent Upgrades now offers COURSES SLOT +1 and MANAGE COURSE ARCHIVES. Separate explicit select and CONFIRM DELETE rows prevent a repeated Enter from destroying stored data accidentally. A delete clears only that course's GhostLibrary metadata and unreferenced tapes atomically in IndexedDB; independent protected evidence remains separate. No automatic uploads or account requirement.
+- Unit and real two-tab Chromium gates test atomic last-slot races, pinned Ghost ID immutability, Shard bank write failure and purchased-slot persistence, migration, normal course updates, no network writes, and real in-game Shop manager confirmation. SIM9 unchanged. Future #135 trusted public verification and #119 production savestates remain separate.
+
+## v2.25.1 — #69 real mobile Guest Race browser QA stability (2026-11-25)
+
+- Prevent the compiled Pages browser acceptance test from clicking the RACE GUEST button while the CRT modal is still opening. The test waits for real Phaser scene time and a fully expanded, visible panel before sending the first genuine pointer activation. A real diagnostic recorded the panel at scaleY 1 during coordinate sampling but scaleY 0.108 at pointerdown, which struck the modal dim background instead of the Race Guest hitzone.
+- The second explicit click still remains mandatory for unranked Guest Practice; the QA script continues to reject missing/destroyed hitzones, unexpected early launches and accidental saves. **Test-only fix:** no runtime/gameplay, physics, score, consent, Shards, upload or public trust code changes; no physical-device acceptance is claimed.
+
+## v2.25.0 — #66 Crash Coach and Butterfly Meter (2026-11-25)
+
+- Game Over C opens Crash Coach, explaining the recorded crash with evidence and testing nearby input variations through the real engine. The search is bounded, not exhaustive; alternatives require a second matching replay.
+- Butterfly Meter displays the observed outcomes and divergence. Practice This Moment replays the original tape to the branch tick and hands over control in unranked practice. Candidate tapes are not stored or credited.
+
+## v2.24.0 — #67 Playable Postcards (2026-11-25)
+
+- From an ordinary takeover's READY screen, make a local postcard with P / LB; choose a 5–10 second challenge and copy the code or save a file. Open on Title with O. Compatible builds re-simulate the prefix and must match its causal fingerprint before handing over control.
+- Postcard attempts are always unranked, with a window countdown, an independent retry, and a local reply code for completed attempts. Reply verification logic re-simulates the prefix and suffix; no upload, ranked score, progression, or persistent ghost import is introduced.
+
+## v2.23.0 — #72 Replay Takeover (unranked practice/TAS) (2026-11-25)
+
+- From Game Over press **T**: pick any tick of the run you just finished (1 s with the arrows, 5 s with Shift, one tick with `,` / `.`; D-pad / A / B on a pad), see the time and tick on a trace preview, and take over. The game re-simulates the tape up to that tick with the real engine, freezes on **READY**, and hands you live control when you press Space / Enter / A. The key that ends READY is consumed: it can never become a hop or trick edge on the first live tick.
+- **Scope, honestly:** takeover is authoritative re-simulation of the tape prefix (ticks 1..N), then handoff. There is **no snapshot format** and the Heavy diagnostic kit is only a test oracle. Only tapes from **this session** (the run that just ended, `REG.LAST_GHOST_TAPE`) are offered; a #244 evidence-bundle source is not wired yet. Takeover is refused for daily, daily-draft, gym, guest and takeover tapes, for another `SIM_REVISION`, and for any tape not stamped with this build's exact `rulesetId` ("recorded on an older build; not takeover-compatible"). The seek runs at most 1,500 ticks or 12 ms per frame behind a SEEKING n% banner; any checkpoint or pose-trace desync at or before N aborts to the title with the reason and never continues.
+- **No** ranked eligibility. A takeover is UNRANKED PRACTICE / TAS: **no** score record, XP, Sync Level, Data Shards, missions, achievements, biome progress, daily stats/streaks, leaderboard/initials, NEW_BEST, ghost-library save or #244 evidence capture. One `unrankedPractice` predicate (takeover or guest practice) guards the `doCrash` early return, BSOD-bluff progression, NEW_BEST, tape and evidence saving and `RUN_START {practice, takeover}`; tutorial / tuck-hint flags remain session-local in every unranked practice mode; Daily / Gym are forced off. `GhostLibrary.saveRun` and guest practice refuse `mode:'takeover'` tapes.
+- A takeover ends (crash, BSOD catch or quit) with `RUN_ABORT {reason:'takeover-ended', practice, takeover}` and a small end screen: **RETRY FROM <time> (tick N)** or BACK, never Game Over. Pause shows TAKEOVER // UNRANKED; RESTART there means retry from the same tick, never a new ranked run. Every retry is an independent attempt rebuilt from the same parent tape and re-validated. The live suffix is recorded as a `mode:'takeover'` tape (parent header + `parentDigest` + `takeoverTick`, prefix rows copied) kept in memory only (`REG.LAST_TAKEOVER_TAPE`).
+- New tape headers carry `rulesetId` (the compile-time id of `tools/ruleset/current.json`) and `buildId` (set from `services.js` once the ruleset has loaded; `null` before). Header only: the record, its `ledgerHash`, checkpoints, inputs, trace and every fingerprint are unchanged (proven by test). `RunScene` gained a shared `_stepTick`, a reusable `seekTo(N)` (for #66's off-screen candidate re-simulation) and `stepReplayTick`.
+- SIM_REVISION 9/physics and ranked input/scoring rules are unchanged; the source tripwire was updated with reviewed no-behavior-change attestations. Also classifies the #69 `guestPractice` / `guestPracticeTape` fields that the Heavy gate and the fingerprint-completeness test were reporting as unclassified.
+
+## v2.22.13 — #69 local-only portable Ghost file fallback (integration draft, 2026-11-25)
+
+- When a Ghost Link exceeds the 8,192-character URL limit, offer an explicitly disclosed, two-step **SAVE FILE** local `.bbghost` download; do not silently upload or expose any user credentials, profile, original run ID or account data. Short URL links keep their existing behavior.
+- The recipient selects a bounded integrity-checked local file through a native file picker and may PREVIEW an **UNVERIFIED** guest trace, optionally launching separately confirmed **UNRANKED** visual practice. Corrupt/oversized/replaced files revoke old preview/race authorization; no scoring, XP, leaderboards, automatic ghost import or durable profile mutations. Opening or canceling the native picker disarms any previously prepared CONFIRM RACE, without erasing a valid earlier preview. Guest-practice tutorial completions and tuck-hint shows remain ephemeral; they never consume the normal player's persisted first-run hints.
+- Integrates on top of the v2.22.8 replay archive, v2.22.9 Heavy diagnostic gate and v2.22.10 Cemetery Montage without changing SIM9 or authoritative replay semantics. This is a **draft** candidate: independent review, physical Chromebook/Android acceptance and optional hosted oversize fallback remain outstanding; #69 is not closed.
+
+## v2.22.12 — #56 immutable local ghost recording IDs (2026-11-25)
+
+- Prevent a different tape reusing an existing run ID on the **same exact course** from overwriting a previously saved Best or Favorite recording. Enforce immutable recording identity within one IndexedDB `courses`+`tapes` readwrite transaction across tabs; distinct trace, score, inputs, checkpoints, RNG or course values fail closed before mutating roles, tapes or garbage collection.
+- An exactly identical whole-tape retry is idempotent and **does not** promote an older run back to Latest. Memory-only fallback stores detached tape copies and returns copies to callers, avoiding mutable alias reuse. Own-data value comparison retains `undefined`, `-0` and `NaN` distinctions that `JSON.stringify` loses.
+- Extend P0 regression tests and real Chromium two-tab same-course run-ID collision QA; preserve original cross-course isolation and Favorites. No ghost count change: still Best, Latest, and Favorite A/B/C per matching seed/biome mask; no sixth on-screen rider. No pricing, slot count, account dependency or silent favorite eviction decisions.
+- **Source-only integrity fix:** no physics, SIM_REVISION, scoring, public ranking, upload, consent, Shards, wallet or public verifier changes. Parent #56 remains OPEN for owner-set course-archive capacity/pricing and device acceptance; Team A's separate replay release must reconcile its intermediate version and release order.
+
+
+## v2.22.11 — #135 dual-proof trust snapshot input hardening (2026-11-25)
+
+- Harden the **pure, non-deployed** dual-proof adjudicator (#384): copy only validated own-data descriptors into a bounded, fresh JSON snapshot *before* making the decision. Stop post-inspection Proxy getter swaps from changing denied authorization/consent receipts into authorized ones. Malformed, accessor, inherited hook, symbol, cycle, exotic array and nonfinite inputs fail closed without granting public rank/rewards.
+- Reject prototype-disguised native objects with internal slots (Date, Map/Set, weak collections, typed-array/DataView, ArrayBuffer and SharedArrayBuffer) rather than treating them as ordinary `{}`. Cumulative 256 KiB escaped UTF-8 accounting applies before serialization. Include new near-limit, hostile Proxy, Node/Chromium and trust/canonicalization regressions; four original pinned free/paid verdict hashes remain unchanged.
+- **Owner-approved review of exact security source commit `460a135f`** recorded on #384, including red-to-green negative proof, Proxy-trap parity and green CI. A non-exploitable strictness inconsistency for other disguised built-ins is tracked separately as non-blocking #388; this release does not expand the brand-check denylist.
+- **Library only:** no authenticated verifier, issuer/consent/wallet adapter, public API, leaderboard publication, fee pathway, Shard settlement or change to game physics/replay semantics. The full public-verification system remains #135. Package and lockfile advance together to v2.22.11.
+
+## v2.22.10 — #68 Cemetery Montage / Graveyard Swarm + local attempt history (2026-11-25)
+
+- **Owner-approved local attempt history** (Marvin, #68, 2026-11-25): a separate IndexedDB store `bitstream-attempt-history` keeps each finished ordinary run's 30 Hz pose trace plus compatibility metadata only (no inputs, checkpoints, fingerprints or ledger data). **Default 5 per course**, Settings → PAST ATTEMPTS → *PAST ATTEMPTS TO KEEP* 0..40 (0 keeps none; the maximum is shown). FIFO eviction of this store only, ≤ 256 KB per attempt and ≤ 12 MB overall, quota recovery from its own oldest rows, damaged rows dropped, two-press CLEAR HISTORY. Lowering trims at once; raising cannot restore. Never uploaded.
+- **Game Over → MONTAGE (M)**: past attempts ride beside this run (follow camera), each fallen self leaves a headstone, then the whole field as an overview. MONTAGE style labels up to 8 recent attempts; SWARM draws every kept attempt within a device rider budget (40 standard, 16 Chromebook-class, adaptive down to 4). Exact course + ruleset/terrain revision only; also reads this course's existing Best/Latest/Favorite ghosts read-only. Never opens by itself; reduced motion (setting or OS under AUTO) shows a still overview that never autoplays.
+- Presentation only: no GhostRider/Matter body, collision, RNG, score, replay or physics change. `RunScene`, `GhostLibrary` and causal tripwire files are untouched; build identity unchanged apart from the package version.
+- Tests: 53 current focused history/montage Jest cases, real-Chromium acceptance + performance harness `tools/ghosts/cemetery-montage-browser.mjs` (CI workflow `cemetery-montage.yml`). Physical Chromebook acceptance is still owed; #68 stays open until it passes.
+
+## v2.22.9 — #242 source-triggered Heavy Mode diagnostic gates (2026-11-25)
+
+- Enforce compiled Chromium savestate capture→fresh restore→strict identical contact/hazard suffix checks on relevant PR source changes, after the source-bound Matter/recorder and fast CLI refusal tests. Retain the already proved native long-run and moving-hazard gate evidence.
+- Harmonize the child-process and Jest timeouts for fast negative tests so slow CI cannot falsely label a routine refusal as a test failure; unexpected spawn errors remain fatal.
+- Exempt only a browser-cancelled *optional* Apple touch icon (`net::ERR_ABORTED`) from offline-PWA release QA. Worker, JavaScript, manifest, audio and all other resource failures remain hard failures with dedicated negative tests.
+- Developer-only diagnostics and offline browser QA: **no** live player savestate UI, trusted suspend slot, public score acceptance, simulation physics, changed SIM_REVISION or automatic upload. Parent #119 and player-facing trusted savestates remain open. This is an isolated draft stacked after v2.22.8, awaiting independent exact-head review and coordinated deployment.
+
+## v2.22.8 — #244 private protected replay evidence release candidate (2026-11-25)
+
+- Retain canonical full-run input evidence in a separate local IndexedDB v3 archive independent of the five visible ghost roles, with atomic run-ID/seed/biome binding, candidate/submitted/pinned references, explicit unpin, and corruption/quota fail-closed behavior.
+- Add deliberate private Game Over Keep, Export, Import and Refresh controls with visible durable-versus-memory-only statuses and explicit source-file retention guidance. No automatic network uploads, rankings or official verification.
+- Reconcile the new Local Evidence entry with the already released #69 Share Link button: both fit in the same Game Over ghost panel, keyboard/pointer navigation preserves both, and entering local files disarms any prepared share URL. Preserve #56 exact-course atomic ghost roles and retention.
+- Extend source-bound current-SIM9 terminal replay QA: 12 ordinary + 12 high-density native RunScene/Matter captures, plus a 32-run genuine-native Chromium 300 KB quota stress test. All observed byte integrity, actual contact and quota/retry results remain **local technical evidence**, not honest-human-play authentication or actual Chromebook capacity proof.
+- Keep public score/entitlement proof #135, competitive submission, physical-device storage acceptance and parent #119 trusted savestate UI **open**. No SIM9 physics, input-tick meaning, scoring, automatic publication or user consent behavior is changed. This is a draft candidate pending exact-head independent review and release coordination.
+
+## v2.22.7 — #69 opt-in, unranked guest trace practice (2026-11-25)
+
+- After explicitly PREVIEWing a current-SIM9 NORMAL-mode Guest Link, RACE GUEST asks twice before launching a new player-controlled run on the exact shared seed and biome mask. An unverified magenta GUEST trace is visual-only, with no collision body or replay input driver; the player's own current loadout still applies.
+- Mark every practice run GUEST PRACTICE / UNRANKED, suppress ghost recording and mission completion/BSOD-Gym unlocks, never create a ranked RunRecord, mutate local/leaderboard/XP/shards or emit RUN_END, and return directly to Title after a practice crash via RUN_ABORT. Pause/Restart preserves the nonrewarding handoff; Quit clears it; the next normal run has its normal recorder.
+- The action is fully opt-in; direct URL-fragment arrival, preview, WATCH, and malformed/incompatible/Daily ghost data cannot launch practice. No public verifier, authenticated producer, hosted upload, wallet claims or saved guest-favorite import is introduced.
+- Practice is an unranked chase against a displayed historical trace, NOT full authoritative snapshot takeover, fair equipment parity or a trusted competitive verdict. Parent #69 remains open for hosted oversize fallback, physical Chromebook/Android and further practice UX audit.
+- SIM_REVISION 9/physics and ranked input/scoring rules remain unchanged; source tripwire updated with a reviewed no-causal-behavior-change attestation and updated build identity.
+
+## v2.22.6 — #69 Ghost-in-a-Link unverified visual sharing (2026-11-25)
+
+- Share a versioned, SHA-integrity-stamped gzip Ghost Tape through a capped browser URL fragment, stripping private path/query and unsupported source fields. Export requires two deliberate Game Over confirmations disclosing inputs, movement, score and loadout; moving focus away cancels.
+- On Title → Enter Seed → Open Ghost Link, paste and explicitly PREVIEW an unverified read-only guest trace; scrub/watch with keyboard, gamepad or pointer and reduce-motion safeguards. Direct fragment arrival never auto-decodes, starts gameplay, saves a run or credits rewards.
+- When exact seed/mask/SIM and mode/daily rules match, draw an optional local Best/Latest/Favorite comparison trace with visual-only signed gap. Forged guests remain unranked. Stale asynchronous lookups are cancelled on text edits; invalid/oversize/unsupported input fails closed.
+- **Scope:** a safe visual-sharing slice, NOT an authenticated official replay, playable takeover/race, R2 hosted fallback for long links, or an automatic import into the five-ghost cache. #69 remains OPEN for those separately gated features and physical-device acceptance; public trust #135 stays disabled.
+- Reconciled on v2.22.5 atomic ghost-library course isolation; production build and actual compiled desktop/mobile Chromium export/import-preview gates checked. No changes to SIM9 physics, scoring, wallet or save-store policy.
+
+## v2.22.5 — #56 exact-course ghost isolation (2026-11-25)
+
+- Refuse favorite assignments from other seed/biome-mask courses and reject foreign-course run-ID collisions before changing a local course's tape or role.
+- Serialize course/tape Save, Favorite and role visibility updates in a single IndexedDB transaction across tabs, including safe reference-aware cleanup; refresh displayed roles from authoritative storage.
+- Prevent corrupted cross-course role references from rendering as the current course's ghosts; display "OTHER COURSE" for repair in the read-only Game Over role panel.
+- Restrict per-course visibility toggles to Best, Latest and Favorite A/B/C; five-role dedup and local-only visual behavior remain unchanged.
+- No archive capacity rules, pricing, evictions, public sharing, scoring, authoritative replay/physics or SIM_REVISION change. #56 remains open pending owner-approved course-slot economics and broader acceptance.
+
+## v2.22.4 — #59 seeded cosmetic RNG completion (2026-11-25)
+
+- Replace indirect Phaser `Math.Between` calls (which use unseeded `Math.random`) in HUD, Pause and Game Over with independent named seeded cosmetic streams, including `pause/glitch`.
+- Fix hidden Phaser RNG paths: trail spark lifespan/speed/angle now have seeded `onEmit` callbacks with an explicit `__BASE` texture frame; Game Over camera impact shake uses a bounded seeded cosmetic offset instead of Phaser's unseeded Shake.
+- Add static and real-Chromium regression coverage, including a throwing `Math.random` negative control that exercises real particles and shake. No change to the canonical physics RNG.
+- Presentation-only: SIM_REVISION 9, authoritative physics, scoring, saved records and replay protocol unchanged. Public verification and Heavy Mode savestates remain separate trust work.
+
+## Unreleased — #245 dual-proof contract v1 (2026-11-25)
+
+- Add pure, separately versioned public-eligibility policy (`bb-dual-proof` v1) with independent replay, trusted entitlement and explicit publication-consent decisions. Free peer and paid hosted routes produce the same canonical verdict; payment cannot change competitive eligibility or rewards.
+- Reject forged wallets, changed tapes/scores, missing authoritative receipts, changed course/lane consent, incomplete verifier provenance and stateful programmatic claim objects. Include adversarial tests and stable canonical vectors.
+- **Disabled by design:** no public verifier service, authenticated receipt adapter, user upload, wallet mutation, account infrastructure, leaderboard publication, or reward grants. Parent #135 remains OPEN; #244 evidence integration is separate. No simulation/physics or existing local board changes.
+
+## v2.21.2 — readable World Dance (2026-11-24)
+
+- #212: owner-approved scenery motion across the six auditioned biome motifs. Stronger visual-only accents, individual motif motion and accessible neutral settings.
+- #331: owner-approved Arcade skyline EQ, with 20 individually weighted tower responses to three actual smoothed audio bands. Original skyline restored with World Dance OFF or reduced motion.
+- Preserve the released R2 soundtrack, billboard thumbnails, audio transport, meter, physics and SIM9. Natural traversal and Chromebook performance verification remain open.
+
+## v2.21.1 — 33-song soundtrack delivery (2026-11-24)
+
+- Load the full soundtrack from the versioned audio host, with the bundled four-song catalog as a fallback.
+
+## v2.21.0 — original-stem soundtrack and crossfades (2026-11-24)
+
+- #306: integrate original-stem soundtrack processing for twelve biome identities, music library and explicit all-off silence, Arcade bridge and clean menu presentation. Optional audio failures cannot interrupt the simulation. Only installed music packs are selectable.
+- #312 / #316: owner-approved default-on song crossfades, independently controlled original-source envelopes and optional estimated transition grids, with a time-based fallback and explicit OFF. Source ownership and legacy-browser retargeting preserve the incoming song clock.
+- #291 / #310: source-grounded private-catalog audio QA, strict sample-clock receipts, original OGG provenance and bounded final-output guard. This is sampled evidence, not calibrated mastering, verified musical timing or permission to distribute private audio.
+- Code-only release: keep the four existing public packs; private original/derived audio and estimated timing metadata remain unpublished. Experimental tighter guard (#321) is separate.
+- Preserve current main's SIM9 AirBrake, crash-priority scoring and persistence durability. Audio consumes read-only joined terrain and physics observations; no new simulation revision or old-tape compatibility promise.
+
+## v2.20.3 — Heavy Mode developer diagnostics (2026-11-24)
+
+- Add isolated fresh-build savestate capture/restore verification, strict Matter and recorder preflight, and repeated reload probes across input/checkpoint boundaries and a generated moving hazard.
+- Developer-only tools and evidence: no player savestate UI, storage, ranking or physics changes. SIM9 unchanged; #119 and #242 remain open.
+
+## v2.20.2 — save integrity (2026-11-24)
+
+- #319: distinguish committed IndexedDB runs from session-only fallback; retry failed saves without duplicate scores, serialize initials updates, and close abandoned connections. Game Over reports pending or session-only saves honestly.
+- Add disposable native Chromium persistence fault-injection QA. No simulation, scoring, or ledger-format changes.
+
 ## v2.20.1 — developer diagnostics and local replay artwork (2026-11-24)
 
 - #269: opt-in local Run DNA orientation study; existing V1 output stays unchanged and artwork is explicitly unverified.

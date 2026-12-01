@@ -1,0 +1,56 @@
+name: P0 Steam source-authentic capsule drafts QA (not approved for upload)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/steam-capsule-drafts-qa.yml'
+      - 'tools/store/render-steam-capsule-drafts.mjs'
+      - 'tools/store/check-steam-capsule-drafts.mjs'
+      - 'tests/store/steam-capsule-drafts.test.mjs'
+      - 'docs/store/steam/capsules/**'
+      - 'docs/store/steam/screenshots/candidates/**'
+      - 'docs/store/steam/candidate-manifest.json'
+      - 'docs/store/steam/COMING-SOON-HANDOFF.md'
+      - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/steam-capsule-drafts-qa.yml'
+      - 'tools/store/render-steam-capsule-drafts.mjs'
+      - 'tools/store/check-steam-capsule-drafts.mjs'
+      - 'tests/store/steam-capsule-drafts.test.mjs'
+      - 'docs/store/steam/capsules/**'
+      - 'docs/store/steam/screenshots/candidates/**'
+      - 'docs/store/steam/candidate-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-art-source-and-sizing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Refuse non-exact source or dirty checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Inspect all 4 real file hashes, source screenshots and original SVG logos
+        run: |
+          node --check tools/store/render-steam-capsule-drafts.mjs
+          node tools/store/check-steam-candidates.mjs
+          node tools/store/check-steam-capsule-drafts.mjs
+          node --test tests/store/steam-capsule-drafts.test.mjs
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity

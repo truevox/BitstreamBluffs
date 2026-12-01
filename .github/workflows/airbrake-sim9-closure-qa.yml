@@ -1,0 +1,59 @@
+name: P1 AirBrake historical SIM9 evidence 24-seed closure audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/airbrake-sim9-closure-qa.yml'
+      - 'docs/qa/issue247-current-sim9-*'
+      - 'tools/exploits/verify-247-sim9-closure.mjs'
+      - 'tests/exploits/airbrake-sim9-closure.test.mjs'
+      - 'src/constants.js'
+      - 'src/systems/PhysicsTuner.js'
+      - 'src/entities/Sled.js'
+      - 'src/systems/replay/ruleset.js'
+      - 'tools/sim/run.mjs'
+      - 'tools/exploits/run-exploits.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/airbrake-sim9-closure-qa.yml'
+      - 'docs/qa/issue247-current-sim9-*'
+      - 'tools/exploits/verify-247-sim9-closure.mjs'
+      - 'tests/exploits/airbrake-sim9-closure.test.mjs'
+      - 'src/constants.js'
+      - 'src/systems/PhysicsTuner.js'
+      - 'src/entities/Sled.js'
+      - 'src/systems/replay/ruleset.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical-sim9-evidence-24seeds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0 # the SIM9 evidence-producing source commit must be present for git show
+      - name: Verify exact source HEAD
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Verify ruleset and source identity (live tree, current SIM_REVISION)
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Audit all 96 recorded SIM9 native-physics simulations as historical evidence (pinned source, no live-code equivalence)
+        run: |
+          node tools/exploits/verify-247-sim9-closure.mjs --historical
+          node --test tests/exploits/airbrake-sim9-closure.test.mjs
+      - name: Verify the actual approved AirBrake behavior and BSOD recovery
+        run: npm test -- --runInBand tests/src/airbrake-variablehop-sled.test.js tests/src/bsod-canopy-recovery.test.js

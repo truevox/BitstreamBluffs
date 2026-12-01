@@ -6,7 +6,7 @@ names and payload shapes, data shapes, registry keys) are a contract.** If you m
 the stub's JSDoc in the same change and tell the others in your hand-off. Additive changes (new optional fields, new
 methods) are fine. Everything is plain JS ES modules + JSDoc; Phaser 3.90, Matter, Vite.
 
-The legacy implementation in `js/` is untouched and unrelated; do not import from it.
+The pre-`src/` implementation was retired in #456. Its complete code and engine-only tests remain recoverable at Git tag `archive/pre-legacy-js-retirement-20261127` (commit `10137b0f`); do not import from the retired engine.
 
 ## 2026-11-23 owner-approved production AirBrake — SIM9 release plan
 
@@ -211,7 +211,7 @@ testing are still pending; automated tests establish logic, not fun.
 |---|---|
 | **Foundation (frozen, change only additively)** | `main.js`, `events.js`, `constants.js`, `services.js`, `data/index.js`, `data/schemas.js`, `ARCHITECTURE.md`, root `index.html`, `tests/src/contract.test.js` |
 | **Core-logic** (NO Phaser imports) | `systems/Rng.js`, `systems/TerrainGenerator.js`, `systems/ScoreManager.js`, `systems/TrickTracker.js`, `systems/SaveStore.js`, `systems/DailyPatch.js`, `data/chunks/*.json`, `data/terrainMods/*.json`, `tests/src/**` (except `contract.test.js`) |
-| **Gameplay** | `scenes/RunScene.js`, `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
+| **Gameplay** | `scenes/RunScene.js`, `scenes/PlayableAttractRunScene.js` (presentation-only subclass registered as `SCENES.RUN` in `main.js`, preserves exact source-locked `RunScene.js`), `entities/*` (`Sled`, `TerrainMesh`, `Hazard`, `PowerUp`, `TrailParticles`, plus new ones), `systems/PhysicsTuner.js`, `data/hazards/*.json`, `data/powerups/*.json` |
 | **Input/audio/glitch** | `systems/InputRouter.js`, `systems/VirtualPad.js`, `systems/AudioSynth.js`, `systems/GlitchDirector.js` (no Phaser imports), `shaders/glitch.frag`, `shaders/GlitchPipeline.js` |
 | **UI** | `scenes/PreloadScene.js`, `TitleScene.js`, `UIScene.js`, `PauseScene.js`, `GameOverScene.js`, `data/palettes.json`, `ui/*` (`ui/Palette.js` exists and works; extend, don't rename) |
 
@@ -313,9 +313,26 @@ Authoritative typedefs: `src/data/schemas.js` (terrain/content), `src/events.js`
 | Registry key (`REG.*`) | Created by | When | Lifetime |
 |---|---|---|---|
 | `SAVE_STORE`, `SETTINGS`, `CONTENT`, `INPUT`, `AUDIO` | `createServices(game)` (`services.js`), called by `PreloadScene.create()` | once, at boot | whole session |
+| `PLATFORM` | `createServices(game)` as an ABI-v1 own-site web adapter (`platform/adapter.js`) | once, at boot | whole session |
 | `SEED` | `createServices` (random default); overwritten by `TitleScene` | boot / title | until changed |
 | `LAST_RECORD` | `RunScene` | on run end | until next run end |
 | `DAILY_OFFICIAL` | `TitleScene.startRun` (true only from DAILY RUN), `GameOverScene.retry` / `newSeed` | run start | until the next start (decision 2) |
+
+
+#### Storage consumers and the platform adapter (#441)
+
+`REG.PLATFORM.storage` is async, namespaced (`bb.platform.v1.<key>`) and returns failure codes (`unavailable`, `quota-exceeded`, `invalid-key`, `invalid-value`) instead of throwing. Storage never feeds the simulation. A migrated consumer reads through `platform/legacyStorage.js#readWithLegacy`: adapter first; if absent, the old raw key is read, copied into the adapter, and **left in place** (non-destructive, rollback-safe). Failures degrade to "no stored value".
+
+| Consumer (key) | Status | Reason | Follow-up |
+|---|---|---|---|
+| `LocalBrainCheckpoints` marker (`bb.lab.checkpoint.v1.ever-saved`) | **Migrated** | Lab-only advisory flag, already inside async `save`/`read`, not sim-affecting | none |
+| `Takeover.js` | No storage use | Only a comment says tapes are never stored in localStorage | none |
+| `attemptHistoryService.persistedSettings` (`bb.settings`, read) | Not migrated | Synchronous cross-tab read of SaveStore's own key, used inside `updateSetting` before the sync save; an async adapter read would race the write | Move with SaveStore |
+| `SaveStore` settings (`bb.settings`) | Not migrated | Sync `loadSettings`/`saveSettings` at boot and on every setting change; probes storage synchronously | Needs an async boot hydrate step and a legacy-key plan |
+| `ProfileStore` (`bb.profile`) | Not migrated | Sync atomic purchase/bank transactions with rollback on write failure; entitlement state must not lag | Async store redesign, then migrate |
+| `RunScene` tutorial/tuck hints (`bb.tutorialDone`, `bb.tuckShows`) | Not migrated | Read synchronously in `create()` and per-frame hint logic on the hot path | Hydrate before scene start, then migrate |
+| `PlaytestUpload` / `PlaytestTelemetry` (`bb.playtest.*`) | Not migrated | Sync player-id/opt-out at install; opt-out is a cross-tab `storage` event on the raw key; privacy erase must stay immediate | Pre-launch removal already planned |
+| `constants.js`, `ui/Views.js` | No storage use | Comments only | none |
 
 Per-run objects (**not** in the registry; created by `RunScene.create()` and dropped on shutdown): `Rng`-seeded
 `TerrainGenerator`, `ScoreManager`, `TrickTracker`, `GlitchDirector`, `PhysicsTuner`, `Sled`, `TerrainMesh`, entity
@@ -337,24 +354,28 @@ only gameplay emitter.
 
 | Event | Emitter | Listeners |
 |---|---|---|
-| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline |
+| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline, PlaytestTelemetry (player runs only; ignores `attractDemo`) |
 | `RUN_END` | RunScene | AudioSynth (neutral menu audio and Debutmont lead; current song continues), UIScene |
 | `RUN_ABORT` | PauseScene | AudioSynth (return to menu music without restarting) |
 | `CRASH`, `RESPAWN`, `LANDING`, `TRICK`, `HAZARD_HIT`, `POWERUP_COLLECTED`, `POWERUP_EXPIRED`, `EFFECT_END` | RunScene | AudioSynth (SFX), UIScene (popups/indicators) |
 | `COMBO_CHANGED`, `SCORE_CHANGED`, `DISTANCE_CHANGED` | RunScene (from ScoreManager results) | UIScene |
 | `ZONE_ENTER`, `ZONE_EXIT` | RunScene (compares `getZonesAt(sled.x)` each frame) | UIScene (indicator), AudioSynth |
 | `GLITCH_START`, `GLITCH_END` | RunScene (from `GlitchDirector.update`) | GlitchPipeline (shader intensity), AudioSynth (glitch bus), UIScene (flicker) |
-| `GAME_PAUSE` | RunScene | AudioSynth (menu-neutral music; actual playlist clock continues), UIScene |
-| `GAME_RESUME` | PauseScene | AudioSynth, RunScene (re-enable input) |
+| `GAME_PAUSE` | RunScene | AudioSynth (neutral menu mix; freezes stem clock by default, or keeps it running with the persistent `musicDuringPause` preference), UIScene |
+| `GAME_RESUME` | PauseScene | AudioSynth (restore frozen stem or keep the same continuous song, respecting explicit pause-menu jukebox actions), RunScene (re-enable input) |
 | `SETTINGS_CHANGED` | `updateSetting()` | AudioSynth, InputRouter, UIScene, RunScene (screenShake), anything cached from palette |
 | `INPUT_ACTION` | InputRouter | Title/Pause/GameOver scenes (menus), AudioSynth (unlock on first) |
+
+`PlayableAttractRunScene` is the additive registered subclass used at runtime; authoritative `RunScene.js` remains byte-for-byte unchanged for historical source-pinned evidence. `PlaytestTelemetry` uses the active scene's source-locked attract descriptor to classify `RUN_START` as a synthetic demo without changing the historical event payload. It ignores that demo through `RUN_ABORT`/`RUN_END`; it is not a player sample.
 
 Gameplay input is **polled**: `inputRouter.poll()` once per frame in `RunScene.update` (it consumes one-shot edges).
 Since #115 the poll result also carries a non-enumerable `timeline` (timestamped hold changes since the last poll);
 `SimClock.padsFor(pad, ticks, { frameTime, timeline, normalize })` uses it to give each fixed tick the keyboard input
 whose `event.timeStamp` falls in that tick's window (see `docs/issue-115-fair-input.md`).
 Menu scenes use `INPUT_ACTION` (or Phaser keyboard, since menus are simple) - but menus must work with gamepad + touch
-too, so prefer `INPUT_ACTION`.
+too, so prefer `INPUT_ACTION`. `InputRouter.clearForHandoff()` is the explicit boundary when a menu/demo gesture must
+not leak into live gameplay: it releases keyboard/gamepad/touch holds, consumes stale edges, and preserves gamepad
+button latches until the physical button is released.
 
 Glitch interval: doc section 2 says 3-6 s, section 9 says 5-15 s. Decision: start in `GLITCH.earlyGapMs` (5-15 s) and
 blend to `GLITCH.lateGapMs` (3-6 s) as distance passes `TERRAIN.difficultyRampStartM`. Event duration 50-200 ms.
@@ -494,7 +515,15 @@ All additive; no public signature changed.
   sanitised on save/load/import (unknown keys dropped). Sharecode = `BB1:` + base64(UTF-8 JSON `{app,v,runs}`), importer
   also accepts bare base64 / raw JSON, skips runs whose `ledgerHash` does not match their contents (per hash version; an
   empty hash is rejected since decision 6), and never throws.
-  `setInitials` throws `RangeError` for < 3 chars (after trim) and clamps to 12; unknown run ids are ignored.
+  `saveRun` returns committed/session-only/invalid; committed IDs deduplicate, while uncommitted IDs
+  retry the original record rather than replacing it. `getRunPersistence(id)` distinguishes pending,
+  committed, session-only and unknown; `whenRunSettled(id)` waits for the latest queued revision.
+  Only IDB transaction completion marks a write committed. In-memory fallback remains playable and
+  Game Over labels session-only results. Persistence status is local runtime metadata, not ledger
+  provenance, a hash field, or ranking proof. Same-ID writes are serialized, including initials.
+  `setInitials` throws `RangeError` for < 3 chars (after trim) and clamps to 12; unknown run ids are ignored,
+  known rows return committed/session-only. Native fault injection uses a disposable loopback Chromium
+  profile: `node tools/qa/save-persistence-browser.mjs http://127.0.0.1:43237/` against a local Vite server.
 * **DailyPatch**: 8 rules; index = whole UTC days since epoch modulo `RULES.length`. Added `msUntilNextRule(date)`.
 * **Rng**: `fork(label)` derives from the *initial* seed (independent of how much the parent has been consumed). New
   export `hashInts(a, b)`. Real xxHash32 (reference vectors tested).
@@ -529,7 +558,7 @@ All additive; no public signature changed.
    such as a 7-digit score, shards in the thousands or a long combo name cannot collide). Pop animations are capped (about 25 %) so they
    stay inside the 3 px gap; the speed pop stays above the shard row (y 53); the shard chain chip follows the popping counter. The bottom
    row (power-ups, tutorial chip) is placed with `placeX`: power-ups move right of the touch buttons, the chip moves above the power-up row
-   when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` clusters mapped through the canvas
+   when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` and `.bb-thumb` zones mapped through the canvas
    rectangle. Screenshots: `node tools/sim/shots.mjs hud <outDir>` (scenarios in `tools/sim/shots-hud.js`, with an overlap probe).
 
 ## Gameplay addenda (gameplay engineer; all additive)
@@ -704,6 +733,10 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
 * **bestFlow in the record**: the scene may add an optional `bestFlow` (from `snapshot.bestFlow`) to the RunRecord. It is NOT covered by
   the v1 `computeLedgerHash` (which hashes a fixed field list), so old saved runs stay valid. SUPERSEDED by decision 6: SaveStore now
   whitelists `bestFlow` and the v2 hash covers it (absent = 0); readers default it to 1 for display.
+* **VELOCITY BONUS (SIM_REVISION 10)**: `RunScene.handleTricksAndLanding` passes `speedPxS: |fs.vx|` into `addTrick`; the trick's worth is
+  multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
+  tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
+  carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in
@@ -1142,11 +1175,12 @@ more than three: two names and `+N MORE`). `groupedAchievements` and `Achievemen
 `GROUP_ORDER`. Ids never change (saves key on them); names and descriptions follow the targets.
 `data/achievements/achievements.json` is kept in the same order (tested).
 
-**Zone steering (decision 8).** A terrain mod's `physics.steerMul` multiplies `EffectivePhysics.airControl`
-only. The effective `steerMul` (0 under a parachute, the daily `tuckSteerMul` when tucked) never takes a zone
-factor, so ground lean (`tiltTorqueDegS2 * TUNING.groundTiltMul * steerMul * tiltSign` in `Sled`) is the same
-inside and outside any zone. A zone may dull air control but must never take ground steering away from the
-player. `tests/src/sugar-rush-steering.test.js` pins this against PhysicsTuner's pure output.
+**Zone steering (decision 8, SUPERSEDED 2026-12-01).** The earlier design preserved
+reduced player ground-lean torque across Sugar Rush zones. Marvin's later explicit
+decision removes *all* grounded player flip torque and visible flip lean (in
+every control layout): it was never intended as a ground ability. Once airborne,
+Sugar Rush still modulates flip authority; the prior airborne response is intact.
+The old ground-steering acceptance is replaced by air-only tests.
 
 **Game Over shop buy (decision 7).** In the Shard Shop over Game Over, Enter / pad A (`confirm`) go to `ShopView`
 once the shop is **armed**: buy + equip, equip, unequip (confirm on EQUIPPED) or turn the page, exactly the Title ->
@@ -1812,7 +1846,7 @@ runActive**. Logical INPUT_ACTION events (up/down/left/right, N shortcut,
 pause/cancel/confirm) remain unchanged in all menus. Layout changes release
 stale held keyboard buttons before rebinding; touch overlays replace unused
 push and reverse-helicopter controls with divebomb/corkscrew in Trick Deck,
-but Classic retains the original overlay. No gamepad remapping yet.
+but Classic retains the original overlay. Gamepad remapping arrived in #211; see docs/controls/issue211-keyboard-inspired-cross-device-20261201.md.
 
 Default Tricks Right: ArrowUp frontflip, ArrowDown backflip, ArrowRight
 helicopter, ArrowLeft corkscrew; W parachute, A airbrake (ground brake),
@@ -2709,3 +2743,38 @@ site were not merged/deployed.
 A non-null frozen result contains `trusted:false`, `timingKind:'synthetic-unverified'`, `use:'cosmetic-only'`, `canAuthorizeGameplay:false`, `trackId` and `transportRevision` as stale-callback guards, `sourceTimeSeconds`, `beatSeconds:.5`, `beatsPerMeasure:4`, `measureSeconds:2`, zero-based `beatIndex` and `measureIndex`, one-based `beatInMeasure`, `beatStartSeconds`, `measureStartSeconds`, `nextBeatSeconds`, `nextMeasureStartSeconds`, `isMeasureStartBeat`, `atMeasureStart` (approx. 50ms boundary window), and corresponding WebAudio `*AudioTime` fields. Time fields use the same real source-transport clock as the original OGG music; no extra player, timers, or derived 160 BPM claim. Visual consumers (e.g. a future optional World Dance rhythm mode) should react to **changes of `(transportRevision, beatIndex)` or `(transportRevision, measureIndex)`** once per boundary, never retrigger continuously while `isMeasureStartBeat` remains true. Never gate gameplay, Gym starts, collision, scoring or release pacing on this value. The existing `getBeatTiming()` verified-only fail-closed interface is unchanged.
 
 The existing `planFatalCountIn()` additionally reports `beatInMeasure:[1,2,3,4]`, one `measureStartOnsets` timestamp at the first drum accent, `beatsPerMeasure:4`, `measureSeconds`, and `syntheticMeterOrigin:'count-in-first-drum'`, without changing scheduling. This is an **independent artificial count-in** and should not be assumed aligned with the song-wide fake meter, much less an actual source downbeat. Actual source measure verification remains separate research; release beat catalogs stay unverified.
+
+### Temporary pre-alpha playtest telemetry
+The normal simulate.sledhead.ing host automatically enables a bounded event observer with no game UI during the owner-authorized pre-alpha test. Other hosts require `?playtest=1`.
+It uploads batches to the owner's write-only Google Apps Script collector every
+30 seconds and on page hide; confirmed batches are removed, failed batches retry
+with identical session/batch IDs. Since v2.25.16, each batch also includes a
+random pseudonymous browser UUID (player) persisted in localStorage, when
+available. The session UUID still changes per page load. Browser storage denial
+falls back to session-only; no IP collection or fingerprinting. Older queued
+batches remain unchanged and cannot be linked retroactively.
+`?playtest=0` persists a browser opt-out and erases the tab's pending
+data and the persistent browser UUID (already uploaded files remain in Drive).
+Same-tab manual JSON export
+remains a fallback. No raw keys, seeds, device IDs, error messages, or account
+data. Network and local buffers are bounded; tab closure/offline can lose data.
+Inform adult testers before playing, including the persistent pseudonymous browser ID.
+The v2.25.17 pre-alpha geolocation experiment is retired (#540). The
+production test host no longer makes a third-party IP-geolocation request,
+collects country/region or includes new `geo` fields in upload batches.
+A legacy cached value is removed on startup, and geo fields are stripped
+from previously queued batches before retry while preserving batch identities.
+Historical batches already uploaded to the owner's collector are not deleted
+by this client-side change. Pre-alpha event telemetry remains default-on only
+at the production playtest host, with the documented persistent opt-out.
+
+### Cooperative PWA updates (v2.25.15)
+A checked waiting worker is offered via Update Now on the idle main title and
+automatically requested after five safe seconds. No active, paused, game-over,
+takeover, or menu-view reloads. The active worker polls every controlled
+in-scope window, freezes only consenting idle titles, checks pending
+run/ghost/attempt/evidence writes and memory-only storage, gates new navigations,
+and requests activation of the verified waiting worker only after all consent.
+No cache or user-storage deletion. Legacy clients must close/reopen once;
+unresponsive windows and unsafe storage refuse activation. Existing version
+caches are retained. Failed preparations unlock all participating titles.

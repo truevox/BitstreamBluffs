@@ -71,7 +71,15 @@ import * as matterPortableNs from '../MatterPortable.js';
 //    this changes canonical causal terrain state despite being a visual-origin bug.
 // 9: #247 owner-approved 60% one-shot AirBrake with fixed former upward kick;
 //    remove held AirBrake float, and fingerprint one-per-flight activation state.
-export const SIM_REVISION = 9;
+// 10: Speed & Style pass (owner-requested 2026-11-30): VELOCITY BONUS — tricks pay SCORING.speedStyle multipliers by horizontal speed.
+//     Also rev 10: AFTERBURNER / FLOW KEEPER upgrade tracks (landing-boost scale + NITRO TAIL drag window, flow timeout + SOFT LANDING) and UPGRADE_MILESTONES.
+//     Also rev 10 (WP5): Daily Draft rules v3 - all 12 tracks are Draft-legal and Draft + run loadouts obey the base upgrade prerequisite tree (UPGRADE_PREREQS).
+//     Also rev 10 (WP6): rank-5 perks SLIPSTREAM (speed), STICK IT (flip), KICKFLIP (airbrake), THERMAL (canopy), METEOR (divebomb), ADRENALINE (bsodGrace) via upgradeEffects(). THERMAL = in-air rotation events refund canopy fuel; DOUBLE HOP (hop R5) = one extra mid-air hop sharing the AirBrake latch.
+//     Also rev 10 (WP8): STYLE DIVIDEND economy track (UPGRADE_CATALOG `economy: true`, UPGRADE_PREREQS). It pays shards in creditRun only; ECONOMY_UPGRADE_IDS keep it out of upgradeEffects, run loadouts, recorded ranks, replay manifests and the Daily Draft (DRAFT_UPGRADES = the 12 sled tracks).
+//     Also rev 10 (WP9): Shard Magnet perks at rank 5. FLOW FEED (magnetMagnitude): each shard collected while a magnet runs adds FLOW_FEED_MS (500) to the flow timer while flow > 1, never above the flow timeout (ScoreManager.feedFlow). AFTERGLOW (magnetMeasure): each such shard adds AFTERGLOW_MS (150) to the magnet, never above its full duration. LODESTONE (magnetMyriad): a run starts with a LODESTONE_MS (5000) magnet where magnets drop; applied once at run start, never on savestate restore or Gym/practice retry. Effect keys flowFeedMs / afterglowMs / lodestoneMs are 0 below rank 5.
+// 11: 2026-12-01 owner override: grounded flip/tilt controls no longer exert
+//     rotation torque. Airborne flips retain their current authority.
+export const SIM_REVISION = 11;
 
 /**
  * `SIM_REVISION` of the last ruleset RELEASED on main. While the current SIM_REVISION is above
@@ -79,7 +87,7 @@ export const SIM_REVISION = 9;
  * accepts a `behavior-change-unreleased:` attestation. Set this to SIM_REVISION in the PR that releases a ruleset: from
  * then on a behavior change needs a real SIM_REVISION bump. Not part of the ruleset document or the id.
  */
-export const LAST_RELEASED_SIM_REVISION = 9; // v2.20.0 release
+export const LAST_RELEASED_SIM_REVISION = 11; // v2.28.3 release: owner-approved air-only pitch controls
 
 export const RULESET_FORMAT = 'bb-ruleset';
 export const RULESET_FORMAT_VERSION = 1;

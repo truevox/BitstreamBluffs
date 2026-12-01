@@ -1,0 +1,55 @@
+name: P0 452 real IndexedDB brain-revision reevaluation guard
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/brain-revision-reevaluation-qa.yml'
+      - 'src/systems/brain/**'
+      - 'src/platform/**'
+      - 'tests/brain/**'
+      - 'tools/brain/verify-reevaluation-idb-browser.mjs'
+      - 'docs/brain/issue452-revision-reevaluation-queue.md'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/brain-revision-reevaluation-qa.yml'
+      - 'src/systems/brain/**'
+      - 'src/platform/**'
+      - 'tests/brain/**'
+      - 'tools/brain/verify-reevaluation-idb-browser.mjs'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-idb-revision-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact triggering Git commit
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Clean pinned install
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Source ruleset and build identity unchanged
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Model revision and checkpoint unit adversarial tests
+        run: |
+          npm test -- --runInBand tests/brain/brain-reevaluation-queue.test.js tests/brain/brain-revision-policy.test.js tests/brain/lab-checkpoint-storage.test.js tests/brain/brain-campaign-binding.test.js
+      - name: Install real Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Two real tabs, native IndexedDB, stale checkpoint CAS and poisoned queue
+        run: node tools/brain/verify-reevaluation-idb-browser.mjs

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Deterministic native-RunScene QA capture recipe for five varied, nonteleported Steam screenshot candidates. This is scripted QA, not human play, and it does not grant upload approval.",
+  "options": {
+    "frames": 4500,
+    "expectedDailyRuleId": "featherweight",
+    "courses": [
+      {
+        "id": "backflip",
+        "seed": "steam-store-0008-mask16",
+        "biomeMask": 16,
+        "policy": "hop-flip",
+        "flipHoldMs": 650,
+        "frames": 1200,
+        "captureAt": [
+          1080
+        ]
+      },
+      {
+        "id": "candy",
+        "seed": "steam-store-0008",
+        "biomeMask": 64,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3240
+        ]
+      },
+      {
+        "id": "jelly",
+        "seed": "steam-store-0008",
+        "biomeMask": 128,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3300
+        ]
+      },
+      {
+        "id": "bsod",
+        "seed": "steam-store-0008",
+        "biomeMask": 8,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 4500,
+        "speedTargetAfterFrame": 3000,
+        "speedTargetPxS": 180,
+        "captureAt": [
+          4260
+        ]
+      },
+      {
+        "id": "crystal",
+        "seed": "steam-store-0008",
+        "biomeMask": 16,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 3600,
+        "captureAt": [
+          3300
+        ]
+      }
+    ]
+  },
+  "notes": {
+    "backflip": "One real airborne flip: hold tilt for 650 ms after takeoff; the game TrickTracker must confirm completion.",
+    "bsod": "After frame 3000, use a closed-loop 180 px/s speed target so the real BSOD wall can close while the sled remains moving. No forced death or position edits.",
+    "biomes": "Each course sets the actual RunScene biome mask before RunScene.create; terrain, hazards, scoring and physics remain native.",
+    "capture": "Each screenshot is captured from the rendered RunScene after the specified fixed simulation frame. No teleport, pose, camera, hazard or physics manipulation.",
+    "limits": "Fixed-date Daily Rule and local Vite/Chromium development build; not a packaged Steam build or a human-play claim."
+  }
+}

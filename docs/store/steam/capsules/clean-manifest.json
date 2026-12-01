@@ -1,0 +1,191 @@
+{
+  "kind": "STEAM_GENUINE_RIDE_CLEAN_CROPPED_KEY_ART_DRAFT_V2",
+  "status": "PREVIEW_ONLY_ART_DIRECTOR_RIGHTS_AND_OWNER_APPROVAL_REQUIRED",
+  "uploadedToSteam": false,
+  "uploadApproved": false,
+  "subtitleApproved": false,
+  "title": "Bitstream Bluffs",
+  "sourceGitHead": "864fa105d8580b56f941b50a205a4339e1f73da7",
+  "inputStatus": "genuine-scripted-run-nonteleported-candidates-NOT-upload-approved",
+  "noSyntheticGameplay": true,
+  "noNaturalHumanPlayClaim": true,
+  "notGameplayScreenshot": true,
+  "sourceImageDimensions": [
+    1920,
+    1080
+  ],
+  "excludedSourceRegions": [
+    {
+      "name": "score-top-left",
+      "x": 0,
+      "y": 0,
+      "width": 230,
+      "height": 260
+    },
+    {
+      "name": "combo-top-right",
+      "x": 1660,
+      "y": 0,
+      "width": 260,
+      "height": 220
+    },
+    {
+      "name": "minimap-lower-left",
+      "x": 0,
+      "y": 700,
+      "width": 480,
+      "height": 250
+    },
+    {
+      "name": "bottom-qa-seed-and-controls",
+      "x": 0,
+      "y": 950,
+      "width": 1920,
+      "height": 130
+    }
+  ],
+  "composition": "Cropped original real RunScene frame pixel regions + color-gradient framing + original SVG title. No HUD removals performed by retouching, no game objects added; graphical marketing composite NOT a run screenshot.",
+  "sourceFiles": {
+    "first": {
+      "path": "public/assets/menu/logo-bitstream-fill.svg",
+      "sha256": "bbdc486c93c4899b6d6a92aa5be2ba4f8a873dd2a2ee84418f1d6788fede2612"
+    },
+    "second": {
+      "path": "public/assets/menu/logo-bluffs-fill.svg",
+      "sha256": "7b67f86de2781d8f2c0fbe56d089813d519555a2f95a02e756bf770e0f00dc2e"
+    },
+    "opening": {
+      "path": "docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png",
+      "sha256": "2e7d89009a0e27bc4e67cc82d0ee0978cc3837d36da6c5b70f6b2f8fd6af2655"
+    },
+    "pickup": {
+      "path": "docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png",
+      "sha256": "81b3bff381bcda11a88105d95316b1c1888346e9de5a90852db038656b40f905"
+    },
+    "late": {
+      "path": "docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png",
+      "sha256": "c0057cc0099a0c6764dcf7a108cb5870ce49d56e3a895a04f53d862e6ffa689b"
+    }
+  },
+  "outputs": [
+    {
+      "kind": "header",
+      "file": "header-CLEAN-DRAFT.png",
+      "width": 920,
+      "height": 430,
+      "source": "late",
+      "roi": [
+        230,
+        70,
+        1340,
+        556
+      ],
+      "scene": [
+        0,
+        0,
+        920,
+        430
+      ],
+      "logo": [
+        462,
+        60,
+        428
+      ],
+      "sha256": "284fddc8cd3be8ed0e2c85c488855879aa1ae8ed6f52ba309022e494fb85ad74",
+      "bytes": 169487,
+      "uploadApproved": false
+    },
+    {
+      "kind": "small",
+      "file": "small-CLEAN-DRAFT.png",
+      "width": 462,
+      "height": 174,
+      "source": "pickup",
+      "roi": [
+        230,
+        100,
+        1110,
+        418
+      ],
+      "scene": [
+        0,
+        0,
+        462,
+        174
+      ],
+      "logo": [
+        20,
+        11,
+        410
+      ],
+      "sha256": "383cc9f905ec55ea45398a646d119b4126575a7a23aadee44e48276c94e45690",
+      "bytes": 54106,
+      "uploadApproved": false
+    },
+    {
+      "kind": "main",
+      "file": "main-CLEAN-DRAFT.png",
+      "width": 1232,
+      "height": 706,
+      "source": "late",
+      "roi": [
+        230,
+        70,
+        1190,
+        612
+      ],
+      "scene": [
+        0,
+        0,
+        1232,
+        706
+      ],
+      "logo": [
+        635,
+        118,
+        545
+      ],
+      "sha256": "5475a08d27335353979d3c3a0e98c15eb11cc68a05f35f5dd913e023807c63b4",
+      "bytes": 295853,
+      "uploadApproved": false
+    },
+    {
+      "kind": "vertical",
+      "file": "vertical-CLEAN-DRAFT.png",
+      "width": 748,
+      "height": 896,
+      "source": "opening",
+      "roi": [
+        260,
+        240,
+        680,
+        450
+      ],
+      "scene": [
+        0,
+        260,
+        748,
+        492
+      ],
+      "logo": [
+        92,
+        42,
+        564
+      ],
+      "sha256": "ea0c3fc3deefa200ac0bf636cd0e088459dc3d86c57cf38e74f5e4d2a1d13a88",
+      "bytes": 104155,
+      "uploadApproved": false
+    }
+  ],
+  "originalDraftsRemainUnchanged": true,
+  "requiredSteamSpecifications": "https://partner.steamgames.com/doc/store/assets/standard",
+  "designRules": "https://partner.steamgames.com/doc/store/assets/rules",
+  "generator": "tools/store/render-steam-capsule-clean-drafts.mjs",
+  "thumbnail": {
+    "file": "small-120x45-CLEAN-PREVIEW.png",
+    "width": 120,
+    "height": 45,
+    "sha256": "a240a4714f998f3f25de798b87b7425ffe87331018180fc74bba9b792540c21b",
+    "uploadApproved": false
+  }
+}

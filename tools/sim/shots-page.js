@@ -21,7 +21,7 @@
     lastSource: 'keyboard', pressed: { hop: false, reset: false, pause: false, airBrake: false, parachute: false, confirm: false },
   });
 
-  async function boot(seed) {
+  async function boot(seed, { preserveDailyRule = false, biomeMask = undefined } = {}) {
     const M = await loadMods();
     const { EVT, REG } = M;
     const game = window.__bbGame;
@@ -34,13 +34,22 @@
     const store = game.registry.get(REG.SAVE_STORE);
     if (store && Array.isArray(store.runs)) store.runs.length = 0;
     game.registry.set(REG.SEED, seed);
+    // #447 store-capture QA may opt into a specific real generated biome course.
+    // Undefined preserves the caller's existing registry; an explicit mask is set before RunScene.create().
+    if (Number.isSafeInteger(biomeMask) && biomeMask >= 0) game.registry.set(REG.BIOME_MASK, biomeMask >>> 0);
     const env = { M, game, pad: newPad(), scene: null, t: 0, hints: [] };
     const stub = { poll: () => env.pad, setEnabled() {} };
     game.events.once(EVT.RUN_START, () => {
       env.scene = game.scene.getScene('RunScene');
       env.scene.inputRouter = stub;
-      env.scene.dailyMods = {};
-      env.scene.dailyRuleId = 'none';
+      // Ordinary determinism/QA shots intentionally suppress the calendar
+      // modifier. Steam natural-play captures MUST preserve the actual
+      // current fixed-date rule shown by the HUD, not simulate a different
+      // hidden physics rule underneath an authentic-looking banner.
+      if(!preserveDailyRule) {
+        env.scene.dailyMods = {};
+        env.scene.dailyRuleId = 'none';
+      }
     });
     game.events.on(EVT.TUTORIAL_HINT, (e) => env.hints.push({ ...e, t: env.t }));
     game.scene.start('RunScene');

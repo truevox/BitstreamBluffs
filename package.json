@@ -1,11 +1,13 @@
 {
   "name": "bitstream-bluffs",
-  "version": "2.20.1",
+  "version": "2.28.3",
   "type": "module",
   "description": "2D side-scrolling infinite sledder game",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/verify-no-production-sourcemaps.mjs dist",
+    "build:itch": "node tools/platform/build-itch-html5.mjs",
+    "test:itch": "node tools/platform/test-itch-html5-browser.mjs dist-itch",
     "preview": "vite preview",
     "sim": "node tools/sim/run.mjs",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
@@ -13,7 +15,9 @@
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "test:puppeteer": "node ./node_modules/mocha/bin/mocha.js tests/puppeteer-tests.js --timeout 30000",
     "test:all": "npm run test && npm run test:puppeteer",
-    "gate:playthrough": "npm run build && node tools/sim/gate-playthrough.mjs --with-boosts"
+    "gate:heavy": "node tools/savestate-experiment/run-heavy-gate.mjs",
+    "gate:playthrough": "npm run build && node tools/sim/gate-playthrough.mjs --with-boosts",
+    "qa:pulp-device-page": "node tools/qa/build-issue155-pulp-device-benchmark.mjs"
   },
   "jest": {
     "testEnvironment": "jsdom",
@@ -59,6 +63,7 @@
     "@stdlib/math-base-special-tan": "0.3.1",
     "@stdlib/math-base-special-tanh": "0.2.4",
     "chai": "^5.2.0",
+    "esbuild": "0.25.4",
     "express": "^5.1.0",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",

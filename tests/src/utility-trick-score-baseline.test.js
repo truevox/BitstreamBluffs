@@ -57,10 +57,10 @@ function scoreTwoFlights(maneuvers) {
 
 describe('#157 current utility trick score attribution', () => {
   const utility = (type, airtimeMs, value) => ({
-    type, count: 1, airtimeMs, value, rotationDeg: 0, isNew: false, multiplier: 1,
+    type, count: 1, airtimeMs, value, rotationDeg: 0, isNew: false, multiplier: 1, speedTier: null,
   });
   const backflip = (airtimeMs, value) => ({
-    type: 'backflip', count: 1, airtimeMs, value, rotationDeg: 348, isNew: true, multiplier: 1.25,
+    type: 'backflip', count: 1, airtimeMs, value, rotationDeg: 348, isNew: true, multiplier: 1.25, speedTier: null,
   });
 
   test.each([

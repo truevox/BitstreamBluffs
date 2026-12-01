@@ -81,7 +81,6 @@ export class Sled {
     this.corkscrewActive = false;
     this.heliPhase = 0; // degrees, visual only
     this.heliVel = 0;
-    this.shield = false;
     this.scrambled = false;
     this.invulnerableMs = 0;
     this.hidden = false;
@@ -392,6 +391,22 @@ export class Sled {
       this._playerHopActive = !!pad.variableHop;
       this._playerHopElapsedMs = 0;
     }
+    // DOUBLE HOP (R5 hop perk, phys.doubleHopFrac > 0): ONE extra hop per flight, once genuinely airborne beyond coyote
+    // time and at/after the apex. It shares `airBrakeKickUsed` with the AirBrake kick, so using either spends both; the
+    // flag re-arms only on genuine contact / respawn (already wired). A press that would land within the hop buffer is
+    // left in the buffer so the ordinary landing hop is never eaten. Not while the canopy is open.
+    else if (phys.doubleHopFrac > 0 && this.hopBufferMs > 0 && !grounded && !chute && !this.airBrakeKickUsed
+      && this.msSinceContact >= TUNING.hopCoyoteMs && vy >= 0 && !(this.airEtaMs <= TUNING.hopBufferMs)) {
+      const want = TUNING.hopPxS * (phys.hopMul || 1) * phys.doubleHopFrac;
+      if (-vy < want) vy = -want;
+      this.airBrakeKickUsed = true;
+      this.hopBufferMs = 0;
+      this.hopPulse = 1;
+      this._sinceLaunchMs = 0;
+      this._protectedHopExtraVyPxS = 0;
+      this._playerHopActive = !!pad.variableHop;
+      this._playerHopElapsedMs = 0;
+    }
     if (this._playerHopActive) {
       this._playerHopElapsedMs += stepMs;
       if (!pad.hop && this._playerHopElapsedMs >= TUNING.hopMinimumHoldMs) {
@@ -462,9 +477,11 @@ export class Sled {
     let w = (Body.getAngularVelocity(b) * 1000) / BASE_STEP_MS;
     const tilt = clamp(((pad && pad.tilt) || (this.corkscrewActive ? 0.72 : 0)), -1, 1) * (phys.tiltSign == null ? 1 : phys.tiltSign)
       * (phys.steerMul == null ? 1 : phys.steerMul);
-    this._lastTilt = tilt;
     const g = this.grounded;
-    const torqueDeg = phys.tiltTorqueDegS2 * (g ? TUNING.groundTiltMul : phys.airControl) * tilt;
+    this._lastTilt = g ? 0 : tilt; // no grounded lean animation from flip buttons
+    // Owner decision 2026-12-01: flips are AIR ONLY. Ground tilt input must never
+    // torque the sled or interfere with natural contact/landing stabilization.
+    const torqueDeg = g ? 0 : phys.tiltTorqueDegS2 * phys.airControl * tilt;
     if (!g && tilt !== 0) {
       // Continuous flip input approaches a stable angular velocity. Once the
       // target is reached, holding the button no longer accelerates the flip.
@@ -667,9 +684,10 @@ export class Sled {
   /**
    * Sync graphics to body.
    * @param {number} [dtMs=16.7] frame time, drives pose smoothing (the helicopter spin is stepHeli, per tick).
+   * @param {{shield?: boolean}} [opts] per-frame draw inputs derived from sim state by the caller (never stored on the sled).
    * @returns {void}
    */
-  render(dtMs = 16.7) {
+  render(dtMs = 16.7, opts = {}) {
     if (this.destroyed || this.hidden || !this.gfx) return;
     const k = 1 - pmath.exp(-dtMs / 70);
     this.squash = Math.max(0, (this.squash || 0) - dtMs / 160);
@@ -682,7 +700,7 @@ export class Sled {
     pose.tuck = lerp(pose.tuck, tuck, k);
     pose.brake = lerp(pose.brake, airbrake, k);
     pose.chute = lerp(pose.chute, this.parachuteMs > 0 ? 1 : 0, 1 - pmath.exp(-dtMs / 90));
-    this._draw();
+    this._draw(opts);
   }
 
   /**
@@ -717,12 +735,11 @@ export class Sled {
     return parseInt(v.slice(1), 16);
   }
 
-  _draw() {
+  _draw(opts = {}) {
     const g = this.gfx;
     const pal = this.palette;
     const b = this.body;
-    g.clear();
-    this._sync();
+    g.clear(); // x/y/vx/vy are refreshed by the sim (endStep and every body mutator call _sync); render never writes them
 
     const ang = b.angle;
     const c = pmath.cos(ang);
@@ -810,7 +827,7 @@ export class Sled {
     }
 
     // shield (Hashed Backup)
-    if (this.shield) {
+    if (opts.shield) {
       const p0 = P(0, -6);
       const pulse = 0.55 + 0.25 * pmath.sin(this._time / 90);
       g.lineStyle(1.5, pal.amber, pulse);

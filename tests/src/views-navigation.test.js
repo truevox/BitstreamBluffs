@@ -147,7 +147,7 @@ jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadCo
 const { REG, GAME_WIDTH, GAME_HEIGHT } = await import('../../src/constants.js');
 const { Theme } = await import('../../src/ui/Theme.js');
 const Views = await import('../../src/ui/Views.js');
-const { ProfileView, AchievementsView, ShopView, LeaderboardView, TitlesView } = Views;
+const { ProfileView, AchievementsView, ShopView, LeaderboardView, TitlesView, SongLibraryView } = Views;
 const { MenuList } = await import('../../src/ui/MenuList.js');
 const { TitleScene } = await import('../../src/scenes/TitleScene.js');
 const { copyText } = await import('../../src/ui/Clipboard.js');
@@ -832,4 +832,59 @@ describe('SHOP-2: TITLES opens from Profile and buys / equips by keys', () => {
     expect(['default', 'ROOKIE', 'STATIC RIDER']).toContain(t.registry.get(REG.PROFILE).equipped.title);
     expect(v.menu.items.find((i) => i.id === 'title-omniscient').disabled).toBe(true);
   });
+});
+
+
+test('open Music Library refreshes the installed song roster on async catalog discovery and clamps its page',async()=>{
+  const {GAME_SONGS,installedSongChoices}=await import('../../src/systems/music/MusicPlaylist.js');
+  let catalog=null;
+  const v=Object.create(SongLibraryView.prototype);
+  v.scene={game:{registry:{get:()=>({_stemMusic:{catalog}})}}};
+  v._catalogSignature=v._catalogKey(catalog);
+  v.tracks=installedSongChoices(catalog);
+  v.page=0;v._build=jest.fn();
+  expect(v.tracks).toHaveLength(4);
+  expect(v._refreshCatalog()).toBe(false);
+  catalog=GAME_SONGS.map(song=>({id:song.id}));
+  expect(v._refreshCatalog()).toBe(true);
+  expect(v.tracks).toHaveLength(33);
+  expect(v._build).toHaveBeenCalledTimes(1);
+  expect(v._refreshCatalog()).toBe(false);
+  expect(v._build).toHaveBeenCalledTimes(1);
+  v.page=4;
+  catalog=GAME_SONGS.slice(0,4).map(song=>({id:song.id}));
+  expect(v._refreshCatalog()).toBe(true);
+  expect(v.page).toBe(0);
+  expect(v.tracks).toHaveLength(4);
+  expect(v._build).toHaveBeenCalledTimes(2);
+});
+
+test('Offline Music is capability-gated and requires a separate explicit confirm; closing does not cancel a consented transfer',async()=>{
+  const {SoundManagerView}=Views;const t=makeScene(null,{[REG.PROFILE]:defaultProfile(),[REG.SETTINGS]:{}});const theme=new Theme(t);let v=new SoundManagerView(t,theme,{onClose:()=>{}});
+  expect(v.menu.items.some(i=>i.label==='OFFLINE MUSIC')).toBe(false);v.destroy();
+  t.registry.set('offlineMusicNeedsReopen',true);v=new SoundManagerView(t,theme,{onClose:()=>{}});
+  expect(v.menu.items.some(i=>i.kind==='static'&&i.label==='OFFLINE: REOPEN APP TO ENABLE')).toBe(true);
+  v.destroy();t.registry.set('offlineMusicNeedsReopen',false);
+  const controller={state:{status:'download-required',missingBytes:4000000},refresh:jest.fn(async()=>{}),start:jest.fn(async()=>{}),cancel:jest.fn()};t.registry.set('offlineMusicDownloads',controller);v=new SoundManagerView(t,theme,{onClose:()=>{}});
+  v.menu.items.find(i=>i.label==='OFFLINE MUSIC').onSelect();await flush();const off=v.offlineView;expect(controller.refresh).toHaveBeenCalledTimes(1);expect(controller.start).not.toHaveBeenCalled();expect(off.menu.items[1].disabled).toBe(true);
+  off.menu.items[0].onSelect();expect(controller.start).not.toHaveBeenCalled();expect(off.menu.items[1].disabled).toBe(false);expect(texts(off.panel).join(' ')).toContain('4.00 MB');
+  off.menu.items[1].onSelect();await flush();expect(controller.start).toHaveBeenCalledWith({consent:true});off.close();expect(v.offlineView).toBeNull();expect(controller.cancel).not.toHaveBeenCalled();v.destroy();
+});
+
+test('Music Library credits Maxi and opens only her soundtrack playlist, changing no settings',async()=>{
+  const {MAXI_SOUNDTRACK_URL}=await import('../../src/ui/ExternalLink.js');
+  const settings={musicEnabledSongs:{a:false}};
+  const t=makeScene(null,{[REG.PROFILE]:defaultProfile(),[REG.SETTINGS]:settings});
+  const v=new SongLibraryView(t,new Theme(t),{onClose:()=>{}});
+  const row=v.menu.items.find(i=>i.label==='SOUNDTRACK BY MAXI - YOUTUBE');
+  expect(row).toBeTruthy();
+  expect(row.kind).toBe('action');
+  expect(v.menu.items.indexOf(row)).toBe(v.menu.items.length-1);
+  expect(MAXI_SOUNDTRACK_URL).toBe('https://www.youtube.com/playlist?list=PLKp-4GRgvkqk');
+  const realOpen=window.open;const open=jest.fn(()=>null);window.open=open;
+  try{row.onSelect();}finally{window.open=realOpen;}
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith(MAXI_SOUNDTRACK_URL,'_blank','noopener,noreferrer');
+  expect(t.registry.get(REG.SETTINGS)).toEqual({musicEnabledSongs:{a:false}});
+  v.destroy();
 });

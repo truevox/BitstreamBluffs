@@ -1,0 +1,54 @@
+name: Issue 241 full built-game 77-check browser acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue241-built-game-77-qa.yml'
+      - 'src/ui/Panel.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'tests/src/gameover-hud.test.js'
+      - 'tools/sim/gate-playthrough.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/issue241-built-game-77-qa.yml'
+      - 'src/ui/Panel.js'
+      - 'src/scenes/GameOverScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'tools/sim/gate-playthrough.mjs'
+permissions:
+  contents: read
+jobs:
+  compiled-game-77:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify the exact source revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Verify deterministic source and exact build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Test actual modal geometry and Game Over/Pause UI
+        run: npm test -- --runInBand tests/src/gameover-hud.test.js tests/src/motion.test.js tests/src/gameover-build.test.js tests/src/gameover-local-rankings.test.js tests/src/gameover-modded-entry.test.js tests/src/title-hierarchy-slice.test.js
+      - name: Build actual production game and enforce no source maps
+        run: npm run build
+      - name: Install actual Chromium for all 77 compiled-game checks
+        run: npx playwright install --with-deps chromium
+      - name: All 77 actual built-game checks (no skips, real Phaser and Matter)
+        run: node tools/sim/gate-playthrough.mjs --with-boosts

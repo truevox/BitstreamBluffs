@@ -1,0 +1,9 @@
+{
+  "name":"bitstream-bluffs-desktop-shell",
+  "version":"0.0.0",
+  "description":"P0 desktop shell QA; Steamworks, cloud saves and signing are not yet implemented",
+  "private":true,
+  "main":"main.cjs",
+  "scripts":{"start":"electron .","test":"node --test tests/*.test.cjs","smoke":"electron . --bsb-desktop-qa"},
+  "devDependencies":{"electron":"45.5.0"}
+}

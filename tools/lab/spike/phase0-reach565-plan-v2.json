@@ -1,0 +1,171 @@
+{
+  "kind": "P0_565_REAL_MATTER_EARLIER_TAKEOFF_V2_POSTPILOT",
+  "issue": 565,
+  "v1Receipt": "docs/lab/evidence/phase0-reach565-v1-nonactuating-20261130.json.gz",
+  "v1Sha256": "5c929574b248e279b34e913fb316e0b686bc1e72d9d425255eb144d0103b1c1d",
+  "v1SourceCommit": "c6a2038a3ddd46c6b0b4afe853302b03f007d495",
+  "honestAdaptiveProvenance": "Protocol v2 explicitly designed AFTER observing v1 28/28 nonactuation and in-air target approach. Not preregistered before v1.",
+  "original543Receipt": "docs/lab/evidence/phase0-risk543-20261129.json.gz",
+  "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "pilotOnly": true,
+  "trainPairs": [
+    {
+      "start": 1,
+      "course": 1,
+      "originalFatalCause": "hazard",
+      "originalHazardId": "packetSpike",
+      "originalRiskCrashDistanceM": 354.10626572675443,
+      "maxTargetDistanceDeltaM": 40
+    },
+    {
+      "start": 1,
+      "course": 3,
+      "originalFatalCause": "hazard",
+      "originalHazardId": "packetSpike",
+      "originalRiskCrashDistanceM": 391.68888789377746,
+      "maxTargetDistanceDeltaM": 40
+    }
+  ],
+  "rulesetRevision": 9,
+  "dailyRuleUtcDate": "2026-11-29",
+  "episodeTicksCap": 7200,
+  "targetRangeMaxPx": 1000,
+  "clearMarginPx": 120,
+  "minimumProgressPastOriginalCrashM": 8,
+  "candidateArms": [
+    {
+      "id": "frozen-risk",
+      "suppressOffsetM": null,
+      "hopAtEtaMs": null,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-only-130",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": null,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-only-100",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": null,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-130-hop-250",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": 250,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-130-hop-400",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": 400,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-130-hop-550",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": 550,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-130-hop-700",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": 700,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-100-hop-250",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": 250,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-100-hop-400",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": 400,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-100-hop-550",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": 550,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-100-hop-700",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": 700,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-70-hop-250",
+      "suppressOffsetM": 70,
+      "hopAtEtaMs": 250,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-70-hop-400",
+      "suppressOffsetM": 70,
+      "hopAtEtaMs": 400,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-70-hop-550",
+      "suppressOffsetM": 70,
+      "hopAtEtaMs": 550,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-70-hop-700",
+      "suppressOffsetM": 70,
+      "hopAtEtaMs": 700,
+      "pushMode": "native",
+      "tiltMode": "native"
+    },
+    {
+      "id": "suppress-130-hop-420-land",
+      "suppressOffsetM": 130,
+      "hopAtEtaMs": 420,
+      "pushMode": "native",
+      "tiltMode": "landing"
+    },
+    {
+      "id": "suppress-100-hop-550-land",
+      "suppressOffsetM": 100,
+      "hopAtEtaMs": 550,
+      "pushMode": "native",
+      "tiltMode": "landing"
+    },
+    {
+      "id": "suppress-70-hop-700-push",
+      "suppressOffsetM": 70,
+      "hopAtEtaMs": 700,
+      "pushMode": "always",
+      "tiltMode": "native"
+    }
+  ],
+  "totalEpisodeBudget": 36,
+  "totalPhysicsTickBudget": 259200,
+  "strictActor": "Legal original pad only. Suppress original hop requests early by already-known score-distance; force one grounded hop at listed target ETA; no scene writes, no alternative physics.",
+  "trainOnly": true,
+  "noNewBlind": true,
+  "sourceReplayedFromStart": true,
+  "oracleNeverTrainsAiOrWritesHumanGhost": true,
+  "stopAfterThisStudy": "No extra adhoc search arms; publish both positive and negative, keep #24/#454/#529 open and human-only training policy intact"
+}

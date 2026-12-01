@@ -114,3 +114,57 @@ export function placeX(w, y, h, prefLeft, keepOuts, { min = 0, max = 480, gap = 
   }
   return best;
 }
+
+/**
+ * Bottom-left HUD column: the boosts (power-up timer) row sits ABOVE the run minimap, and the minimap
+ * is always in this corner (never top-right). The rider fading the map is handled by alpha in RunMinimap, not by moving it.
+ * Heights: boosts row 183..209 (20 px chip + 3 px timer bar), 4 px gap, minimap 213..262.
+ */
+export const BOTTOM_LEFT_BANDS = Object.freeze({
+  boosts: Object.freeze({ x: 8, y: 183, h: 26, pitch: 62, lastW: 56 }),
+  minimap: Object.freeze({ x: 8, y: 213, w: 104, h: 49 }),
+});
+/** Lowest the stack may be lifted to clear touch buttons (matches the old minimap top bound). */
+export const BOTTOM_LEFT_MIN_TOP = 80;
+
+/** Width of a boosts row holding `n` chips (0 when empty). */
+export function boostsRowWidth(n) {
+  return n > 0 ? (n - 1) * BOTTOM_LEFT_BANDS.boosts.pitch + BOTTOM_LEFT_BANDS.boosts.lastW : 0;
+}
+
+/**
+ * Place the boosts row and the minimap as one column. Default: bottom-left, boosts over minimap. When the touch buttons
+ * (a DOM overlay, so the map cannot fade under them) would sit on the column, lift the whole column above them
+ * ('left-raised'); if there is no room above, slide it right of them ('right-of-touch'). Never the top-right.
+ * @param {number} n number of boost chips
+ * @param {{x:number,y:number,w:number,h:number}[]} [touch] touch button boxes (game px)
+ * @returns {{boosts:{x:number,y:number,w:number,h:number}, minimap:{x:number,y:number,w:number,h:number}, slot:string}}
+ */
+export function bottomLeftStack(n, touch = []) {
+  const { boosts, minimap } = BOTTOM_LEFT_BANDS;
+  const stackH = minimap.y + minimap.h - boosts.y;
+  const stackW = Math.max(minimap.w, boostsRowWidth(n));
+  const gapY = minimap.y - boosts.y;
+  let x = boosts.x;
+  let top = boosts.y;
+  let slot = 'bottom-left';
+  const column = () => ({ x, y: top, w: stackW, h: stackH });
+  if (touch.some((k) => rectsHit(column(), k, 2))) {
+    for (let guard = 0; guard < 16; guard++) {
+      const hit = touch.find((k) => rectsHit(column(), k, 2));
+      if (!hit) break;
+      top = Math.min(top, Math.floor(hit.y - 4 - stackH));
+    }
+    slot = 'left-raised';
+    if (top < BOTTOM_LEFT_MIN_TOP || touch.some((k) => rectsHit(column(), k, 2))) {
+      top = boosts.y;
+      const free = placeX(stackW, top, stackH, boosts.x, touch, { min: 8, max: 472 });
+      if (free !== null) { x = free; slot = 'right-of-touch'; } else { top = BOTTOM_LEFT_MIN_TOP; slot = 'left-raised'; }
+    }
+  }
+  return {
+    boosts: { x, y: top, w: boostsRowWidth(n), h: boosts.h },
+    minimap: { x, y: top + gapY, w: minimap.w, h: minimap.h },
+    slot,
+  };
+}

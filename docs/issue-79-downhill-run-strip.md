@@ -1,51 +1,88 @@
-# #79: Downhill Run Strip, recorded poses (v1)
+# P1 #79 — Player-accessible Downhill Run Strip (recorded v1 GhostTape)
 
-Inspect an existing **local GhostTape v1 JSON file** without starting the game
-or replaying its inputs. This is a standalone developer tool. The game does
-not yet supply a player-facing tape JSON export or an in-game strip button.
+The first trace-only recorded-pose/SVG implementation landed in PR #174. This
+completed P1 slice makes the existing Run Strip **accessible from the game**,
+reads **saved browser runs from the existing local GhostLibrary** without a
+manual export, and marks **only recorded v1 button-press cues** in navigable
+sections and in bounded, static SVG downloads. This is not a production replay
+verifier or generated terrain reconstruction.
 
-1. From the checkout: `npm run dev -- --host 127.0.0.1`.
-2. Open `http://127.0.0.1:5173/tools/downhill-run-strip.html` (use the port
-   printed by Vite if different). Choose the local JSON file.
-3. Open an evenly spaced section, enter a first and last sample, or zoom
-   around the current sample. Move the slider with the arrow keys to inspect
-   exact stored X and Y. **Show full trace** returns to the overview.
-4. Use **Download section SVG** to save the displayed interval. The SVG can
-   be viewed and shared without the inspector. It is static and does not
-   include the preview cursor or a way to reopen the source tape.
-5. **Run DNA preview** shows local, unverified artwork from the full accepted
-   path. Zooming never changes this artwork or the strip export. The preview
-   is not exported by the inspector, and choosing or clearing a file removes
-   the old artwork immediately. See [the Run DNA notes](issue-87-run-trace-art.md).
+## Player instructions (production and local)
 
-The plotted line joins recorded X/Y samples in their original order, including
-backtracking. It fits the chosen section with the **same unit scale on both
-axes**, +X right and +Y down. These are game-world coordinates, not elevation
-or measured distance. The inspector reads exact decoded Float32 coordinates;
-the SVG contains only projected path geometry, not the world origin. Window
-endpoints and the actual first and last **recorded samples** are labeled
-separately. The first recorded sample is at tick 4; v1 saves one pose every 4
-ticks at nominal 120 Hz. This does not identify the exact run start or crash.
+1. From the game's **title**, select **M MUSEUM**, then **Inspect saved run
+   strip**. Alternatively open `/tools/downhill-run-strip.html` on the same site.
+   Both tool pages are explicitly bundled as Vite production entry points.
+2. Choose **Find saved runs**, select one **BEST / LATEST / FAVORITE** role,
+   and **Open selected run**. All data is read from this browser's existing
+   IndexedDB GhostLibrary. Only the selected tape is read; no role, saved
+   replay, course, game progress or leaderboard entry is modified. A second
+   tab's deletion/replacement is checked before opening. A device that has
+   no saved local GhostTapes still supports the original local-file route.
+3. The original **Open a local GhostTape v1 JSON file** route still works.
+   Up to 2 MiB, local browser memory, no uploads or external requests.
+4. Open a section, enter first/last recorded samples, zoom in/out or scrub the
+   sample slider. **Recorded input cues** are exact original tick-stamped
+   one-shot hop, parachute and airbrake **presses**, plus an optional reported
+   tape-end marker. Click a cue to open the surrounding pose interval. The
+   marker location is the **nearest actual stored pose**, never an inferred
+   outcome at that tick. Full-run overviews show at most 24 evenly distributed
+   marker glyphs, and the cue button list shows 36 per viewed window; zoom in
+   to see more. Malformed or excessive input ledgers fail closed to
+   **geometry-only** display without refusing a valid pose trace.
+5. **Download section SVG** saves the section path and approximate cue markers
+   as a standalone shareable static image. Neither the tape, seed, run ID,
+   score, game input stream, account, raw source JSON nor links/scripts appear
+   in the export. Its shape may still identify a recognizable run: this is
+   privacy reduction, **not anonymization**. Local / Unverified remains visible.
+6. **Download Run DNA SVG** below the full-run Run DNA preview exports a
+   second, deterministic 960×620 neon art image (`bitstream-bluffs-run-dna-v1.svg`),
+   independent of the selected strip section. It uses only decoded recorded
+   poses and is always labeled **LOCAL / UNVERIFIED**. This player button
+   disables itself on invalid or replaced source runs; the SVG excludes
+   names, account data, seed, IDs and input-tape payload. A recognizable
+   silhouette can still reveal something about the run.
 
-To bound large overviews, windows above 1,024 poses draw the endpoints and the
-recorded X/Y extrema of small consecutive buckets, in original order. The live
-preview also retains the selected pose so its ring always sits on the path.
-A static export does not include this selection-only vertex. The image
-says how many vertices it shows; zoom into at most 1,024 poses to see each
-recorded pose. There is no smoothing or extrapolation. The inspector accepts a
-UTF-8 JSON file up to 2 MiB with 2–32,768 complete v1 pose triples (Float32 X,
-Y and angle); exact pose encoding and finite bounded components are checked.
-Other tape data and verification claims are not used. SVG output is capped at
-48 KiB and is byte-identical for the same decoded poses and selected interval
-in the same tool version. Display fonts can differ across viewers.
+## Exact evidence and honest limits
 
-**Local / unverified** means the inspector does not verify the replay or certify
-play. The file is read in browser memory without uploads, saved history or app
-state changes. The downloaded SVG has no seed, run or account ID, score, date,
-inputs, tape payload, scripts, external links or assets. The depicted path and
-sample range can still identify a recognizable run; this is not anonymization.
+The stored GhostTape **v1** trace has Float32 X/Y/angle samples every 4 ticks
+at 120 Hz. Rendering uses the same exact stored positions in original order
+(even when X travels backward), with equal X/Y scale; large views retain
+bucket extrema, endpoints and a selected cursor. Values are game coordinates,
+not elevation profiles or authoritative traveled distance. A tape's optional
+`inputs` rows encode exact pressed-pad events, **not an actual jump, successful
+trick, landing or parachute activation**; a reported `endTick` marker points to
+the final stored pose, at most three source ticks away, and is **not an exact
+verified crash coordinate**. Time labels are simulated, not elapsed wall time.
 
-Terrain, biomes, tricks, BSOD proximity, hazards and crash markers are not in
-this stored trace and are not guessed. Those annotations and player-facing
-integration remain follow-up work; scoring, saves and replay contracts are
-unchanged.
+The existing v1 tape does **not** contain reliable timestamped terrain,
+biome-transition, hazard positions/encounters, scored tricks, BSOD proximity or
+full crash-contact events. Neither the strip nor the SVG silently invents any
+of those annotations. A future richer trusted event source or faithful
+version-matched replay would be needed for the originally proposed complete
+terrain-and-event panorama; this closes the bounded existing v1
+**recorded-strip + local player access + available source-backed input cues +
+static export** acceptance, not a claim that v1 contains nonexistent data.
+
+No changed GhostTape format/version, RunScene simulation, simulation revision,
+score, save semantics, ranked rewards, uploader or ghost roles. The strip never
+claims human/AI/TAS verification, and never promotes a saved tape to a human
+leaderboard entry.
+
+## Reproducible tests
+
+```sh
+npm test -- --runInBand tests/src/downhill-run-strip.test.js tests/src/downhill-run-strip-player.test.js tests/src/museum-of-bad-physics.test.js
+node tools/ruleset/build-ruleset.mjs --check
+node tools/ruleset/build-ruleset.mjs --check-identity
+npm run build
+CHROMIUM_EXECUTABLE=/usr/bin/chromium node tools/downhill-run-strip-browser-qa.mjs
+```
+
+The last command uses an isolated localhost server against the **actual Vite
+production `dist/` bundle**; inserts a test saved GhostTape into same-origin
+IndexedDB, navigates **Museum → Run Strip → Find saved → Open → cue → SVG
+export**, verifies no private tape fields in SVG, opens a manually supplied
+file, confirms the local course/tape/roles remained byte-equal, and rejects
+browser JS errors or outbound network requests. Exact-head CI runs those same
+checks. For general recorded-path and Run DNA preview behavior, see the
+original PR #174 test receipts.

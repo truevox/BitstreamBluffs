@@ -3,13 +3,16 @@
  * updating src/ARCHITECTURE.md.
  */
 import Phaser from 'phaser';
+import packageInfo from '../package.json';
+import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
-import { RunScene } from './scenes/RunScene.js';
+import { PlayableAttractRunScene as RunScene } from './scenes/PlayableAttractRunScene.js';
 import { UIScene } from './scenes/UIScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
+import { TakeoverEndScene } from './scenes/TakeoverEndScene.js';
 import { GlitchPipeline, GLITCH_PIPELINE_KEY } from './shaders/GlitchPipeline.js';
 
 /** @type {Phaser.Types.Core.GameConfig} */
@@ -34,7 +37,7 @@ export const config = {
     },
   },
   // Order only matters for the first scene; the rest are started by key.
-  scene: [PreloadScene, TitleScene, RunScene, UIScene, PauseScene, GameOverScene],
+  scene: [PreloadScene, TitleScene, RunScene, UIScene, PauseScene, GameOverScene, TakeoverEndScene],
   callbacks: {
     postBoot: (game) => {
       game.renderer.pipelines.addPostPipeline(GLITCH_PIPELINE_KEY, GlitchPipeline);
@@ -44,3 +47,7 @@ export const config = {
 
 export const game = new Phaser.Game(config);
 if (typeof window !== 'undefined') window.__bbGame = game; // handy for headless tests / debugging
+
+if (typeof window !== 'undefined') {
+  try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }
+}

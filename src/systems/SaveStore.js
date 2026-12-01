@@ -7,7 +7,7 @@
  *
  * Design notes:
  *  - `this.runs` is the in-memory mirror and is always the source of truth for reads; IndexedDB is write-through
- *    persistence. Any IndexedDB failure silently switches the store to memory-only for the rest of the session.
+ *    persistence. A failed write retains the session row but never marks it committed; retry is explicit.
  *  - Everything read from storage or a sharecode is sanitised (known keys only, types checked, numbers clamped),
  *    so older/newer versions or hand-edited data can never break the game.
  */
@@ -17,6 +17,7 @@ import { xxHash32 } from './Rng.js';
 import { DailyPatch } from './DailyPatch.js';
 import { activeUpgradeRanks } from './PermanentUpgrades.js';
 import { DEFAULT_CONTROL_LAYOUT, normalizeControlLayout } from './ControlLayouts.js';
+import { DEFAULT_ATTEMPT_KEEP, DEFAULT_MONTAGE_STYLE, sanitizeAttemptKeep, sanitizeMontageStyle } from './ghost/montageSettings.js';
 import { isRankable, isModdedOnly, countsForDailyBest,countsForDraftDailyBest, countsForStreak } from './Ranking.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './DailyDraft.js';
 
@@ -30,11 +31,17 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} windEnabled  false mutes wind audio but not wind forces.
  * @property {'tricksRight'|'tricksLeft'|'classic'} controlLayout
  * @property {Object<string,boolean>} musicEnabledSongs   Per-song switches. All false = silence.
+ * @property {'high'|'space-saver'|'no-music'} offlineMusicQuality  Desired offline tier; never download consent.
  * @property {boolean} musicShuffle     Shuffle following tracks without repeats; first launch track remains One More Run.
- * @property {boolean} dynamicOrchestra  OFF: original instrumental stems with full FX; ON: separately rendered replacement instruments.
+ * @property {boolean} musicCrossfade  Default ON; false preserves exact-boundary song handoffs.
+ * @property {boolean} musicDuringPause  Default OFF; opt in to uninterrupted music during manual gameplay pause.
+ * @property {boolean} dynamicOrchestra  Retired gameplay setting; always false.
  * @property {boolean} screenShake       false disables shake (accessibility).
+ * @property {'less'|'original'|'drone'} pulp  Presentation-only camera style; Reduce Motion overrides to less.
  * @property {boolean} ghostBest         show the Best ghost on its course (issue #56).
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
+ * @property {number} attemptHistoryKeep  past attempts kept per course for the Cemetery Montage (#68), 0..MAX_ATTEMPT_KEEP; 0 = keep none.
+ * @property {'montage'|'swarm'|'off'} cemeteryMontage  Cemetery Montage style at Game Over (#68).
  * @property {'same'|'mixed'} kodiakPacks  Kodiak packs of one type or mixed types (issue #47 playtest switch).
  * @property {'auto'|'on'|'off'} reduceMotion  menu motion (accessibility). 'auto' follows the OS
  *           prefers-reduced-motion query; resolved by ui/Motion.js isReducedMotion().
@@ -77,10 +84,15 @@ export function defaultSettings() {
   return {
     version: STORAGE.saveVersion, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.9, windVolume: 1, windEnabled: true, screenShake: true,
     ghostBest: true, ghostLatest: true, kodiakPacks: 'same',
+    attemptHistoryKeep: DEFAULT_ATTEMPT_KEEP, cemeteryMontage: DEFAULT_MONTAGE_STYLE,
     palette: 'default', controlLayout: DEFAULT_CONTROL_LAYOUT, touchOverlay: 'auto', touchRotate90: false, lastInitials: '',
     musicEnabledSongs: defaultSongSelection(),
+    offlineMusicQuality: 'high',
     musicShuffle: false,
+    musicCrossfade: true,
+    musicDuringPause: false,
     dynamicOrchestra: false,
+    pulp: 'original',
     reduceMotion: 'auto',
     worldDance: true,
     musicVocals: false,
@@ -114,14 +126,20 @@ export function sanitizeSettings(raw) {
     ghostBest: typeof raw.ghostBest === 'boolean' ? raw.ghostBest : d.ghostBest,
     ghostLatest: typeof raw.ghostLatest === 'boolean' ? raw.ghostLatest : d.ghostLatest,
     kodiakPacks: raw.kodiakPacks === 'mixed' ? 'mixed' : d.kodiakPacks,
+    attemptHistoryKeep: sanitizeAttemptKeep(raw.attemptHistoryKeep),
+    cemeteryMontage: sanitizeMontageStyle(raw.cemeteryMontage),
     palette: raw.palette === 'colorblind' || raw.palette === 'default' ? raw.palette : d.palette,
     controlLayout: normalizeControlLayout(raw.controlLayout),
     touchOverlay: ['auto', 'on', 'off'].includes(raw.touchOverlay) ? raw.touchOverlay : d.touchOverlay,
     touchRotate90: typeof raw.touchRotate90 === 'boolean' ? raw.touchRotate90 : d.touchRotate90,
     lastInitials: str(raw.lastInitials).slice(0, INITIALS_MAX),
     musicEnabledSongs: sanitizeSongSelection(raw.musicEnabledSongs),
+    offlineMusicQuality: ['high','space-saver','no-music'].includes(raw.offlineMusicQuality) ? raw.offlineMusicQuality : d.offlineMusicQuality,
     musicShuffle: typeof raw.musicShuffle === 'boolean' ? raw.musicShuffle : d.musicShuffle,
-    dynamicOrchestra: typeof raw.dynamicOrchestra === 'boolean' ? raw.dynamicOrchestra : false,
+    musicCrossfade: typeof raw.musicCrossfade === 'boolean' ? raw.musicCrossfade : d.musicCrossfade,
+    musicDuringPause: raw.musicDuringPause === true,
+    dynamicOrchestra: false,
+    pulp: ['less','original','drone'].includes(raw.pulp) ? raw.pulp : d.pulp,
     reduceMotion: ['auto', 'on', 'off'].includes(raw.reduceMotion) ? raw.reduceMotion : d.reduceMotion,
     worldDance: typeof raw.worldDance === 'boolean' ? raw.worldDance : d.worldDance,
     musicVocals: raw.musicVocals === true,
@@ -474,6 +492,9 @@ export class SaveStore {
     this.backend = 'memory';
     this._db = null;
     this._memSettings = null;
+    this._runPersistence = new Map();
+    this._runWrites = new Map();
+    this._initPromise = null;
   }
 
   /**
@@ -482,6 +503,14 @@ export class SaveStore {
    * @returns {Promise<void>}
    */
   async init() {
+    if (this._db) return;
+    if (!this._initPromise) {
+      this._initPromise = this._open().finally(() => { this._initPromise = null; });
+    }
+    await this._initPromise;
+  }
+
+  async _open() {
     try {
       const idb = globalThis.indexedDB;
       if (!idb) return;
@@ -507,7 +536,13 @@ export class SaveStore {
           const d = req.result;
           if (!d.objectStoreNames.contains(STORAGE.runsStore)) d.createObjectStore(STORAGE.runsStore, { keyPath: 'id' });
         };
-        req.onsuccess = () => done(resolve, req.result);
+        req.onsuccess = () => {
+          if (settled) {
+            try { req.result.close(); } catch (_) { /* abandoned open */ }
+            return;
+          }
+          done(resolve, req.result);
+        };
         req.onerror = () => done(reject, req.error || new Error('idb open failed'));
         req.onblocked = () => done(reject, new Error('idb blocked'));
       });
@@ -517,7 +552,14 @@ export class SaveStore {
       this.backend = 'idb';
       for (const raw of all || []) {
         const rec = sanitizeRun(raw);
-        if (rec && !this.runs.some((r) => r.id === rec.id)) this.runs.push(rec);
+        if (!rec) continue;
+        const existing = this.runs.find((r) => r.id === rec.id);
+        if (!existing) {
+          this.runs.push(rec);
+          this._runPersistence.set(rec.id, 'committed');
+        } else if (!this._runWrites.has(rec.id) && JSON.stringify(existing) === JSON.stringify(rec)) {
+          this._runPersistence.set(rec.id, 'committed');
+        }
       }
     } catch (e) {
       this._db = null;
@@ -553,18 +595,24 @@ export class SaveStore {
   }
 
   /**
-   * Store a finished run (no initials yet). Idempotent by record.id (a second call with the same id is ignored).
-   * Invalid records (no id) are ignored.
+   * Store a finished run. Committed duplicate IDs are idempotent; an uncommitted
+   * duplicate retries the original session record, never substitutes new contents.
    * @param {RunRecord} record
-   * @returns {Promise<void>}
+   * @returns {Promise<'committed'|'session-only'|'invalid'>}
    */
   async saveRun(record) {
     const rec = sanitizeRun(record);
-    if (!rec || this.runs.some((r) => r.id === rec.id)) return;
+    if (!rec) return 'invalid';
+    const existing = this.runs.find((r) => r.id === rec.id);
+    if (existing) {
+      if (this._runWrites.has(rec.id)) return this._runWrites.get(rec.id);
+      if (this.getRunPersistence(rec.id) === 'committed') return 'committed';
+      return this._persist(existing, true);
+    }
     // A run saved here was played on this device: the `imported` marker is only ever set by import.
     delete rec.imported;
     this.runs.push(rec);
-    await this._persist(rec);
+    return this._persist(rec);
   }
 
   /**
@@ -572,7 +620,7 @@ export class SaveStore {
    * (min 3, max 12). Throws RangeError for < 3 chars. Unknown run ids are ignored.
    * @param {string} runId
    * @param {string} initials
-   * @returns {Promise<void>}
+   * @returns {Promise<'committed'|'session-only'|undefined>}
    */
   async setInitials(runId, initials) {
     const ini = normalizeInitials(initials);
@@ -580,7 +628,7 @@ export class SaveStore {
     const rec = this.runs.find((r) => r.id === runId);
     if (!rec) return;
     rec.initials = ini;
-    await this._persist(rec);
+    return this._persist(rec, true);
   }
 
   /**
@@ -840,15 +888,57 @@ export class SaveStore {
     return idx.map(([r]) => r);
   }
 
-  async _persist(rec) {
-    if (!this._db) return;
-    try {
-      const tx = this._db.transaction(STORAGE.runsStore, 'readwrite');
-      tx.objectStore(STORAGE.runsStore).put({ ...rec, tricks: { ...rec.tricks } });
-      await txDone(tx);
-    } catch (e) {
-      this._db = null;
-      this.backend = 'memory';
-    }
+  /** Status of the latest in-memory revision; never part of a ledger hash. */
+  getRunPersistence(id) {
+    return this._runPersistence.get(id) || 'unknown';
+  }
+
+  /** Await the latest write, including an initials update queued during an earlier save. */
+  async whenRunSettled(id) {
+    while (this._runWrites.has(id)) await this._runWrites.get(id);
+    return this.getRunPersistence(id);
+  }
+
+  _persist(rec, retry = false) {
+    const id = rec.id;
+    const snapshot = { ...rec, tricks: { ...rec.tricks } };
+    const previous = this._runWrites.get(id) || Promise.resolve();
+    this._runPersistence.set(id, 'pending');
+    const write = previous.then(async () => {
+      if (this._initPromise) await this._initPromise;
+      else if (retry && !this._db) await this.init();
+      const db = this._db;
+      if (!db) return 'session-only';
+      try {
+        const tx = db.transaction(STORAGE.runsStore, 'readwrite');
+        const done = txDone(tx);
+        // Attach handlers before initiating the request. Abort and drain if
+        // put throws synchronously; request success alone is not a commit.
+        try {
+          tx.objectStore(STORAGE.runsStore).put(snapshot);
+        } catch (error) {
+          done.catch(() => {});
+          try { tx.abort(); } catch (_) { /* transaction already inactive */ }
+          throw error;
+        }
+        await done;
+        return 'committed';
+      } catch (error) {
+        if (this._db === db) {
+          this._db = null;
+          this.backend = 'memory';
+          try { db.close?.(); } catch (_) { /* preserve memory fallback */ }
+        }
+        return 'session-only';
+      }
+    }).then(status => {
+      if (this._runWrites.get(id) === write) {
+        this._runWrites.delete(id);
+        this._runPersistence.set(id, status);
+      }
+      return status;
+    });
+    this._runWrites.set(id, write);
+    return write;
   }
 }

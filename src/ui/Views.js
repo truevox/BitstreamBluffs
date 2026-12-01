@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 import { REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { updateSetting } from '../services.js';
-import { GAME_SONGS } from '../systems/music/MusicPlaylist.js';
+import { GAME_SONGS, SONGS_PER_PAGE, songPageCount, songsForPage, installedSongChoices } from '../systems/music/MusicPlaylist.js';
 import { Panel } from './Panel.js';
 import { NeonText, glowRectPx, strokeRectPx } from './Neon.js';
 import { Keycaps, SectionHeader, paintRule, paintGlowBar, paintFocusRing, paintStateChip, paintPattern,
@@ -16,22 +16,31 @@ import { Button } from './Button.js';
 import { MenuList } from './MenuList.js';
 import { LeaderboardTable } from './LeaderboardTable.js';
 import { DomTextBox } from './DomTextBox.js';
+import { GamepadTextEntry } from './GamepadTextEntry.js';
 import { copyText } from './Clipboard.js';
+import { openMaxiSoundtrack } from './ExternalLink.js';
+import { shareableSeed } from './Format.js';
+import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
+import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
 import { uiSfx } from './Sound.js';
-import { transitionIn, transitionOut } from './Motion.js';
+import { transitionIn, transitionOut, isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
 import { ellipsize, measureText } from './PixelFont.js';
 import { profileLayout, toggleLabel } from './ProfileLayout.js';
 import { achievementsLayout, clampPage } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
-import { shopLayout, upgradeShopLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
+import { shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
 import { StemMusicDirector } from '../systems/music/StemMusicDirector.js';
 import { ScoreInspectorView } from './ScoreInspectorView.js';
 import { StemMixerView } from './StemMixerView.js';
 import { HowToPlayView } from './HowToPlayView.js';
+import { AttemptHistoryView } from './AttemptHistoryView.js';
+import { GhostLinkView } from './GhostLinkView.js';
 import { freshLabLevels,applyLabStemLevels,LAB_STEMS } from '../systems/music/LabStemMix.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,DRAFT_UPGRADES,draftCost,changeDraftRank,sanitizeDraftRanks} from '../systems/DailyDraft.js';
+import {upgradePrereqMet} from '../systems/PermanentUpgrades.js';
+import {DRAFT_PANEL_Y,DRAFT_PANEL_H,DRAFT_ROW0_Y,DRAFT_ROW_GAP,DRAFT_FOOT_Y,DRAFT_CHIP_RIGHT} from './DraftLayout.js';
 import { BIOME_IDS, HOME_BIOME } from '../systems/music/BiomeVoices.js';
 import { resolveMusicAsset } from '../systems/music/MusicPack.js';
 import { validateMusicReviewQueue } from '../systems/music/MusicReviewQueue.js';
@@ -39,7 +48,9 @@ import { validatePerformanceScore, validateExperimentalPerformanceScore,
   nearbyPerformanceEvents, makeIssueMarker, PERFORMANCE_ROLES } from '../systems/music/PerformanceScore.js';
 
 import { View } from './View.js';
-export { View };
+import { revealVersionLabel } from './VersionReveal.js';
+import {OfflineMusicView,OFFLINE_MUSIC_CONTROLLER} from './OfflineMusicView.js';
+export { View, GhostLinkView };
 
 /** Top-10 leaderboard from SaveStore. */
 export class LeaderboardView extends View {
@@ -158,15 +169,15 @@ export class LeaderboardView extends View {
 }
 
 /** Rows in the Settings list; the panel height is derived from it (see SettingsView). */
-const SETTINGS_ROWS = 16;
-/** Row pitch: 14 px up to fourteen rows; 12 px beyond, so sixteen rows still end above the 270 px floor. */
-const SETTINGS_ROW_H = SETTINGS_ROWS > 14 ? 12 : 14;
+const SETTINGS_ROWS = 18;
+/** Pulp adds a row without shrinking the 5x7 font: an 11px pitch keeps all 18 rows within the 270px arcade canvas. */
+const SETTINGS_ROW_H = SETTINGS_ROWS > 17 ? 11 : SETTINGS_ROWS > 14 ? 12 : 14;
 
 /** Settings: palette, screen shake, volumes, tilt controls (persisted via updateSetting). */
 export class SettingsView extends View {
   constructor(scene, theme, o) {
-    // Height follows the row count (22 + rows * pitch + 30): sixteen 12 px rows
-    // yield 244 px, positioned at y=18 and ending at y=262 in a 270px view.
+    // Eighteen 11 px rows retain readable 5x7 glyphs; 250px panel ends
+    // safely within the 270px native arcade canvas.
     const h = 22 + SETTINGS_ROWS * SETTINGS_ROW_H + 30;
     super(scene, theme, { w: 360, h, title: 'SETTINGS',
       color: 'amber', onClose: o.onClose, y: Math.max(8, Math.min(40, 262 - h)), backLabel: 'DONE',
@@ -175,6 +186,8 @@ export class SettingsView extends View {
     this.howView=null;
     const game=scene.game;
     const settings=()=>game.registry.get(REG.SETTINGS)||{};
+    const refreshPulpHint=()=>this.pulpHint?.setText(isReducedMotion(scene)
+      ?'REDUCE MOTION OVERRIDES PULP':'CAMERA ONLY - SIMULATION UNCHANGED');
     const items=[
       { kind:'choice',label:'PALETTE',options:[
         {value:'default',label:'NEON'},{value:'colorblind',label:'COLOR-BLIND'}],
@@ -185,12 +198,27 @@ export class SettingsView extends View {
       // Next to SCREEN SHAKE: both are motion-comfort switches. AUTO follows the OS reduced-motion setting.
       { kind:'choice',label:'REDUCE MOTION',options:[
         {value:'auto',label:'AUTO'},{value:'on',label:'ON'},{value:'off',label:'OFF'}],
-        get:()=>settings().reduceMotion||'auto',set:v=>updateSetting(game,'reduceMotion',v) },
+        get:()=>settings().reduceMotion||'auto',set:v=>{updateSetting(game,'reduceMotion',v);refreshPulpHint();} },
+      // Pulp is strictly presentation. Reduce Motion ALWAYS wins and the
+      // current choice visibly explains its locked override (not a hidden noop).
+      { kind:'choice',label:'PULP',get options(){
+        // MenuList._adjust sees only the three real values while unlocked;
+        // LOCKED is a display-only singleton while Reduce Motion owns the
+        // camera. Never leave a non-wrapping phantom fourth choice.
+        return isReducedMotion(scene)?[{value:'locked',label:'LOCKED: LESS'}]:[
+          {value:'less',label:'99% LESS'},{value:'original',label:'ORIGINAL'},
+          {value:'drone',label:'100% PULP'}];
+      },
+        get:()=>isReducedMotion(scene)?'locked':(settings().pulp||'original'),
+        set:v=>{if(!isReducedMotion(scene)&&v!=='locked')updateSetting(game,'pulp',v);} },
       // Issue #56: the Best and Latest ghosts switch independently (favorites are per course, from Game Over).
       { kind:'choice',label:'GHOSTS',options:[
         {value:'both',label:'BEST+LATEST'},{value:'best',label:'BEST'},{value:'latest',label:'LATEST'},{value:'off',label:'OFF'}],
         get:()=>{const st=settings(),b=st.ghostBest!==false,l=st.ghostLatest!==false;return b&&l?'both':b?'best':l?'latest':'off';},
         set:v=>{updateSetting(game,'ghostBest',v==='both'||v==='best');updateSetting(game,'ghostLatest',v==='both'||v==='latest');} },
+      // Issue #68: Cemetery Montage style, how many past attempts to keep (0..MAX), and Clear History.
+      {kind:'action',label:'PAST ATTEMPTS',color:'lime',sub:'CEMETERY MONTAGE',
+        onSelect:()=>this._openHistory()},
       // Issue #47 playtest: Kodiak packs of one type, or mixed types.
       { kind:'choice',label:'KODIAK PACKS',options:[
         {value:'same',label:'SAME TYPE'},{value:'mixed',label:'MIXED'}],
@@ -228,6 +256,26 @@ export class SettingsView extends View {
     ];
     this.menu=new MenuList(scene,theme,{x:10,y:22,w:340,rowH:SETTINGS_ROW_H,
       items,color:'amber',parent:this.panel});
+    // The adjacent LOCKED: LESS value tells the player what wins; this footer says WHY.
+    // It sits in the existing gap above the palette swatches, so the 18-row panel stays unchanged.
+    this.pulpHint=new NeonText(scene,theme,12,this.h-30,'',{color:'amber',outline:'none',alpha:0.7});
+    this.panel.add(this.pulpHint);
+    refreshPulpHint();
+    // AUTO follows OS motion preferences live; refresh the painted Pulp
+    // lock immediately when the desktop/browser preference changes.
+    try{
+      const media=typeof window!=='undefined'&&window.matchMedia?.(REDUCE_MOTION_QUERY);
+      if(media){
+        const onMotionChange=()=>{this.menu?.refresh();refreshPulpHint();};
+        if(media.addEventListener){
+          media.addEventListener('change',onMotionChange);
+          this._removePulpMotionListener=()=>media.removeEventListener('change',onMotionChange);
+        }else if(media.addListener){
+          media.addListener(onMotionChange);
+          this._removePulpMotionListener=()=>media.removeListener(onMotionChange);
+        }
+      }
+    }catch{} // headless/unsupported browser still gets normal settings
     staggerMenuRows(scene,this.menu);
     this.swatch=scene.add.graphics();
     this.panel.add(this.swatch);
@@ -237,7 +285,9 @@ export class SettingsView extends View {
     this.unbindSwatch=theme.bind(pal=>{
       const g=this.swatch;
       g.clear();
-      paintRule(g,10,this.w-10,this.h-27,pal.amber,0.6);
+      // Leave the complete 5x7 Pulp explanation line above this divider; the old h-27
+      // position crossed the hint glyphs after the 18th settings row was added.
+      paintRule(g,10,this.w-10,this.h-21,pal.amber,0.6);
       ['cyan','magenta','lime','amber'].forEach((k,i)=>{
         glowRectPx(g,10+i*22,this.h-20,18,12,pal[k],1);
         g.fillStyle(pal[k],1);g.fillRect(10+i*22,this.h-20,18,12);
@@ -258,6 +308,17 @@ export class SettingsView extends View {
       },
     });
   }
+  _openHistory(){
+    if(this.historyView||this.howView||this.soundView)return;
+    this.panel.setVisible(false);
+    this.historyView=new AttemptHistoryView(this.scene,this.theme,{
+      onClose:()=>{
+        this.historyView?.destroy();
+        this.historyView=null;
+        this.panel.setVisible(true);
+      },
+    });
+  }
   _openHowToPlay(){
     if(this.howView||this.soundView)return;
     this.panel.setVisible(false);
@@ -270,14 +331,17 @@ export class SettingsView extends View {
     });
   }
   handleAction(action){
+    if(this.historyView)return this.historyView.handleAction(action);
     if(this.howView)return this.howView.handleAction(action);
     if(this.soundView)return this.soundView.handleAction(action);
     if(action==='cancel'){this.close();return true;}
     return this.menu.handleAction(action);
   }
   destroy(){
+    this._removePulpMotionListener?.();this._removePulpMotionListener=null;
     this.soundView?.destroy();this.soundView=null;
     this.howView?.destroy();this.howView=null;
+    this.historyView?.destroy();this.historyView=null;
     this.unbindSwatch?.();
     super.destroy();
   }
@@ -286,12 +350,91 @@ export class SettingsView extends View {
 /** One level deeper than ordinary Settings. The live game music engine is
  * shared by the playlist, laboratory and game - never use a separate player.
  */
+/** Paged source-song selector: 33 tracks cannot fit a single 238px panel.
+ * Eight toggle rows/page, keyboard/gamepad/touch accessible. No implicit
+ * playback or setting changes when merely opening/turning a page.
+ */
+export class SongLibraryView extends View {
+  constructor(scene,theme,o){
+    super(scene,theme,{w:448,h:238,title:'MUSIC LIBRARY',
+      color:'cyan',onClose:o.onClose,y:15,
+      hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'ON/OFF'}]});
+    const catalog=scene.game.registry.get('audioSynth')?._stemMusic?.catalog;
+    this._catalogSignature=this._catalogKey(catalog);
+    this.tracks=installedSongChoices(catalog);
+    this.page=0;
+    this._build();
+    // A private 33-song catalog may arrive while this view is already open.
+    // Do not freeze the four public fallback choices for the whole modal.
+    this._onCatalogFrame=()=>this._refreshCatalog();
+    scene.events?.on('update',this._onCatalogFrame);
+  }
+  _catalogKey(catalog){
+    return Array.isArray(catalog)
+      ? catalog.map(track=>track?.id||'').join('|') : 'unresolved';
+  }
+  _refreshCatalog(){
+    const catalog=this.scene.game.registry.get('audioSynth')?._stemMusic?.catalog;
+    const key=this._catalogKey(catalog);
+    if(key===this._catalogSignature)return false;
+    this._catalogSignature=key;
+    this.tracks=installedSongChoices(catalog);
+    this.page=Math.min(this.page,Math.max(0,songPageCount(this.tracks)-1));
+    this._build(); // refresh rows and page count; do not change song settings
+    return true;
+  }
+  _build(){
+    const settings=()=>this.scene.game.registry.get(REG.SETTINGS)||{};
+    const count=songPageCount(this.tracks);
+    const current=songsForPage(this.page,this.tracks);
+    const start=this.page*SONGS_PER_PAGE;
+    const items=[...current.map((song,i)=>({
+      kind:'choice',label:String(start+i+1).padStart(2,'0')+' '+ellipsize(song.label.toUpperCase(),285),
+      options:[{value:true,label:'ON'},{value:false,label:'OFF'}],
+      get:()=>settings().musicEnabledSongs?.[song.id]!==false,
+      set:value=>updateSetting(this.scene.game,'musicEnabledSongs',{
+        ...(settings().musicEnabledSongs||{}),[song.id]:value,
+      }),
+    })),
+    {kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
+    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)},
+    // Credit Maxi (virtual artist) and link her launch soundtrack playlist.
+    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}];
+    if(!this.pageText){
+      this.pageText=new NeonText(this.scene,this.theme,12,21,'',{color:'amber',outline:'none'});
+      this.panel.add(this.pageText);
+    }
+    this.pageText.setText('TRACKS '+(start+1)+'-'+(start+current.length)+' OF '+this.tracks.length+
+      '   PAGE '+(this.page+1)+'/'+count);
+    this.menu?.destroy();
+    this.menu=new MenuList(this.scene,this.theme,{x:8,y:33,w:432,
+      rowH:16,items,parent:this.panel,color:'lime'});
+  }
+  _changePage(delta){
+    this.page=(this.page+delta+songPageCount(this.tracks))%songPageCount(this.tracks);
+    this._build();
+  }
+  handleAction(action){
+    this._refreshCatalog(); // also refresh if this scene's update was paused
+    if(action==='cancel'){this.close();return true;}
+    return this.menu.handleAction(action);
+  }
+  destroy(){
+    if(this._onCatalogFrame)this.scene.events?.off('update',this._onCatalogFrame);
+    this._onCatalogFrame=null;
+    this.menu?.destroy();this.menu=null;
+    super.destroy();
+  }
+}
+
 export class SoundManagerView extends View {
   constructor(scene,theme,o){
     super(scene,theme,{w:448,h:238,title:'MANAGE SOUND',
       color:'cyan',onClose:o.onClose,y:15,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'CHANGE'}]});
     this.labView=null;
+    this.libraryView=null;
+    this.offlineView=null;
     this._build();
   }
   _profile(){return this.scene.registry.get(REG.PROGRESSION)?.store?.profile||
@@ -303,23 +446,22 @@ export class SoundManagerView extends View {
     const unlocked=this._unlocked();
     const bank=Number(this._profile().bank)||0;
     const menuItems=[
-      ...GAME_SONGS.map((song,index)=>({
-        kind:'choice',label:'TRACK '+(index+1)+'  '+ellipsize(song.label.toUpperCase(),190),
-        options:[{value:true,label:'ON'},{value:false,label:'OFF'}],
-        get:()=>settings().musicEnabledSongs?.[song.id]!==false,
-        set:v=>updateSetting(game,'musicEnabledSongs',{
-          ...(settings().musicEnabledSongs||{}),[song.id]:v,
-        }),
-      })),
+      {kind:'action',label:'SELECT TRACKS ('+installedSongChoices(game.registry.get('audioSynth')?._stemMusic?.catalog).length+')',color:'cyan',
+        sub:'ON / OFF PER SONG',onSelect:()=>this._openLibrary()},
+      ...(game.registry.get(OFFLINE_MUSIC_CONTROLLER)?[{kind:'action',label:'OFFLINE MUSIC',color:'cyan',sub:'DOWNLOAD / REPAIR',onSelect:()=>this._openOfflineMusic()}]:
+       game.registry.get('offlineMusicNeedsReopen')?[{kind:'static',label:'OFFLINE: REOPEN APP TO ENABLE',color:'amber'}]:[]),
       {kind:'choice',label:'SHUFFLE SONGS',options:[
           {value:false,label:'OFF'},{value:true,label:'ON'}],
         get:()=>settings().musicShuffle===true,
         set:v=>updateSetting(game,'musicShuffle',v)},
-      {kind:'choice',label:'DYNAMIC ORCHESTRA',badge:'PRE-ALPHA',
-        badgeColor:'magenta',options:[
+      {kind:'choice',label:'SONG CROSSFADE',options:[
           {value:false,label:'OFF'},{value:true,label:'ON'}],
-        get:()=>settings().dynamicOrchestra===true,
-        set:v=>updateSetting(game,'dynamicOrchestra',v)},
+        get:()=>settings().musicCrossfade!==false,
+        set:v=>updateSetting(game,'musicCrossfade',v)},
+      {kind:'choice',label:'MUSIC DURING PAUSE',options:[
+          {value:false,label:'OFF'},{value:true,label:'ON'}],
+        get:()=>settings().musicDuringPause===true,
+        set:v=>updateSetting(game,'musicDuringPause',v)},
       ...(unlocked ? [
         {kind:'choice',label:'ORIGINAL VOCALS',options:[
           {value:false,label:'OFF'},{value:true,label:'ON'}],
@@ -350,12 +492,30 @@ export class SoundManagerView extends View {
     if(!this._revealed){this._revealed=true;staggerMenuRows(this.scene,this.menu);}
     if(!this.note){
       this.note=new NeonText(this.scene,this.theme,12,this.h-39,
-        'DYNAMIC ORCHESTRA OFF = SOURCE STEMS + ALL GAME DSP',{
+        'ORIGINAL STEMS + BIOME MELODY + ALL GAME DSP',{
           color:'text',outline:'none',
         });
       this.note.setAlpha(.6);
       this.panel.add(this.note);
     }
+  }
+  _openLibrary(){
+    if(this.libraryView)return;
+    this.panel.setVisible(false);
+    this.libraryView=new SongLibraryView(this.scene,this.theme,{
+      onClose:()=>{
+        this.libraryView?.destroy();
+        this.libraryView=null;
+        this.panel.setVisible(true);
+        this._build();
+      },
+    });
+  }
+  _openOfflineMusic(){
+    const controller=this.scene.game.registry.get(OFFLINE_MUSIC_CONTROLLER);
+    if(!controller||this.offlineView)return;
+    this.panel.setVisible(false);
+    this.offlineView=new OfflineMusicView(this.scene,this.theme,{controller,onClose:()=>{this.offlineView?.destroy();this.offlineView=null;this.panel.setVisible(true);this._build();}});
   }
   _changeVocals(enabled){
     updateSetting(this.scene.game,'musicVocals',enabled===true);
@@ -399,11 +559,15 @@ export class SoundManagerView extends View {
     });
   }
   handleAction(action){
+    if(this.offlineView)return this.offlineView.handleAction(action);
+    if(this.libraryView)return this.libraryView.handleAction(action);
     if(this.labView)return this.labView.handleAction(action);
     if(action==='cancel'){this.close();return true;}
     return this.menu.handleAction(action);
   }
   destroy(){
+    this.offlineView?.destroy();this.offlineView=null;
+    this.libraryView?.destroy();this.libraryView=null;
     this.labView?.destroy();this.labView=null;
     super.destroy();
   }
@@ -952,6 +1116,7 @@ export class SeedView extends View {
   constructor(scene, theme, o) {
     super(scene, theme, { w: 340, h: 118, title: 'ENTER SEED', color: 'lime', onClose: o.onClose, y: 70 });
     this.onSubmit = o.onSubmit;
+    this.onGhostLink = o.onGhostLink;
     const px = this.panel.x;
     const py = this.panel.y;
     // a lime halo around the DOM field (the field itself is an HTML element above the canvas)
@@ -962,15 +1127,27 @@ export class SeedView extends View {
       glowRectPx(this.slot, 12, 40, 316, 20, pal.lime, 1.4);
       paintRule(this.slot, 12, this.w - 12, this.h - 30, pal.lime, 0.5);
     });
-    this.panel.add(new NeonText(scene, theme, 12, 24, 'SAME SEED = SAME TRACK. SHARE IT WITH FRIENDS.', { color: 'text', outline: 'none' }).setAlpha(0.7));
-    this.box = new DomTextBox(scene, theme, {
+    this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':'SHARE A SEED, OR OPEN A FRIENDS GHOST LINK.'), { color: 'text', outline: 'none' }).setAlpha(0.7));
+    this.box = new GamepadTextEntry(scene, theme, {
       x: px + 12, y: py + 40, w: 316, h: 20, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
       color: 'lime', onSubmit: () => this.submit(), onCancel: () => this.close(),
+      onShortcut: (e) => {
+        if (e.key === 'Enter' && e.shiftKey && this.onGhostLink) {
+          this.onGhostLink();
+          return true;
+        }
+        return false;
+      },
     });
     this.panel.add(new Keycaps(scene, theme, { x: 12, y: 66, color: 'lime',
-      items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['ESC'], label: 'BACK' }] }));
+      items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['SHIFT+ENTER'], label: 'GHOST' }, { keys: ['ESC'], label: 'BACK' }] }));
     this.go = new Button(scene, theme, { x: 12, y: this.h - 22, w: 96, h: 16, label: 'GO!', color: 'lime', onClick: () => this.submit() });
     this.panel.add(this.go);
+    if(this.onGhostLink){
+      this.ghostLinkBtn=new Button(scene,theme,{x:125,y:this.h-22,w:132,h:16,
+        label:'OPEN GHOST LINK',color:'magenta',onClick:()=>this.onGhostLink()});
+      this.panel.add(this.ghostLinkBtn);
+    }
     scene.time.delayedCall(30, () => this.alive && this.box.focus());
   }
 
@@ -978,9 +1155,11 @@ export class SeedView extends View {
     if (this.alive) this.onSubmit(this.box.getValue().trim());
   }
 
-  handleAction(action) {
+  handleAction(action, source) {
+    if (this.box.handleAction(action, source)) return true;
     if (action === 'cancel') this.close();
     else if (action === 'confirm') this.submit();
+    else if (action === 'alt' && this.onGhostLink) this.onGhostLink();
     return true;
   }
 
@@ -1024,8 +1203,8 @@ export class SharecodeView extends View {
     });
     this.status = new NeonText(scene, theme, 12, this.h - 38, exp ? 'PREPARING...' : 'WAITING FOR PASTE', { color: 'amber', outline: 'none' });
     this.panel.add(this.status);
-    this.box = new DomTextBox(scene, theme, {
-      x: px + 12, y: py + 36, w: 376, h: 76, multiline: true, readOnly: exp, value: '',
+    this.box = new (exp ? DomTextBox : GamepadTextEntry)(scene, theme, {
+      x: px + 12, y: py + 36, w: 376, h: 76, multiline: true, readOnly: exp, ...(exp?{}:{gamepadMaxLength:1048576}), value: '',
       placeholder: exp ? '' : 'PASTE SHARECODE HERE', color: exp ? 'cyan' : 'lime',
       onSubmit: () => this.act(), onCancel: () => this.close(),
     });
@@ -1091,7 +1270,8 @@ export class SharecodeView extends View {
     }
   }
 
-  handleAction(action) {
+  handleAction(action, source) {
+    if (!this.exp && this.box?.handleAction?.(action, source)) return true;
     if (action === 'cancel') this.close();
     else if (action === 'confirm') this.act();
     return true;
@@ -1107,6 +1287,9 @@ export class SharecodeView extends View {
 }
 
 /** Left edges of the two stat columns' zebra stripes (the layout's PAD and its second column, minus 2). */
+/** Version label (VersionReveal): right-aligned in the Profile title-tab row, panel-local. */
+const VERSION_LABEL_X = 404;
+const VERSION_LABEL_Y = 4;
 const PAD_STAT_L = 10;
 const PAD_STAT_R = 206;
 
@@ -1153,6 +1336,10 @@ export class ProfileView extends View {
         if (h && r) paintRule(g, h.x + h.w + 6, r.x - 6, h.y + 4, pal[ck], 0.7);
       }
     });
+
+    // Version label: only when Profile is opened in the first 15 s the page is open (once per page load).
+    // Drawn here, in the empty right side of the title-tab row (Profile passes no hints), not in layout.items.
+    this.versionReveal = revealVersionLabel(scene, theme, this.panel, VERSION_LABEL_X, VERSION_LABEL_Y);
 
     const texts = [];
     for (const it of layout.items) {
@@ -1451,6 +1638,8 @@ export class ProfileView extends View {
     this.unbindBar = null;
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
+    if (this.versionReveal) this.versionReveal.destroy();
+    this.versionReveal = null;
     super.destroy();
   }
 }
@@ -1637,13 +1826,19 @@ function chipStyle(r) {
       return r.locked ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' } : null;
     case 'upgradeItem':
       if (!r.state) return null;
+      // Locked until the parent track reaches its prerequisite rank: a dim padlock chip, never the shard price.
+      if (r.locked) return { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' };
       return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
         : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'gym':
       return r.disabled ? { mode: 'dim', key: 'text', text: 'text', alpha: 0.55, glyph: 'lock' }
         : String(r.state).startsWith('LOCKED') ? { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'lock' }
           : { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
+    case 'archiveBuy':
+      return r.disabled ? { mode: 'dim', key: 'amber', text: 'amber', alpha: 0.6, glyph: 'shard' }
+        : { mode: 'bright', key: 'amber', text: 'amber', alpha: 1, glyph: 'shard' };
     case 'upgradeLink':
+    case 'archiveLink':
     case 'gymSetupLink':
       return { mode: 'outline', key: 'lime', text: 'lime', alpha: 1 };
     default:
@@ -1664,6 +1859,7 @@ function dressShopItems(items, rows) {
     if (r.kind === 'header') { it.heading = true; it.color = 'magenta'; return; }
     const st = chipStyle(r);
     if (st && it.sub) { it.subColor = st.text; it.subAlpha = st.alpha; }
+    if (st && it.note) { it.noteColor = st.text; it.noteAlpha = st.alpha; }
     if (r.equipped) it.tint = 'lime';
   });
   return items;
@@ -1681,7 +1877,8 @@ const SHOP_PAGE_COUNT = 4;
 function paintShopDeco(g, pal, layout) {
   const { band, rowH } = layout;
   const edge = band.x + band.w - 8; // where MenuList right-aligns sub text
-  for (const r of layout.rows) {
+  // The upgrade page keeps BANK out of its rows (it shares the BACK TO SHOP row), so it hands the head over separately.
+  for (const r of layout.head ? [layout.head, ...layout.rows] : layout.rows) {
     if (r.kind === 'head') {
       const t = r.texts && r.texts[0];
       if (t) paintPattern(g, t.x - 9, r.y + 1, SHARD_GLYPH, pal.amber, 1);
@@ -1746,6 +1943,20 @@ export class ShopView extends View {
     this.page = 0;
     this.upgradePage = false;
     this.gymSetupPage = false;
+    this.archivePage = false;
+    this.archivePageIndex = 0;
+    this.archives = [];
+    this.archiveSelected = null;
+    this.archiveNotice = '';
+    this.archiveBusy = false;
+    this.archiveQuery = '';
+    // Ephemeral original-generator geometry observations. Never saved to a
+    // profile/IDB/ghost tape or computed until the player searches a trait.
+    this.archiveTraits = null;
+    this.archiveTraitEpoch = 0;
+    this.archiveSearchBox = null;
+    this.archiveSearchPanel = null;
+    this.archiveSearchDim = null;
     // state chips, washes and rules live on one Graphics UNDER the list (added before any menu exists, so
     // every rebuilt menu lands above it); repainted from the current layout on every _build
     this.deco = scene.add.graphics();
@@ -1770,6 +1981,18 @@ export class ShopView extends View {
 
   /** The panel's single source of truth: layout rows + menu items, rebuilt together every time. */
   _menuItems(layout) {
+    if (this.archivePage) return layout.rows.map((r) => {
+      if(r.kind==='archiveBack')return {kind:'action',label:r.label,onSelect:()=>this._showShop()};
+      if(r.kind==='archivePager')return {kind:'action',rowKind:'archivePager',label:r.label,sub:r.state,
+        onSelect:()=>this._openArchiveSearch()};
+      if(r.kind==='archiveEntry')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
+        onSelect:()=>this._selectArchive(r.archiveKey)};
+      if(r.kind==='archiveShare')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
+        onSelect:()=>this._copySelectedArchive()};
+      if(r.kind==='archiveConfirm')return {kind:'action',id:r.archiveKey,label:r.label,sub:r.state,
+        onSelect:()=>this._deleteSelectedArchive()};
+      return {kind:'static',label:r.label,disabled:true};
+    });
     if (this.gymSetupPage) return layout.rows.map((r) => {
       if (r.kind === 'gymSetupBack') return {kind:'action',label:r.label,
         onSelect:()=>this._showUpgrades()};
@@ -1802,6 +2025,8 @@ export class ShopView extends View {
       };
       if (r.kind === 'upgradeItem') return {
         kind: 'action', id: r.id, label: r.label, sub: r.state,
+        // Own text, right-aligned left of the chip (ShopLayout.noteInset), never part of the sub string.
+        note: r.note || '', noteInset: r.noteInset || 0,
         disabled: r.disabled === true, onSelect: () => this._buyUpgrade(r.id),
       };
       return { kind: 'static', label: r.label, disabled: true };
@@ -1810,6 +2035,10 @@ export class ShopView extends View {
       if (m.rowKind === 'upgradeLink') return {
         kind: 'action', label: m.label, sub: m.sub, onSelect: () => this._showUpgrades(),
       };
+      if (m.rowKind === 'archiveBuy') return {kind:'action',rowKind:'archiveBuy',label:m.label,sub:m.sub,
+        disabled:m.disabled===true,onSelect:()=>this._buyArchiveSlot()};
+      if (m.rowKind === 'archiveLink') return {kind:'action',rowKind:'archiveLink',label:m.label,sub:m.sub,
+        onSelect:()=>this._openArchiveManager()};
       if (m.rowKind === 'page') {
         // Confirm or a click turns the page forward; left/right are handled in handleAction. An action
         // row, not a choice row: MenuList repaints a choice row after its setter runs, and the setter here
@@ -1846,12 +2075,16 @@ export class ShopView extends View {
   }
 
   _build() {
-    const layout = this.gymSetupPage ? gymSetupLayout({profile:this._profile()})
+    const layout = this.archivePage ? courseArchiveManagerLayout({profile:this._profile(),
+      archives:this._filteredArchives(),totalArchives:this.archives.length,
+      query:this.archiveQuery,page:this.archivePageIndex,selected:this.archiveSelected,notice:this.archiveNotice})
+      : this.gymSetupPage ? gymSetupLayout({profile:this._profile()})
       : this.upgradePage ? upgradeShopLayout({ profile: this._profile() })
       : shopLayout({ profile: this._profile(), levels: this._levels(), page: this.page });
+    if(this.archivePage)this.archivePageIndex=layout.page;
     // Only the ordinary Shop layout has a page index. Nested Gym setup
     // must preserve the last selected catalogue category for BACK navigation.
-    if (!this.upgradePage && !this.gymSetupPage) this.page = layout.page;
+    if (!this.upgradePage && !this.gymSetupPage && !this.archivePage) this.page = layout.page;
     if (this.menu) { this.menu.destroy(); this.menu = null; }
     // The bank value is drawn outside the list (the list right-aligns only row state), so it has to be
     // torn down with it or every rebuild would stack another "BANK n" on the same pixel.
@@ -1868,7 +2101,7 @@ export class ShopView extends View {
     // The BANK line is a right-aligned value in the list, not a separate static string, so it refreshes
     // with everything else. MenuList would draw it as a label, so it is rendered beside the list at the
     // head row's own y.
-    const head = layout.rows.find((r) => r.kind === 'head');
+    const head = layout.head || layout.rows.find((r) => r.kind === 'head');
     if (head && head.texts) {
       for (const t of head.texts) {
         const txt = new NeonText(this.scene, this.theme, t.x, t.y, t.text, { color: t.color });
@@ -1880,6 +2113,8 @@ export class ShopView extends View {
 
   /** Change only this shop panel, keeping the title/profile ownership and Back semantics. */
   _showUpgrades() {
+    ++this.archiveTraitEpoch; // in-flight terrain scan may not re-open a closed modal
+    this.archivePage = false;
     this.gymSetupPage = false;
     this.upgradePage = true;
     this._build();
@@ -1903,6 +2138,8 @@ export class ShopView extends View {
   }
 
   _showShop() {
+    ++this.archiveTraitEpoch;
+    this.archivePage = false;
     this.gymSetupPage = false;
     this.upgradePage = false;
     this._build();
@@ -1935,6 +2172,182 @@ export class ShopView extends View {
       uiSfx(this.scene, 'uiBack');
     }
     this._refresh();
+  }
+
+  _buyArchiveSlot() {
+    const tx=this.store?.buyCourseArchiveSlot();
+    if(tx?.ok){
+      this.scene.registry.set(REG.PROFILE,tx.profile);
+      this.scene.registry.get(REG.GHOSTS)?.setArchiveLimit(
+        tx.profile.courseArchive.included+tx.profile.courseArchive.purchased);
+      uiSfx(this.scene,'uiSelect',{pitch:1.3});
+    }else uiSfx(this.scene,'uiBack');
+    this._refresh();
+  }
+
+  _archiveLibrary(){return this.scene.registry.get(REG.GHOSTS);}
+
+  /** A query over original generated traits only sees a COMPLETE successful
+   * snapshot of all archived canonical courses; partial results fail closed. */
+  _filteredArchives(){
+    return searchArchiveCourses(this.archives,this.archiveQuery,{
+      terrainTraits:this.archiveTraits,
+    });
+  }
+
+  /** Explicit, bounded, cooperative scan; no background worker, persistent
+   * index, network, user identity, or change to the terrain generator.
+   * Every course yields one event-loop turn on low-end Chromebooks. When a
+   * request is replaced/closed/deleted, the prior snapshot is discarded.
+   */
+  async _scanArchiveTraits(){
+    const epoch=++this.archiveTraitEpoch;
+    this.archiveTraits=null;
+    if(!isTerrainTraitQuery(this.archiveQuery)||!this.archivePage||!this.alive)return;
+    const content=this.scene.registry.get(REG.CONTENT);
+    if(!content?.chunks?.length||!content.hazards||!content.powerups||
+       !content.terrainMods||!content.biomes){
+      this.archiveNotice='TERRAIN CONTENT UNAVAILABLE; NO TRAITS CLAIMED';
+      this._build();return;
+    }
+    // Match the existing archive's canonical identity filter: a corrupt
+    // legacy row is never a search candidate and must not poison otherwise
+    // valid saved courses. Only genuine canonical rows are scanned.
+    const entries=searchArchiveCourses(this.archives,'');
+    const observed=new Map();
+    this.archiveNotice=`SCANNING GENERATED FIRST 2KM 0/${entries.length}`;
+    this._build();
+    for(let i=0;i<entries.length;i++){
+      // Yield before each computation so an immediate BACK/changed query
+      // cancels cleanly. Do not process the next entry after disappearance.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(epoch!==this.archiveTraitEpoch||!this.archivePage||!this.alive)return;
+      const traits=generatedTerrainTraits(entries[i],content);
+      if(!traits){
+        this.archiveNotice='TERRAIN TAG SCAN UNAVAILABLE; NO FALSE MATCHES';
+        this._build();return;
+      }
+      observed.set(traits.key,traits);
+      if((i+1)%4===0&&i+1<entries.length){
+        this.archiveNotice=`SCANNING GENERATED FIRST 2KM ${i+1}/${entries.length}`;
+        this._build();
+      }
+    }
+    if(epoch!==this.archiveTraitEpoch||!this.archivePage||!this.alive)return;
+    this.archiveTraits=observed;
+    this.archiveNotice='GENERATED GEOMETRY ONLY; NOT SAFE-RIDE PROOF';
+    this.archiveSelected=null;this.archivePageIndex=0;
+    this._build();
+  }
+
+  async _openArchiveManager(){
+    this.gymSetupPage=false;this.upgradePage=false;this.archivePage=true;
+    this.archivePageIndex=0;this.archiveSelected=null;this.archiveQuery='';
+    this.archiveTraits=null;++this.archiveTraitEpoch;
+    this.archiveNotice='READING LOCAL COURSES...';
+    this._build();
+    await this._loadArchiveCourses();
+  }
+
+  async _loadArchiveCourses(){
+    const list=await this._archiveLibrary()?.listArchiveCourses();
+    if(!this.archivePage||!this.alive)return;
+    this.archives=Array.isArray(list)?list:[];
+    this.archiveNotice=Array.isArray(list)
+      ?(this.archiveNotice.startsWith('ARCHIVE DELETED')?this.archiveNotice:'SELECT COURSE, THEN CONFIRM DELETE')
+      :'STORAGE UNAVAILABLE; NO DELETE';
+    // Course list can change across tabs. Never keep old computed traits
+    // over a new IDB snapshot or a successfully deleted canonical course.
+    ++this.archiveTraitEpoch;this.archiveTraits=null;
+    if(isTerrainTraitQuery(this.archiveQuery)){this._scanArchiveTraits();return;}
+    const visible=this._filteredArchives();
+    if(this.archiveSelected&&!visible.some(c=>c.key===this.archiveSelected))this.archiveSelected=null;
+    this.archivePageIndex=Math.min(this.archivePageIndex,Math.max(0,Math.ceil(visible.length/7)-1));
+    this._build();
+  }
+
+  _turnArchivePage(dir){
+    const count=Math.max(1,Math.ceil(this._filteredArchives().length/7));
+    this.archivePageIndex=(this.archivePageIndex+(dir<0?-1:1)+count)%count;
+    this.archiveSelected=null;
+    this._build();
+  }
+
+  _selectArchive(key){
+    if(!this.archivePage||!this._filteredArchives().some(c=>c.key===key))return;
+    this.archiveSelected=key;
+    this.archiveNotice='TO DELETE, SELECT SEPARATE CONFIRM ROW';
+    this._build();
+    uiSfx(this.scene,'uiMove');
+  }
+
+  /** Search stays in the Shop scene: typed keys do not hit MenuInput or RunScene. */
+  _openArchiveSearch() {
+    if(!this.archivePage||this.archiveBusy||this.archiveSearchBox||!this.alive)return;
+    this.archiveSearchDim=this.scene.add.rectangle(0,0,GAME_WIDTH,GAME_HEIGHT,0x000000,0.7)
+      .setOrigin(0,0).setDepth(700).setInteractive();
+    this.archiveSearchPanel=new Panel(this.scene,this.theme,{
+      x:55,y:75,w:370,h:118,title:'FIND LOCAL COURSE SEEDS',color:'cyan',fillAlpha:1,
+    }).setDepth(701);
+    const text=(y,value,color='text')=>this.archiveSearchPanel.add(
+      new NeonText(this.scene,this.theme,14,y,value,{color,outline:'none'}));
+    text(29,'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
+    text(40,'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
+    const control=(x,label,fn)=>{
+      const b=new Button(this.scene,this.theme,{x,y:82,w:90,h:17,label,color:'lime',onClick:fn});
+      this.archiveSearchPanel.add(b);
+    };
+    this.archiveSearchBox=new GamepadTextEntry(this.scene,this.theme,{
+      x:72,y:126,w:336,h:20,value:this.archiveQuery,maxLength:48,
+      placeholder:'SEED / @MASK / #FAV',onSubmit:value=>this._applyArchiveSearch(value),
+      onCancel:()=>this._closeArchiveSearch(),
+    });
+    control(14,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
+    control(110,'CLEAR',()=>this._applyArchiveSearch(''));
+    control(206,'BACK',()=>this._closeArchiveSearch());
+    this.archiveSearchBox.focus();
+  }
+
+  _applyArchiveSearch(value) {
+    if(!this.archivePage||!this.alive)return;
+    this.archiveQuery=normalizeArchiveSearch(value);
+    this.archiveSelected=null;this.archivePageIndex=0;
+    this._closeArchiveSearch();
+    ++this.archiveTraitEpoch;this.archiveTraits=null;
+    this.archiveNotice=this.archiveQuery?'FILTER ACTIVE; SELECT COURSE BEFORE DELETE':'SELECT COURSE, THEN CONFIRM DELETE';
+    this._build();
+    if(isTerrainTraitQuery(this.archiveQuery))this._scanArchiveTraits();
+  }
+
+  _closeArchiveSearch() {
+    this.archiveSearchBox?.destroy();this.archiveSearchBox=null;
+    this.archiveSearchPanel?.destroy();this.archiveSearchPanel=null;
+    this.archiveSearchDim?.destroy();this.archiveSearchDim=null;
+  }
+
+  async _copySelectedArchive() {
+    const key=this.archiveSelected;
+    if(!this.archivePage||this.archiveBusy||!key||!this.alive)return;
+    const entry=this._filteredArchives().find(c=>c.key===key);
+    if(!entry)return;
+    const code=shareableSeed({seed:entry.seed,biomeMask:entry.biomeMask});
+    const ok=await copyText(code);
+    if(!this.alive||!this.archivePage||this.archiveSelected!==key)return;
+    this.archiveNotice=ok?'SEED+MASK COPIED. CAN BE SHARED OFFLINE.':'CLIPBOARD BLOCKED; LOCAL ARCHIVE UNCHANGED';
+    this._build();
+  }
+
+  async _deleteSelectedArchive(){
+    const key=this.archiveSelected;
+    if(!this.archivePage||this.archiveBusy||!key||!this.archives.some(c=>c.key===key))return;
+    this.archiveBusy=true;
+    // The only delete action is the distinct confirm row. Repeated Enter on
+    // a COURSE row can never delete, even after its first selection rebuild.
+    const result=await this._archiveLibrary()?.deleteArchiveCourse(key);
+    this.archiveBusy=false;this.archiveSelected=null;
+    if(!this.archivePage||!this.alive)return;
+    this.archiveNotice=result?'ARCHIVE DELETED; PROTECTED EVIDENCE UNTOUCHED':'DELETE FAILED; NOTHING REMOVED';
+    await this._loadArchiveCourses();
   }
 
   _buyUpgrade(id) {
@@ -2029,8 +2442,17 @@ export class ShopView extends View {
     uiSfx(this.scene, 'uiMove');
   }
 
-  handleAction(action) {
+  handleAction(action, source) {
+    if(this.archiveSearchBox){
+      if(this.archiveSearchBox.handleAction?.(action, source))return true;
+      if(action==='cancel')this._closeArchiveSearch();
+      else if(action==='confirm')this._applyArchiveSearch(this.archiveSearchBox.getValue());
+      return true;
+    }
     if (action === 'cancel') { this.close(); return true; }
+    if (this.archivePage && (action === 'left' || action === 'right')){
+      this._turnArchivePage(action==='left'?-1:1);return true;
+    }
     if (action === 'left' || action === 'right') {
       // The slot IS the page, so left/right on the page row or on any catalogue row turns it. On a boost
       // row they still toggle the boost (MenuList's own choice handling).
@@ -2044,6 +2466,9 @@ export class ShopView extends View {
   }
 
   destroy() {
+    ++this.archiveTraitEpoch;
+    this.archiveTraits=null;
+    this._closeArchiveSearch();
     if (this.unbindDeco) this.unbindDeco();
     this.unbindDeco = null;
     for (const t of this.bankTexts || []) t.destroy();
@@ -2173,9 +2598,16 @@ export class DailyModesView extends View {
   constructor(scene,theme,o){
     super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['ENTER'],label:'GO'}]});
-    this.panel.add(new NeonText(scene,theme,14,29,'SAME DAILY SEED + RULE. SEPARATE RANKINGS.',{
+    // A curated event adds a personal goal, not a new seed, physics mode,
+    // shard reward or ranking. Both official Daily lanes remain unchanged.
+    const event=o.event||null;
+    this.panel.add(new NeonText(scene,theme,14,29,event
+      ? `EVENT: ${event.name}  //  OPTIONAL GOAL`
+      : 'SAME DAILY SEED + RULE. SEPARATE RANKINGS.',{
       color:'cyan',outline:'none'}));
-    this.panel.add(new NeonText(scene,theme,14,43,`DRAFT: ${DRAFT_BUDGET} FREE CREDITS, REBUILD ANYTIME`,{
+    this.panel.add(new NeonText(scene,theme,14,43,event
+      ? `GOAL: ${event.goal}`
+      : `DRAFT: ${DRAFT_BUDGET} FREE CREDITS, REBUILD ANYTIME`,{
       color:'text',outline:'none'}));
     // Each lane is a card: a framed slot in its own colour behind the row, with a lane number tab. Painted
     // before the list so the cursor and labels sit on top.
@@ -2213,18 +2645,19 @@ export class DailyModesView extends View {
   }
 }
 
-/** Every actual game upgrade (ten in rules v2), priced by the same cumulative curve but
+/** Every actual game upgrade (twelve in rules v3, the same tree as the shop), priced by the same cumulative curve but
  * purchased only in non-transferable Draft credits, never profile BANK.
  * Keyboard/gamepad: Up/Down choose, Left/Right remove/add, Enter add.
  * Pointer: independent -/+ buttons on each row.
  */
 export class DailyDraftEditorView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:248,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:10});
+    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y});
     this.store=scene.registry.get(REG.PROGRESSION)?.store;
     this.onPlay=o.onPlay;
     this.selected=0;
     this.itemRows=[];
+    this.lockedIds=new Set();
     // Under everything else: the budget gauge, the selected row's band and each row's rank pips.
     this.deco=scene.add.graphics();
     this.panel.add(this.deco);
@@ -2242,35 +2675,40 @@ export class DailyDraftEditorView extends View {
         onClick:()=>this._adjust(i,-1)});
       const plus=new Button(scene,theme,{x:336,y:y-4,w:26,h:15,label:'+',color:'lime',
         onClick:()=>this._adjust(i,1)});
-      this.panel.add(name);this.panel.add(value);this.panel.add(minus);this.panel.add(plus);
-      this.itemRows.push({name,value,minus,plus,id:spec.id});
+      // Locked rows swap the rank controls for the shop's `NEEDS <PARENT> R3` chip (text painted here, chip in deco).
+      const lockText=upgradeLockText(spec.id);
+      const need=new NeonText(scene,theme,DRAFT_CHIP_RIGHT-3,y+1,lockText,{anchor:'right',color:'text',outline:'none'});
+      this.panel.add(name);this.panel.add(value);this.panel.add(minus);this.panel.add(plus);this.panel.add(need);
+      this.itemRows.push({name,value,minus,plus,need,id:spec.id,lockText});
     });
-    this.resetBtn=new Button(scene,theme,{x:14,y:204,w:96,h:17,label:'RESET DRAFT',color:'amber',
+    this.resetBtn=new Button(scene,theme,{x:14,y:DRAFT_FOOT_Y,w:96,h:16,label:'RESET DRAFT',color:'amber',
       onClick:()=>this._reset()});
-    this.playBtn=new Button(scene,theme,{x:134,y:204,w:108,h:17,label:'PLAY DRAFT',color:'lime',
+    this.playBtn=new Button(scene,theme,{x:134,y:DRAFT_FOOT_Y,w:108,h:16,label:'PLAY DRAFT',color:'lime',
       onClick:()=>this.onPlay()});
     this.panel.add(this.resetBtn);this.panel.add(this.playBtn);
     this._paint();
   }
-  /** Row baseline: 19 px apart while seven fit; tighter (>= 15 px) so ten rows end above the buttons at 204. */
-  _rowY(i){
-    const gap=Math.max(15,Math.min(19,Math.floor(135/Math.max(1,DRAFT_UPGRADES.length-1))));
-    return 51+i*gap;
-  }
+  /** Row baseline: DRAFT_ROW_GAP px apart from DRAFT_ROW0_Y; see draftEditorLayout() for the fit proof. */
+  _rowY(i){return DRAFT_ROW0_Y+i*DRAFT_ROW_GAP;}
+  _locked(id){return !upgradePrereqMet(id,this._ranks());}
   _ranks(){return this.store?.profile?.dailyDraft?.ranks||{};}
   _adjust(i,delta){
     const id=this.itemRows[i]?.id;
     if(!id)return;
     const changed=changeDraftRank(this._ranks(),id,delta);
     if(!changed.ok){
-      this.errorText.setText(changed.reason==='over-budget'?'DRAFT LIMIT REACHED - REMOVE A RANK FIRST':'MINIMUM RANK 0');
+      this.errorText.setText(changed.reason==='over-budget'?'DRAFT LIMIT REACHED - REMOVE A RANK FIRST'
+        :changed.reason==='locked'?upgradeLockText(id):'MINIMUM RANK 0');
       this.errorText.setColorKey('amber');return;
     }
     const stored=this.store?.setDailyDraftRanks(changed.ranks);
     if(!stored?.ok){this.errorText.setText('COULD NOT SAVE DRAFT');this.errorText.setColorKey('magenta');return;}
     this.scene.registry.set(REG.PROFILE,stored.profile);
-    this.errorText.setText('DRAFT SAVED - YOU MAY REBUILD AT ANY TIME');
-    this.errorText.setColorKey('cyan');
+    const cleared=changed.cleared||[];
+    this.errorText.setText(cleared.length
+      ?'CLEARED '+cleared.map(k=>DRAFT_UPGRADES.find(u=>u.id===k)?.label||k).join(', ')
+      :'DRAFT SAVED - YOU MAY REBUILD AT ANY TIME');
+    this.errorText.setColorKey(cleared.length?'amber':'cyan');
     uiSfx(this.scene,'uiSelect');
     this._paint();
   }
@@ -2285,13 +2723,18 @@ export class DailyDraftEditorView extends View {
     const ranks=this._ranks();
     this.remaining.setText(`DRAFT ${DRAFT_BUDGET}  SPENT ${draftCost(ranks)}  LEFT ${DRAFT_BUDGET-draftCost(ranks)}`);
     this.itemRows.forEach((row,i)=>{
+      const locked=this._locked(row.id);
       row.name.setColorKey(i===this.selected?'lime':'text');
+      row.name.setAlpha(locked?0.55:1);
       row.value.setText(`R${ranks[row.id]||0}`);
+      row.value.setVisible(!locked);row.minus.setVisible(!locked);row.plus.setVisible(!locked);
+      row.need.setVisible(locked);
     });
     // Mouse and keyboard/gamepad deserve the same visible selection cue.
-    this.resetBtn.setHover(this.selected===7);
-    this.playBtn.setHover(this.selected===8);
-    this.back.setHover(this.selected===9);
+    const n=this.itemRows.length;
+    this.resetBtn.setHover(this.selected===n);
+    this.playBtn.setHover(this.selected===n+1);
+    this.back.setHover(this.selected===n+2);
     this._paintDeco();
   }
   _paintDeco(){
@@ -2307,6 +2750,12 @@ export class DailyDraftEditorView extends View {
       if(i===this.selected){
         g.fillStyle(pal.lime,0.1);g.fillRect(10,y-4,356,15);
         g.fillStyle(pal.lime,1);g.fillRect(10,y-4,2,15);
+      }
+      if(this._locked(row.id)){
+        // Same dim padlock chip as a locked shop row (chipStyle), not a rank gauge.
+        const st=chipStyle({kind:'upgradeItem',state:row.lockText,locked:true});
+        paintStateChip(g,pal,{right:DRAFT_CHIP_RIGHT,y:y,textW:measureText(row.lockText),colorKey:st.key,mode:st.mode,glyph:st.glyph});
+        return;
       }
       const r=Math.min(8,ranks[row.id]||0);
       for(let k=0;k<8;k++){
@@ -2325,15 +2774,17 @@ export class DailyDraftEditorView extends View {
   handleAction(action){
     if(action==='cancel'){this.close();return true;}
     if(action==='up'||action==='down'){
-      this.selected=(this.selected+(action==='up'?-1:1)+10)%10;
+      const slots=this.itemRows.length+3;
+      this.selected=(this.selected+(action==='up'?-1:1)+slots)%slots;
       this._paint();uiSfx(this.scene,'uiMove');return true;
     }
-    if(this.selected<7 && (action==='left'||action==='right'||action==='confirm')){
+    const n=this.itemRows.length;
+    if(this.selected<n && (action==='left'||action==='right'||action==='confirm')){
       this._adjust(this.selected,action==='left'?-1:1);return true;
     }
     if(action==='confirm'){
-      if(this.selected===7)this._reset();
-      else if(this.selected===8)this.onPlay();
+      if(this.selected===n)this._reset();
+      else if(this.selected===n+1)this.onPlay();
       else this.close();
       return true;
     }

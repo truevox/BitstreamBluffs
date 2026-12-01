@@ -1,0 +1,195 @@
+name: Cross-release PWA save retention
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/savestate-crossrelease-pwa-qa.yml'
+      - 'tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs'
+      - 'tools/pwa/**'
+      - 'src/scenes/TitleScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/systems/savestate/**'
+      - 'vite.config.*'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/savestate-crossrelease-pwa-qa.yml'
+      - 'tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs'
+      - 'tools/pwa/**'
+      - 'src/scenes/TitleScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/systems/savestate/**'
+      - 'vite.config.*'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crossrelease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact triggering commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Validate source and compile real new Pages PWA
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-v31-dist"
+      - name: Build valid old READY fixture from exact v2.25.30 source
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/bb-v30-source" 87874c610a0ce5846d1bf37506f9a73bd8dda31a
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/bb-v30-source/node_modules"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p=Path(os.environ['RUNNER_TEMP'])/'bb-v30-source'/'vite.config.js'
+          s=p.read_text()
+          assert "  root: '.'," in s
+          p.write_text(s.replace("  root: '.',","  root: '.',\n  // QA fixture only: preserve names when constructing a valid V30 save.\n  esbuild: {keepNames:true},"))
+          PY
+          cd "$RUNNER_TEMP/bb-v30-source"
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-v30-dist"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Check old READY survives actual waiting-worker update and offline incompatible confirmation
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs "$RUNNER_TEMP/bb-v30-dist" "$RUNNER_TEMP/bb-v31-dist"
+
+  # Real shipped v2.25.31 -> current exact-build boundary. The existing v30
+  # keepNames fixture above remains as a distinct pre-hotfix compatibility gate.
+  real-v31-update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact triggering head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Build real production v2.25.31 and current Pages PWA
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-current-dist"
+          git worktree add --detach "$RUNNER_TEMP/bb-real-v31" d836de4b78d38fbc303d1b20b6604a292e2b9c47
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/bb-real-v31/node_modules"
+          cd "$RUNNER_TEMP/bb-real-v31"
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-real-v31-dist"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Real old READY remains byte-identical across PWA upgrade until two-click erase
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs "$RUNNER_TEMP/bb-real-v31-dist" "$RUNNER_TEMP/bb-current-dist" --real-v31 --backup
+
+  # New v2.25.34 boundary: a real valid v2.25.32 READY must never be
+  # silently claimed, migrated or deleted when the UI-only patch releases.
+  real-v32-update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact triggering head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Compile original v2.25.32 and current production Pages PWA
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-current-v34-dist"
+          git worktree add --detach "$RUNNER_TEMP/bb-real-v32" 10137b0f5bd75c97484192fae513074b44b0b599
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/bb-real-v32/node_modules"
+          cd "$RUNNER_TEMP/bb-real-v32"
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-real-v32-dist"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Real v32 READY remains intact after waiting-worker upgrade and offline two-click discard
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs "$RUNNER_TEMP/bb-real-v32-dist" "$RUNNER_TEMP/bb-current-v34-dist" --real-v32 --backup
+
+  # This release is stacked on the actual v2.25.33 platform ABI build.
+  # Its old READY bytes must remain intact across an installed SW update,
+  # despite a strictly different v2.25.34 savestate build identity.
+  real-v33-update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact triggering head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Compile real v2.25.33 ABI and proposed v2.25.34 Pages PWA
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-current-v34-dist"
+          git worktree add --detach "$RUNNER_TEMP/bb-real-v33" 6322d374fb81c69ce49d565ff3da2acdda3d749e
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/bb-real-v33/node_modules"
+          cd "$RUNNER_TEMP/bb-real-v33"
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node tools/pwa/build-pages-site.mjs / "$RUNNER_TEMP/bb-real-v33-dist"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Exact platform v33 READY survives v34 offline update and two-click discard
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-crossrelease-pwa-suspend-retention-browser.mjs "$RUNNER_TEMP/bb-real-v33-dist" "$RUNNER_TEMP/bb-current-v34-dist" --real-v33 --backup

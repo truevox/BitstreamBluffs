@@ -17,7 +17,7 @@ const state=()=>page.evaluate(()=>{
   sign:b?{active:b.active,trackId:b.trackId,hasVideo:b.hasVideo,elapsed:b.elapsedMs,
     texture:b.art?.texture?.key,draws:b.g?.visible,
     screenX:b.screenX,screenY:b.screenY}:null,
-  map:ui?.minimap?{corner:ui.minimap.lastCorner,visible:ui.minimap.g.visible}:null,
+  map:ui?.minimap?{corner:ui.minimap.rect?.corner,visible:ui.minimap.g.visible}:null,
   meter:a?.getSyntheticMeterTiming?.()||null,
   pulse:run?.worldDance?.meterPulse||0,
   strength:run?.worldDance?.strength||0,

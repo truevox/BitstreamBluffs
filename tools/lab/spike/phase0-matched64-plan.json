@@ -1,0 +1,36 @@
+{
+  "kind": "PHASE0_MATCHED64_PREREGISTERED_PLAN",
+  "protocol": "phase0-p0-529-matched64-20261129-r1",
+  "sourceModel": "merged #516 27-weight Push/Hop/Tilt linear controller",
+  "dailyRuleUtcDate": "2026-11-29",
+  "simRevision": 9,
+  "randomizationSalt": "529-never-evaluated-cohorts-20261129-v1-c69e5dd8",
+  "initialization": "Each independent start mutates the seven original #516 starting archetypes; candidate 0 is unchanged BASELINE. Necessary change from #516's otherwise fixed original first population.",
+  "training": {
+    "starts": 30,
+    "generations": 2,
+    "candidates": 8,
+    "trainingCoursesPerGeneration": 4,
+    "ticksPerEpisode": 1200,
+    "simHz": 120,
+    "maximumScheduledTrainingEpisodesPerStart": 64
+  },
+  "validation": {
+    "blindCourses": 4,
+    "freezeAllThirtyBeforeBlind": true,
+    "meanDistanceGainM": 10,
+    "minimumPositiveCourses": 3,
+    "maximumAdditionalCrashes": 0,
+    "successPopulationMinimum": 27
+  },
+  "expectedRealEpisodes": 2044,
+  "maximumScheduledTrainingPhysicsTicks": 2304000,
+  "provenance": "Gal Friday engineering experiment; same evaluation rule as merged #523; source-registered before execution. Owner's Phase0 learning acceptance is NOT implied.",
+  "forbidden": [
+    "Training from AI demonstration or TAS",
+    "Changing physics, Daily rules, SIM_REVISION, scores or player rewards",
+    "Selecting a model after examining blind outcomes",
+    "Reusing #516, #523 or #527 course seeds",
+    "Calling a successful CI job a learning success"
+  ]
+}

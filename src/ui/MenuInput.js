@@ -1,7 +1,7 @@
 /**
  * OWNER: UI engineer.
  * Normalises every input device into a small menu vocabulary:
- *   'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'alt' | 'shop' | 'ghost' | 'retry' (opt-in)
+ *   'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'alt' | 'shop' | 'ghost' | 'montage' | 'retry' (opt-in)
  * Sources: EVT.INPUT_ACTION (InputRouter: keyboard / gamepad / touch), Phaser keyboard (redundant, so menus work
  * with the stub router too) and a direct navigator.getGamepads() poll. The same action arriving from two sources
  * within DEDUPE_MS is delivered once. All listeners are removed on scene shutdown.
@@ -33,6 +33,12 @@ const KEY_MAP = {
   b: 'shop', B: 'shop',
   // Issue #56: Game Over ghost favorites. Other menus ignore the action.
   g: 'ghost', G: 'ghost',
+  // Issue #68: Game Over Cemetery Montage. Other menus ignore the action.
+  m: 'montage', M: 'montage',
+  // #82: read-only personal run comparison (Game Over only).
+  l: 'localranks', L: 'localranks',
+  // #78: direct local evidence report (Game Over only; other scenes ignore it).
+  r: 'report', R: 'report',
 };
 const DIRS = new Set(['up', 'down', 'left', 'right']);
 const ROUTER_MAP = {
@@ -168,6 +174,11 @@ export class MenuInput {
     if (edge(4) || edge(6)) this._fire('shop', 'gamepad');
     // Decision 7: RB retries on Game Over (opt-in). Free here, and InputRouter gives it no menu action.
     if (this.retryAction && edge(5)) this._fire('retry', 'gamepad');
+    // RT is otherwise unused on Game Over; mirror keyboard R.
+    if (this.retryAction && edge(7)) this._fire('report', 'gamepad');
+    // Pad View/Select is otherwise unused here: inspect personal ranks without
+    // using A (retry) or the shoulder buttons reserved for shop/report.
+    if (this.retryAction && edge(8)) this._fire('localranks', 'gamepad');
     const dirs = {
       up: cur.btn[12] || cur.ay < -0.6,
       down: cur.btn[13] || cur.ay > 0.6,

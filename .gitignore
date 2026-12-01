@@ -33,3 +33,7 @@ config.txt
 
 # Exploit Factory generated output (reproducible; do not commit raw runs)
 /tools/exploits/out/
+
+# Portal-specific build outputs
+/dist-itch
+/bitstream-bluffs-itch-html5.zip

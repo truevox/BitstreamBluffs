@@ -1,0 +1,97 @@
+name: P0 Steam actual natural-play screenshot review gate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/steam-natural-play-candidates-qa.yml'
+      - 'tools/store/**'
+      - 'tools/sim/shots.mjs'
+      - 'tools/sim/shots-page.js'
+      - 'tools/sim/shots-steam-natural.js'
+      - 'docs/store/steam/natural-play-*'
+      - 'docs/store/steam/pulp155-recapture/**'
+      - 'docs/store/steam/diverse-natural-play-manifest.json'
+      - 'docs/store/steam/screenshots/natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/diverse-natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/screenshots/DIVERSE-REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
+      - 'tests/store/**'
+      - 'src/scenes/RunScene.js'
+      - 'src/constants.js'
+      - 'src/systems/DailyPatch.js'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/steam-natural-play-candidates-qa.yml'
+      - 'tools/store/**'
+      - 'tools/sim/shots.mjs'
+      - 'tools/sim/shots-page.js'
+      - 'tools/sim/shots-steam-natural.js'
+      - 'docs/store/steam/natural-play-*'
+      - 'docs/store/steam/pulp155-recapture/**'
+      - 'docs/store/steam/diverse-natural-play-manifest.json'
+      - 'docs/store/steam/screenshots/natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/diverse-natural-play-candidates/**'
+      - 'docs/store/steam/screenshots/REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/screenshots/DIVERSE-REAL-PLAY-REVIEW.md'
+      - 'docs/store/steam/DEC-2026-WISHLIST-GOAL.md'
+      - 'tests/store/**'
+      - 'src/scenes/RunScene.js'
+      - 'src/constants.js'
+      - 'src/systems/DailyPatch.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-gameplay-captures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact triggering commit
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      # Source commits for original five-capture and diverse six-capture
+      # witnesses can both become unreachable from main after squash-merges.
+      # Fetch the exact manifest-bound commits, never rewrite the evidence or
+      # silently relax its historical hash-verification gate.
+      - name: Fetch source-pinned historical capture commits
+        shell: bash
+        run: |
+          for MANIFEST in docs/store/steam/natural-play-manifest.json docs/store/steam/diverse-natural-play-manifest.json docs/store/steam/pulp155-recapture/natural-play-manifest.json; do
+            SOURCE_SHA="$(node -p "require('./$MANIFEST').sourceGitHead")"
+            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "$SOURCE_SHA"
+            fi
+            git cat-file -e "$SOURCE_SHA^{commit}"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned install
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Confirm simulation/source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Reject forged store approval, missing art, stale source and fabricated captures
+        run: |
+          npm test -- --runInBand tests/store/steam-candidates.test.js tests/store/steam-natural-play-candidates.test.js tests/store/steam-diverse-natural.test.js
+          node tools/store/check-steam-natural-play.mjs --historical
+          node tools/store/check-steam-diverse-natural.mjs --historical
+      - name: Install actual Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Independently replay the original five source-pinned historical RunScene/Matter witnesses
+        run: node tools/store/verify-steam-natural-browser.mjs --historical
+      - name: Independently replay six historically source-pinned diverse-biome and BSOD RunScene/Matter witnesses
+        run: node tools/store/verify-steam-diverse-natural-browser.mjs --historical

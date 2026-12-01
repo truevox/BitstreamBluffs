@@ -424,17 +424,21 @@ describe('U4b: clicks inside the open Game Over shop never reach the buttons und
     const g = gameOverHost();
     g._openShop();
     const panel = g.shopView.panel;
-    const pr = { x: panel.x, y: panel.y, w: panel.w, h: panel.h };
+    const pr = { x: panel.x, y: panel.y, w: panel.frameWidth, h: panel.h };
+    expect(Number.isFinite(pr.w) && pr.w > 0).toBe(true);
+    let sampledInsidePanel = 0;
     const leaks = [];
     for (const b of g.buttons) {
       for (let x = b.x + 2; x < b.x + b.w - 2; x += 8) {
         for (let y = b.y + 2; y < b.y + b.h - 2; y += 4) {
           if (x < pr.x || x >= pr.x + pr.w || y < pr.y || y >= pr.y + pr.h) continue; // outside the panel
+          sampledInsidePanel++; // proves a real overlapping pixel sample
           const hit = topHit(g, x, y);
           if (hit && hit === b.zone) leaks.push(`${b.label.main.text}@${x},${y}`);
         }
       }
     }
+    expect(sampledInsidePanel).toBeGreaterThan(0); // Never silently pass on a zero-width panel.
     expect(leaks).toEqual([]);
   });
 
@@ -496,7 +500,7 @@ function hud({ keep = [], flash, bank, banner }) {
     bankLine: bank ? nt(bank) : { ...nt(''), visible: false },
     banner: banner ? nt(banner, 3) : { ...nt(''), visible: false }, bannerScale: 3,
     stripC: { visible: true, y: 0, __snap: true }, stripT: { main: { text: 'MISSION DONE +60 XP' } },
-    popups: [], powerups: new Map(), powerX: 8, chainText: { visible: false }, hintChip: { w: 0 }, seedText: null,
+    popups: [], powerups: new Map(), powerX: 8, powerY: 183, chainText: { visible: false }, hintChip: { w: 0 }, seedText: null,
     _fixedRects: () => keep.slice(),
   });
   s._layout(16);

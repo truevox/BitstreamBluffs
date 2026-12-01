@@ -36,6 +36,10 @@
     .metric { margin:.2rem 0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .accent { color:#0a1728; background:#98edf0; border-color:#98edf0; font-weight:700; }
     .accent:hover { background:#c0faff; }
+    .cue-list { display:flex; flex-wrap:wrap; gap:.5rem; padding:.25rem 0; }
+    .cue-list button { font-size:.88rem; min-height:2.2rem; }
+    select { color:var(--ink); background:#25334e; border:1px solid #667c9f; border-radius:.45rem; min-height:2.55rem; padding:.45rem .7rem; max-width:100%; font:inherit; }
+    a { color:#9debf8; }
   </style>
   <script type="module" src="./downhill-run-strip.js"></script>
 </head>
@@ -44,8 +48,17 @@
     <header>
       <p class="eyebrow">Bitstream Bluffs · Local / Unverified</p>
       <h1>Downhill Run Strip</h1>
-      <p class="muted">Inspect the recorded sled path, zoom into a range of poses, and save a static SVG of that section. This is not a terrain profile or a replay.</p>
+      <p class="muted">Inspect a locally saved ride or open a GhostTape file, zoom into recorded poses and input cues, and save a static SVG. This is not terrain reconstruction or a verified replay.</p>
     </header>
+    <nav class="actions" aria-label="Local gallery navigation"><a href="./museum-of-bad-physics.html">← Museum</a><a href="../index.html">Return to game</a></nav>
+    <section class="panel" aria-labelledby="browser-saved-title">
+      <h2 id="browser-saved-title">Your saved browser runs</h2>
+      <p class="muted">Find GhostTape runs saved in this browser on this device. Only you can open them here; no upload, replay or leaderboard changes.</p>
+      <div class="actions"><button type="button" id="find-saved">Find saved runs</button>
+        <label class="stack" for="saved-run">Saved run<select id="saved-run" disabled><option value="">Find saved runs first</option></select></label>
+        <button type="button" id="open-saved" disabled>Open selected run</button></div>
+      <p id="saved-status" class="output muted" role="status" aria-live="polite"></p>
+    </section>
     <section class="panel" aria-label="Open a local tape">
       <label for="tape"><strong>Open a local GhostTape v1 JSON file</strong></label>
       <div class="actions"><input type="file" id="tape" accept=".json,application/json" aria-describedby="tape-hint"></div>
@@ -68,6 +81,12 @@
         </form>
         <p id="section-error" class="error" role="alert"></p>
       </section>
+      <section class="panel" aria-labelledby="cue-title">
+        <h2 id="cue-title">Recorded input cues</h2>
+        <p class="muted">Jump to a recorded hop, parachute, or airbrake press (or the self-reported tape end). Markers sit at the nearest saved pose, not an exact event position. Inputs do not prove a successful trick or collision.</p>
+        <p id="cue-status" class="output muted" role="status"></p>
+        <nav id="cues" class="cue-list" aria-label="Recorded input cues in this section"></nav>
+      </section>
       <section class="panel" aria-labelledby="sample-title">
         <h2 id="sample-title">Inspect a recorded pose</h2>
         <label for="sample">Selected sample <span class="muted">(arrow keys move one sample)</span></label>
@@ -81,11 +100,12 @@
       </section>
       <section class="panel" aria-label="Static export">
         <button type="button" id="download" class="accent">Download section SVG</button>
-        <p class="output muted">The SVG includes the displayed path and sample range, not your tape or its metadata. The depicted path can still be recognizable.</p>
+        <p class="output muted">The SVG includes only the displayed path, approximate control cues, and sample range—not your tape, seed, score or raw input stream. The shape can still be recognizable.</p>
       </section>
       <section class="panel" aria-labelledby="run-art-title">
         <h2 id="run-art-title">Run DNA preview</h2>
-        <p class="muted">Local / Unverified. Artwork from the full recorded path, independent of the strip zoom. Preview only.</p>
+        <p class="muted">Local / Unverified. Artwork from the full recorded path, independent of the strip zoom. No source tape, account data, player identity, or inputs are included; the shape can still identify a recognizable ride.</p>
+        <button type="button" id="art-download" class="accent" disabled>Download Run DNA SVG</button>
         <figure class="frame art-frame" id="run-art-frame" hidden>
           <img id="run-art" width="960" height="620" alt="Abstract neon artwork of the full recorded sled path">
         </figure>

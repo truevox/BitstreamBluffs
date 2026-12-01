@@ -1,0 +1,42 @@
+name: Refresh Gemini code snapshot
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - tools/gemini/refresh.py
+      - .github/workflows/gemini-snapshot.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gemini-snapshot
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Dry-run snapshot size, exclusions and source fidelity
+        run: python3 tools/gemini/refresh.py
+  refresh:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Configure snapshot author
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Generate, validate and publish
+        run: python3 tools/gemini/refresh.py --publish

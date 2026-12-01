@@ -89,7 +89,7 @@ export class MissionsService {
 
     this.resetLive();
     on(EVT.RUN_START, (payload) => {
-      this._gymPractice = payload?.gym === true;
+      this._gymPractice = payload?.gym === true || payload?.practice === true;
       this.resetLive();
       this._completedThisRun.clear();
       // The run's biome mask, so a biome mission toasts live only when this run can actually pay it.
@@ -109,6 +109,7 @@ export class MissionsService {
     on(EVT.POWERUP_COLLECTED, (p) => {
       const id = p && p.id;
       if (typeof id !== 'string' || !id || id === '__proto__') return;
+      if (p.granted === true) return; // LODESTONE's start-of-run magnet is a perk, not a collected pickup
       this.live.pickups[id] = (Object.hasOwn(this.live.pickups, id) ? this.live.pickups[id] : 0) + 1;
       this._checkLive();
     });

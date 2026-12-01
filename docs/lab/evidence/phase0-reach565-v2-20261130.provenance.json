@@ -1,0 +1,51 @@
+{
+  "kind": "P0_565_REAL_MATTER_EARLY_TAKEOFF_V2_SOURCE_ATTESTATION",
+  "sourceCommit": "708e637580bb0cfc5357f216759cee970b4ee722",
+  "sourceSha256": "a3c929a08a3b71aeca4d3767ea90209d71ea88f6b8f0f79b3b0db4ee3c01bf9e",
+  "archiveSha256": "7c918549638bf01975a5ef3bcde5b2466167fd4c9c804066ab2543443eb0c7f2",
+  "originalV1Sha256": "5c929574b248e279b34e913fb316e0b686bc1e72d9d425255eb144d0103b1c1d",
+  "original543Sha256": "3a24ab6f4bfe2563dfd5299264f026651027d32da00355ebb7e75dad6ac7e5a7",
+  "original563Sha256": "e19d8e4bc88d6c2568c778fac803131986c439aefabc2672034ce95927796488",
+  "simRevision": 9,
+  "planKind": "P0_565_REAL_MATTER_EARLIER_TAKEOFF_V2_POSTPILOT",
+  "humanOnlyDemonstrationTrainingPolicy": "Machine/TAS search episodes ARE NOT HUMAN demonstrations. Never load into player demonstration datasets or learn from these trajectories.",
+  "summaries": {
+    "1-1": {
+      "episodes": 18,
+      "forcedHopTrials": 15,
+      "firstSafeTouchdowns": 10,
+      "uniqueSafeCausalTrajectories": 4,
+      "complete60sSurvivors": 0,
+      "maxDistanceM": 721.1871840124597,
+      "fatalCauses": {
+        "hazard": 15,
+        "badLanding": 3
+      }
+    },
+    "1-3": {
+      "episodes": 18,
+      "forcedHopTrials": 15,
+      "firstSafeTouchdowns": 10,
+      "uniqueSafeCausalTrajectories": 10,
+      "complete60sSurvivors": 0,
+      "maxDistanceM": 862.0442784078228,
+      "fatalCauses": {
+        "hazard": 15,
+        "terrain": 2,
+        "badLanding": 1
+      }
+    }
+  },
+  "conclusion": "Bounded postpilot source-locked real Matter physical hazard clearance exists at two previously exposed TRAIN targets, but no 60s survivor among 36; frozen risk and unchanged fixed-push never clear; oracle is not fair human or learnable model",
+  "noBlindUnsealed": true,
+  "playerRewardsOrRankingsChanged": false,
+  "noGameWrites": true,
+  "recapture": {
+    "reason": "Pulp #155 source-locked diagnostic re-executed after the Drone→Original camera handoff correction; the same frozen 36-episode plan, seeds, arms and TRAIN-only scope were retained. Earlier source-pinned receipt remains in Git history.",
+    "recordedAt": "2026-11-30",
+    "sourceCommit": "708e637580bb0cfc5357f216759cee970b4ee722",
+    "sourceSha256": "a3c929a08a3b71aeca4d3767ea90209d71ea88f6b8f0f79b3b0db4ee3c01bf9e",
+    "episodes": 36,
+    "executedTicks": 72402
+  }
+}

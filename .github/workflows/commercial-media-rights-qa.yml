@@ -1,0 +1,68 @@
+name: P0 commercial media rights inventory and optional release clearance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/commercial-media-rights-qa.yml'
+      - 'tools/release/**'
+      - 'tests/release/commercial-rights-gate.test.js'
+      - 'docs/release/commercial-media-rights-review.json'
+      - 'docs/release/pinned-r2-song-catalog.json'
+      - 'docs/release/commercial-asset-rights-workflow.md'
+      - 'tools/pwa/build-pwa-release.mjs'
+      - 'tools/pwa/melody-release-plan.mjs'
+      - 'tools/pwa/releases/**'
+      - 'public/**'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/commercial-media-rights-qa.yml'
+      - 'tools/release/**'
+      - 'tests/release/commercial-rights-gate.test.js'
+      - 'docs/release/commercial-media-rights-review.json'
+      - 'docs/release/pinned-r2-song-catalog.json'
+      - 'tools/pwa/build-pwa-release.mjs'
+      - 'tools/pwa/melody-release-plan.mjs'
+      - 'tools/pwa/releases/**'
+      - 'public/**'
+  workflow_dispatch:
+    inputs:
+      require_clearance:
+        description: 'Fail until real evidence, Steam survey, and owner release signoff are complete'
+        type: boolean
+        required: true
+        default: true
+permissions:
+  contents: read
+jobs:
+  asset-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact artifact source
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked test dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Source integrity unchanged
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Strict coverage, no fabricated licensing, negative controls
+        run: npm test -- --runInBand tests/release/commercial-rights-gate.test.js
+      - name: Machine-reproducible media coverage inventory
+        run: node tools/release/commercial-rights-gate.mjs --audit
+      - name: Commercial release HUMAN clearance gate (manual only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.require_clearance }}
+        run: node tools/release/commercial-rights-gate.mjs --require-clearance

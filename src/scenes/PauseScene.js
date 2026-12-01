@@ -24,6 +24,13 @@ import { addScanlines } from '../ui/Scanlines.js';
 import { fmtClock } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
+import { cosmeticRandom } from '../systems/CosmeticRandom.js';
+import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
+import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
+import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
+import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
+import {manualSuspendUnavailableReason} from '../systems/savestate/pausedCandidate.js';
+import {suspendManualRun} from '../systems/savestate/manualSuspendController.js';
 
 export class PauseScene extends Phaser.Scene {
   constructor() {
@@ -36,11 +43,16 @@ export class PauseScene extends Phaser.Scene {
     this.runIdFromData = (data && data.runId) || '';
     this.manualPauseToken = (data && data.pauseToken) || '';
     this.manualPauseGym = data?.gym === true;
+    this.manualPauseGuest = data?.practice === true;
+    this.manualPauseTakeover = data?.takeover === true;
   }
 
   create() {
     this.leaving = false;
-    this.gymPractice = this.registry.get(REG.BSOD_GYM) === true;
+    this.guestPractice = this.manualPauseGuest || this.scene?.get?.(SCENES.RUN)?.guestPractice === true;
+    // #72: a takeover is UNRANKED PRACTICE / TAS: no ranked items, RESTART = retry from the same tick, QUIT = the takeover end screen.
+    this.takeoverRun = this.manualPauseTakeover || !!this.scene?.get?.(SCENES.RUN)?.takeover;
+    this.gymPractice = this.registry.get(REG.BSOD_GYM) === true || this.guestPractice || this.takeoverRun;
     this.view = null;
     this.dim = null;
     const theme = (this.theme = new Theme(this));
@@ -54,8 +66,16 @@ export class PauseScene extends Phaser.Scene {
     this.glitchLeft = 0;
     this._buildHeader(theme);
     const px = 30;
-    const py = 36;
-    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: 180, color: 'magenta', title: this.gymPractice ? 'BSOD GYM // PRACTICE' : "PASCAL'S LEDGER", fillAlpha: 0.96 }));
+    const run = this.scene.get(SCENES.RUN);
+    // #100: a Pause-only, one-use source-verified rollback. A rewritten
+    // timeline is FOREVER unranked, never a save-state or score shortcut.
+    this.canRollback = rollbackPatchAvailable(run).ok;
+    this.rollbackArmed = false;
+    const py = this.canRollback ? 30 : 36;
+    this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
+    this.canSuspend=this.suspendUnavailableReason===null;
+    const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
+    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PASCAL'S LEDGER", fillAlpha: 0.96 }));
 
     const items = [
       { kind: 'action', label: 'RESUME', color: 'lime', onSelect: () => this.resume() },
@@ -66,9 +86,12 @@ export class PauseScene extends Phaser.Scene {
         { kind: 'action', label: 'EXPORT CODE', color: 'cyan', onSelect: () => this._open(new SharecodeView(this, theme, { mode: 'export', onClose: () => this._close() })) },
         { kind: 'action', label: 'IMPORT CODE', color: 'cyan', onSelect: () => this._open(new SharecodeView(this, theme, { mode: 'import', onClose: () => this._close() })) },
       ] : []),
+      ...(this.canSuspend?[{kind:'action',label:'SUSPEND RUN',color:'lime',onSelect:()=>this.suspend()}]:[]),
+      ...(this.canRollback?[{kind:'action',label:'ROLLBACK PATCH',color:'amber',onSelect:()=>this.rollbackPatch()}]:[]),
       { kind: 'action', label: 'QUIT TO TITLE', color: 'magenta', onSelect: () => this.quit() },
     ];
     this.menu = new MenuList(this, theme, { x: 6, y: 22, w: 214, rowH: 20, items, scale: 2, parent: panel });
+    this.rollbackIndex = items.findIndex(i => i.label === 'ROLLBACK PATCH');
 
     // run info column
     const info = DailyPatch.getDailyInfo();
@@ -80,7 +103,7 @@ export class PauseScene extends Phaser.Scene {
     };
     if (this.gymPractice) {
       // No seed-sharing, Daily-rule or progression promises inside a sandbox.
-      col(24, 'MODE', 'PRACTICE', 'lime', 2);
+      col(24, 'MODE', this.takeoverRun ? 'TAKEOVER' : 'PRACTICE', 'lime', 2);
       col(54, 'RETRIES', 'UNLIMITED', 'cyan');
       col(80, 'XP / SHARDS', 'NONE', 'amber');
       panel.add(new NeonText(this, theme, 236, 110, 'NOT RANKED', {
@@ -123,11 +146,25 @@ export class PauseScene extends Phaser.Scene {
       });
     }
     // Under the menu column, clear of the panel's inner border hairline (panel floor 180, hairline at 176).
-    panel.add(new NeonText(this, theme, 10, 165,
-      this.gymPractice ? 'LEARN. RETRY. REPEAT.' : 'THE LEDGER NEVER FORGETS.',
-      { color: 'magenta', outline: 'none' }).setAlpha(0.6));
+    // If a run cannot Suspend, hiding the action without a reason is
+    // indistinguishable from a broken save feature. Explain it without
+    // granting a new action, writing storage, or obstructing Quit/Resume.
+    this.suspendNotice=new NeonText(this,theme,10,
+      this.canRollback?(this.canSuspend?207:186):(this.canSuspend?186:165),
+      ellipsize(this.canSuspend?'THE LEDGER NEVER FORGETS.':
+        'SUSPEND OFF: '+this.suspendUnavailableReason,214),{
+        color:this.canSuspend?'magenta':'amber',outline:'none'
+      }).setAlpha(this.canSuspend?0.6:0.95);
+    panel.add(this.suspendNotice);
+    this.suspendStatus=this.canSuspend?new NeonText(this,theme,236,169,'',{
+      color:'amber',outline:'none'
+    }):null;
+    if(this.suspendStatus)panel.add(this.suspendStatus);
+    this.rollbackStatus=this.canRollback?new NeonText(this,theme,236,panelH-18,
+      'ROLLBACK FORFEITS RANK', {color:'amber',outline:'none'}):null;
+    if(this.rollbackStatus)panel.add(this.rollbackStatus);
 
-    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + 172 + 12, 'ESC RESUME    ↑↓ SELECT    ENTER/SPACE/A CONFIRM', {
+    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + panelH - 8 + 12, 'ESC RESUME    ↑↓ SELECT    ENTER/SPACE/A CONFIRM', {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.hint.setAlpha(0.7);
@@ -135,7 +172,7 @@ export class PauseScene extends Phaser.Scene {
     addScanlines(this, 1, { roll: true });
     this._playIntro();
 
-    this.input_ = new MenuInput(this, (a) => this._onAction(a), { graceMs: 250 });
+    this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { graceMs: 250 });
     // The same shared soundtrack; pause scene does not own a music player.
     this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
     this.events.once('shutdown',()=>{
@@ -170,6 +207,17 @@ export class PauseScene extends Phaser.Scene {
 
   /** Open: shade fades in, header glitches in, the panel CRT-zips open. Reduced motion: short fades only. */
   _playIntro() {
+    // The CRT panel's geometry is animated during the opening transition.
+    // Interactive rows can physically move under a mouse click and select a
+    // NEIGHBORING destructive command (notably Quit instead of Suspend).
+    // Disable all action zones AND keyboard confirmation until layout settles.
+    this._menuOpening=true;
+    this.menu?.rows?.forEach(({zone})=>zone.disableInteractive());
+    this.time.delayedCall(motionMs(340,this.reduced),()=>{
+      if(!this.sys?.isActive?.())return;
+      this.menu?.rows?.forEach(({zone})=>{if(zone?.scene)zone.setInteractive();});
+      this._menuOpening=false;
+    });
     const panel = this.panel;
     const parts = [...this.hdrParts, this.hdrBar, this.hint];
     const targetA = parts.map((o) => o.alpha);
@@ -189,7 +237,7 @@ export class PauseScene extends Phaser.Scene {
       },
       onComplete: () => { this.hdrA.setX(this.hdrX - 1); this.hdrB.setX(this.hdrX + 1); },
     });
-    transitionIn(this, panel, { w: panel.w, h: panel.h, color: this.theme.color('magenta'), duration: 240 });
+    transitionIn(this, panel, { w: panel.frameWidth, h: panel.h, color: this.theme.color('magenta'), duration: 240 });
   }
 
   /** Close: everything fades quickly, then `done` runs the real action. */
@@ -204,10 +252,10 @@ export class PauseScene extends Phaser.Scene {
     });
   }
 
-  _onAction(action) {
-    if (this.leaving) return;
+  _onAction(action, source) {
+    if (this.leaving||this._menuOpening) return;
     if (this.view) {
-      this.view.handleAction(action);
+      this.view.handleAction(action, source);
       return;
     }
     if (action === 'cancel') {
@@ -279,9 +327,79 @@ export class PauseScene extends Phaser.Scene {
     setTimeout(flush, 30);
   }
 
+  /** One-use local-only Suspend: retain ORIGINAL GhostTape and tick; never
+   * navigate away until the entire exact-build native candidate is persisted.
+   */
+  async suspend(){
+    if(this.leaving||!this.canSuspend)return;
+    this.leaving=true;
+    this.suspendStatus?.setText('SAVING...');
+    const saved=await suspendManualRun(this,Phaser);
+    if(!saved.ok){
+      this.leaving=false;
+      this.suspendStatus?.setText('SUSPEND FAILED: '+saved.code.replace(/-/g,' ').toUpperCase());
+      return;
+    }
+    uiSfx(this,'uiSelect');
+    // Do not generate RUN_ABORT: the complete causal run was saved and its
+    // original recorder will continue in a fresh scene. The old scene cannot
+    // be continued once the one-use snapshot has successfully been stored.
+    this.scene.stop(SCENES.RUN);
+    this.scene.stop(SCENES.UI);
+    this.scene.start(SCENES.TITLE);
+  }
+
+  /** #100: Pause action grants a ONE-USE arcade Rollback Patch.
+   * First press warns and arms; second press builds and verifies the current
+   * source tape BEFORE abandoning the original ranked run. The branch is
+   * real Matter replay + unranked live takeover, never an arbitrary state.
+   */
+  rollbackPatch() {
+    if (this.leaving || !this.canRollback || this.rollbackIndex < 0) return;
+    const row = this.menu?.rows?.[this.rollbackIndex];
+    const reset = () => {
+      this.rollbackArmed=false;
+      this.menu.items[this.rollbackIndex].label='ROLLBACK PATCH';
+      row?.label?.setText('ROLLBACK PATCH');
+    };
+    if (!this.rollbackArmed) {
+      this.rollbackArmed = true;
+      this.menu.items[this.rollbackIndex].label = 'CONFIRM PATCH';
+      row?.label?.setText('CONFIRM PATCH');
+      this.rollbackStatus?.setText('UNRANKED / NO SAVE');
+      return;
+    }
+    // The source can change or become ineligible between the two selections.
+    // A refusal keeps the original paused RUN intact and resumable.
+    const original = this.scene.get(SCENES.RUN);
+    const prepared = prepareRollbackPatch(original);
+    if (!prepared.ok) {
+      reset();
+      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      return;
+    }
+    const result = commitRollbackPatch(this,prepared);
+    if (!result.ok) {
+      reset();
+      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      return;
+    }
+    // Commit ends this Pause scene by starting a fresh RunScene via the
+    // existing strict Replay Takeover handoff. Do not resume parent.
+  }
+
   /** Abort this run and start a new one with the same seed. @returns {void} */
   restart() {
     if (this.leaving) return;
+    if (this.takeoverRun) { this.leaving = true; uiSfx(this, 'uiSelect'); pauseRestartTakeover(this); return; }
+    if(this.guestPractice){
+      const guest=this.scene.get(SCENES.RUN)?.guestPracticeTape;
+      // A missing/stale guest cannot silently become a ranked restart.
+      if(!guestPracticeEligible(guest)){this.quit();return;}
+      this.registry.set(REG.GUEST_PRACTICE,guest);
+      this.registry.set(REG.DAILY_OFFICIAL,false);
+      this.registry.set(REG.BSOD_GYM,false);
+    }
     this.leaving = true;
     uiSfx(this, 'uiSelect');
     try {
@@ -299,6 +417,7 @@ export class PauseScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     uiSfx(this, 'uiBack');
+    if (this.takeoverRun && pauseQuitTakeover(this)) return;
     try {
       this.game.events.emit(EVT.RUN_ABORT, {
         runId: this._runId(), reason: 'quit', pauseToken: this.manualPauseToken,
@@ -306,6 +425,7 @@ export class PauseScene extends Phaser.Scene {
     } catch (e) { console.warn('Quit observer failed; continuing', e); }
     // Clear the practice flag before showing the normal title/menu.
     this.registry.set(REG.BSOD_GYM, false);
+    this.registry.remove(REG.GUEST_PRACTICE);
     this.scene.stop(SCENES.RUN);
     this.scene.stop(SCENES.UI);
     this.scene.start(SCENES.TITLE);
@@ -335,22 +455,22 @@ export class PauseScene extends Phaser.Scene {
       }
     }
     if (this.glitchT > 0) return;
-    this.glitchT = Phaser.Math.Between(1800, 3600);
+    this.glitchT = cosmeticRandom('pause/glitch').int(1800, 3600);
     this.glitchLeft = 110;
     const pal = this.theme.pal;
     g.clear();
-    const n = Phaser.Math.Between(2, 4);
+    const n = cosmeticRandom('pause/glitch').int(2, 4);
     for (let i = 0; i < n; i++) {
-      const y = Phaser.Math.Between(0, GAME_HEIGHT - 12);
-      const h = Phaser.Math.Between(2, 9);
+      const y = cosmeticRandom('pause/glitch').int(0, GAME_HEIGHT - 12);
+      const h = cosmeticRandom('pause/glitch').int(2, 9);
       g.fillStyle(i % 2 ? pal.cyan : pal.magenta, 0.1);
       g.fillRect(0, y, GAME_WIDTH, h);
       g.fillStyle(pal.text, 0.12);
       g.fillRect(0, y, GAME_WIDTH, 1);
     }
-    const j = Phaser.Math.Between(2, 4);
+    const j = cosmeticRandom('pause/glitch').int(2, 4);
     this.hdrA.setX(this.hdrX - j);
     this.hdrB.setX(this.hdrX + j);
-    this.hdr.setX(this.hdrX + Phaser.Math.Between(-1, 1));
+    this.hdr.setX(this.hdrX + cosmeticRandom('pause/glitch').int(-1, 1));
   }
 }
