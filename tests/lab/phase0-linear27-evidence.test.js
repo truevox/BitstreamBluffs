@@ -12,7 +12,7 @@ const seedsOf=group=>group.runs.map(r=>r.seed);
 const close=(actual,expected)=>expect(actual).toBeCloseTo(expected,10);
 test('evidence source SHA/identity, clean source and exact fixed Daily rule',()=>{
  expect(report.kind).toBe('DEVELOPER-ONLY-disposable-RunScene-linear-policy-evolution');
- expect(report.simRevision).toBe(SIM_REVISION);
+ expect(report.simRevision).toBe(9); // historical SIM9 evidence receipt (as matched64)
  expect(report.sourceCommit).toBe('47b187fee0dc7712e7c6bc93a4dea794a5064134');
  expect(report.qaRuleDateUTC).toBe('2026-11-29');
  expect(report.sourceDirty).toBe(false);
