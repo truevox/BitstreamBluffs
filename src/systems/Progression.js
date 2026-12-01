@@ -22,7 +22,7 @@
  */
 
 import { emptyUpgradeRanks } from "./PermanentUpgrades.js";
-import { DRAFT_RULES_VERSION } from './DailyDraft.js';
+import { DRAFT_RULES_VERSION, sanitizeDraftRanks } from './DailyDraft.js';
 import { BASE_BIOME_ID } from '../data/biomeAliases.js';
 
 /** Profile schema version, independent of STORAGE.saveVersion. */
@@ -189,6 +189,8 @@ export function defaultProfile() {
       // credit. Kept here so the achievements grid reads the same numbers the unlock did.
       dailyRuns: 0,
       bestStreak: 0,
+      // STYLE DIVIDEND: Data Shards the economy track has paid (also banked; lifetime.shards stays collected-only).
+      styleDividend: 0,
     },
     // W5: `titles` holds achievement title rewards. It is present from the start so a fresh profile and a
     // reloaded one have the identical shape — a missing key would make the two disagree on first save.
@@ -207,7 +209,7 @@ export function defaultProfile() {
     upgradesEnabled: false,
     // #56: count distinct retained course libraries, never a sixth ghost on one course.
     courseArchive: {v:1,included:8,purchased:0,migrated:false},
-    dailyDraft: {version:DRAFT_RULES_VERSION,ranks:emptyUpgradeRanks()},
+    dailyDraft: {version:DRAFT_RULES_VERSION,ranks:sanitizeDraftRanks({})},
     bsodGym: { discovered: false, owned: false },
     missions: { counter: 0, active: [], progress: {} },
     achievements: {},

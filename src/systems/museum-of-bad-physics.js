@@ -1,7 +1,7 @@
 import {openDownhillRunTrace} from "./downhill-run-strip.js";
 // Static browser-safe snapshot of SIM_REVISION in replay/ruleset.js.
 // Its parity is enforced by tests; do not import the game engine into this local tool.
-export const MUSEUM_CURRENT_SIM_REVISION = 9;
+export const MUSEUM_CURRENT_SIM_REVISION = 10;
 
 export const MAX_GALLERY_FILES = 8;
 export const MAX_GALLERY_BYTES = 8 * 1024 * 1024;
