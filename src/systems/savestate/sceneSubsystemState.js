@@ -73,7 +73,7 @@ const schemas={
   latched:set(hint,Object.keys(HINT_DEFS).length),shows:dict(Object.keys(HINT_DEFS),U),
  }),
  score:obj('ScoreManager',{
-  options:plain({pxPerMeter:literal(PIXELS_PER_METER)}),paid:trickMap,distanceM:F,
+  options:plain({pxPerMeter:literal(PIXELS_PER_METER),flowTimeoutMs:F,flowSloppyKeep:F,extraComboStepTypes:arr(trick,TRICK_TYPES.length)}),paid:trickMap,distanceM:F,
   ...ints(['trickPoints','penaltyPoints','bonusPoints']),bonusCounts:bonus,bonusByKind:bonus,
   pending:U,comboTricks:arr(trick,TRICK_TYPES.length),bestCombo:F,counts:trickMap,
   flow:F,flowRemainingMs:F,bestFlow:F,lastMilestoneSector:U,

@@ -1,6 +1,7 @@
 import {TextEncoder,TextDecoder} from 'node:util';
 import {webcrypto} from 'node:crypto';
 globalThis.TextEncoder=TextEncoder;globalThis.TextDecoder=TextDecoder;
+import {createFakePlatform} from '../../src/platform/adapter.js';
 import {inspectLabCheckpoint,LocalBrainCheckpoints,requestLabCheckpointDownload,
  LAB_CHECKPOINT_ABI} from '../../src/systems/brain/localBrainCheckpoints.js';
 const snapshot=(overrides={})=>({format:'bb-lab-checkpoint',version:LAB_CHECKPOINT_ABI,
@@ -117,7 +118,7 @@ test('advisory marker warns after IDB loss but never masquerades as a backup',as
  const marker=new Map();const markerStore={getItem:k=>marker.get(k)||null,
   setItem:(k,v)=>marker.set(k,v)};
  const store=new LocalBrainCheckpoints({storage:{persist:async()=>false},
-  cryptoRef:webcrypto,markerStore});
+  cryptoRef:webcrypto,markerStore,platform:createFakePlatform()});
  store._write=async()=>({ok:true});
  store._read=async()=>({ok:false,code:'empty'});
  expect(await store.read()).toEqual({ok:false,code:'empty'});

@@ -1,8 +1,9 @@
 # #442 — Secure Electron desktop shell, first P0 slice
 
 The desktop entrypoint is `desktop/main.cjs`, deliberately kept separate from
-web `src/main.js`. There is **no preload bridge and no IPC** until an actual
-reviewed feature needs one. The existing `REG.PLATFORM` Steam adapter remains
+web `src/main.js`. There is **no general preload bridge or IPC**: the only exception is the
+reviewed 3-channel native-save bridge from P0 #443 (see
+`steam-native-file-save-foundation.md`). The existing `REG.PLATFORM` Steam adapter remains
 **UNAVAILABLE**. This shell neither charges money nor grants a Steam ownership,
 Verified run, in-game purchase, reward, or trusted entitlement.
 
@@ -10,7 +11,7 @@ Verified run, in-game purchase, reward, or trusted entitlement.
 
 - Electron 45.5.0 runs the real Vite-compiled game from `app://game/` on Linux
   under `contextIsolation:true`, `nodeIntegration:false`, `sandbox:true`,
-  `webSecurity:true`, without a renderer Node/preload bridge.
+  `webSecurity:true`, without a renderer Node bridge (only the #443 `bbNativeSave` preload API).
 - `app` is a registered secure standard scheme with `corsEnabled:true`
   (Electron's 2026 custom-scheme CORS advisory), no CSP bypass; strict CSP on
   HTML. All `app://game` assets are streamed from strictly admitted files in
@@ -19,6 +20,12 @@ Verified run, in-game purchase, reward, or trusted entitlement.
 - Explicit deny-by-default permission requests, window creation, webviews and
   top-level navigation. The only permitted external GET source is the game's
   known owned original-music CDN path; scripts cannot be sourced remotely.
+- **One external-link exception** (`desktop/externalLinks.cjs`): every
+  window-open request is still denied. Only the exact `MAXI_SOUNDTRACK_URL`
+  (Maxi's YouTube soundtrack playlist, opened from the Music Library) is
+  handed to the system browser via `shell.openExternal`. Lookalike URLs, other
+  schemes and extra parameters are refused. QA stubs the opener and asserts
+  the URL reaches it exactly once.
 - Built game starts a real RunScene in Linux virtual-display QA. The same
   end-to-end boot succeeds with Chromium **offline network emulation enabled
   before launch**. QA uses a disposable Chromium user-data profile and

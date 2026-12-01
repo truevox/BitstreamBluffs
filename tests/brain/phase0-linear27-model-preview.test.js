@@ -14,7 +14,7 @@ const reject=(str,code)=>expect(previewPhase0Linear27File(str)).toEqual({ok:fals
 
 test('actual source-grounded #516 frozen champion exports and previews without leaking weights',()=>{
  const evidence=JSON.parse(readFileSync(new URL('../../docs/lab/evidence/phase0-linear27-sim9-20261129.json',import.meta.url),'utf8'));
- expect(evidence.simRevision).toBe(9); // historical SIM9 evidence receipt
+ expect(evidence.simRevision).toBe(9);
  expect(evidence.frozenChampion).toHaveLength(PARAMS);
  expect(evidence.frozenChampion).toEqual([...checkedWeights(evidence.frozenChampion)]);
  const saved=exportPhase0Linear27Preview(evidence.frozenChampion);
@@ -90,7 +90,7 @@ test('ambiguous duplicate fields and noncanonical encodings are rejected before 
   pristine.replace('"format"','"\\u0066ormat"'),
   pristine.replace('"weights":','"weights":').replace('"version":0','"version":0.0'),
   pristine.replace('"weights":','"weights":').replace('"version":0','"version":0e0'),
-  pristine.replace('"simRevision":10','"simRevision":10,"simRevision":10'),
+  pristine.replace(`"simRevision":${SIM_REVISION}`,`"simRevision":${SIM_REVISION},"simRevision":${SIM_REVISION}`),
   pristine.replace('"weights":','"weights" : '),
  ];
  for(const v of variants)reject(v,'noncanonical-json');

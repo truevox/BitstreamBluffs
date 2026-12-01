@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {SIM_TICK_MS} from '../../src/systems/SimClock.js';
 import {encodeSceneRemainderState,decodeSceneRemainderState,SCENE_REMAINDER_FIELDS} from '../../src/systems/savestate/sceneRemainderState.js';
 import {canonicalBytes,parseCanonical,f64Encode} from '../../src/systems/replay/canonicalJson.js';
 import {FP_SUBSYSTEMS,FP_VERSION} from '../../src/systems/replay/fingerprint.js';
@@ -69,4 +70,27 @@ test('hidden and accessor fields refuse without evaluation; no untyped legacy ro
  expect(()=>encode(a)).toThrow(/scene-remainder/);
  const b=fresh();b.game._flow=1;expect(()=>encode(b)).toThrow(/root-fields/);
  expect(()=>decode(new Uint8Array([...wire,32]))).toThrow();
+});
+
+describe.each(['hitStopMs','blinkMs'])('spent %s residual (RunScene subtracts dt with no clamp)',field=>{
+ const withTimer=v=>{const d=fresh();d.game[field]=v;return d;};
+ test('-5.000000000000009 is accepted and round-trips exactly',()=>{
+  const d=withTimer(-5.000000000000009),w=encode(d),r=decode(w);
+  expect(Object.is(r.game[field],-5.000000000000009)).toBe(true);
+  expect(encode(r)).toEqual(w);
+ });
+ test('bound is one fixed tick: just inside accepted, at or beyond refused',()=>{
+  expect(Object.is(decode(encode(withTimer(-(SIM_TICK_MS-1e-9)))).game[field],-(SIM_TICK_MS-1e-9))).toBe(true);
+  expect(()=>decode(encode(withTimer(-SIM_TICK_MS)))).toThrow(/timer-range/);
+ });
+ test.each([-1e6,-100])('%p refused',v=>{
+  expect(()=>decode(encode(withTimer(v)))).toThrow(/timer-range/);
+ });
+ test.each([NaN,Infinity,-Infinity])('%p refused',v=>{
+  expect(()=>decode(changed(d=>d.state[field]=v===Infinity?f64Encode(Infinity):v===-Infinity?f64Encode(-Infinity):{__num:'NaN'}))).toThrow();
+ });
+});
+test.each(['slowMs','boostMs','glideMs','_safeTimer'])('clamping timer %s slightly negative is still refused',k=>{
+ const d=fresh();d.game[k]=-5.000000000000009;
+ expect(()=>decode(encode(d))).toThrow(/timer-range/);
 });

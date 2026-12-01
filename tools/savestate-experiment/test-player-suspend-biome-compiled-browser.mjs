@@ -14,11 +14,14 @@ const deny=denyArg?.split('=')[1]||'';
 const preexistingReady=process.argv.includes('--preexisting-ready');
 const occupiedStock=process.argv.includes('--occupied-stock');
 const contactMatter=process.argv.includes('--contact-matter');
+const hazardEffect=process.argv.includes('--hazard-effect');
 assert(!deny||['upgrade','magnet','kodiak'].includes(deny),'unsupported denial scenario');
 assert(!occupiedStock||preexistingReady&&!deny,'occupied stock requires a preexisting READY slot and no denial');
 assert(!preexistingReady||occupiedStock||deny,'preexisting READY must be exercised against an existing-mode denial');
 assert(!contactMatter||!preexistingReady&&!occupiedStock&&!deny,
  'contact Matter check requires an independent, eligible stock run');
+assert(!hazardEffect||!contactMatter&&!preexistingReady&&!occupiedStock&&!deny,
+ 'hazard effect witness requires an independent stock run without other probe modes');
 const maskArg=process.argv.find(x=>x.startsWith('--mask='));
 const mask=maskArg?Number(maskArg.split('=')[1]):3;
 assert(Number.isSafeInteger(mask)&&mask>0&&mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -76,7 +79,18 @@ try{
  // actual active contact cache; no manual simulation step, snapshot edit or
  // synthetic collision is allowed. Resume event is sampled at its source tick
  // before the new scene gets its next physical update.
- if(contactMatter)await context.addInitScript(()=>{
+ if(contactMatter||hazardEffect)await context.addInitScript(()=>{
+  // Read-only canonical recorder witness, copied before production Pause.
+  // The same function runs in the freshly offline-booted PWA.
+  window.__suspendRecorderProbe=()=>{
+   const r=window.__bbGame?.scene?.getScene('RunScene'),rec=r?.ghostRecorder;
+   if(!rec)return null;
+   return JSON.parse(JSON.stringify({runId:r.runId,tick:r.simClock.tick,
+    header:rec.header,inputs:rec.inputs,checkpoints:rec.checkpoints,
+    fingerprints:rec.fingerprints,trace:rec.trace,
+    lastTick:rec.lastTick,lastInputTick:rec._lastTick,lastInput:rec._last,
+    fingerprintErrorCount:rec.fingerprintErrorCount,fingerprintErrors:rec.fingerprintErrors}));
+  };
   window.__suspendContactProbe=()=>{
    const run=window.__bbGame?.scene?.getScene('RunScene');
    if(!run?.sled?.body||!run.matter?.world?.engine?.pairs)return null;
@@ -93,6 +107,19 @@ try{
     sledContacts:contacts.map(pairStamp).sort((a,b)=>a.id.localeCompare(b.id)),
     sled:{x:sled.position.x,y:sled.position.y,angle:sled.angle,
      vx:sled.velocity.x,vy:sled.velocity.y,angularVelocity:sled.angularVelocity}};
+  };
+  window.__suspendHazardProbe=()=>{
+   const run=window.__bbGame?.scene?.getScene('RunScene');
+   if(!run?.sled?.body||!run.simClock)return null;
+   const hits=Array.from(run.hazards?.values?.()||[]).flat()
+    .filter(h=>h.hit===true).map(h=>({id:h.def?.id||null,spawnX:h.spawn?.x??null,
+     x:h.cx??null,y:h.cy??null})).sort((a,b)=>a.x-b.x);
+   return {tick:run.simClock.tick,runId:run.runId,crashed:run.crashed,
+    slowMs:run.slowMs,slowFactor:run.slowFactor,scrambleMs:run.scrambleMs,
+    blindMs:run.blindMs,blindTotalMs:run.blindTotalMs,blindVis:run.blindVis,
+    hits,originHit:window.__sourceHazardHit||null,
+    sled:{x:run.sled.body.position.x,y:run.sled.body.position.y,
+     vx:run.sled.body.velocity.x,vy:run.sled.body.velocity.y}};
   };
  });
  await context.route('**/*',route=>{
@@ -152,7 +179,16 @@ try{
  },{mask,deny});
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('RunScene')&&
   window.__bbGame.scene.getScene('RunScene').simClock?.tick>=180,null,{timeout:80000});
- let contactSource=null;
+ if(hazardEffect)await p.evaluate(()=>{
+  const g=window.__bbGame;
+  g.events.on('bb:hazardHit',payload=>{
+   const r=g.scene.getScene('RunScene');
+   if(!r.crashed&&payload?.effect!=='crash'&&!window.__sourceHazardHit)
+    window.__sourceHazardHit={tick:r.simClock.tick,id:payload.hazardId,
+     effect:payload.effect,durationMs:payload.durationMs};
+  });
+ });
+ let hazardSource=null,contactSource=null,recorderSource=null;
  if(contactMatter){
   await p.waitForFunction(()=>{
    const run=window.__bbGame?.scene?.getScene('RunScene');
@@ -160,12 +196,40 @@ try{
    const witness=window.__suspendContactProbe?.();
    if(!witness?.sledContactCount)return false;
    window.__sourceContactAtPause=witness;
+   window.__sourceRecorderAtPause=window.__suspendRecorderProbe();
    run.pauseRun();
    return true;
   },null,{timeout:80000,polling:'raf'});
   contactSource=await p.evaluate(()=>window.__sourceContactAtPause);
+  recorderSource=await p.evaluate(()=>window.__sourceRecorderAtPause);
+  assert(recorderSource?.tick===contactSource?.tick&&
+   recorderSource.lastTick===contactSource.tick&&
+   recorderSource.fingerprintErrorCount===0,'real source recorder prefix invalid');
   assert(contactSource?.sledContactCount>0&&contactSource.activePairCount>0&&
    !contactSource.crashed&&contactSource.tick>=180,'real contact-positive stock source missing');
+ } else if(hazardEffect){
+  await p.waitForFunction(()=>{
+   const run=window.__bbGame?.scene?.getScene('RunScene');
+   if(!run||run.crashed||!window.__sourceHazardHit)return false;
+   const snap=window.__suspendHazardProbe?.();
+   if(!snap||snap.slowMs<=0||snap.originHit.effect!=='slow'||
+    !snap.hits.some(h=>h.id===snap.originHit.id))return false;
+   window.__sourceHazardAtPause=snap;
+   window.__sourceRecorderAtPause=window.__suspendRecorderProbe();
+   run.pauseRun();
+   return true;
+  },null,{timeout:80000,polling:'raf'});
+  hazardSource=await p.evaluate(()=>window.__sourceHazardAtPause);
+  recorderSource=await p.evaluate(()=>window.__sourceRecorderAtPause);
+  assert(recorderSource?.tick===hazardSource?.tick&&
+   recorderSource.lastTick===hazardSource.tick&&
+   recorderSource.fingerprintErrorCount===0,
+   'hazard-hit source had an incomplete native GhostRecorder');
+  assert(hazardSource?.slowMs>0&&hazardSource?.slowMs<=900&&
+   hazardSource?.slowFactor===0.7&&hazardSource?.originHit?.id==='groomerCat'&&
+   hazardSource?.originHit?.effect==='slow'&&hazardSource?.originHit?.durationMs===900&&
+   hazardSource?.hits.some(h=>h.id===hazardSource.originHit.id&&h.spawnX===2895),
+   'no real expected Groomer Cat 900ms slowdown contact before Suspend');
  } else await p.evaluate(()=>window.__bbGame.scene.getScene('RunScene').pauseRun());
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('PauseScene'),null,{timeout:20000});
  if(deny){
@@ -291,17 +355,27 @@ try{
   navigator.serviceWorker.controller&&window.__bbGame.scene.getScene('TitleScene')._suspendReady,
  null,{timeout:30000});
  actions.push('cold-offline-title');
- await cold.evaluate((contactMatter)=>{
+ await cold.evaluate(({contactMatter,hazardEffect})=>{
   window.__offlineResumeEvents=[];
+  if(hazardEffect){
+   window.__offlineHazardEvents=[];
+   window.__bbGame.events.on('bb:hazardHit',payload=>{
+    const run=window.__bbGame.scene.getScene('RunScene');
+    window.__offlineHazardEvents.push({tick:run.simClock?.tick??null,
+     id:payload?.hazardId||null,effect:payload?.effect||null});
+   });
+  }
   window.__bbGame.events.on('bb:runStart',payload=>{
    if(payload?.resumed){
     const r=window.__bbGame.scene.getScene('RunScene');
     window.__offlineResumeEvents.push({runId:payload.runId,tick:r.simClock.tick,
      ...(contactMatter?{contact:window.__suspendContactProbe()}:{}),
+     ...(hazardEffect?{hazard:window.__suspendHazardProbe()}:{}),
+     ...((contactMatter||hazardEffect)?{recorder:window.__suspendRecorderProbe()}:{}),
     });
    }
   });
- },contactMatter);
+ },{contactMatter,hazardEffect});
  const resumePoint=await cold.evaluate(()=>{
   const g=window.__bbGame,b=g.scene.getScene('TitleScene').suspendButton,
    m=b.getWorldTransformMatrix(),pt=m.transformPoint(b.w/2,b.h/2),
@@ -323,10 +397,54 @@ try{
  }));
  const finalSlot=await slotRead(cold);
  let postResume=null;
+ if(hazardEffect){
+  assert.equal(hazardSource.tick,before.tick,'hazard witness tick must match saved source');
+  // sourceHazardHit is telemetry only, and is NOT part of the native RunScene.
+  // Compare only the actual source world and authoritatively restored state.
+  const restored=resumed.events[0]?.hazard;
+  assert(restored,'missing hazard-state witness at exact restored RUN_START');
+  assert.deepEqual({...restored,originHit:null},{...hazardSource,originHit:null},
+   'original actual hazard, effect timer and sled motion did not restore');
+  assert.deepEqual(resumed.events[0]?.recorder,recorderSource,
+   'hazard-hit GhostRecorder full original prefix changed across offline one-use Resume');
+  await cold.waitForFunction(tick=>{
+   const r=window.__bbGame?.scene?.getScene('RunScene');
+   return r?.crashed||r?.simClock?.tick>=tick+120;
+  },before.tick,{timeout:30000});
+  postResume=await cold.evaluate(()=>{
+   const r=window.__bbGame.scene.getScene('RunScene');
+   return {tick:r.simClock.tick,runId:r.runId,crashed:r.crashed,
+    slowMs:r.slowMs,recorderTick:r.ghostRecorder?.lastTick??null,
+    recorderErrors:r.ghostRecorder?.fingerprintErrorCount??null,
+    recorder:window.__suspendRecorderProbe()};
+  });
+  const recorder=postResume.recorder;
+  assert(recorder?.runId===recorderSource.runId&&
+   recorder.lastTick===postResume.tick&&recorder.fingerprintErrorCount===0,
+   'resumed hazard-hit recorder identity or tick invalid');
+  for(const name of ['inputs','checkpoints','fingerprints','trace']){
+   assert(recorder[name].length>=recorderSource[name].length,
+    'resumed hazard-hit GhostRecorder truncated '+name);
+   assert.deepEqual(recorder[name].slice(0,recorderSource[name].length),recorderSource[name],
+    'resumed hazard-hit GhostRecorder changed original '+name+' prefix');
+  }
+  assert(recorder.fingerprints.every(f=>f.combined&&Number.isSafeInteger(f.tick))&&
+   recorder.fingerprints.every((f,i)=>i===0||f.tick>recorder.fingerprints[i-1].tick),
+   'hazard-hit continuation recorder has invalid or out-of-order fingerprints');
+  const replayedHits=await cold.evaluate(()=>window.__offlineHazardEvents);
+  assert.deepEqual(replayedHits,[],
+   'already-hit pre-suspend Groomer Cat was erroneously triggered again after Resume');
+  assert(postResume.tick>=before.tick+120&&!postResume.crashed&&
+   postResume.runId===before.runId&&postResume.recorderTick===postResume.tick&&
+   postResume.recorderErrors===0&&postResume.slowMs===0,
+   'hazard effect not deterministically expired after offline Resume '+JSON.stringify(postResume));
+ }
  if(contactMatter){
   assert.equal(contactSource.tick,before.tick,'contact witness tick changed before physical Suspend');
   assert.deepEqual(resumed.events[0]?.contact,contactSource,
    'real contact/pose/velocity cache changed during offline native one-use restore');
+  assert.deepEqual(resumed.events[0]?.recorder,recorderSource,
+   'original GhostRecorder header/inputs/checkpoints/fingerprints/trace changed across player one-use restore');
   // The restored Matter cache also has to survive real physics advancement;
   // an exact stationary snapshot is insufficient to claim a useful Resume.
   await cold.waitForFunction(sourceTick=>{
@@ -339,8 +457,22 @@ try{
     recorderTick:r.ghostRecorder?.lastTick??null,
     recorderErrors:r.ghostRecorder?.fingerprintErrorCount??null,
     x:r.sled?.body?.position?.x??null,y:r.sled?.body?.position?.y??null,
-    activeScene:window.__bbGame.scene.isActive('RunScene')};
+    activeScene:window.__bbGame.scene.isActive('RunScene'),
+    recorder:window.__suspendRecorderProbe()};
   });
+  const rec=postResume.recorder;
+  assert(rec?.lastTick===postResume.tick&&rec.fingerprintErrorCount===0&&
+   rec.runId===recorderSource.runId&&
+   rec.inputs.length>=recorderSource.inputs.length&&
+   rec.checkpoints.length>=recorderSource.checkpoints.length&&
+   rec.fingerprints.length>=recorderSource.fingerprints.length,
+   'continued recorder truncated or changed identity');
+  for(const name of ['inputs','checkpoints','fingerprints','trace'])
+   assert.deepEqual(rec[name].slice(0,recorderSource[name].length),recorderSource[name],
+    'continued recorder changed original '+name+' prefix');
+  assert(rec.fingerprints.every(f=>f.combined&&Number.isSafeInteger(f.tick))&&
+   rec.fingerprints.every((f,i)=>i===0||f.tick>rec.fingerprints[i-1].tick),
+   'resumed recorder has invalid or out-of-order causal fingerprints');
   assert(postResume.activeScene&&!postResume.crashed&&
    postResume.runId===before.runId&&postResume.tick>=before.tick+120&&
    postResume.recorderTick===postResume.tick&&
@@ -361,8 +493,19 @@ try{
  assert(!outbound.some(x=>!x.startsWith('GET:')&&!x.startsWith('HEAD:')),'outbound mutating request attempted');
  console.log('PASS_COMPILED_PWA_OFFLINE_BIOME_MASK_RESUME',JSON.stringify({
   installed,before:{runId:before.runId,tick:before.tick,biomeMask:before.biomeMask},saved,
-  offlineColdOpen:true,resumed,slotEmpty:true,actions,errors,outbound,
-  ...(contactMatter?{contactSource,contactEqual:true,postResume}:{}),
+  offlineColdOpen:true,resumed:{...resumed,events:resumed.events.map(e=>({...e,recorder:undefined}))},slotEmpty:true,actions,errors,outbound,
+  ...(contactMatter?{contactSource,contactEqual:true,
+   recorderPrefixEqual:true,sourceRecorderRows:{inputs:recorderSource.inputs.length,
+    checkpoints:recorderSource.checkpoints.length,fingerprints:recorderSource.fingerprints.length},
+   postResume:{...postResume,recorderRows:{inputs:postResume.recorder.inputs.length,
+    checkpoints:postResume.recorder.checkpoints.length,
+    fingerprints:postResume.recorder.fingerprints.length},recorder:undefined}}:{}),
+  ...(hazardEffect?{hazardSource,hazardEqual:true,recorderPrefixEqual:true,
+   sourceRecorderRows:{inputs:recorderSource.inputs.length,
+    checkpoints:recorderSource.checkpoints.length,fingerprints:recorderSource.fingerprints.length},
+   postResume:{...postResume,recorderRows:{inputs:postResume.recorder.inputs.length,
+    checkpoints:postResume.recorder.checkpoints.length,
+    fingerprints:postResume.recorder.fingerprints.length},recorder:undefined}}:{}),
  }));
  await context.close();
  }

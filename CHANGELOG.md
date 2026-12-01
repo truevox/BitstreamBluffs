@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.28.0 — Biome slope personalities, longer biomes and bridges, per-biome ground and skies (2026-12-01)
+## v2.29.0 — Biome slope personalities, longer biomes and bridges, per-biome ground and skies (2026-12-01)
 
 ### ✨ Added
 - Every biome except Debutmont now rides differently. Each has its own terrain feel profile (amplitude, jump frequency and shape, slope limits, surface texture) and two biome-exclusive signature chunk templates. The biomes: washboard Garbage Dump Glacier, terrace-stair Pyramid Peak, rippled floaty Underwater Mountain, faceted hoppy Crystal Cavern, crater and orbit-ramp Space Mountain, steep Candy Cane Canyon chutes, cloud-hop Sky Jellyfish, mechanical Steampunk steps, pebbly Micro Mountain, and cliff-drop Vertigo Vents. A new biome-feel fingerprint test requires every pair of biomes to differ by at least 20% on at least two rider-facing geometry metrics.
@@ -8,7 +8,35 @@
 - Biomes are now at least twice as long: 1500 m biome regions replace the 500 m sectors. Arcade bridges between biomes run about 3.5× longer (300–440 m, capped at 660 m). Biome discovery now completes per region, so Debutmont counts as completed at 1500 m instead of 500 m.
 - Each biome draws its own ground: snow cap, junk specks, brick strata, wavy contours and bubbles, crystal spikes, craters, candy stripes, jellyfish scallops, rivets and seams, grass blades, and ember cracks. Hazard and zone telegraphs are unchanged, and colours come from the palette only.
 - Pyramid Peak, Underwater Mountain and Crystal Cavern backdrops gain decor: pyramids and obelisks, kelp and bubbles, and stalactite crystals. Skies vary per biome, with no sun underwater or in the cavern, a moon in space, and an ember glow at the vents. The Steampunk, Micro, Vertigo and Space palettes now sit further from their look-alikes.
-- Simulation revision SIM10. Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+- Simulation revision SIM11 (released with this version; the v2.28.0 Speed & Style rules are unchanged). Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+
+## v2.28.1 — Credit Maxi and link her launch soundtrack (2026-12-01)
+
+- Add **SOUNDTRACK BY MAXI - YOUTUBE** to the Music Library. It opens Maxi's launch soundtrack playlist in a new tab (`noopener,noreferrer`) without changing settings or playback.
+- Desktop shell: every window-open request is still denied. Only that exact playlist URL is handed to the system browser (`desktop/externalLinks.cjs`). Lookalike URLs, other schemes and extra parameters are refused, and the Electron QA smoke verifies it with a stubbed opener.
+- Steam store copy credits Maxi as the game's AI-generated virtual host and singer (no description links; the playlist goes in the Basic Info link field). Add a draft itch.io page copy with the playlist linked inline.
+- Re-capture the pinned title demo from the compiled v2.28.1 build; the exact-build ID is the only changed field. No physics, scoring, replay or SIM_REVISION change. [skip netlify]
+
+
+## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree, rank-5 perks (2026-12-01)
+
+### ✨ Added
+- **VELOCITY BONUS.** A trick completed while the sled's horizontal speed is FAST / BLAZING / LUDICROUS (490 / 620 / 780 px/s) is worth x1.15 / x1.3 / x1.5. Thresholds were calibrated from 110 simulated trick events to qualify roughly 35% / 12% / 3% of tricks; bot-only sample, retune after human play. The trick popup names the tier.
+- **Speed HUD.** The KM/H readout tints by tier (horizontal speed, with 10% hysteresis); BLAZING and LUDICROUS shout a callout at most once every 4 s.
+- **AFTERBURNER** (permanent upgrade): bigger clean-landing boost and boost cap. **R5 NITRO TAIL:** x1.5 low-drag boost window.
+- **FLOW KEEPER** (permanent upgrade): longer flow timeout. **R5 SOFT LANDING:** a sloppy landing keeps flow (timeouts and shield hits still halve). The HUD flow bar drains at the run's real timeout.
+- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER → STYLE DIVIDEND, AIRBRAKE LIFT → PARACHUTE FUEL), DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, MAGNET MAGNITUDE. The tree is a game rule (part of the ruleset), not just a shop filter.
+- **Rank-5 perk on every track** (new behaviour, not bigger numbers; the shop shows `NEXT R5 <PERK>`): SLIPSTREAM (RACE SPEED: x0.85 drag at BLAZING+), **DOUBLE HOP** (HOP HEIGHT: one post-apex air hop per jump at 65%; shares the AirBrake kick's once-per-flight latch, so it is hop *or* kick), STICK IT (FLIP CONTROL: +8 deg landing tolerance), KICKFLIP (AIRBRAKE LIFT: the kick is a combo-step trick), THERMAL (PARACHUTE FUEL: each rotation with the chute closed refunds 25% of the tank mid-air), METEOR (DIVEBOMB: clean divebomb landing boosts as if one trick), ADRENALINE (BSOD HEAD START: x1.1 speed with the wall in danger range), NITRO TAIL, SOFT LANDING, FLOW FEED (MAGNET MAGNITUDE: magnet shards add 0.5 s of flow), AFTERGLOW (MAGNET MEASURE: magnet shards extend the magnet up to full), LODESTONE (MYRIAD MAGNETS: start with a 5 s magnet; not counted as a mission pickup).
+- **STYLE DIVIDEND** (economy track after FLOW KEEPER R3): banked trick points pay Data Shards at credit (R10 ≈ +50% shards on a solid trick run). Never a run modifier: runs stay unmodded and replays never see it. Not in Daily Draft (free credits must not buy real-shard income). Game Over shows `STYLE DIVIDEND +N`.
+
+### 🔒 Replay / competition
+- **SIM_REVISION 10, released with this version** (`LAST_RELEASED_SIM_REVISION` = 10; further behaviour changes need SIM_REVISION 11). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
+- **Daily Draft rules v3**, consistent with the base shop: all 12 tracks, same prerequisite tree (a locked track cannot take ranks; lowering a parent below R3 clears its dependants and says so). Budget stays 1,200. Run loadouts apply the same tree (`treeRanks`), so ranks the tree does not allow are never applied. No legacy save/board compatibility shims (pre-release, owner decision 2026-12-01). Classic Daily remains zero-upgrade. [skip netlify]
+
+## v2.27.1 — Suspend/Resume post-landing validator fix (2026-12-01)
+
+- Fix stock player SUSPEND RUN being refused after landing hit-stop or near-miss blink timers expire slightly below zero. Accept only finite residuals inside one fixed simulation tick for `hitStopMs` and `blinkMs` while preserving exact f64 values; continue refusing negative clamping timers and malformed data.
+- Add compiled offline Chromium whole-run comparisons at late, airborne and grounded save points against independent uninterrupted natural-crash references, including an input-divergence negative control. No physics, scoring Metric, trust, Verified or reward changes. P0 #424 remains open for upgraded/magnet/Kodiak eligibility and physical-device/storage gates. [skip netlify]
 
 ## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
 

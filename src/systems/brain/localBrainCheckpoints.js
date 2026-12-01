@@ -7,18 +7,22 @@
  */
 import {preflightBrainJson,BRAIN_PREFLIGHT_LIMITS} from './brainFilePreflight.js';
 import {assessBrainRevision} from './brainRevisionPolicy.js';
+import {CAMPAIGN_ID_PREFIX,isGeneratedCampaignId} from './campaignId.js';
+import {createWebPlatform} from '../../platform/adapter.js';
+import {readWithLegacy,writeSafe} from '../../platform/legacyStorage.js';
 
 export const LAB_CHECKPOINT_DB='bb-lab-checkpoint-v1';
 export const LAB_CHECKPOINT_STORE='checkpoints';
 export const LAB_CHECKPOINT_ABI=1; // historical storage-only snapshot: no campaign identity
 export const LAB_CAMPAIGN_CHECKPOINT_ABI=2; // bounded campaign identity; still storage-only
-const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v);
+const validCampaignId=v=>typeof v==='string'&&/^[a-zA-Z0-9._-]{1,128}$/.test(v)&&
+ (!v.startsWith(CAMPAIGN_ID_PREFIX)||isGeneratedCampaignId(v));
 const ACTIVE='active',QUARANTINE='quarantine';
 const REEVALUATE='reevaluation';
 export const LAB_REEVALUATION_TICKET_ABI=1;
 const reevaluationKeys=['id','kind','version','status','campaignId','checkpointSha256',
  'generation','storedSimRevision','targetSimRevision','modelAbi'];
-const validReevaluationRow=r=>isObject(r)&&
+export const validReevaluationRow=r=>isObject(r)&&
  Object.keys(r).length===reevaluationKeys.length&&
  Object.keys(r).every(k=>reevaluationKeys.includes(k))&&
  r.id===REEVALUATE&&r.kind==='bb-lab-reevaluation'&&
@@ -66,9 +70,12 @@ async function digest(bytes,cryptoRef){
  */
 export class LocalBrainCheckpoints{
  constructor({idb=globalThis.indexedDB,storage=globalThis.navigator?.storage,
-  cryptoRef=globalThis.crypto,markerStore=globalThis.localStorage}={}){
+  cryptoRef=globalThis.crypto,markerStore=globalThis.localStorage,
+  platform=createWebPlatform()}={}){
   this.idb=idb;this.storage=storage;this.cryptoRef=cryptoRef;
-  this.markerStore=markerStore;
+  // #441: the advisory marker lives in the platform adapter. `markerStore` is only the
+  // LEGACY raw-localStorage key written by builds before the adapter (read, never deleted).
+  this.platform=platform;this.markerStore=markerStore;
   this.pending=null;this.persistAttempt=null;this.saving=false;
  }
  async _open(){
@@ -186,7 +193,7 @@ export class LocalBrainCheckpoints{
   // Advisory only. If IndexedDB disappears while localStorage survives, warn
   // rather than presenting an empty brain as a normal first-run experience.
   // The marker is NOT an independent backup and cannot survive all evictions.
-  try{this.markerStore?.setItem(LAB_CHECKPOINT_ADVISORY_MARKER,'1');}catch{}
+  await writeSafe(this.platform,LAB_CHECKPOINT_ADVISORY_MARKER,'1');
   return {ok:true,saved:true,admission:'storage-only',
    durability:persistence==='granted'?'persistent-storage':'best-effort',
    warning:persistence==='granted'?null:
@@ -228,11 +235,10 @@ export class LocalBrainCheckpoints{
  async read(){
   const record=await this._read(ACTIVE);
   if(record.code!=='empty')return record;
-  try{
-   if(this.markerStore?.getItem(LAB_CHECKPOINT_ADVISORY_MARKER)==='1')
-    return {ok:false,code:'checkpoint-missing-after-save',
-     warning:'BRAIN CHECKPOINT MISSING — RESTORE AN EXPORTED BACKUP'};
-  }catch{}
+  const marker=await readWithLegacy(this.platform,LAB_CHECKPOINT_ADVISORY_MARKER,this.markerStore);
+  if(marker.ok&&marker.value==='1')
+   return {ok:false,code:'checkpoint-missing-after-save',
+    warning:'BRAIN CHECKPOINT MISSING — RESTORE AN EXPORTED BACKUP'};
   return record;
  }
  /** Read-only compatibility summary of a checksum-verified stored checkpoint.

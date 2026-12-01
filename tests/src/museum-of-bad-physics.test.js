@@ -7,14 +7,14 @@ if (typeof globalThis.TextEncoder === "undefined") {
   globalThis.TextEncoder ??= (await import("node:util")).TextEncoder;
 }
 
-const CURRENT_REVISION = 10;
+const CURRENT_REVISION = 11;
 
 const tape = JSON.stringify({
   format: "bb-ghost-tape",
   version: 1,
   simTickHz: 120,
   trace: Buffer.from(new Float32Array([0, 1, 0, 2, 3, 0]).buffer).toString("base64"),
-  simRevision: 10,
+  simRevision: 11,
   physicsVersion: 1,
   rulesetId: "sha256:" + "a".repeat(64),
 });
@@ -31,9 +31,9 @@ test("exports the gallery size constants", () => {
 });
 
 test("records the historical, current and future classifications", () => {
-  expect(openMuseumEntry(JSON.stringify({...JSON.parse(tape), simRevision: 9}))).toHaveProperty("classification", "historical-claim");
+  expect(openMuseumEntry(JSON.stringify({...JSON.parse(tape), simRevision: 10}))).toHaveProperty("classification", "historical-claim");
   expect(entry()).toHaveProperty("classification", "current-claim");
-  expect(openMuseumEntry(JSON.stringify({...JSON.parse(tape), simRevision: 11}))).toHaveProperty("classification", "future-claim");
+  expect(openMuseumEntry(JSON.stringify({...JSON.parse(tape), simRevision: 12}))).toHaveProperty("classification", "future-claim");
 });
 
 test("classifies missing or invalid revisions as unknown", () => {
@@ -42,7 +42,7 @@ test("classifies missing or invalid revisions as unknown", () => {
   expect(openMuseumEntry(JSON.stringify(base))).toHaveProperty("classification", "unknown");
   expect(openMuseumEntry(JSON.stringify({...base, simRevision: 0}))).toHaveProperty("classification", "unknown");
   expect(openMuseumEntry(JSON.stringify({...base, simRevision: -1}))).toHaveProperty("classification", "unknown");
-  expect(openMuseumEntry(JSON.stringify({...base, simRevision: "10"}))).toHaveProperty("classification", "unknown");
+  expect(openMuseumEntry(JSON.stringify({...base, simRevision: "11"}))).toHaveProperty("classification", "unknown");
   expect(openMuseumEntry(JSON.stringify({...base, simRevision: null}))).toHaveProperty("classification", "unknown");
 });
 

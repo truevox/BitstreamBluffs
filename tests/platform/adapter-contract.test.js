@@ -1,23 +1,37 @@
 import {PLATFORM_ABI,REWARD_STATES,createPlatformForTarget,isPlatformAdapter,
- createFakePlatform,createWebPlatform} from '../../src/platform/adapter.js';
+ createFakePlatform,createWebPlatform,createSteamPlatform} from '../../src/platform/adapter.js';
 
 function fakeStorage(){const map=new Map();return {map,
  getItem:key=>map.has(key)?map.get(key):null,
  setItem:(key,value)=>map.set(key,value),
  removeItem:key=>map.delete(key),
 };}
+// In-memory stand-in for the Electron preload bridge (window.bbNativeSave).
+function fakeBridge(){
+ const map=new Map(),calls=[];
+ const ok=key=>typeof key==='string'&&/^[a-zA-Z0-9._/-]{1,128}$/.test(key)&&!key.includes('..');
+ return {map,calls,
+  read:async key=>{calls.push(['read',key]);return !ok(key)?{ok:false,code:'invalid-key'}:
+   map.has(key)?{ok:true,found:true,value:map.get(key)}:{ok:true,found:false,value:null};},
+  write:async(key,value)=>{calls.push(['write',key]);return !ok(key)?{ok:false,code:'invalid-key'}:
+   typeof value!=='string'?{ok:false,code:'invalid-value'}:(map.set(key,value),{ok:true});},
+  remove:async key=>{calls.push(['remove',key]);return !ok(key)?{ok:false,code:'invalid-key'}:(map.delete(key),{ok:true});},
+ };
+}
 const variants={
- web:()=>createWebPlatform({storage:fakeStorage()}),
- fake:()=>createFakePlatform(),
- crazygames:()=>createPlatformForTarget('crazygames'),
- steam:()=>createPlatformForTarget('steam'),
+ web:{id:'web',create:()=>createWebPlatform({storage:fakeStorage()})},
+ fake:{id:'fake',create:()=>createFakePlatform()},
+ crazygames:{id:'crazygames',create:()=>createPlatformForTarget('crazygames')},
+ // No bridge present (plain browser / current builds): unavailable, as before.
+ steam:{id:'steam',create:()=>createPlatformForTarget('steam')},
+ 'steam with native save bridge':{id:'steam',create:()=>createPlatformForTarget('steam',{bridge:fakeBridge()})},
 };
 
 // One contract suite executed identically for ALL FOUR target surfaces.
-describe.each(Object.entries(variants))('%s platform adapter contract', (name,create)=>{
+describe.each(Object.entries(variants))('%s platform adapter contract', (name,{id,create})=>{
  test('versioned interface has explicit immutable capability flags',()=>{
   const p=create();expect(isPlatformAdapter(p)).toBe(true);
-  expect(p.id).toBe(name);expect(p.abi).toBe(PLATFORM_ABI);
+  expect(p.id).toBe(id);expect(p.abi).toBe(PLATFORM_ABI);
   expect(Object.isFrozen(p)).toBe(true);expect(Object.isFrozen(p.capabilities)).toBe(true);
  });
  test('storage reads, writes and removes consistently, or refuses without throwing',async()=>{
@@ -91,4 +105,46 @@ test('web platform writes only namespaced keys and never overwrites legacy saves
  expect(s.getItem('bb.platform.v1.profile')).toBe('new-platform-data');
  expect(await p.storage.remove('profile')).toEqual({ok:true});
  expect(s.getItem('bb.profile')).toBe('existing-profile');
+});
+
+describe('steam native save bridge adapter',()=>{
+ test('bridge absent or malformed falls back to the unavailable deferred port',async()=>{
+  for(const bridge of [undefined,null,{},{read(){}},()=>{throw Error('x');}]){
+   const p=createSteamPlatform({bridge});
+   expect(p.capabilities).toEqual({storage:false,ownership:false,rewards:false});
+   expect(await p.storage.read('k')).toEqual({ok:false,code:'unavailable'});
+  }
+  expect(createPlatformForTarget('steam').capabilities.storage).toBe(false);
+ });
+ test('uses globalThis.bbNativeSave by default when present',async()=>{
+  globalThis.bbNativeSave=fakeBridge();
+  try{
+   const p=createPlatformForTarget('steam');
+   expect(p.capabilities).toEqual({storage:true,ownership:false,rewards:false});
+   expect(await p.storage.write('a/b','v')).toEqual({ok:true});
+   expect(globalThis.bbNativeSave.map.get('a/b')).toBe('v');
+  }finally{delete globalThis.bbNativeSave;}
+ });
+ test('never simulates ownership or rewards even with a working bridge',async()=>{
+  const p=createSteamPlatform({bridge:fakeBridge()});
+  expect(await p.ownership.get('anything')).toEqual({status:'unavailable'});
+  expect(await p.requestReward({placement:'ride'})).toEqual({status:'unavailable'});
+ });
+ test('traversal-like keys never reach the bridge',async()=>{
+  const bridge=fakeBridge(),p=createSteamPlatform({bridge});
+  for(const key of ['..','a/../b','/abs','a//b','a/','..\\x','C:\\x'])
+   expect(await p.storage.write(key,'v')).toEqual({ok:false,code:'invalid-key'});
+  expect(bridge.calls).toEqual([]);
+ });
+ test('hostile or throwing bridge replies are normalized to plain results',async()=>{
+  const evil={read:async()=>({ok:true,found:true,value:{x:1},path:'/etc'}),
+   write:async()=>{throw Error('/home/user/secret path');},
+   remove:async()=>({ok:false,code:'C:\\leak\\path',path:'/x'})};
+  const p=createSteamPlatform({bridge:evil});
+  expect(await p.storage.read('k')).toEqual({ok:true,found:false,value:null});
+  expect(await p.storage.write('k','v')).toEqual({ok:false,code:'unavailable'});
+  expect(await p.storage.remove('k')).toEqual({ok:false,code:'unavailable'});
+  const conflict=createSteamPlatform({bridge:{...evil,write:async()=>({ok:false,code:'conflict',token:'sha256:x'})}});
+  expect(await conflict.storage.write('k','v')).toEqual({ok:false,code:'conflict'});
+ });
 });

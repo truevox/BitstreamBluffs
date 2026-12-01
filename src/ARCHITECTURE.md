@@ -318,6 +318,22 @@ Authoritative typedefs: `src/data/schemas.js` (terrain/content), `src/events.js`
 | `LAST_RECORD` | `RunScene` | on run end | until next run end |
 | `DAILY_OFFICIAL` | `TitleScene.startRun` (true only from DAILY RUN), `GameOverScene.retry` / `newSeed` | run start | until the next start (decision 2) |
 
+
+#### Storage consumers and the platform adapter (#441)
+
+`REG.PLATFORM.storage` is async, namespaced (`bb.platform.v1.<key>`) and returns failure codes (`unavailable`, `quota-exceeded`, `invalid-key`, `invalid-value`) instead of throwing. Storage never feeds the simulation. A migrated consumer reads through `platform/legacyStorage.js#readWithLegacy`: adapter first; if absent, the old raw key is read, copied into the adapter, and **left in place** (non-destructive, rollback-safe). Failures degrade to "no stored value".
+
+| Consumer (key) | Status | Reason | Follow-up |
+|---|---|---|---|
+| `LocalBrainCheckpoints` marker (`bb.lab.checkpoint.v1.ever-saved`) | **Migrated** | Lab-only advisory flag, already inside async `save`/`read`, not sim-affecting | none |
+| `Takeover.js` | No storage use | Only a comment says tapes are never stored in localStorage | none |
+| `attemptHistoryService.persistedSettings` (`bb.settings`, read) | Not migrated | Synchronous cross-tab read of SaveStore's own key, used inside `updateSetting` before the sync save; an async adapter read would race the write | Move with SaveStore |
+| `SaveStore` settings (`bb.settings`) | Not migrated | Sync `loadSettings`/`saveSettings` at boot and on every setting change; probes storage synchronously | Needs an async boot hydrate step and a legacy-key plan |
+| `ProfileStore` (`bb.profile`) | Not migrated | Sync atomic purchase/bank transactions with rollback on write failure; entitlement state must not lag | Async store redesign, then migrate |
+| `RunScene` tutorial/tuck hints (`bb.tutorialDone`, `bb.tuckShows`) | Not migrated | Read synchronously in `create()` and per-frame hint logic on the hot path | Hydrate before scene start, then migrate |
+| `PlaytestUpload` / `PlaytestTelemetry` (`bb.playtest.*`) | Not migrated | Sync player-id/opt-out at install; opt-out is a cross-tab `storage` event on the raw key; privacy erase must stay immediate | Pre-launch removal already planned |
+| `constants.js`, `ui/Views.js` | No storage use | Comments only | none |
+
 Per-run objects (**not** in the registry; created by `RunScene.create()` and dropped on shutdown): `Rng`-seeded
 `TerrainGenerator`, `ScoreManager`, `TrickTracker`, `GlitchDirector`, `PhysicsTuner`, `Sled`, `TerrainMesh`, entity
 pools. Inject content as `new TerrainGenerator({seed, chunkDefs: content.chunks, hazardDefs: content.hazards,
@@ -717,6 +733,10 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
 * **bestFlow in the record**: the scene may add an optional `bestFlow` (from `snapshot.bestFlow`) to the RunRecord. It is NOT covered by
   the v1 `computeLedgerHash` (which hashes a fixed field list), so old saved runs stay valid. SUPERSEDED by decision 6: SaveStore now
   whitelists `bestFlow` and the v2 hash covers it (absent = 0); readers default it to 1 for display.
+* **VELOCITY BONUS (SIM_REVISION 10)**: `RunScene.handleTricksAndLanding` passes `speedPxS: |fs.vx|` into `addTrick`; the trick's worth is
+  multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
+  tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
+  carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in

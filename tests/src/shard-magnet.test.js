@@ -30,12 +30,14 @@ describe('shard magnet', () => {
     expect(fs.readFileSync('src/systems/ShardMagnet.js', 'utf8')).not.toMatch(/msLeft|elapsed|durationMs \*/);
   });
 
-  test('all three magnet upgrades are in the Daily Draft (rules v2)', () => {
-    expect(DRAFT_RULES_VERSION).toBe(2);
-    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.map((u) => u.id));
+  test('all three magnet upgrades are in the Daily Draft (rules v3)', () => {
+    expect(DRAFT_RULES_VERSION).toBe(3);
+    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.filter((u) => !u.economy).map((u) => u.id));
     expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(expect.arrayContaining(['magnetMagnitude', 'magnetMeasure', 'magnetMyriad']));
     expect(validDraftRanks({ magnetMagnitude: 3, magnetMyriad: 1 })).toBe(true);
-    expect(draftActiveRanks({ magnetMeasure: 2 })).toEqual({ magnetMeasure: 2 });
+    expect(validDraftRanks({ magnetMyriad: 1 })).toBe(false);
+    expect(draftActiveRanks({ magnetMagnitude: 3, magnetMeasure: 2 })).toEqual({ magnetMagnitude: 3, magnetMeasure: 2 });
+    expect(draftActiveRanks({ magnetMeasure: 2 })).toEqual({});
   });
 
   test('magnets drop from Sync Level 5 in ordinary runs, and on every Daily regardless of level', () => {

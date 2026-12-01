@@ -302,8 +302,8 @@ describe('layout is deterministic', () => {
 });
 
 describe('replay identity', () => {
-  test('SIM_REVISION 10 keeps SIM7-SIM9 behaviour and adds per-biome terrain feel, 1500 m regions and 300-440 m bridges', () => {
-    expect(SIM_REVISION).toBe(10);
+  test('SIM_REVISION 11 keeps the SIM10 Speed & Style pass and adds per-biome terrain feel, 1500 m regions and 300-440 m bridges', () => {
+    expect(SIM_REVISION).toBe(11);
     expect(LAST_RELEASED_SIM_REVISION).toBe(SIM_REVISION);
   });
   test('GHOST_PHYSICS_VERSION stays 1: it only maps legacy tapes (Replay Contract v1 section 7.2)', () => {

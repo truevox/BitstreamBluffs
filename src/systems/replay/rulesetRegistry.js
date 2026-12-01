@@ -48,6 +48,11 @@ export const NON_SIM_KEYS = Object.freeze({
   upgradeCatalog: Object.freeze({
     label: 'shop label',
   }),
+  upgradeMilestones: Object.freeze({
+    label: 'shop/UI milestone name',
+    desc: 'shop one-line milestone description',
+    hidden: 'shop visibility flag (the secret BSOD Bluff milestone is never advertised); the simulation reads `id` and `rank` only',
+  }),
   kodiakDefs: Object.freeze({
     name: 'display name: CrashReport.killerName only',
   }),
@@ -203,7 +208,37 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       UPGRADE_CATALOG: inc('tables.upgradeCatalog', { omit: omitKeysFor('upgradeCatalog') }),
       CANOPY_BLUFF_RECOVERY_RANK: inc('constants.permanentUpgrades.CANOPY_BLUFF_RECOVERY_RANK'),
+      UPGRADE_MILESTONES: inc('tables.upgradeMilestones', { omit: omitKeysFor('upgradeMilestones') }),
+      AFTERBURNER_NITRO_RANK: inc('constants.permanentUpgrades.AFTERBURNER_NITRO_RANK'),
+      FLOW_KEEPER_SOFT_LANDING_RANK: inc('constants.permanentUpgrades.FLOW_KEEPER_SOFT_LANDING_RANK'),
+      NITRO_TAIL_DRAG_MUL: inc('constants.permanentUpgrades.NITRO_TAIL_DRAG_MUL'),
+      SLIPSTREAM_RANK: inc('constants.permanentUpgrades.SLIPSTREAM_RANK'),
+      STICK_IT_RANK: inc('constants.permanentUpgrades.STICK_IT_RANK'),
+      KICKFLIP_RANK: inc('constants.permanentUpgrades.KICKFLIP_RANK'),
+      THERMAL_RANK: inc('constants.permanentUpgrades.THERMAL_RANK'),
+      METEOR_RANK: inc('constants.permanentUpgrades.METEOR_RANK'),
+      ADRENALINE_RANK: inc('constants.permanentUpgrades.ADRENALINE_RANK'),
+      SLIPSTREAM_DRAG_MUL: inc('constants.permanentUpgrades.SLIPSTREAM_DRAG_MUL'),
+      STICK_IT_TOLERANCE_DEG: inc('constants.permanentUpgrades.STICK_IT_TOLERANCE_DEG'),
+      THERMAL_REFUND: inc('constants.permanentUpgrades.THERMAL_REFUND'),
+      DOUBLE_HOP_RANK: inc('constants.permanentUpgrades.DOUBLE_HOP_RANK'),
+      DOUBLE_HOP_IMPULSE_FRAC: inc('constants.permanentUpgrades.DOUBLE_HOP_IMPULSE_FRAC'),
+      THERMAL_ROTATION_TYPES: inc('constants.permanentUpgrades.THERMAL_ROTATION_TYPES'),
+      ADRENALINE_SPEED_MUL: inc('constants.permanentUpgrades.ADRENALINE_SPEED_MUL'),
+      // Rev 10 (Shard Magnet perks): FLOW FEED / AFTERGLOW / LODESTONE ranks and tuning values (see upgradeEffects).
+      FLOW_FEED_RANK: inc('constants.permanentUpgrades.FLOW_FEED_RANK'),
+      AFTERGLOW_RANK: inc('constants.permanentUpgrades.AFTERGLOW_RANK'),
+      LODESTONE_RANK: inc('constants.permanentUpgrades.LODESTONE_RANK'),
+      FLOW_FEED_MS: inc('constants.permanentUpgrades.FLOW_FEED_MS'),
+      AFTERGLOW_MS: inc('constants.permanentUpgrades.AFTERGLOW_MS'),
+      LODESTONE_MS: inc('constants.permanentUpgrades.LODESTONE_MS'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
+      // Rev 10 (STYLE DIVIDEND): which tracks never enter a run loadout / recorded ranks / Draft is competition identity.
+      ECONOMY_UPGRADE_IDS: inc('constants.permanentUpgrades.ECONOMY_UPGRADE_IDS'),
+      SLED_UPGRADE_IDS: exc('derived: UPGRADE_IDS minus ECONOMY_UPGRADE_IDS'),
+      // Rev 10 (WP5): the tree gates run loadouts (treeRanks) and Draft legality (validDraftRanks), so it is competition identity.
+      UPGRADE_PREREQS: inc('tables.upgradePrereqs'),
+      UPGRADE_PREREQ_RANK: inc('constants.permanentUpgrades.UPGRADE_PREREQ_RANK'),
     },
   },
   {
@@ -220,7 +255,7 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       DRAFT_BUDGET: inc('tables.draft.budget'),
       DRAFT_RULES_VERSION: inc(['tables.draft.rulesVersion', 'versions.draftRules']),
-      DRAFT_UPGRADES: exc('derived: UPGRADE_CATALOG filtered by `draft !== false` (the `draft` flag is itself in the catalogue)'),
+      DRAFT_UPGRADES: exc('derived: UPGRADE_CATALOG minus economy tracks (every sled track is Draft-legal)'),
     },
   },
   {

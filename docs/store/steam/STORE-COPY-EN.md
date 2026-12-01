@@ -30,7 +30,23 @@ Ride reproducible seeded courses, chase your own Best and Latest ghosts, tackle 
 
 Neon scenery, CRT-styled menus and music-reactive presentation make every run feel like you're sledding through a malfunctioning arcade cabinet. The original soundtrack reacts to gameplay and the changing world.
 
+### MUSIC BY MAXI
+
+The soundtrack is sung by **Maxi**, the game's virtual host and resident singer. She's an AI-generated virtual artist with a fully synthetic voice, and the soundtrack follows her through every biome. Listen to the full launch soundtrack via the YouTube link on this page.
+
+All screenshots are captured from the actual game.
+
 **Early Access direction:** More ways to play are in active development. The Evolution Lab and frozen-brain Autopilot are **planned**, not features of the present playable Ride pre-alpha. Their inclusion, exact scope and schedule are not confirmed until a tested Steam build exists. No release date or availability claim is made in this draft.
+
+**Screenshot claim:** the line "All screenshots are captured from the actual game." must stay true. Upload only files listed in the screenshot manifests (`syntheticGameplay: false`), never capsule composites or edited images. Today's captures are scripted runs, so do not say "real play sessions" unless you recapture from human play.
+
+## Store page links (Store Page Editor → Basic Info)
+
+Steam forbids links in **About This Game**, including written-out addresses like "youtube dot com". So the description above names Maxi in words only, and the playlist goes in the **Basic Info** social link field:
+
+- **YouTube:** `https://www.youtube.com/playlist?list=PLKp-4GRgvkqk` (Maxi's Launch Soundtrack). If the field accepts only a channel URL, use the channel that hosts this playlist. The copy says "the YouTube link on this page", so it works either way.
+
+The same URL is the `MAXI_SOUNDTRACK_URL` constant in `src/ui/ExternalLink.js`. The in-game Music Library opens it, and the desktop shell allow-lists it in `desktop/externalLinks.cjs`.
 
 ## Steam tags to evaluate, NOT blindly publish
 
