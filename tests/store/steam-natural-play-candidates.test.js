@@ -79,13 +79,14 @@ test('storefront rights inventory covers the new candidates but stays fail-close
  expect(rights.assets).toHaveLength(28);
  expect(rights.assets.filter(x=>x.selectedForStore)).toHaveLength(0);
  expect(rights.contentSurvey).toMatchObject({
-  preGeneratedMusic:'pending',preGeneratedArt:'pending',preGeneratedVoice:'pending',
-  preGeneratedStoreArt:'pending',liveGeneratedGameContent:'pending',
+  // Owner answers recorded 2026-12-01 (#625); Steamworks submission still pending.
+  preGeneratedMusic:'yes',preGeneratedArt:'yes',preGeneratedVoice:'yes',
+  preGeneratedStoreArt:'yes',liveGeneratedGameContent:'no',
   aiDisclosureReviewed:false,matureContentReviewed:false,submissionEvidenceRef:null
  });
  for(const shot of actual.screenshots){
   const asset=rights.assets.find(x=>x.path===`docs/store/steam/screenshots/natural-play-candidates/${shot.file}`);
-  expect(asset).toMatchObject({sha256:shot.sha256,rightsStatus:'pending',aiOrigin:'unknown',
+  expect(asset).toMatchObject({sha256:shot.sha256,rightsStatus:'pending',aiOrigin:'yes',
    evidenceRef:null,reviewer:null,reviewedOn:null,selectedForStore:false,ownerApproved:false});
  }
  const diverseAssets=rights.assets.filter(x=>x.path.includes('/diverse-natural-play-candidates/'));
