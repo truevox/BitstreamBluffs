@@ -899,7 +899,7 @@ the base-weight draw (2.2:1) all answer Debutmont, never `null`. The home biome 
 pool, so its mask bit is a no-op and it is never double-weighted. The draw count and order are unchanged,
 so every non-home pick for a seed and mask is what it was.
 
-**Regions and bridge length (v2.28).** Biome assignment is per 1500 m region (`BIOME_REGION_M`); breathers and difficulty stay per 500 m `SECTOR_M`. Arcade bridges run 300–440 m (×1.5 cap, 660 m). The sector-length figures in the next paragraph are the pre-v2.28 values. Each biome's `terrain` feel profile and the chunk `biomes` exclusivity are simulation content and part of the rulesetId.
+**Regions and bridge length (v2.29, SIM11).** Biome assignment is per 1500 m region (`BIOME_REGION_M`); breathers and difficulty stay per 500 m `SECTOR_M`. Arcade bridges run 300–440 m (×1.5 cap, 660 m). The sector-length figures in the next paragraph are the pre-v2.29 values. Each biome's `terrain` feel profile and the chunk `biomes` exclusivity are simulation content and part of the rulesetId. Past the first sector the base hazard count is set by `HAZARD_MIN_SPACING_PX`, not the density, so a flat biome fills nearly every slot; the profile's `hazardSpacingMul` (1–2.5) widens that gap in its biome only (Steampunk 2.1, Underwater 2.5), and `tests/src/biome-hazard-density.test.js` keeps every moderate biome at or below Debutmont's hazards per km.
 
 **Arcade is the bridge between biomes (#65).** `biomeAtPosition(seed, xM, mask, defs)` is the biome at a position:
 the sector's biome, except the first `arcadeBridgeLengthM(sectorStart)` metres of a sector whose biome differs

@@ -1,6 +1,6 @@
-# Biome variety (v2.28.0): handoff
+# Biome variety (v2.29.0, SIM11): handoff
 
-Branch: `cc-friday/eager-keller-s0agyu`. No PR yet. Written 2026-12-01 by CC Friday (foreman), so another agent can finish the work.
+Written 2026-12-01 by CC Friday (foreman) on `cc-friday/eager-keller-s0agyu`, so another agent could finish the work. **Finished on `cc-friday/admiring-fermat-e3cejp`** (see "Second session" below); `eager-keller` is left at the handoff commit.
 
 ## The ask (Marvin, 2026-12-01)
 - More variety between biomes, in looks and in **slope feel**: cliffs, dips, steepness, jumps, odd features.
@@ -23,8 +23,8 @@ Branch: `cc-friday/eager-keller-s0agyu`. No PR yet. Written 2026-12-01 by CC Fri
   - `SKY_PRESETS` per motif;
   - four palettes moved away from their look-alikes.
 - **Release:**
-  - SIM_REVISION 10 (LAST_RELEASED 10), ruleset `4bea9aae...`, attract reel and demo tape re-captured;
-  - v2.28.0 CHANGELOG, DESIGN.md §3.4, ARCHITECTURE;
+  - SIM_REVISION 10 at handoff (now 11, see below), attract reel and demo tape re-captured;
+  - CHANGELOG (now v2.29.0), DESIGN.md §3.4, ARCHITECTURE;
   - 11-biome screenshot pairs in `tools/sim/shots-biomes.js`;
   - three historical SIM9 lab receipts are pinned to a literal 9, following the `matched64` precedent.
 - **Gates:**
@@ -98,7 +98,12 @@ underwater-mountain      pre  11.97 post  24.03 (101%)
 vertigo-vents            pre  13.51 post   8.76 (-35%)
 ```
 
-## Remaining work, in order
+## Second session (2026-12-01): what changed
+- **Main had already released its own v2.28.0 at SIM_REVISION 10** (Speed & Style) and v2.28.1 while this branch was in flight. The branch merged `origin/main` and the biome work became **SIM_REVISION 11 / v2.29.0** (`LAST_RELEASED_SIM_REVISION` 11). The unreleased branch-only SIM10 archive `4bea9aae...` was dropped; museum snapshot and the brain re-evaluation canary moved to 11 (that set is mask 0, unchanged).
+- **Hazard retune (step 1 below) done** with a new profile knob, `hazardSpacingMul` [1, 2.5]. Density scaling did nothing: past the first sector the mean gap (~140 px) is far below `HAZARD_MIN_SPACING_PX` (480), so the spacing sets the count, and flat ground fills every slot. Steampunk: `hazardSpacingMul` 2.1 + `jumpChance` 0.3 -> 14.33/km. Underwater: `hazardSpacingMul` 2.5, geometry unchanged -> 14.42/km (raising its jumpChance broke the Debutmont fingerprint pair). Gate: `tests/src/biome-hazard-density.test.js`.
+- Ruleset regenerated: `131c5c9d...` (SIM11); attract reel and demo tape re-captured; all trailers reworded to CC Friday.
+
+## Remaining work at handoff, in order (all done in the second session)
 1. **Fix Steampunk and Underwater hazard density** (the one real defect).
    - Cause: their low `jumpChance` values (0.1 and 0.3) make the generator's hazard-free jump chunks rare, so hazards about doubled and the sim's crash rate roughly tripled.
    - Target: <= 15 hazards/km each, measured with `node tools/sim/biome-hazard-density.mjs`, keeping the feel (floaty Underwater, mechanical Steampunk).
@@ -116,7 +121,7 @@ vertigo-vents            pre  13.51 post   8.76 (-35%)
    - Already failing on untouched main, not regressions: env-detection, lab/phase0-30-population-evidence, qa/issue127-matter-reachability-evidence, replay/rulesetCoverage (CourseArchiveCapacity.js), biome-backdrops-w6 (dew-drops bee), biome-debutmont-alias, biome-tracking-runscene, bsod-gym-secret, crash-legibility-runscene, modded-ranking, store/steam-diverse-natural, store/steam-natural-play-candidates, run-start-rules (`reg.remove` mock).
    - replay/freshSim9Corpus can time out under load.
 5. **Attribution:** reword every commit since `432505bd` to the CC Friday trailer (some still say "Claude Opus 5.5"), then `git push --force-with-lease`. It's our branch and has no PR.
-6. **Draft PR:** title `[skip netlify] v2.28.0 biome slope personalities + ground styles`.
+6. **Draft PR:** title `[skip netlify] v2.29.0 biome slope personalities + ground styles`.
    - Body: the tables above, a contact sheet (`node tools/sim/shots.mjs biomes <dir>`), and the behaviour notes:
      - Debutmont discovery now completes at 1500 m;
      - non-zero-mask replays from before SIM10 diverge (pre-release, no migration);
