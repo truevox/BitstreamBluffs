@@ -25,7 +25,7 @@ export const EXEMPT_MARK = 'pmath-exempt: draw-only';
 /** Presentation only (drawing, audio, UI, menus, particles): never read back into simulation state; native Math (and Phaser.Math) is fine. */
 export const PRESENTATION_FILES = [
   'src/entities/AirTelegraph.js', 'src/entities/Background.js', 'src/entities/BestMarker.js', 'src/entities/Fx.js', 'src/entities/GhostRider.js',
-  'src/entities/GroundTelegraph.js', 'src/entities/KodiakRider.js', 'src/entities/LastDeathMarker.js', 'src/entities/PowerUp.js', 'src/entities/Shard.js',
+  'src/entities/GroundStyles.js', 'src/entities/GroundTelegraph.js', 'src/entities/KodiakRider.js', 'src/entities/LastDeathMarker.js', 'src/entities/PowerUp.js', 'src/entities/Shard.js',
   'src/entities/SongBillboard.js', 'src/scenes/GameOverScene.js', 'src/scenes/TitleScene.js', 'src/scenes/UIScene.js',
   'src/shaders/GlitchPipeline.js', 'src/systems/AudioSynth.js', 'src/systems/MicroBees.js', 'src/systems/WorldDance.js',
   'src/systems/PulpCameraIntent.js', // #155 presentation-only visual phase; no sim input/readback, native sin is allowed

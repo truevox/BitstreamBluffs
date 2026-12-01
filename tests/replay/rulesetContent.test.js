@@ -72,6 +72,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     const inv = Object.fromEntries(CONTENT_GROUPS.map((g) => [g, keyPaths(Object.values(doc.content[g]))]));
     expect(inv).toEqual({
       chunks: [
+        '[].biomes[]',
         '[].bridge.bounceBoost',
         '[].bridge.gapPx',
         '[].controlPoints[].x',
@@ -156,6 +157,17 @@ describe('denylist entries are real (none dead) and everything else stays includ
         '[].chunks[]',
         '[].id',
         '[].mod',
+        '[].terrain.amplitude',
+        '[].terrain.jump.approachPx',
+        '[].terrain.jump.betaDeg',
+        '[].terrain.jump.lipUpDeg',
+        '[].terrain.jumpChance',
+        '[].terrain.limits.crestDeg',
+        '[].terrain.limits.downDeg',
+        '[].terrain.limits.noiseDownDeg',
+        '[].terrain.texture.ampPx',
+        '[].terrain.texture.kind',
+        '[].terrain.texture.wavelengthPx',
       ],
     });
   });
