@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.28.0 — Speed & Style pass: velocity bonus, speed HUD, upgrade tree (2026-12-01)
+
+### ✨ Added
+- **VELOCITY BONUS.** A trick completed while the sled's horizontal speed is FAST / BLAZING / LUDICROUS (490 / 620 / 780 px/s) is worth x1.15 / x1.3 / x1.5. Thresholds were calibrated from 110 simulated trick events to qualify roughly 35% / 12% / 3% of tricks; bot-only sample, retune after human play. The trick popup names the tier.
+- **Speed HUD.** The KM/H readout tints by tier (horizontal speed, with 10% hysteresis); BLAZING and LUDICROUS shout a callout at most once every 4 s.
+- **AFTERBURNER** (permanent upgrade): bigger clean-landing boost and boost cap. **R5 NITRO TAIL:** x1.5 low-drag boost window.
+- **FLOW KEEPER** (permanent upgrade): longer flow timeout. **R5 SOFT LANDING:** a sloppy landing keeps flow (timeouts and shield hits still halve). The HUD flow bar drains at the run's real timeout.
+- **Upgrade milestones and tree.** Shop rows show the next milestone (`NEXT R5 NITRO TAIL`). Child tracks stay locked until the parent has 3 ranks: RACE SPEED → AFTERBURNER, BSOD HEAD START; HOP HEIGHT → FLIP CONTROL (→ FLOW KEEPER), AIRBRAKE LIFT, DIVEBOMB POWER; MAGNET MAGNITUDE → MAGNET MEASURE, MYRIAD MAGNETS. Roots: RACE SPEED, HOP HEIGHT, PARACHUTE FUEL, MAGNET MAGNITUDE. Already-owned ranks are never removed and keep working; the tree gates purchases only.
+
+### 🔒 Replay / competition
+- **SIM_REVISION 10** (unreleased; `LAST_RELEASED_SIM_REVISION` stays 9 until this ships). Ruleset artifacts, registry and source tripwire regenerated; attract physics reel and pinned title demo re-captured for the new identity; sim9-recorded lab/brain evidence stays pinned to 9.
+- Daily Draft rules v2 unchanged: the new tracks are `draft: false`, and Draft ignores the purchase tree. Classic Daily remains zero-upgrade. [skip netlify]
+
 ## v2.27.0 — itch.io lightweight HTML5 pre-alpha packaging (2026-11-30)
 
 ### ✨ Added
