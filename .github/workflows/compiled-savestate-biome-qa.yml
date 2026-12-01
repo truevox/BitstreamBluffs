@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -19,6 +20,7 @@ on:
     paths:
       - '.github/workflows/compiled-savestate-biome-qa.yml'
       - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
       - 'src/systems/savestate/manualSuspendController.js'
       - 'src/systems/savestate/pausedCandidate.js'
       - 'src/scenes/**'
@@ -84,6 +86,14 @@ jobs:
           # and original tape across physical buttons and offline cold restore.
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --hazard-effect
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --hazard-effect
+      - name: Independent original-vs-offline-resumed terminal GhostTape and RunRecord through native 481 and 936 ticks
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # The dated practice seed pins the gameplay rule without stopping
+          # the actual browser clock or bypassing physical pointer actions.
+          for tick in 481 936; do
+            node tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs dist-biome-qa "$tick"
+          done
       - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
