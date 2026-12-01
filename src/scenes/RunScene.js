@@ -25,7 +25,7 @@ import {
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
-import { upgradeLoadoutForRun, upgradeEffects, canopyBluffRecoveryMs, thermalRefundedFuelMs, THERMAL_ROTATION_TYPES } from '../systems/PermanentUpgrades.js';
+import { upgradeLoadoutForRun, upgradeEffects, ECONOMY_UPGRADE_IDS, canopyBluffRecoveryMs, thermalRefundedFuelMs, THERMAL_ROTATION_TYPES } from '../systems/PermanentUpgrades.js';
 import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from '../systems/DailyDraft.js';
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
@@ -326,6 +326,7 @@ export class RunScene extends Phaser.Scene {
     if (replay) {
       // The recorded upgrade ranks and boosts, exactly; nothing from the live profile.
       const ranks = replay.upgradeRanks && typeof replay.upgradeRanks === 'object' ? { ...replay.upgradeRanks } : {};
+      for (const id of ECONOMY_UPGRADE_IDS) delete ranks[id]; // economy tracks never enter a run, even from a foreign tape
       this.upgradeRun = { enabled: Object.keys(ranks).length > 0, ranks, effects: upgradeEffects(ranks) };
       const boosts = Array.isArray(replay.boosts) ? replay.boosts : [];
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };

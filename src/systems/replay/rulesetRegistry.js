@@ -226,6 +226,9 @@ export const RULESET_SOURCES = Object.freeze([
       THERMAL_ROTATION_TYPES: inc('constants.permanentUpgrades.THERMAL_ROTATION_TYPES'),
       ADRENALINE_SPEED_MUL: inc('constants.permanentUpgrades.ADRENALINE_SPEED_MUL'),
       UPGRADE_IDS: exc('derived: ids of UPGRADE_CATALOG'),
+      // Rev 10 (STYLE DIVIDEND): which tracks never enter a run loadout / recorded ranks / Draft is competition identity.
+      ECONOMY_UPGRADE_IDS: inc('constants.permanentUpgrades.ECONOMY_UPGRADE_IDS'),
+      SLED_UPGRADE_IDS: exc('derived: UPGRADE_IDS minus ECONOMY_UPGRADE_IDS'),
       // Rev 10 (WP5): the tree gates run loadouts (treeRanks) and Draft legality (validDraftRanks), so it is competition identity.
       UPGRADE_PREREQS: inc('tables.upgradePrereqs'),
       UPGRADE_PREREQ_RANK: inc('constants.permanentUpgrades.UPGRADE_PREREQ_RANK'),
@@ -245,7 +248,7 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       DRAFT_BUDGET: inc('tables.draft.budget'),
       DRAFT_RULES_VERSION: inc(['tables.draft.rulesVersion', 'versions.draftRules']),
-      DRAFT_UPGRADES: exc('derived: equals UPGRADE_CATALOG (every track is Draft-legal)'),
+      DRAFT_UPGRADES: exc('derived: UPGRADE_CATALOG minus economy tracks (every sled track is Draft-legal)'),
     },
   },
   {

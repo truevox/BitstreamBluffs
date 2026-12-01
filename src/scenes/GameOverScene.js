@@ -314,6 +314,8 @@ export class GameOverScene extends Phaser.Scene {
     const trickCount = Object.values(rec.tricks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const shards = Number(rec.shards) || 0;
     const near = Number(rec.nearMisses) || 0;
+    // STYLE DIVIDEND (economy track): shards this run's trick points paid, from the credit result (never the record).
+    const dividend = Math.max(0, Math.floor(Number((this.registry.get(REG.LAST_AWARDS) || {}).styleDividend) || 0));
     const bonus = Number(rec.bonusPoints) || 0;
     // Shift resets are not stored in the record: whatever is left between the score and its parts is the reset penalty,
     // so the listed point rows always add up to the score (DISTANCE + TRICKS + BONUSES - RESET PENALTY).
@@ -331,6 +333,7 @@ export class GameOverScene extends Phaser.Scene {
       { pri: 5, row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
       chase.streak > 0 && { pri: 6, row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
       shards > 0 && { pri: 7, row: ['SHARDS', fmtInt(shards), ''] },
+      dividend > 0 && { pri: 7, row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
       near > 0 && { pri: 8, row: ['NEAR MISSES', fmtInt(near), ''] },
       { pri: 9, row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
       { pri: 10, row: ['RUN TIME', fmtClock(rec.durationMs), ''] },

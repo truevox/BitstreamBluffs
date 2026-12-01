@@ -75,6 +75,7 @@ import * as matterPortableNs from '../MatterPortable.js';
 //     Also rev 10: AFTERBURNER / FLOW KEEPER upgrade tracks (landing-boost scale + NITRO TAIL drag window, flow timeout + SOFT LANDING) and UPGRADE_MILESTONES.
 //     Also rev 10 (WP5): Daily Draft rules v3 - all 12 tracks are Draft-legal and Draft + run loadouts obey the base upgrade prerequisite tree (UPGRADE_PREREQS).
 //     Also rev 10 (WP6): rank-5 perks SLIPSTREAM (speed), STICK IT (flip), KICKFLIP (airbrake), THERMAL (canopy), METEOR (divebomb), ADRENALINE (bsodGrace) via upgradeEffects(). THERMAL = in-air rotation events refund canopy fuel; DOUBLE HOP (hop R5) = one extra mid-air hop sharing the AirBrake latch.
+//     Also rev 10 (WP8): STYLE DIVIDEND economy track (UPGRADE_CATALOG `economy: true`, UPGRADE_PREREQS). It pays shards in creditRun only; ECONOMY_UPGRADE_IDS keep it out of upgradeEffects, run loadouts, recorded ranks, replay manifests and the Daily Draft (DRAFT_UPGRADES = the 12 sled tracks).
 export const SIM_REVISION = 10;
 
 /**

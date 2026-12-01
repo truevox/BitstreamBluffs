@@ -10,6 +10,8 @@
  */
 import { SCORING } from '../constants.js';
 
+/** Shards per 1000 trick points at the asymptote. Calibrated so rank ~10 pays about +50% of a solid run's shards. */
+const CAP_STYLE_DIVIDEND = 18;
 export const UPGRADE_CATALOG = Object.freeze([
   { id: 'speed', label: 'RACE SPEED', basePrice: 28, priceScale: 4, curveK: 12, cap: .30 },
   { id: 'hop', label: 'HOP HEIGHT', basePrice: 26, priceScale: 4, curveK: 12, cap: .22 },
@@ -27,6 +29,9 @@ export const UPGRADE_CATALOG = Object.freeze([
   { id: 'afterburner', label: 'AFTERBURNER', basePrice: 30, priceScale: 5, curveK: 10, cap: .60 },
   // FLOW KEEPER: flow timeout length and (R5 milestone) sloppy landings keep all flow.
   { id: 'flowKeeper', label: 'FLOW KEEPER', basePrice: 32, priceScale: 5, curveK: 12, cap: .80 },
+  // STYLE DIVIDEND (rev 10): an ECONOMY track, not a sled upgrade. `cap` = asymptotic Data Shards paid per 1000 banked
+  // trick points (ProfileStore.creditRun). Never in upgradeEffects, a run loadout, a recorded rank sheet or a replay manifest.
+  { id: 'styleDividend', label: 'STYLE DIVIDEND', basePrice: 40, priceScale: 6, curveK: 12, cap: CAP_STYLE_DIVIDEND, economy: true },
 ]);
 /**
  * High-tier canopy milestone: successful BSOD Bluffing pressurizes the sail.
@@ -117,6 +122,10 @@ export function upgradeMilestonesReached(input) {
 }
 
 export const UPGRADE_IDS = Object.freeze(UPGRADE_CATALOG.map(u => u.id));
+/** Economy tracks pay out in the profile (creditRun) and never touch a run: excluded from loadouts, recorded ranks and Draft. */
+export const ECONOMY_UPGRADE_IDS = Object.freeze(UPGRADE_CATALOG.filter(u => u.economy === true).map(u => u.id));
+/** Sled tracks only: the ids a run, a replay header or a Draft build may carry. */
+export const SLED_UPGRADE_IDS = Object.freeze(UPGRADE_IDS.filter(id => !ECONOMY_UPGRADE_IDS.includes(id)));
 const byId = Object.fromEntries(UPGRADE_CATALOG.map(u => [u.id, u]));
 const validRank = n => Number.isSafeInteger(n) && n >= 0;
 export const emptyUpgradeRanks = () => Object.fromEntries(UPGRADE_IDS.map(id => [id, 0]));
@@ -129,10 +138,10 @@ export function sanitizeUpgradeRanks(input) {
   return ranks;
 }
 
-/** Canonical on-record snapshot: only positive known ranks, in stable catalogue order. */
+/** Canonical on-record snapshot: only positive known SLED ranks (never economy tracks), in stable catalogue order. */
 export function activeUpgradeRanks(input) {
   const raw = sanitizeUpgradeRanks(input);
-  return Object.fromEntries(UPGRADE_IDS.filter(id => raw[id] > 0).map(id => [id, raw[id]]));
+  return Object.fromEntries(SLED_UPGRADE_IDS.filter(id => raw[id] > 0).map(id => [id, raw[id]]));
 }
 
 /** A null price represents an unrepresentable transaction, never a free purchase. */
@@ -148,6 +157,16 @@ export function upgradeBenefit(id, rank = 0) {
   const spec = byId[id];
   if (!spec || !validRank(rank) || !rank) return 0;
   return spec.cap * (rank / (rank + spec.curveK));
+}
+
+/**
+ * STYLE DIVIDEND payout: whole Data Shards for `trickPoints` banked trick points at `rank`.
+ * Rate = upgradeBenefit('styleDividend', rank) shards per 1000 points, rounded down. Always a non-negative integer.
+ */
+export function styleDividendShards(rank, trickPoints) {
+  if (!validRank(rank) || !Number.isFinite(trickPoints) || trickPoints <= 0) return 0;
+  const n = Math.floor(upgradeBenefit('styleDividend', rank) * trickPoints / 1000);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
 
 export function upgradeEffects(input) {
@@ -196,6 +215,8 @@ export const UPGRADE_PREREQS = Object.freeze({
   flowKeeper: Object.freeze({ id: 'flip', rank: UPGRADE_PREREQ_RANK }),
   magnetMeasure: Object.freeze({ id: 'magnetMagnitude', rank: UPGRADE_PREREQ_RANK }),
   magnetMyriad: Object.freeze({ id: 'magnetMagnitude', rank: UPGRADE_PREREQ_RANK }),
+  // HOP -> FLIP -> FLOW KEEPER -> STYLE DIVIDEND
+  styleDividend: Object.freeze({ id: 'flowKeeper', rank: UPGRADE_PREREQ_RANK }),
 });
 
 /** `{id, rank}` of the parent a track must reach before it can be bought, or null for a root / unknown track. */

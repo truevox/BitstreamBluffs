@@ -18,8 +18,8 @@ const storage=()=>{
 };
 
 describe('permanent upgrade economy',()=>{
-  test('twelve known tracks; ranks are validated and ordered, unknown junk ignored',()=>{
-    expect(UPGRADE_IDS).toHaveLength(12);
+  test('thirteen known tracks (twelve sled + STYLE DIVIDEND); ranks are validated and ordered, unknown junk ignored',()=>{
+    expect(UPGRADE_IDS).toHaveLength(13);
     expect(sanitizeUpgradeRanks({hop:6,speed:2,flip:-4,evil:999,canopy:'11'}))
       .toMatchObject({hop:6,speed:2,flip:0,canopy:0});
     expect(Object.keys(activeUpgradeRanks({hop:2,speed:1,evil:3}))).toEqual(['speed','hop']);
@@ -87,7 +87,7 @@ describe('permanent upgrade economy',()=>{
   test('a purchasable upgrades page fits, has no overlaps and survives rank changes',()=>{
     const p={...defaultProfile(),bank:1000};
     const layout=upgradeShopLayout({profile:p});
-    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(12);
+    expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(13);
     expect(layout.rows.find(r=>r.kind==='upgradeToggle').state).toBe('OFF');
     expect(shopLayout({profile:p}).rows.some(r=>r.kind==='upgradeLink')).toBe(true);
     // Secret gameplay may not be explained or offered before discovery.
@@ -190,7 +190,7 @@ describe('AFTERBURNER / FLOW KEEPER tracks and milestones',()=>{
   });
   test('Daily Draft v3: all twelve tracks (AFTERBURNER + FLOW KEEPER join), tree enforced',()=>{
     expect(DRAFT_UPGRADES).toHaveLength(12);
-    expect(DRAFT_UPGRADES.map(u=>u.id)).toEqual(UPGRADE_IDS);
+    expect(DRAFT_UPGRADES.map(u=>u.id)).toEqual(UPGRADE_IDS.filter(id=>id!=='styleDividend'));
     expect(DRAFT_RULES_VERSION).toBe(3);
     expect(validDraftRanks({...emptyUpgradeRanks(),speed:3})).toBe(true);
     expect(validDraftRanks({...emptyUpgradeRanks(),afterburner:1})).toBe(false);

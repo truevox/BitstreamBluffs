@@ -1,11 +1,13 @@
 import { DRAFT_BUDGET, DRAFT_RULES_VERSION, DRAFT_UPGRADES, changeDraftRank, draftActiveRanks,
   sanitizeDraftRanks, validDraftRanks } from '../../src/systems/DailyDraft.js';
-import { UPGRADE_CATALOG, UPGRADE_IDS, UPGRADE_PREREQS, UPGRADE_PREREQ_RANK, emptyUpgradeRanks } from '../../src/systems/PermanentUpgrades.js';
+import { UPGRADE_CATALOG, UPGRADE_IDS, UPGRADE_PREREQS, UPGRADE_PREREQ_RANK, ECONOMY_UPGRADE_IDS, emptyUpgradeRanks } from '../../src/systems/PermanentUpgrades.js';
 import { RULESET_SOURCES } from '../../src/systems/replay/rulesetRegistry.js';
 import { DRAFT_PANEL_H, DRAFT_PANEL_Y, draftEditorLayout } from '../../src/ui/DraftLayout.js';
 import { GAME_HEIGHT } from '../../src/constants.js';
 
-const sheet = (o) => ({ ...emptyUpgradeRanks(), ...o });
+// A Draft sheet carries the twelve sled ids only (economy tracks are not Draft tracks).
+const draftZero = () => sanitizeDraftRanks({});
+const sheet = (o) => ({ ...draftZero(), ...o });
 // The ranks a child needs to be legal: every ancestor at exactly UPGRADE_PREREQ_RANK, root first.
 const chainBase = (id, out = {}) => {
   const parent = UPGRADE_PREREQS[id]?.id;
@@ -20,14 +22,15 @@ describe('Daily Draft rules v3', () => {
     expect(DRAFT_RULES_VERSION).toBe(3);
     expect(DRAFT_BUDGET).toBe(1200);
     expect(DRAFT_UPGRADES).toHaveLength(12);
-    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.map((u) => u.id));
+    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_CATALOG.filter((u) => !u.economy).map((u) => u.id));
+    expect(DRAFT_UPGRADES.map((u) => u.id)).not.toContain('styleDividend');
     expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(expect.arrayContaining(['afterburner', 'flowKeeper']));
     expect(UPGRADE_CATALOG.some((u) => 'draft' in u)).toBe(false);
   });
 
   test('validDraftRanks enforces the tree for every child, and still accepts a full zero sheet', () => {
-    expect(validDraftRanks(emptyUpgradeRanks())).toBe(true);
-    for (const [child, { id: parent }] of Object.entries(UPGRADE_PREREQS)) {
+    expect(validDraftRanks(draftZero())).toBe(true);
+    for (const [child, { id: parent }] of Object.entries(UPGRADE_PREREQS).filter(([id]) => !ECONOMY_UPGRADE_IDS.includes(id))) {
       expect(validDraftRanks(sheet({ [child]: 1 }))).toBe(false);
       expect(validDraftRanks(sheet({ [parent]: UPGRADE_PREREQ_RANK - 1, [child]: 1 }))).toBe(false);
       // the parent may itself be gated (flip needs hop, canopy needs airbrake needs flip): satisfy the whole chain
@@ -38,7 +41,7 @@ describe('Daily Draft rules v3', () => {
   });
 
   test('sanitizeDraftRanks drops children of a clamped or missing parent (catalogue order)', () => {
-    expect(sanitizeDraftRanks({ divebomb: 5, afterburner: 2 })).toEqual(emptyUpgradeRanks());
+    expect(sanitizeDraftRanks({ divebomb: 5, afterburner: 2 })).toEqual(draftZero());
     expect(sanitizeDraftRanks({ hop: 2, flip: 5, flowKeeper: 4 })).toEqual(sheet({ hop: 2 }));
     expect(sanitizeDraftRanks({ hop: 3, flip: 3, flowKeeper: 2 })).toEqual(sheet({ hop: 3, flip: 3, flowKeeper: 2 }));
     expect(validDraftRanks(sanitizeDraftRanks({ speed: 1e7, afterburner: 1e7, hop: 1e7, flip: 1e7, flowKeeper: 1e7 }))).toBe(true);
@@ -84,13 +87,13 @@ describe('Daily Draft rules v3', () => {
     expect(keep).toMatchObject({ ok: true, cleared: [] });
     expect(keep.ranks.divebomb).toBe(2);
     // a childless -1 and at-zero behave as before
-    expect(changeDraftRank(emptyUpgradeRanks(), 'speed', -1)).toMatchObject({ ok: false, reason: 'at-zero' });
-    expect(changeDraftRank(emptyUpgradeRanks(), 'nope', 1)).toMatchObject({ ok: false, reason: 'invalid-change' });
+    expect(changeDraftRank(draftZero(), 'speed', -1)).toMatchObject({ ok: false, reason: 'at-zero' });
+    expect(changeDraftRank(draftZero(), 'nope', 1)).toMatchObject({ ok: false, reason: 'invalid-change' });
   });
 
   test('all twelve tracks can be bought together within 1200 credits only up to the budget', () => {
-    let r = emptyUpgradeRanks();
-    for (const id of UPGRADE_IDS) for (let i = 0; i < 3; i++) { const c = changeDraftRank(r, id, 1); if (c.ok) r = c.ranks; }
+    let r = draftZero();
+    for (const id of UPGRADE_IDS.filter((x) => !ECONOMY_UPGRADE_IDS.includes(x))) for (let i = 0; i < 3; i++) { const c = changeDraftRank(r, id, 1); if (c.ok) r = c.ranks; }
     expect(Object.values(r).filter((n) => n > 0).length).toBeGreaterThan(6);
     expect(validDraftRanks(r)).toBe(true);
   });

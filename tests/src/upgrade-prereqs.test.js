@@ -13,7 +13,7 @@ const EXPECTED = Object.freeze({
   afterburner: 'speed', bsodGrace: 'speed',
   flip: 'hop', divebomb: 'hop',
   airbrake: 'flip', canopy: 'airbrake',
-  flowKeeper: 'flip',
+  flowKeeper: 'flip', styleDividend: 'flowKeeper',
   magnetMeasure: 'magnetMagnitude', magnetMyriad: 'magnetMagnitude',
 });
 const ROOTS = ['speed', 'hop', 'magnetMagnitude'];
@@ -197,8 +197,8 @@ describe('one tree rule everywhere: runs and Daily Draft obey the prerequisites'
     expect(UPGRADE_IDS.every((id) => upgradePrereq(id) === null || upgradePrereq(id).id !== id)).toBe(true);
   });
 
-  test('Daily Draft is all twelve tracks and refuses gated ids without their parents', () => {
-    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_IDS);
+  test('Daily Draft is the twelve sled tracks and refuses gated ids without their parents', () => {
+    expect(DRAFT_UPGRADES.map((u) => u.id)).toEqual(UPGRADE_IDS.filter((id) => id !== 'styleDividend'));
     expect(validDraftRanks({ ...emptyUpgradeRanks(), divebomb: 5 })).toBe(false);
     expect(validDraftRanks({ ...emptyUpgradeRanks(), hop: 0, flip: 1 })).toBe(false);
     expect(validDraftRanks({ ...emptyUpgradeRanks(), hop: 3, divebomb: 5 })).toBe(true);
@@ -215,7 +215,7 @@ describe('shop rows for locked and unlocked tracks', () => {
     expect(row).toMatchObject({ locked: true, disabled: true, state: 'NEEDS HOP HEIGHT R3', note: '' });
     expect(row.label).toBe('DIVEBOMB POWER R0');
     expect(textOf(layout, row, 'state').text).toBe('NEEDS HOP HEIGHT R3');
-    expect(layout.rows.filter((r) => r.kind === 'upgradeItem')).toHaveLength(12);
+    expect(layout.rows.filter((r) => r.kind === 'upgradeItem')).toHaveLength(13);
   });
 
   test('canopy is locked behind AIRBRAKE LIFT R3 and the shop row names it', () => {
