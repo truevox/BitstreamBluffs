@@ -8,6 +8,8 @@
 import {preflightBrainJson,BRAIN_PREFLIGHT_LIMITS} from './brainFilePreflight.js';
 import {assessBrainRevision} from './brainRevisionPolicy.js';
 import {CAMPAIGN_ID_PREFIX,isGeneratedCampaignId} from './campaignId.js';
+import {createWebPlatform} from '../../platform/adapter.js';
+import {readWithLegacy,writeSafe} from '../../platform/legacyStorage.js';
 
 export const LAB_CHECKPOINT_DB='bb-lab-checkpoint-v1';
 export const LAB_CHECKPOINT_STORE='checkpoints';
@@ -68,9 +70,12 @@ async function digest(bytes,cryptoRef){
  */
 export class LocalBrainCheckpoints{
  constructor({idb=globalThis.indexedDB,storage=globalThis.navigator?.storage,
-  cryptoRef=globalThis.crypto,markerStore=globalThis.localStorage}={}){
+  cryptoRef=globalThis.crypto,markerStore=globalThis.localStorage,
+  platform=createWebPlatform()}={}){
   this.idb=idb;this.storage=storage;this.cryptoRef=cryptoRef;
-  this.markerStore=markerStore;
+  // #441: the advisory marker lives in the platform adapter. `markerStore` is only the
+  // LEGACY raw-localStorage key written by builds before the adapter (read, never deleted).
+  this.platform=platform;this.markerStore=markerStore;
   this.pending=null;this.persistAttempt=null;this.saving=false;
  }
  async _open(){
@@ -188,7 +193,7 @@ export class LocalBrainCheckpoints{
   // Advisory only. If IndexedDB disappears while localStorage survives, warn
   // rather than presenting an empty brain as a normal first-run experience.
   // The marker is NOT an independent backup and cannot survive all evictions.
-  try{this.markerStore?.setItem(LAB_CHECKPOINT_ADVISORY_MARKER,'1');}catch{}
+  await writeSafe(this.platform,LAB_CHECKPOINT_ADVISORY_MARKER,'1');
   return {ok:true,saved:true,admission:'storage-only',
    durability:persistence==='granted'?'persistent-storage':'best-effort',
    warning:persistence==='granted'?null:
@@ -230,11 +235,10 @@ export class LocalBrainCheckpoints{
  async read(){
   const record=await this._read(ACTIVE);
   if(record.code!=='empty')return record;
-  try{
-   if(this.markerStore?.getItem(LAB_CHECKPOINT_ADVISORY_MARKER)==='1')
-    return {ok:false,code:'checkpoint-missing-after-save',
-     warning:'BRAIN CHECKPOINT MISSING — RESTORE AN EXPORTED BACKUP'};
-  }catch{}
+  const marker=await readWithLegacy(this.platform,LAB_CHECKPOINT_ADVISORY_MARKER,this.markerStore);
+  if(marker.ok&&marker.value==='1')
+   return {ok:false,code:'checkpoint-missing-after-save',
+    warning:'BRAIN CHECKPOINT MISSING — RESTORE AN EXPORTED BACKUP'};
   return record;
  }
  /** Read-only compatibility summary of a checksum-verified stored checkpoint.
