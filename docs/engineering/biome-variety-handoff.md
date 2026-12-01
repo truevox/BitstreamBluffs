@@ -1,4 +1,4 @@
-# Biome variety (v2.29.0, SIM11): handoff
+# Biome variety (v2.29.0, SIM12): handoff
 
 Written 2026-12-01 by CC Friday (foreman) on `cc-friday/eager-keller-s0agyu`, so another agent could finish the work. **Finished on `cc-friday/admiring-fermat-e3cejp`, draft PR https://github.com/truevox/BitstreamBluffs/pull/632** (see "Second session" below); `eager-keller` is left at the handoff commit.
 
@@ -101,7 +101,8 @@ vertigo-vents            pre  13.51 post   8.76 (-35%)
 ## Second session (2026-12-01): what changed
 - **Main had already released its own v2.28.0 at SIM_REVISION 10** (Speed & Style) and v2.28.1 while this branch was in flight. The branch merged `origin/main` and the biome work became **SIM_REVISION 11 / v2.29.0** (`LAST_RELEASED_SIM_REVISION` 11). The unreleased branch-only SIM10 archive `4bea9aae...` was dropped; museum snapshot and the brain re-evaluation canary moved to 11 (that set is mask 0, unchanged).
 - **Hazard retune (step 1 below) done** with a new profile knob, `hazardSpacingMul` [1, 2.5]. Density scaling did nothing: past the first sector the mean gap (~140 px) is far below `HAZARD_MIN_SPACING_PX` (480), so the spacing sets the count, and flat ground fills every slot. Steampunk: `hazardSpacingMul` 2.1 + `jumpChance` 0.3 -> 14.33/km. Underwater: `hazardSpacingMul` 2.5, geometry unchanged -> 14.42/km (raising its jumpChance broke the Debutmont fingerprint pair). Gate: `tests/src/biome-hazard-density.test.js`.
-- Ruleset regenerated: `131c5c9d...` (SIM11); attract reel and demo tape re-captured; all trailers reworded to CC Friday.
+- Ruleset regenerated; attract reel and demo tape re-captured; all trailers reworded to CC Friday.
+- **Then main released v2.28.3 at SIM_REVISION 11** (air-only flips) while the PR was open, so a second merge moved the biome work to **SIM_REVISION 12** (ruleset `662d78af...`). The #122 continuous SimWorld tape was re-recorded (seed 5, mask 7, 156.4 s); `pebble-field` minDistanceM 0 -> 150 for the data rule. Merged to main via the PR.
 
 ## Remaining work at handoff, in order (all done in the second session)
 1. **Fix Steampunk and Underwater hazard density** (the one real defect).
