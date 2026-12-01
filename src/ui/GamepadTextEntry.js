@@ -54,6 +54,9 @@ export class GamepadTextEntry {
  show(){
   if(this.visible)return;
   this.visible=true;this.model.setValue(this.getValue());
+  // Native DOM controls sit ABOVE the Phaser canvas. Hide only their pixels
+  // while the controller overlay is visible, preserving value and touch editing.
+  if(this.box?.el){this.box.el.blur();this.box.el.style.visibility='hidden';}
   const s=this.scene;
   this.root=s.add.container(28,31).setDepth(2000);
   const bg=s.add.rectangle(0,0,424,207,0x070c19,0.97).setOrigin(0);
@@ -80,12 +83,19 @@ export class GamepadTextEntry {
   for(const item of this.keyText){const sel=item.ri===row&&item.ci===column;
    item.node.setColor(sel?'#baff7b':'#e6e6ed');item.node.setBackgroundColor(sel?'#244823':'#070c19');}
  }
- hide(){this.visible=false;this.root?.destroy();this.root=null;this.keyText=[];}
+ hide(){
+  this.visible=false;this.root?.destroy();this.root=null;this.keyText=[];
+  if(this.box?.el)this.box.el.style.visibility='visible';
+ }
  handleAction(action,source){
   if(source!=='gamepad')return false;
-  if(!this.visible){if(action==='cancel')return false;this.show();if(action==='confirm')return true;}
+  // Special menu actions still belong to the host until editing is active.
+  if(!this.visible){
+   if(!['up','down','left','right','confirm'].includes(action))return false;
+   this.show();if(action==='confirm')return true;
+  }
   if(action==='cancel'){this.hide();return true;}
-  const consumed=this.model.handleAction(action);this.paint();return consumed;
+  const consumed=this.model.handleAction(action);this.paint();return consumed||this.visible;
  }
  destroy(){this.hide();this.box?.destroy();this.box=null;}
 }

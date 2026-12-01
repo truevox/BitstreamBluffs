@@ -30,6 +30,7 @@ try{
   };
   pulse(15); // D-pad right opens the visible controller keyboard, selects B.
   if(!t.view.box.visible||t.view.box.model.getSelectedKey()!=='B')throw Error('Controller keyboard did not open/scroll');
+  if(t.view.box.box.el.style.visibility!=='hidden')throw Error('DOM overlay must not occlude controller keys');
   pulse(0); // Gamepad A confirms the letter through the actual InputRouter/MenuInput boundary.
   const value=t.view.box.getValue();
   if(value!=='B')throw Error('Controller input not reflected in actual DOM field: '+value);
@@ -40,6 +41,7 @@ try{
   const t=window.__bbGame.scene.getScene('TitleScene');
   t._onAction('cancel','gamepad');
   if(t.view.box.visible||!t.view.alive)throw Error('B should dismiss only keyboard overlay');
+  if(t.view.box.box.el.style.visibility!=='visible')throw Error('DOM touch field did not return after controller edit');
   t._onAction('cancel','gamepad');
   if(t.view)throw Error('Second B should close SeedView');
  });
