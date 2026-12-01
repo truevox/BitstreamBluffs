@@ -1,5 +1,7 @@
 # Official Daily Draft — equal-budget arcade competition
 
+> **Superseded in part (2026-12-01, v2.28.0):** Draft rules are now **v3**: all 12 sled tracks, under the same upgrade prerequisite tree as the base shop (owner: "make daily consistent with the base"). STYLE DIVIDEND (economy) is the one exclusion. See [`SPEED-STYLE-PASS-DECISIONS-20261201.md`](SPEED-STYLE-PASS-DECISIONS-20261201.md). The history below is unchanged.
+
 **Owner design:** Marvin explicitly requested two Daily modes: current **Classic**
 (no upgrades), and **Draft** (build a fixed-budget sled with upgrades; freely
 rebuild whenever you like). **Assistant implementation choice, subject to
