@@ -45,7 +45,7 @@ export const BOARDS = Object.freeze([BOARD_OPEN, BOARD_PURE]);
 
 /** An ordinary (non-Daily-Draft) record object: the only kind that can sit on OPEN or PURE. */
 function ordinary(record) {
-  return Boolean(record) && typeof record === 'object' && record.dailyMode !== 'draft' && record.hashV !== 4;
+  return Boolean(record) && typeof record === 'object' && !Array.isArray(record) && record.dailyMode !== 'draft' && record.hashV !== 4;
 }
 
 /**

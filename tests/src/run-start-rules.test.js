@@ -154,7 +154,8 @@ function rec(over = {}) {
 }
 
 function registry(values) {
-  return { get: (k) => values.get(k), set: (k, v) => values.set(k, v) };
+  // `remove` is what RunScene.create() calls on REG.GUEST_PRACTICE; the stub used to lack it (20 tests died on it).
+  return { get: (k) => values.get(k), set: (k, v) => values.set(k, v), remove: (k) => values.delete(k) };
 }
 
 /** The real TitleScene methods on a context with a plain-Map registry. */
@@ -254,13 +255,12 @@ describe('the in-run BEST marker and NEW BEST chase runs on the same board', () 
 });
 
 describe('Ranking.sameBoardAs', () => {
-  test('clean picks rankable runs, modded picks modded-only runs, and the constant merges them', async () => {
+  test('a pure run chases PURE (its own ladder); a modded run chases the whole OPEN board', async () => {
     const { sameBoardAs } = await import('../../src/systems/Ranking.js');
     const clean = { modded: false };
     const boosted = { modded: true };
     expect([clean, boosted, {}].map(sameBoardAs(clean))).toEqual([true, false, true]);
-    expect([clean, boosted, {}].map(sameBoardAs(boosted))).toEqual([false, true, false]);
-    expect([clean, boosted].map(sameBoardAs(boosted, { ranked: true }))).toEqual([true, true]);
+    expect([clean, boosted, {}].map(sameBoardAs(boosted))).toEqual([true, true, true]);
   });
 });
 
@@ -281,6 +281,16 @@ describe('the Title BEST line shows clean runs only', () => {
 
   test('with only boosted runs saved, the BEST line is left alone', async () => {
     expect(await bestLine([rec({ distanceM: 9000, score: 9000, modded: true })])).toBe('untouched');
+  });
+
+  test('while upgrades will apply, the BEST is the OPEN best (the board the next run competes on)', async () => {
+    const bestText = { scene: true, text: 'untouched', setText(t) { this.text = t; return this; } };
+    const profile = { upgradesEnabled: true, upgrades: { speed: 2 } };
+    const t = titleCtx(new Map([[REG.SAVE_STORE, memStore(MIXED_RUNS())], [REG.PROFILE, profile]]), { bestText });
+    TitleScene.prototype._loadBest.call(t);
+    await flush();
+    expect(bestText.text).not.toBe('BEST 500 M   500 PTS'); // a modded run's numbers count now
+    expect(bestText.text).not.toBe('untouched');
   });
 });
 

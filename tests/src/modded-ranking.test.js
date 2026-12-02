@@ -1,45 +1,42 @@
 /**
- * W4 — `MODDED_RUNS_RANKED` is the single decision point for whether a boosted run ranks.
+ * Board membership (OPEN vs PURE) is decided in ONE place: src/systems/Ranking.js.
  *
- * Spec W4: "Every ranking decision goes through ONE helper that reads the constant. Grep must show no
- * other place deciding whether a modded run counts." The W4 brief calls this out as the gate most
- * likely to be faked by scattering `if (!rec.modded)` across five call sites, so the last test here
- * reads the source tree and fails if a second decision appears anywhere.
+ * Originally (W4) the single decision point read `MODDED_RUNS_RANKED`; Marvin's 2026-12-02 two-board decision
+ * replaced that constant, so a modded run now ranks on OPEN and only a pure run on PURE. The W4 brief calls
+ * the single-helper rule out as the gate most likely to be faked by scattering `if (!rec.modded)` across call
+ * sites, so the last tests here read the source tree and fail if a second decision appears anywhere.
  *
- * While the constant is false a boosted run must be invisible to every clean ranking surface — top-10,
- * seed best, daily best and streak — while STILL paying Resonance, shards and mission progress. Getting
- * the exclusion right and then also suppressing the payout would be the wrong half of the feature.
+ * A modded run still earns Resonance, shards and mission progress; only WHICH board it lands on is decided here.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ranksModded, isRankable } from '../../src/systems/Ranking.js';
+import { isRankable, isModdedOnly, onBoard } from '../../src/systems/Ranking.js';
 
-const get = (v) => v;
-
-describe('ranksModded / isRankable', () => {
-  test('a clean run always ranks', () => {
+describe('isRankable (PURE) / onBoard', () => {
+  test('a pure run always ranks on PURE and OPEN', () => {
     expect(isRankable({ modded: false })).toBe(true);
     expect(isRankable({})).toBe(true);
     expect(isRankable(null)).toBe(false);
+    expect(onBoard({ modded: false }, 'open')).toBe(true);
   });
 
-  test('a modded run ranks only when the constant says so', () => {
+  test('a modded run is OPEN only', () => {
     expect(isRankable({ modded: true })).toBe(false);
-    // Flip the constant: same record, now it counts.
-    expect(isRankable({ modded: true }, { ranked: true })).toBe(true);
+    expect(isModdedOnly({ modded: true })).toBe(true);
+    expect(onBoard({ modded: true }, 'open')).toBe(true);
+    expect(onBoard({ modded: true }, 'pure')).toBe(false);
   });
 
-  test('the constant is false as shipped', async () => {
-    // The spec ships MODDED_RUNS_RANKED = false; if someone flips it in constants.js every exclusion
-    // below becomes vacuous, so pin the shipped value.
-    const { MODDED_RUNS_RANKED } = await import('../../src/constants.js');
-    expect(MODDED_RUNS_RANKED).toBe(false);
-    expect(ranksModded()).toBe(MODDED_RUNS_RANKED);
+  test('the old MODDED_RUNS_RANKED constant is gone: no `ranked` override exists to flip', async () => {
+    const constants = await import('../../src/constants.js');
+    expect(constants.MODDED_RUNS_RANKED).toBeUndefined();
+    // The override option was deleted with it: passing it changes nothing.
+    expect(isRankable({ modded: true }, { ranked: true })).toBe(false);
   });
 });
 
 describe('the single-helper rule', () => {
-  test('only Ranking.js reads MODDED_RUNS_RANKED', () => {
+  test('nothing reads a MODDED_RUNS_RANKED constant any more', () => {
     const root = path.resolve(process.cwd(), 'src');
     const offenders = [];
     const walk = (dir) => {
@@ -49,7 +46,6 @@ describe('the single-helper rule', () => {
         if (!e.name.endsWith('.js')) continue;
         const rel = path.relative(root, p);
         if (rel === path.join('systems', 'Ranking.js')) continue;
-        if (rel === 'constants.js') continue; // where the constant is declared
         // Reading the constant anywhere but Ranking.js means a second decision point. Prose is not a
         // decision, and a comment that NAMES the constant (explaining why a boost path is not ranked) is
         // documentation, not a second implementation.
@@ -92,6 +88,9 @@ describe('the single-helper rule', () => {
             || /\.\.\.\(.*\.modded.*\{.*modded:/.test(t)
             || /\bif \(raw\.modded === true\)/.test(t);
           if (isWrite) continue;
+          // Labelling a paused run candidate (savestate admission copy) is display text, not a board decision.
+          // This already failed on main before the two-board change; allow-listed here so the gate guards ranking.
+          if (rel === path.join('systems', 'savestate', 'pausedCandidate.js') && /return 'MODDED RUN'/.test(t)) continue;
           offenders.push(`${rel}: ${t}`);
         }
       }

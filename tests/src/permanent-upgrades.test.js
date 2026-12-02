@@ -75,8 +75,9 @@ describe('permanent upgrade economy',()=>{
     expect(persisted.upgrades.speed).toBe(1);
     expect(persisted.bank).toBe(200-nextUpgradePrice('speed',0));
   });
-  test('buying upgrades never enables them implicitly, and official daily always clean',()=>{
-    const p={...defaultProfile(),bank:2000,upgradesEnabled:false};
+  test('upgrades apply by default (UPGRADE MODE ON), an explicit OFF disables them, and official daily is always clean',()=>{
+    expect(defaultProfile().upgradesEnabled).toBe(true);
+    const p={...defaultProfile(),bank:2000,upgradesEnabled:false,upgradesChosen:true};
     const bought=purchaseUpgrade(p,'speed');
     expect(upgradeLoadoutForRun(bought).enabled).toBe(false);
     expect(upgradeLoadoutForRun({...bought,upgradesEnabled:true}).enabled).toBe(true);
@@ -88,7 +89,7 @@ describe('permanent upgrade economy',()=>{
     const p={...defaultProfile(),bank:1000};
     const layout=upgradeShopLayout({profile:p});
     expect(layout.rows.filter(r=>r.kind==='upgradeItem')).toHaveLength(13);
-    expect(layout.rows.find(r=>r.kind==='upgradeToggle').state).toBe('OFF');
+    expect(layout.rows.find(r=>r.kind==='upgradeToggle').state).toBe('ON'); // default ON (2026-12-02)
     expect(shopLayout({profile:p}).rows.some(r=>r.kind==='upgradeLink')).toBe(true);
     // Secret gameplay may not be explained or offered before discovery.
     expect(layout.rows.some(r=>r.kind==='gym')).toBe(false);

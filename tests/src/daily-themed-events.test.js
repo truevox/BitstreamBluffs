@@ -155,7 +155,7 @@ test('Trick Trio cannot be cleared by airbrake/parachute utility button farming 
 
 test('no themed event advertises an unreachable combo multiplier or impossible stunt count',()=>{
  const maximum=SCORING.comboStart+SCORING.comboStep*SCORING.comboStepTypes.length;
- expect(maximum).toBe(2);
+ expect(maximum).toBe(2.5); // rev 13: corkscrew + tuckGrab are combo steps
  expect(dailyEventForDateKey('2026-12-12').target).toBe(2);
  const combo=DAILY_EVENT_ROWS.find(x=>x.kind==='best-combo');
  expect(validateDailyEvent({...combo,target:3},combo.dateKey)).toBeNull();

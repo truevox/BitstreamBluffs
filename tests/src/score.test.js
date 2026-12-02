@@ -98,7 +98,9 @@ describe('ScoreManager tricks and combo', () => {
     expect(r.banked).toBe(Math.round(pending * 1.25 * 1.15));
     expect(r.bonus).toBe(0);
     const snap = s.getSnapshot();
-    expect(snap.trickPoints).toBe(r.banked);
+    // rev 13: a clean landing pours into THE LINE pot; the bank comes after 1.5 s grounded
+    expect(snap.trickPoints).toBe(0);
+    expect(snap.linePot).toBe(r.banked);
     expect(snap.multiplier).toBe(1);
     expect(snap.comboTricks).toEqual([]);
     expect(snap.pendingPoints).toBe(0);
@@ -113,7 +115,8 @@ describe('ScoreManager tricks and combo', () => {
     s.addTrick(trick('parachute'));
     const r = s.onLanding({ quality: 'perfect' });
     expect(r.bonus).toBe(SCORING.perfectLandingBonus);
-    expect(s.getSnapshot().trickPoints).toBe(20 + r.banked + 20);
+    expect(s.getSnapshot().trickPoints).toBe(20 + 20); // the flat perfect bonuses pay at once; r.banked waits in the pot
+    expect(s.getSnapshot().linePot).toBe(r.banked);
   });
 
   test('sloppy/good landings bank but give no bonus', () => {
@@ -211,6 +214,7 @@ describe('ScoreManager reset penalty and reset()', () => {
       bestCombo: 1, penaltyPoints: 0, bonusPoints: 0, shards: 0, nearMisses: 0, milestones: 0,
       bonusByKind: { shard: 0, nearMiss: 0, milestone: 0 },
       comboCounts: {}, flow: 1, flowTimeoutFrac: 0, bestFlow: 1,
+      linePot: 0, lineMul: 1, lineBankFrac: 0, lineLandings: 0, perfectStreak: 0,
     });
   });
 
@@ -253,7 +257,7 @@ describe('ScoreManager bonuses (shards / near misses / milestones)', () => {
     expect(s.getSnapshot().bonusPoints).toBe(40);
     expect(s.getSnapshot().total).toBe(40);
     s.addTrick(trick('backflip'));
-    s.onLanding({ quality: 'good' });
+    s.onLanding({ quality: 'sloppy' }); // sloppy banks its pot at once (a clean landing would wait in THE LINE)
     const t = s.getSnapshot().total;
     expect(t).toBeGreaterThan(40);
     expect(before).toBeGreaterThan(0);
@@ -509,6 +513,8 @@ describe('flow streak', () => {
     expect(paid).toBeLessThanOrEqual(worthAt(tricks[1].air) + 1);
     expect(landings[0].banked).toBe(Math.round(paid * 1.25 * landings[0].flowUsed));
     expect(s.getSnapshot()).toMatchObject({ pendingPoints: 0, comboTricks: [] });
+    expect(s.getSnapshot().linePot).toBe(landings[0].banked); // rev 13: waits in THE LINE
+    s.bankLine(); // single-landing line, x1.0
     expect(s.getSnapshot().trickPoints).toBe(landings[0].banked);
   });
 
@@ -543,6 +549,7 @@ describe('flow streak', () => {
       const r = s.onLanding({ quality: i % 2 ? 'good' : 'perfect' });
       withoutFlow += Math.round(pending * 1.25) + r.bonus;
     }
+    s.bankLine(); // rev 13: clean landings wait in THE LINE until banked
     expect(s.getSnapshot().trickPoints).toBeGreaterThan(withoutFlow * 1.4);
   });
 });

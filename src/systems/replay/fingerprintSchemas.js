@@ -169,13 +169,13 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   score: {
-    version: 1,
+    version: 2, // rev 13: + THE LINE pot, LAST SECOND, perfect streak, STYLE SHIELD cadence
     schema: rec(
       ['mgr', rec(
         ['distanceM', 'f64'], ['trickPoints', 'f64'], ['penaltyPoints', 'f64'], ['bonusPoints', 'f64'],
         ['bestCombo', 'f64'], ['flow', 'f64'], ['flowRemainingMs', 'f64'], ['bestFlow', 'f64'], ['pending', 'f64'],
         ['lastMilestoneSector', 'i32'],
-        ['linePot', 'f64'], ['lineLandings', 'i32'], ['lineGroundMs', 'f64'], ['lastRotAtMs', 'f64'], ['lastRotValue', 'f64'],
+        ['linePot', 'f64'], ['lineLandings', 'i32'], ['lineGroundMs', 'f64'], ['lineAirMs', 'f64'], ['lastRotAtMs', 'f64'], ['lastRotValue', 'f64'],
         ['perfectStreak', 'i32'], ['perfectTrickLandings', 'i32'],
         ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
         ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
@@ -192,7 +192,7 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   tricks: {
-    version: 1,
+    version: 2, // rev 13: + GRAB hold timers
     schema: rec(
       ['tracker', rec(
         ['air', 'bool'], ['airStart', 'f64'], ['tiltNet', 'f64'], ['heliNet', 'f64'], ['tiltDone', 'f64'],
@@ -250,7 +250,7 @@ export const FIELD_SOURCES = Object.freeze({
     lastMilestoneSector: 'score.mgr.lastMilestoneSector', bonusCounts: 'score.mgr.bonusCounts',
     bonusByKind: 'score.mgr.bonusByKind', comboTricks: 'score.mgr.comboTricks', paid: 'score.mgr.paid',
     counts: 'score.mgr.counts',
-    linePot: 'score.mgr.linePot', lineLandings: 'score.mgr.lineLandings', lineGroundMs: 'score.mgr.lineGroundMs',
+    linePot: 'score.mgr.linePot', lineLandings: 'score.mgr.lineLandings', lineGroundMs: 'score.mgr.lineGroundMs', lineAirMs: 'score.mgr.lineAirMs',
     lastRotAtMs: 'score.mgr.lastRotAtMs', lastRotValue: 'score.mgr.lastRotValue', perfectStreak: 'score.mgr.perfectStreak',
     perfectTrickLandings: 'score.mgr.perfectTrickLandings',
   }),

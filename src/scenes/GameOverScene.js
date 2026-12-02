@@ -27,7 +27,7 @@ import {
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
-import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily } from '../systems/Ranking.js';
+import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily, BOARD_OPEN, BOARD_PURE } from '../systems/Ranking.js';
 import { upgradeNudge } from '../systems/UpgradeNudge.js';
 import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
@@ -176,6 +176,12 @@ export class GameOverScene extends Phaser.Scene {
       x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
       rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,
     });
+    // OPEN / PURE switch for the ledger (hidden for Daily Draft, which has its own board and no tabs). Keys: left =
+    // OPEN, right = PURE (pad d-pad too), as in the Title LEADERBOARD view; tapping the button toggles.
+    this.boardBtn = new Button(this, theme, { x: 154, y: 1, w: 58, h: 12, label: 'PURE', color: 'amber', onClick: () => this._toggleBoardView() });
+    this.boardBtn.setVisible(false);
+    this.right.add(this.boardBtn);
+    this.viewBoard = competingBoard(rec);
     // Must come after this.right exists: the mission block lives in the LEDGER panel, and calling it
     // from _buildStats() drew nothing at all because the panel was not constructed yet.
     this._buildMissions();
@@ -748,6 +754,7 @@ export class GameOverScene extends Phaser.Scene {
   _showEntry() {
     const theme = this.theme;
     this.board.setVisible(false);
+    this.boardBtn?.setVisible(false);
     // A boosted run only ever qualifies for the MODDED board (see _resolveBoard), so say so.
     this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW OPEN TOP 10!' : 'NEW PURE TOP 10!');
     const last = (this.registry.get(REG.SETTINGS) || {}).lastInitials || '';
@@ -774,7 +781,7 @@ export class GameOverScene extends Phaser.Scene {
     // While typing, keyboard B is a letter, not the shop key, so the hint would be a lie (audit UI-A).
     // _leaveEntry() puts it back once the entry is saved or skipped.
     this._hideShopHint();
-    this._hideNudge();
+    if (typeof this._hideNudge === 'function') this._hideNudge();
     this.footer.setText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY');
     this._retryHint('SPACE = SAVE + RETRY');
     uiSfx(this, 'combo');
@@ -887,13 +894,19 @@ export class GameOverScene extends Phaser.Scene {
   _showBoard(highlightId, modded) {
     this.board.setVisible(true);
     this.board.setEntries(this.rows, highlightId);
+    const draftRun = this.rec?.dailyMode === 'draft';
+    this.viewBoard = draftRun ? null : (modded ? BOARD_OPEN : BOARD_PURE);
+    if (this.boardBtn) {
+      this.boardBtn.setVisible(!draftRun);
+      this.boardBtn.setLabel(modded ? 'PURE' : 'OPEN'); // names the board it switches to
+    }
     // Label the board the rows actually came from. A boosted run reading "TOP 10" over the MODDED board
     // would be a lie about which list the player is looking at.
     const title = this.rec?.dailyMode==='draft'
       ? (highlightId?'DAILY DRAFT // YOU MADE IT':'DAILY DRAFT // TOP 10')
       : modded
-        ? (highlightId ? 'OPEN // YOU ARE ON THE BOARD' : 'OPEN // TOP 10')
-        : (highlightId ? 'PURE // YOU ARE ON THE BOARD' : 'PURE // TOP 10');
+        ? (highlightId ? 'OPEN // YOU MADE IT' : 'OPEN // TOP 10')
+        : (highlightId ? 'PURE // YOU MADE IT' : 'PURE // TOP 10');
     const store = this.registry?.get(REG.SAVE_STORE);
     const runId = this.rec?.id;
     const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'OPEN' : 'PURE';
@@ -911,6 +924,25 @@ export class GameOverScene extends Phaser.Scene {
       });
     } else this._boardPersistenceToken = null;
     this.modded = modded === true;
+  }
+
+  /**
+   * Show the other ledger board (OPEN <-> PURE) without touching the run's own record or its initials entry.
+   * @param {string} [board] 'open' | 'pure'; omitted = toggle
+   * @returns {void}
+   */
+  _toggleBoardView(board) {
+    if (this.entry || this.shopOpen || this.leaving || !this.alive || this.rec?.dailyMode === 'draft') return;
+    const want = board === BOARD_OPEN || board === BOARD_PURE ? board : (this.viewBoard === BOARD_OPEN ? BOARD_PURE : BOARD_OPEN);
+    if (want === this.viewBoard) return;
+    const store = this.registry.get(REG.SAVE_STORE);
+    const token = (this._boardViewToken = (this._boardViewToken || 0) + 1);
+    uiSfx(this, 'uiSelect');
+    Promise.resolve().then(() => store.getLeaderboard(10, { board: want })).catch(() => []).then((rows) => {
+      if (!this.alive || this.leaving || this.entry || token !== this._boardViewToken) return;
+      this.rows = Array.isArray(rows) ? rows : [];
+      this._showBoard(this.rows.some((r) => r.id === this.rec.id) ? this.rec.id : undefined, want === BOARD_OPEN);
+    });
   }
 
   // ------------------------------------------------------------ W4.1 shop autoprompt
@@ -940,7 +972,7 @@ export class GameOverScene extends Phaser.Scene {
     // One contextual shop offer per screen (DESIGN.md): when the popup fires it IS the offer, so the quiet
     // upgrade nudge never shows alongside it (nor after it closes).
     this.nudgeSuppressed = Boolean(awards && awards.shopAutoprompt);
-    this._syncNudge();
+    if (typeof this._syncNudge === 'function') this._syncNudge();
     if (!awards || !awards.shopAutoprompt) return;
 
     // A tapped/clicked screen or any keypress before the timer fires cancels it: the player is already
@@ -1005,7 +1037,7 @@ export class GameOverScene extends Phaser.Scene {
     const text = ellipsize(nudge.text, room);
     this._hideShopHint(); // the nudge is the shop offer now; B / LB still opens it
     this.footer.setText(RETRY_FOOTER_COMPACT);
-    this.footer.setX(4 + Math.round(footerW / 2));
+    if (this.footer.setX) this.footer.setX(4 + Math.round(footerW / 2));
     this.nudgeText = new NeonText(this, this.theme, GAME_WIDTH - 4, GAME_HEIGHT - 5, text, {
       color: nudge.kind === 'next' ? 'lime' : 'amber', anchor: 'right', vAnchor: 0.5, outline: 'none',
     });
@@ -1026,7 +1058,7 @@ export class GameOverScene extends Phaser.Scene {
     this.nudge = null;
     if (this.footer && this.footer.main && this.footer.main.text === RETRY_FOOTER_COMPACT) {
       this.footer.setText(RETRY_FOOTER);
-      this.footer.setX(GAME_WIDTH / 2);
+      if (this.footer.setX) this.footer.setX(GAME_WIDTH / 2);
     }
   }
 
@@ -1057,7 +1089,7 @@ export class GameOverScene extends Phaser.Scene {
     this.shopArmed = false;
     // "SHOP: B / LB" reads as "open the shop" while it is open; _closeShop re-measures and puts it back.
     this._hideShopHint();
-    this._hideNudge();
+    if (typeof this._hideNudge === 'function') this._hideNudge();
     // An interactive full-screen dim under the panel (depth 400 < the panel's 500), as Title and Pause do:
     // without it a click on empty panel space fell through to RETRY / NEW SEED / TITLE (audit U4b). It is
     // inert on purpose; Esc / pad B / the shop's BACK close the shop.
@@ -1618,6 +1650,7 @@ export class GameOverScene extends Phaser.Scene {
     if (action === 'confirm') this.retry();
     else if (action === 'alt') this.newSeed();
     else if (action === 'cancel') this.toTitle();
+    else if (action === 'left' || action === 'right') this._toggleBoardView(action === 'right' ? BOARD_PURE : BOARD_OPEN);
   }
 
   _commitPending() {

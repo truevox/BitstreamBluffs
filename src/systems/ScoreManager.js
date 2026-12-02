@@ -241,6 +241,7 @@ export class ScoreManager {
     this.linePot = 0;
     this.lineLandings = 0;
     this.lineGroundMs = 0;
+    this.lineAirMs = 0;
     this.lastRotAtMs = -1;
     this.lastRotValue = 0;
     this.perfectStreak = 0;
@@ -377,6 +378,7 @@ export class ScoreManager {
       this.lineLandings += 1;
     }
     this.lineGroundMs = 0;
+    this.lineAirMs = 0;
     if (q === 'sloppy') lineBanked = this._bankLine();
     this._clearCombo();
     if (!flowChange) {
@@ -418,7 +420,10 @@ export class ScoreManager {
       }
     }
     if (!change) change = this._flowChange(this.flow, 'none');
-    if (opts && opts.grounded) {
+    // THE LINE bank timer: ground time counts; so does a brief bump (air up to lineAirGraceMs). Real air restarts it.
+    if (opts && opts.grounded) this.lineAirMs = 0;
+    else this.lineAirMs += dt;
+    if (this.lineAirMs <= SCORING.lineAirGraceMs) {
       this.lineGroundMs += dt;
       if (this.linePot > 0 && this.lineGroundMs >= SCORING.lineBankMs) change.lineBanked = this._bankLine();
     } else {
@@ -583,6 +588,7 @@ export class ScoreManager {
       this.linePot = 0;
       this.lineLandings = 0;
       this.lineGroundMs = 0;
+    this.lineAirMs = 0;
       return null;
     }
     const lineMul = this.getLineMul();
@@ -592,6 +598,7 @@ export class ScoreManager {
     this.linePot = 0;
     this.lineLandings = 0;
     this.lineGroundMs = 0;
+    this.lineAirMs = 0;
     return { points, lineMul, landings };
   }
 
@@ -602,6 +609,7 @@ export class ScoreManager {
     this.linePot = 0;
     this.lineLandings = 0;
     this.lineGroundMs = 0;
+    this.lineAirMs = 0;
     return out;
   }
 

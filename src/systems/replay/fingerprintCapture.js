@@ -281,7 +281,7 @@ function captureScore(scene) {
       distanceM: m.distanceM, trickPoints: m.trickPoints, penaltyPoints: m.penaltyPoints, bonusPoints: m.bonusPoints,
       bestCombo: m.bestCombo, flow: m.flow, flowRemainingMs: m.flowRemainingMs, bestFlow: m.bestFlow, pending: m.pending,
       lastMilestoneSector: m.lastMilestoneSector | 0,
-      linePot: m.linePot, lineLandings: m.lineLandings | 0, lineGroundMs: m.lineGroundMs, lastRotAtMs: m.lastRotAtMs,
+      linePot: m.linePot, lineLandings: m.lineLandings | 0, lineGroundMs: m.lineGroundMs, lineAirMs: m.lineAirMs, lastRotAtMs: m.lastRotAtMs,
       lastRotValue: m.lastRotValue, perfectStreak: m.perfectStreak | 0, perfectTrickLandings: m.perfectTrickLandings | 0,
       bonusCounts: { shard: m.bonusCounts.shard, nearMiss: m.bonusCounts.nearMiss, milestone: m.bonusCounts.milestone },
       bonusByKind: { shard: m.bonusByKind.shard, nearMiss: m.bonusByKind.nearMiss, milestone: m.bonusByKind.milestone },

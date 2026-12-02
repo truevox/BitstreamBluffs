@@ -162,7 +162,9 @@ Rules for this group:
 - **Spec at 1x before code.** Every new or redesigned screen gets a native 480x270 layout spec first:
   exact rectangles, text scale per string, maximum character counts and truncation rules, and the
   pixel size of every non-text graphic (sprite, primitive or glyph).
-- **The title menu panel fits 6 rows** at the current 16 px pitch. The title is being reworked to fewer
+- **The title menu panel fits 7 rows** (2026-12-02: SHOP joined PROFILE, LEADERBOARD, SETTINGS, ...). Six rows use the
+  roomy 16 px pitch; the seventh tightens it to 15 px by borrowing 2 px above and 3 px below the band, and an eighth
+  does not fit (`titleMenuLayout(8).fits === false`), so a new row must replace one, not squeeze. The title is being reworked to fewer
   top-level rows (design review, outside-voice round): Resume sits directly beside Start when a save
   exists, Daily appears in exactly one place, Autopilot gets a row once unlocked, and supporting
   features live under MORE.
@@ -345,3 +347,16 @@ changes ground-hazard warn/hop cues. The same intent can be projected by a
 future 3D renderer, but this phase does **not** install a 3D engine. Camera
 bounds and look-ahead have conservative playability floors; subtitles, HUD,
 menu and pause panels retain their native 480x270 screen-space alignment.
+
+## Boards, SHOP and the Game Over nudge (Marvin, 2026-12-02)
+
+- **Two leaderboards, OPEN and PURE.** OPEN = every ordinary run (permanent upgrades, boosts, later Glitch Mods);
+  PURE = stock sled only. A pure run is on both. Tab switch in the Title LEADERBOARD view (the tab button names the
+  board it switches TO, a note line names the board on screen; left = OPEN, right = PURE, N / pad X toggles) and on
+  Game Over (button in the LEDGER title band; left / right keys). Ranking.js decides; views never test `modded`.
+- **UPGRADE MODE is ON by default** and still lives in PROFILE -> SHARD SHOP -> PERMANENT UPGRADES. A bought rank is
+  felt on the next run; the run is then OPEN-only. The official Daily stays pure.
+- **One contextual shop offer on Game Over (single slot).** The footer row carries either the autoprompt
+  popup, or the SHOP hint, or the upgrade nudge (`NEXT: <TRACK> R<n> - <cost> SHARDS`, or `<n> SHARDS TO <TRACK> R<n>`
+  within 50%), never two. The nudge replaces the SHOP hint, compacts the retry footer to the left, is hidden during
+  initials entry and while the shop is open, and is never modal: Space / Enter / A retry is unchanged.

@@ -77,7 +77,7 @@ const schemas={
   ...ints(['trickPoints','penaltyPoints','bonusPoints']),bonusCounts:bonus,bonusByKind:bonus,
   pending:U,comboTricks:arr(trick,TRICK_TYPES.length),bestCombo:F,counts:trickMap,
   flow:F,flowRemainingMs:F,bestFlow:F,lastMilestoneSector:U,
-  ...ints(['linePot','lineLandings','perfectStreak','perfectTrickLandings','lastRotValue']),lineGroundMs:F,lastRotAtMs:F,
+  ...ints(['linePot','lineLandings','perfectStreak','perfectTrickLandings','lastRotValue']),lineGroundMs:F,lineAirMs:F,lastRotAtMs:F,
  }),
  tricks:obj('TrickTracker',{
   options:plain({}),minAirtimeMs:literal(DEFAULT_MIN_AIRTIME_MS),_noTricks:arr(trick,0),

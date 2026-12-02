@@ -224,7 +224,7 @@ test('SIM9 contact chronology advances yaw and expires Flow BEFORE physical land
   const control=source.indexOf('sled.applyControls(pad, phys, stepMs, air)');
   const yaw=source.indexOf('sled.stepHeli(stepMs)',control);
   const endStep=source.indexOf('const actualTouchdown=!!sled.endStep(stepMs)',yaw);
-  const flow=source.indexOf('landingLedger.entries.push({ stepMs })',endStep);
+  const flow=source.indexOf('landingLedger.entries.push({ stepMs',endStep);
   const settle=source.indexOf('this.settlePhysicalTouchdown(',flow);
   expect(control).toBeGreaterThan(0);
   expect(yaw).toBeGreaterThan(control);
@@ -272,14 +272,15 @@ describe('#247 touchdown-only paid AirBrake scoring settlement',()=>{
     expect(scene._landings).toBe(1);
     expect(scene.trickCounts.airBrake).toBe(1);
     expect(scene.score.getSnapshot().pendingPoints).toBe(0);
-    const banked=scene.score.trickPoints;
+    // rev 13: a clean landing pours into THE LINE pot instead of banking at once
+    const banked=scene.score.trickPoints+scene.score.linePot;
     expect(banked).toBeGreaterThan(0);
     const end=frame(10016,false,false);
     const update=scene.tricks.update(end);
     scene.handleTricksAndLanding(update,end);
     expect(update.tricks).toEqual([]);
     expect(scene._landings).toBe(1);
-    expect(scene.score.trickPoints).toBe(banked);
+    expect(scene.score.trickPoints+scene.score.linePot).toBe(banked);
 
     // A kick had instead happened on the previous fixed tick, with points
     // pending; new intermediate touchdown has NO new kick. It must STILL
@@ -351,10 +352,10 @@ describe('#247 touchdown-only paid AirBrake scoring settlement',()=>{
       expect(upd.tricks).toHaveLength(1);
       expect(upd.tricks[0]).toMatchObject({type:'airBrake',airtimeMs:8});
       expect(upd.landing).toMatchObject({quality:'good',airtimeMs:8,shortAirBrakeTouchdown:true});
-      const prior=scene.score.trickPoints;
+      const prior=scene.score.trickPoints+scene.score.linePot;
       scene.handleTricksAndLanding(upd,fs);
       expect(scene.score.getSnapshot().pendingPoints).toBe(0);
-      expect(scene.score.trickPoints).toBeGreaterThan(prior);
+      expect(scene.score.trickPoints+scene.score.linePot).toBeGreaterThan(prior);
       expect(scene._airTricks).toBe(0);
     }
     // Different timing: one genuinely paid kick during an airborne sample,
@@ -374,10 +375,10 @@ describe('#247 touchdown-only paid AirBrake scoring settlement',()=>{
     expect(settled.landing).toMatchObject({
       quality:'good',shortAirBrakeTouchdown:true,airtimeMs:16,
     });
-    const priorThird=scene.score.trickPoints;
+    const priorThird=scene.score.trickPoints+scene.score.linePot;
     scene.handleTricksAndLanding(settled,landingFrame);
     expect(scene.score.getSnapshot().pendingPoints).toBe(0);
-    expect(scene.score.trickPoints).toBeGreaterThan(priorThird);
+    expect(scene.score.trickPoints+scene.score.linePot).toBeGreaterThan(priorThird);
     expect(scene._airTricks).toBe(0);
 
     expect(scene._landings).toBe(3);
@@ -467,7 +468,7 @@ test('physical buffered touchdown captures contact-position slope instead of sta
 test('substep Flow expires before landing settlement, and new airborne time starts after last physical contact',async()=>{
   const source=readFileSync(new URL('../../src/scenes/RunScene.js',import.meta.url),'utf8');
   const callback=source.indexOf('const actualTouchdown=!!sled.endStep(stepMs)');
-  const advance=source.indexOf('landingLedger.entries.push({ stepMs });',callback);
+  const advance=source.indexOf('landingLedger.entries.push({ stepMs',callback);
   const settle=source.indexOf('this.settlePhysicalTouchdown(',callback);
   expect(callback).toBeGreaterThan(0);
   expect(advance).toBeGreaterThan(callback);

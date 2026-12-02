@@ -144,7 +144,8 @@ jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadCo
 
 const { REG, GAME_WIDTH, GAME_HEIGHT, TIMING } = await import('../../src/constants.js');
 const { Theme } = await import('../../src/ui/Theme.js');
-const { GameOverScene } = await import('../../src/scenes/GameOverScene.js');
+const { GameOverScene, RETRY_FOOTER_COMPACT } = await import('../../src/scenes/GameOverScene.js');
+const { nextUpgradePrice } = await import('../../src/systems/PermanentUpgrades.js');
 const { UIScene } = await import('../../src/scenes/UIScene.js');
 const { measureText } = await import('../../src/ui/PixelFont.js');
 const { defaultProfile } = await import('../../src/systems/Progression.js');
@@ -194,6 +195,8 @@ function makeScene(proto, values = {}) {
       rectangle: (x, y, w, h) => { const r = new Rect(s, x, y, w, h); s.__top.add(r); return r; },
       image: (x, y) => { const r = new GO(s, x, y); s.__top.add(r); return r; },
       container: (x, y) => { const r = new GO(s, x, y); s.__top.add(r); return r; },
+      // the Game Over upgrade nudge's tap target
+      zone: (x, y, w, h) => { const z = { x, y, w, h, destroyed: false, setOrigin() { return this; }, setInteractive() { return this; }, on() { return this; }, destroy() { this.destroyed = true; } }; s.__top.add(z); return z; },
     },
   });
   s.__timers = timers;
@@ -211,7 +214,8 @@ function gameOverHost(profile = richProfile()) {
   g.leaving = false;
   g.entry = null;
   g.rec = { id: 'r1', seed: 'alpha', score: 100, biomeMask: 0 };
-  g.footer = { setText() { return this; } };
+  // main.text + setX: the upgrade nudge swaps the footer to its compact form and slides it left
+  g.footer = { main: { text: '' }, setText(t) { this.main.text = t; return this; }, setX() { return this; } };
   g._buildButtons();
   g.shopOpen = false; g.shopView = null; g.shopHint = null; g.shopTimer = null; g.shopPending = false;
   g.retry = jest.fn(); g.newSeed = jest.fn(); g.toTitle = jest.fn();
@@ -375,10 +379,12 @@ describe('UI-A: the SHOP hint is not shown while initials entry is active', () =
     g.input_ = { rawKeyHandler: null };
     g.rows = [];
     g._buildShopAccess();
-    expect(g.shopHint).toBeTruthy(); // control: a rich profile gets the hint
+    expect(g.shopHint || g.nudgeText).toBeTruthy(); // control: a rich profile gets the shop offer (nudge or hint)
     return g;
   };
-  const hintUp = (g) => Boolean(g.shopHint && !g.shopHint.destroyed);
+  // A rich profile can afford an upgrade, so the quiet nudge takes the SHOP hint's footer slot: either one is
+  // "the shop offer" (both are hidden during entry and both come back after it).
+  const hintUp = (g) => Boolean((g.shopHint && !g.shopHint.destroyed) || (g.nudgeText && !g.nudgeText.destroyed));
 
   test('opening the entry hides the hint; skipping it brings the hint back', () => {
     const g = entryHost();
@@ -414,6 +420,73 @@ describe('UI-A: the SHOP hint is not shown while initials entry is active', () =
     g._onAction('shop'); // pad LB / LT
     expect(g.shopOpen).toBe(false);
     expect(g.shopView).toBe(null);
+  });
+});
+
+// ================================================================== upgrade nudge (2026-12-02)
+
+describe('the Game Over upgrade nudge shares the footer row without touching retry', () => {
+  const cheapest = () => nextUpgradePrice('hop', 0); // the cheapest root track on a fresh profile
+  const host = (bank, awards = { xp: { total: 10, parts: [] }, shopAutoprompt: false }) => {
+    const g = gameOverHost({ ...defaultProfile(), level: 3, xp: 0, bank });
+    g.registry.set(REG.LAST_AWARDS, awards);
+    return g;
+  };
+
+  test('an affordable rank shows NEXT:, replaces the SHOP hint, and compacts the retry footer', () => {
+    const g = host(cheapest());
+    g._buildShopAccess();
+    expect(g.nudge.text).toBe(`NEXT: HOP HEIGHT R1 - ${cheapest()} SHARDS`);
+    expect(g.nudgeText.main.text).toBe(g.nudge.text);
+    expect(g.shopHint).toBeNull(); // one offer on the row
+    expect(g.footer.main.text).toBe(RETRY_FOOTER_COMPACT);
+  });
+
+  test('a close bank shows the SHARDS TO form; a far one shows nothing and leaves the footer alone', () => {
+    const near = host(cheapest() - 3);
+    near._buildShopAccess();
+    expect(near.nudge.text).toBe('3 SHARDS TO HOP HEIGHT R1');
+    const far = host(1);
+    far._buildShopAccess();
+    expect(far.nudge).toBeFalsy();
+    expect(far.footer.main.text).not.toBe(RETRY_FOOTER_COMPACT);
+  });
+
+  test('when the shop popup fires, the nudge never shows (one offer slot)', () => {
+    const g = host(5000, { xp: { total: 10, parts: [] }, shopAutoprompt: true });
+    g._buildShopAccess();
+    expect(g.nudgeSuppressed).toBe(true);
+    expect(g.nudge).toBeFalsy();
+    g._openShop();
+    g._closeShop(); // closing the popup does not bring the nudge back either
+    expect(g.nudge).toBeFalsy();
+  });
+
+  test('B / LB and a click open the shop even when nothing is affordable yet (close form)', () => {
+    const g = host(cheapest() - 3);
+    g._buildShopAccess();
+    expect(g._anythingAffordable()).toBe(false);
+    g._onAction('shop');
+    expect(g.shopOpen).toBe(true);
+  });
+
+  test('opening the shop hides it; closing the shop re-evaluates it from the new bank', () => {
+    const g = host(cheapest());
+    g._buildShopAccess();
+    g._openShop({ requested: true });
+    expect(g.nudgeText).toBeNull();
+    expect(g.footer.main.text).not.toBe(RETRY_FOOTER_COMPACT);
+    g.registry.set(REG.PROFILE, { ...g.registry.get(REG.PROFILE), bank: 0 }); // spent everything
+    g._closeShop();
+    expect(g.nudge).toBeFalsy();
+  });
+
+  test('retry is untouched: confirm still retries at once with the nudge up', () => {
+    const g = host(cheapest());
+    g._buildShopAccess();
+    g._onAction('confirm');
+    expect(g.retry).toHaveBeenCalledTimes(1);
+    expect(g.shopOpen).toBe(false);
   });
 });
 

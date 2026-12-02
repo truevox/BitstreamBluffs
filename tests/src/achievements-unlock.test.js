@@ -105,7 +105,7 @@ describe('ACH-2: every combo achievement is reachable by the combo multiplier', 
   const combos = () => ACHIEVEMENTS.filter((a) => a.metric === 'bestCombo');
 
   test('every bestCombo target is at or below the top multiplier', () => {
-    expect(maxMult).toBe(2);
+    expect(maxMult).toBe(2.5); // rev 13: corkscrew + tuckGrab are combo steps (6 x 0.25)
     expect(combos().filter((a) => a.target > maxMult).map((a) => a.id)).toEqual([]);
   });
 

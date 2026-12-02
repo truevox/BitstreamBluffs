@@ -745,6 +745,25 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
   multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
   tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
   carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
+* **SIM_REVISION 13 scoring/style layer** (ScoreManager + TrickTracker; constants in `SCORING`, `TUNING.hitStopStreakMs`, `TUNING.tuckGround*`):
+  * `comboStepTypes` now also holds `corkscrew` and the new `tuckGrab` (GRAB: tuck held continuously while airborne, count 1/2/3 at
+    350/700/1050 ms, worth = `trickBase.tuckGrab` x linear `grabFactor(count)` x airtime x speed tier, pay-only-the-increase). TrickTracker
+    reads `input.tuck` (Sled.getFrameState). A grab still held at touchdown, or released < 150 ms before it, drops the landing one grade
+    (perfect->good, good->sloppy; never a crash; `landing.grabDowngrade`).
+  * STYLE MIX: >= 3 distinct families (flip / heli / cork / grab) in one jump = +1 comboStep (inside `getMultiplier`, landing `styleMix`).
+    LAST SECOND: `addTrick({timeMs})` + `onLanding(l, {timeMs})`; a rotation increment <= 150 ms before a clean landing is re-paid x0.5
+    (landing `lastSecond`).
+  * THE LINE: a clean landing's `banked` goes to `linePot` (not `trickPoints`); `lineMul = min(2, 1 + 0.1 x (landings-1))`; `tick(dt,
+    {grounded})` banks it after 1500 ms continuously grounded; sloppy banks it at once; crash / wreck respawn / Shift reset lose it
+    (`flowChange.lineLost`); a shield-absorbed mid-air hit and `bankLine()` (non-crash run end) bank it (`flowChange.lineBanked`). RunScene
+    emits `EVT.LINE_BANKED` / `EVT.LINE_LOST` and sends `linePot` / `lineMul` / `lineBankFrac` on COMBO_CHANGED, SCORE_CHANGED and the
+    HUD speed event. `getTotal()` never includes the pot.
+  * Perfect streak (`perfectStreak`) feeds `applyLandingBoost` (`min(2, boostPerfectMul + 0.1 x (streak-1))`) and an 80 ms hit-stop from
+    streak 3. STYLE SHIELD: every 6th perfect-with-trick landing (`styleShield` on the landing result) grants one `'styleShield'` shield source
+    (max 1 held; `EVT.STYLE_SHIELD` + the normal shield chip).
+  * Grounded tuck keeps full gravity and trims drag / runner resistance / quad drag (`PhysicsTuner`, `steadyCruiseSpeed`); airborne tuck is unchanged.
+  * New saved/fingerprinted state: ScoreManager `linePot lineLandings lineGroundMs lastRotAtMs lastRotValue perfectStreak perfectTrickLandings`,
+    TrickTracker `_tuckMs _tuckRelMs _grabDone` (fingerprint `score` / `tricks` schemas v2).
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in
@@ -1290,6 +1309,18 @@ sets `this.dailyOfficial = flag && seed is TODAY's daily seed`, writes `dailyOff
 `RUN_START` payload (additive), and passes it as Boosts' `daily` option, so only the official Daily refuses boosts. A
 typed `daily-YYYY-MM-DD` with no suffix gets that date's mask in `TitleScene.startRun` (precedence: override, suffix,
 typed daily date, profile mask); RunScene plays that date's rule for any daily seed.
+
+**Two boards (Marvin, 2026-12-02; replaces `MODDED_RUNS_RANKED`).** `systems/Ranking.js` still owns every board decision.
+OPEN = every ordinary run (upgrades, boosts, later run Glitch Mods); PURE = stock sled only. A pure run is on both
+boards, a modded run (`record.modded`, still the replay/ledger input snapshot) only on OPEN; no migration is needed
+for saved entries (absent/false `modded` = pure = both boards; `modded: true` = OPEN). `competingBoard(record)` is
+the board a run chases and is shown on: a pure run chases PURE (the purist's ladder; its result is also listed on
+OPEN), a modded run chases OPEN. `onBoard`, `boardsFor`, `sameBoardAs` (in-run BEST marker), `isRankable` (= PURE,
+and so daily best / streak) and `isModdedOnly` (= OPEN-only) are the API; `SaveStore.getLeaderboard(limit,
+{board})`, `qualifiesForTop10(score, record)` and `getSeedStats(seed, {board})` take the board (default PURE).
+Daily Draft is on neither. The Title LEADERBOARD view and Game Over switch boards (left = OPEN, right = PURE, N / pad
+X in the view). Game Over also shows one upgrade nudge (`systems/UpgradeNudge.js`, pure) on the footer row, never
+alongside the shop popup; the Title menu has a SHOP row (seven rows at a 15 px pitch, see `titleMenuLayout`).
 
 **Ranking (decisions 1/2).** In `systems/Ranking.js`, additive:
 * `isOfficialDaily(record)`: daily seed, the date's mask (absent = 0) and rule (`DailyPatch.infoForDateKey`). A v2 record
@@ -1917,7 +1948,7 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
 
 - Open **PROFILE → SHARD SHOP → PERMANENT UPGRADES**. The single-panel shop
   changes to a seven-row permanent catalog, with bank, rank/next-price and
-  UPGRADE MODE ON/OFF. No extra Title row or independently overlaid text layer.
+  UPGRADE MODE ON/OFF. (2026-12-02: the Title menu now has a top-level SHOP row that opens the same shop.)
   Upgrades are purchased using existing credited Data Shards in the bank.
 - `PermanentUpgrades.js` is the pure source for prices, validation, ranks,
   opt-in loadouts and physical benefit curves. An unlimited sequence of ranks
@@ -1926,7 +1957,9 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
   Ranks, funds and toggle are persisted in the existing `bb.profile`
   object, without discarding old profile fields or changing W1 crediting.
   ProfileStore.buyUpgrade performs an atomic charge/persist transaction,
-  failing without a debit when storage cannot commit. Default mode is OFF.
+  failing without a debit when storage cannot commit. Default mode is ON (2026-12-02): `upgradesEnabled` defaults
+  true and `upgradesChosen` (written by the shop toggle) marks an explicit choice; `sanitizeProfile` honours a saved
+  `false` only when `upgradesChosen === true`, so legacy saves (old default OFF, no marker) migrate to ON.
 - First-playtest seven tracks: Race Speed (max +30% speed multiplier),
   Hop Height (+22% initial normal impulse), Flip Control (+33% target speed
   and acceleration), Parachute Fuel (+70% reservoir), Airbrake Lift (+55%
@@ -1936,8 +1969,8 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
   stops accelerating.
 - RunScene snapshots enabled ranks *once* at run start. In official Daily,
   all purchased upgrades are ignored regardless of toggle. In ordinary
-  runs, if mode is ON and any rank exists, the run is MODDED (clean rankings
-  excluded through the preexisting Ranking.js contract). Run records with
+  runs, if mode is ON and any rank exists, the run is MODDED (OPEN board only, see
+  "Two boards" below; the PURE board stays stock-sled). Run records with
   upgrades carry `hashV:3` and a canonical `upgradeRanks` snapshot; the
   digest includes prior v2 gameplay/result fields AND all equipped ranks.
   Unupgraded runs remain v2, and the extra fields never appear on those.

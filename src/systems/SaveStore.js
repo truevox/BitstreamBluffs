@@ -707,7 +707,8 @@ export class SaveStore {
    */
   async exportSharecode() {
     // The local `imported` marker does not travel: the receiving store sets its own on import.
-    const runs = this._board({ ranked: true }).map(boardRow);
+    // Every ordinary entry travels, modded or not: the OPEN board is the superset (PURE is a subset of it).
+    const runs = this._board({ board: 'open' }).map(boardRow);
     return SHARECODE_PREFIX + base64Encode(JSON.stringify({ app: 'bitstream-bluffs', v: STORAGE.saveVersion, runs }));
   }
 

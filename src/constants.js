@@ -162,6 +162,8 @@ export const SCORING = Object.freeze({
    * continuously grounded. lineMul = min(lineMulMax, 1 + lineMulStep x (landings - 1)). A crash loses the pot.
    */
   lineBankMs: 1500,
+  // Bumps and washboard terrain throw the sled up for a few ms; only air longer than this restarts the bank timer.
+  lineAirGraceMs: 150,
   lineMulStep: 0.1,
   lineMulMax: 2.0,
   /** Perfect-with-trick streak: each extra link adds this to the landing boost's perfect multiplier (capped). */

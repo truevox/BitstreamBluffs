@@ -139,10 +139,7 @@ export const RULESET_SOURCES = Object.freeze([
       REG: exc('registry keys, application plumbing'),
       STORAGE: exc('persistence names, application plumbing'),
     },
-    // Matched by pattern, not by name: tests/src/modded-ranking.test.js forbids naming the ranking constant outside Ranking.js.
-    excludePatterns: [
-      { pattern: /^MODDED_RUNS_/, reason: 'ranking policy read only through Ranking.js; eligibility is a scoreboard concern, never replay' },
-    ],
+    // (2026-12-02: the MODDED_RUNS_RANKED exclusion pattern was removed with the constant; board membership is Ranking.js only.)
   },
   {
     id: 'physicsTuner',
@@ -410,6 +407,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/BiomeTransition.js', reason: 'arcade bridge dissolve look model (#65): a pure function of the sled x that only drives the veil and palette; nothing here reaches terrain, physics, hazards or score' },
   { file: 'src/systems/BiomeDiscovery.js', reason: 'profile progression bookkeeping (which biomes were seen); the run records the resulting biomeMask' },
   { file: 'src/systems/BsodGym.js', reason: 'Gym mode setup and pricing; gym runs are never evidence-eligible (contract 4.3 info.lane)' },
+  { file: 'src/systems/Ranking.js', reason: 'leaderboard board membership (OPEN / PURE) and the board-name constants: a scoreboard concern read by menus, Game Over and the in-run BEST marker; never read by the simulation' },
   { file: 'src/systems/UpgradeNudge.js', reason: 'Game Over upgrade nudge text selection (2026-12-02): pure display copy over the profile bank and upgrade prices; never read by a run or the simulation' },
   { file: 'src/systems/JuiceCurves.js', reason: 'juice pass: landing burst scale, speed-tier aura and trail flow scale; draw-only, reads sim values, feeds nothing back' },
   { file: 'src/systems/TrickVoices.js', reason: 'juice pass: trick/landing -> synth voice mapping and combo pentatonic; audio-only' },

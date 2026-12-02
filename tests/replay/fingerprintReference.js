@@ -74,7 +74,9 @@ export function referenceState() {
     score: {
       mgr: {
         distanceM: 61.2, trickPoints: 40, penaltyPoints: 0, bonusPoints: 150, bestCombo: 1.25, flow: 1, flowRemainingMs: 0, bestFlow: 1,
-        pending: 12, lastMilestoneSector: 0, bonusCounts: { shard: 3, nearMiss: 0, milestone: 0 },
+        pending: 12, lastMilestoneSector: 0,
+        linePot: 0, lineLandings: 0, lineGroundMs: 0, lineAirMs: 0, lastRotAtMs: -1, lastRotValue: 0, perfectStreak: 0, perfectTrickLandings: 0,
+        bonusCounts: { shard: 3, nearMiss: 0, milestone: 0 },
         bonusByKind: { shard: 150, nearMiss: 0, milestone: 0 }, comboTricks: ['backflip'], paid: [{ k: 'backflip', v: 12 }], counts: [{ k: 'backflip', v: 1 }],
       },
       run: {
@@ -86,6 +88,7 @@ export function referenceState() {
       tracker: {
         air: false, airStart: 0, tiltNet: 0, heliNet: 0, tiltDone: 0, heliDone: 0, corkscrewNet: 0, corkscrewDone: 0, brakeMs: 0,
         chuteMs: 0, heliMax: 0, prevAngle: 7.1, brakeDone: false, chuteDone: false, heliHeld: false, havePrev: true, prevHeli: 0,
+        tuckMs: 0, tuckRelMs: 1e9, grabDone: 0,
       },
       airTricks: 0, landings: 1, steepMs: 0,
     },

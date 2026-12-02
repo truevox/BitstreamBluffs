@@ -675,8 +675,9 @@ describe('Corkscrew is a distinct composite trick', () => {
   });
 });
 
-test('Corkscrew is a real scored trick without changing the established x2 combo cap', () => {
+test('Corkscrew is a real scored combo step (rev 13): the base combo cap is x2.5 with the grab', () => {
   expect(SCORING.trickBase.corkscrew).toBeGreaterThan(SCORING.trickBase.helicopterCW);
-  expect(SCORING.comboStepTypes).not.toContain('corkscrew');
-  expect(SCORING.comboStart + SCORING.comboStep * SCORING.comboStepTypes.length).toBe(2);
+  expect(SCORING.comboStepTypes).toContain('corkscrew');
+  expect(SCORING.comboStepTypes).toContain('tuckGrab');
+  expect(SCORING.comboStart + SCORING.comboStep * SCORING.comboStepTypes.length).toBe(2.5);
 });

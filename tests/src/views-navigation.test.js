@@ -356,12 +356,41 @@ describe('U2: ACHIEVEMENTS is reachable without a pointer', () => {
   });
 });
 
+// ================================================================== top-level SHOP row (2026-12-02)
+
+describe('the Title menu has a top-level SHOP row', () => {
+  test('SHOP sits between PROFILE and LEADERBOARD and opens the existing ShopView', () => {
+    const t = titleHost();
+    const labels = t.menu.items.map((i) => String(i.label).toUpperCase());
+    expect(labels).toEqual(['START RUN', 'DAILY RUN', 'ENTER SEED', 'PROFILE', 'SHOP', 'LEADERBOARD', 'SETTINGS']);
+    item(t, 'SHOP').onSelect();
+    expect(t.view).toBeInstanceOf(ShopView);
+  });
+
+  test('closing the top-level shop lands back on the Title menu (not on PROFILE)', () => {
+    const t = titleHost();
+    item(t, 'SHOP').onSelect();
+    t.view.close();
+    expect(t.view).toBeNull();
+  });
+
+  test('PROFILE -> SHOP still works and returns to PROFILE', () => {
+    const t = titleHost();
+    expect(openProfile(t)).toBeInstanceOf(ProfileView);
+    t._onAction('down'); // focus SHARD SHOP
+    t._onAction('confirm');
+    expect(t.view).toBeInstanceOf(ShopView);
+    t.view.close();
+    expect(t.view).toBeInstanceOf(ProfileView);
+  });
+});
+
 // ================================================================== U3: leaderboard tabs
 
 describe('U3: leaderboard tabs and empty state', () => {
-  const store = () => ({ getLeaderboard: async () => [], getModdedLeaderboard: async () => [] });
+  const store = () => ({ getLeaderboard: async () => [] });
 
-  test('U3: a keyboard/pad action switches the leaderboard to the MODDED board', () => {
+  test('U3: a keyboard/pad action switches the leaderboard to the PURE board', () => {
     const t = titleHost({ [REG.SAVE_STORE]: store() });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
@@ -370,35 +399,35 @@ describe('U3: leaderboard tabs and empty state', () => {
     for (const a of ['left', 'right', 'up', 'down', 'confirm', 'alt', 'shop']) {
       if (t.view !== view) break;
       t._onAction(a);
-      if (view.showingModded) flipped.push(a);
+      if (view.showingPure) flipped.push(a);
     }
     expect(flipped.length).toBeGreaterThan(0);
   });
 
-  test('U3b: an empty MODDED board says why it is empty', async () => {
+  test('U3b: an empty PURE board says why it is empty', async () => {
     const t = titleHost({ [REG.SAVE_STORE]: store() });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
     view._toggleBoard(); // the gate's own route (gate-playthrough.mjs ~:1203)
     await flush();
-    expect(view.emptyText).toBe('NO MODDED RUNS RECORDED YET'); // the view computed it...
+    expect(view.emptyText).toBe('NO PURE RUNS RECORDED YET'); // the view computed it...
     expect(texts(view.panel)).toContain(view.emptyText); // ...and puts it on screen
   });
 
-  test('U3: right shows MODDED, left shows CLEAN, N / pad X (alt) toggles', () => {
+  test('U3: right shows PURE, left shows OPEN, N / pad X (alt) toggles', () => {
     const t = titleHost({ [REG.SAVE_STORE]: store() });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
     t._onAction('right');
-    expect(view.showingModded).toBe(true);
+    expect(view.showingPure).toBe(true);
     t._onAction('right'); // directional, so a held key does not flicker between boards
-    expect(view.showingModded).toBe(true);
+    expect(view.showingPure).toBe(true);
     t._onAction('left');
-    expect(view.showingModded).toBe(false);
+    expect(view.showingPure).toBe(false);
     t._onAction('alt');
-    expect(view.showingModded).toBe(true);
+    expect(view.showingPure).toBe(true);
     t._onAction('alt');
-    expect(view.showingModded).toBe(false);
+    expect(view.showingPure).toBe(false);
     expect(t.view).toBe(view);
   });
 
@@ -409,8 +438,8 @@ describe('U3: leaderboard tabs and empty state', () => {
     const ring = () => view.focusG.ops.find((o) => o[0] === 'strokeRect');
     expect(ring()[1]).toBeCloseTo(view.tabBtn.x - 1.5); // painted from the start
     t._onAction('confirm');
-    expect(view.showingModded).toBe(true);
-    expect(view.tabBtn.label.main.text).toBe('CLEAN');
+    expect(view.showingPure).toBe(true);
+    expect(view.tabBtn.label.main.text).toBe('OPEN'); // names the board it switches back to
     t._onAction('down');
     expect(ring()[1]).toBeCloseTo(view.back.x - 1.5);
     t._onAction('confirm');
@@ -439,31 +468,32 @@ describe('U3: leaderboard tabs and empty state', () => {
     expect(view.panel.y + view.h).toBeLessThanOrEqual(GAME_HEIGHT);
   });
 
-  test('U3b: the empty CLEAN board names its board, and only one empty message is drawn', async () => {
+  test('U3b: the empty OPEN board names its board (it opens first), and only one empty message is drawn', async () => {
     const t = titleHost({ [REG.SAVE_STORE]: store() });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
     await flush();
     const all = texts(view.panel);
-    expect(all).toContain('NO CLEAN RUNS RECORDED YET');
+    expect(all).toContain('NO OPEN RUNS RECORDED YET');
     expect(all).not.toContain('NO ENTRIES YET');
     view._toggleBoard();
     await flush();
-    expect(texts(view.panel)).not.toContain('NO CLEAN RUNS RECORDED YET');
+    expect(texts(view.panel)).not.toContain('NO OPEN RUNS RECORDED YET');
   });
 
-  test('U3c: a slow CLEAN result that lands after switching to MODDED does not overwrite the MODDED board', async () => {
-    let releaseClean;
+  test('U3c: a slow OPEN result that lands after switching to PURE does not overwrite the PURE board', async () => {
+    let releaseOpen;
     const slow = {
-      getLeaderboard: () => new Promise((r) => { releaseClean = () => r([{ id: 'c1', initials: 'CLN', score: 5, distanceM: 1 }]); }),
-      getModdedLeaderboard: async () => [{ id: 'm1', initials: 'MOD', score: 9, distanceM: 2 }],
+      getLeaderboard: (n, o) => (o && o.board === 'pure'
+        ? Promise.resolve([{ id: 'm1', initials: 'MOD', score: 9, distanceM: 2 }])
+        : new Promise((r) => { releaseOpen = () => r([{ id: 'c1', initials: 'CLN', score: 5, distanceM: 1 }]); })),
     };
     const t = titleHost({ [REG.SAVE_STORE]: slow });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
-    t._onAction('right'); // MODDED requested while CLEAN is still in flight
+    t._onAction('right'); // PURE requested while OPEN is still in flight
     await flush();
-    releaseClean();
+    releaseOpen();
     await flush();
     const all = texts(view.panel);
     expect(all).toContain('MOD');
@@ -472,22 +502,22 @@ describe('U3: leaderboard tabs and empty state', () => {
 });
 
 describe('UI-1: the leaderboard footer fits at 480x270', () => {
-  const store = () => ({ getLeaderboard: async () => [], getModdedLeaderboard: async () => [] });
+  const store = () => ({ getLeaderboard: async () => [] });
   const full = () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({
       id: `r${i}`, initials: 'WWW', score: 9999999 - i, distanceM: 99999, seed: 'WWWWWWWWWWWWWWWW', dailyRuleId: 'none',
     }));
-    return { getLeaderboard: async () => rows, getModdedLeaderboard: async () => rows };
+    return { getLeaderboard: async () => rows };
   };
   const panelTexts = (view) => view.panel.list.filter((o) => o.main && typeof o.main.text === 'string' && o.main.text)
     .map((o) => ({ text: o.main.text, x: o.x, y: o.y, w: measureText(o.main.text), h: 8 }));
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-  test('UI-1: the leaderboard footer line is not drawn under the MODDED button at 480x270', () => {
+  test('UI-1: the leaderboard footer line is not drawn under the PURE/OPEN button at 480x270', () => {
     const t = titleHost({ [REG.SAVE_STORE]: store() });
     item(t, 'LEADERBOARD').onSelect();
     const view = t.view;
-    const footer = view.panel.list.find((o) => o.main && /ONE LEDGER PER DEVICE/.test(o.main.text));
+    const footer = view.panel.list.find((o) => o.main && /^(OPEN|PURE): /.test(o.main.text));
     expect(footer).toBeTruthy();
     const right = footer.x + measureText(footer.main.text);
     // The tab button and BACK share the footer's row (button y h-24..h-8, text y h-18..h-10).
