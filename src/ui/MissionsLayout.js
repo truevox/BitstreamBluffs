@@ -280,14 +280,15 @@ export function titleMenuTextLayout(items) {
  * @returns {{x:number,y:number,w:number,h:number,rowH:number,scale:number,rows:number,inset:number,lastRowBottom:number,fits:boolean}}
  */
 export function titleMenuLayout(count) {
-  const band = TITLE_BANDS.menu;
   const rows = Math.max(0, Math.floor(count) || 0);
-  // Up to six rows keep the roomy 16 px pitch. A seventh (SHOP, 2026-12-02) tightens the pitch to the largest
-  // whole number that still fits the band (14 px at 1 px inset): exactly the height of a 2x glyph, so the
-  // rows stay readable but have no spare line between them. An eighth row would need scale 1; it is refused
-  // by `fits` rather than squeezed.
-  const INSET = rows > 6 ? 1 : 2;
-  const ROW_H = rows > 6 ? Math.floor((band.h - INSET * 2) / rows) : 16;
+  // Up to six rows keep the roomy 16 px pitch in the band y 154..254. A seventh (SHOP, 2026-12-02) borrows 2 px
+  // above (the Title's save-action strip ends at y 152) and 3 px below (the hint's ink starts at y 258) and
+  // tightens the pitch to 15 px with no inset, so 2x glyphs (14 px) keep a 1 px gap. An eighth row would not
+  // fit; `fits` turns false and the scene warns instead of squeezing further.
+  const base = TITLE_BANDS.menu;
+  const band = rows > 6 ? { x: base.x, y: base.y - 2, w: base.w, h: base.h + 5 } : base;
+  const INSET = rows > 6 ? 0 : 2;
+  const ROW_H = rows > 6 ? 15 : 16;
   const SCALE = 2;
   // Panel height is rows * pitch plus the inset top and bottom. NOT multiplied by scale: MenuList treats rowH
   // as the pitch and scales only the glyphs, so scaling here double-counted it.

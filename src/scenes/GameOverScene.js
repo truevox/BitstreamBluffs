@@ -27,7 +27,8 @@ import {
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
-import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily, BOARD_OPEN } from '../systems/Ranking.js';
+import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily } from '../systems/Ranking.js';
+import { upgradeNudge } from '../systems/UpgradeNudge.js';
 import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
 import { MenuInput } from '../ui/MenuInput.js';
@@ -86,6 +87,9 @@ const SHOP_HINT = 'SHOP: B / LB';
  * armed from its first frame, so a deliberate buyer never waits for this.
  */
 export const SHOP_ARM_MS = 500;
+/** The retry footer, and its compact form while the upgrade nudge shares the footer row (left-aligned, nudge right). */
+export const RETRY_FOOTER = 'SPACE / ENTER / A / TAP = RETRY SAME SEED';
+export const RETRY_FOOTER_COMPACT = 'SPACE / ENTER / A / TAP = RETRY';
 /** The footer while an armed shop is open; replaces the retry line, which is no longer true for Enter. */
 export const SHOP_FOOTER = 'ENTER / A = BUY   SPACE / RB = RETRY   ESC / B = BACK';
 
@@ -180,7 +184,7 @@ export class GameOverScene extends Phaser.Scene {
     this._buildLocalRankingsButton();
     this._buildProgression();
     this._buildAchievementToast();
-    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, 'SPACE / ENTER / A / TAP = RETRY SAME SEED', {
+    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, RETRY_FOOTER, {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.footer.setAlpha(0.7);
@@ -256,6 +260,10 @@ export class GameOverScene extends Phaser.Scene {
       }
       this.shopOpen = false;
       this.shopHint = null;
+      this.nudgeText = null;
+      this.nudgeZone = null;
+      this.nudge = null;
+      this.nudgeSuppressed = false;
       if (this.ghostView || this.ghostDim) this._closeGhosts();
       if (this.unbindBar) { this.unbindBar(); this.unbindBar = null; }
       if (this.pulse) { this.pulse.remove(); this.pulse = null; }
@@ -766,6 +774,7 @@ export class GameOverScene extends Phaser.Scene {
     // While typing, keyboard B is a letter, not the shop key, so the hint would be a lie (audit UI-A).
     // _leaveEntry() puts it back once the entry is saved or skipped.
     this._hideShopHint();
+    this._hideNudge();
     this.footer.setText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY');
     this._retryHint('SPACE = SAVE + RETRY');
     uiSfx(this, 'combo');
@@ -802,9 +811,10 @@ export class GameOverScene extends Phaser.Scene {
     for (const t of this.entryGroup || []) t.destroy();
     this.entryGroup = [];
     this.input_.rawKeyHandler = null;
-    this.footer.setText('SPACE / ENTER / A / TAP = RETRY SAME SEED');
+    this.footer.setText(RETRY_FOOTER);
     this._retryHint('SPACE / ENTER / A');
     if (this._anythingAffordable()) this._buildShopHint();
+    if (typeof this._syncNudge === 'function') this._syncNudge();
   }
 
   _retryHint(text) {
@@ -927,6 +937,10 @@ export class GameOverScene extends Phaser.Scene {
     // The popup decision was made by ProgressionService at credit time (it is the only place both the
     // before and after states are known), and published on the awards view.
     const awards = this.registry.get(REG.LAST_AWARDS) || null;
+    // One contextual shop offer per screen (DESIGN.md): when the popup fires it IS the offer, so the quiet
+    // upgrade nudge never shows alongside it (nor after it closes).
+    this.nudgeSuppressed = Boolean(awards && awards.shopAutoprompt);
+    this._syncNudge();
     if (!awards || !awards.shopAutoprompt) return;
 
     // A tapped/clicked screen or any keypress before the timer fires cancels it: the player is already
@@ -972,6 +986,50 @@ export class GameOverScene extends Phaser.Scene {
     this.shopHint.setAlpha(0.75);
   }
 
+  /**
+   * The Game Over upgrade nudge (UpgradeNudge.js): ONE line on the footer row, right-aligned where the
+   * SHOP hint sits, which it replaces while shown. It is not modal and never touches retry: the footer's
+   * retry text just shrinks to its compact form on the left, Space / Enter / A are unchanged, and a click on
+   * the line (or B / LB, as for the hint) opens the shop. Hidden during initials entry and while the shop is
+   * open, and never shown when the autoprompt popup fires (`nudgeSuppressed`).
+   * @returns {void}
+   */
+  _syncNudge() {
+    this._hideNudge();
+    if (this.nudgeSuppressed || this.entry || this.shopOpen || !this.alive || this.leaving || !this.footer) return;
+    let nudge = null;
+    try { nudge = upgradeNudge(this.registry.get(REG.PROFILE)); } catch (e) { nudge = null; }
+    if (!nudge) return;
+    const footerW = measureText(RETRY_FOOTER_COMPACT);
+    const room = GAME_WIDTH - 4 - (4 + footerW + 12);
+    const text = ellipsize(nudge.text, room);
+    this._hideShopHint(); // the nudge is the shop offer now; B / LB still opens it
+    this.footer.setText(RETRY_FOOTER_COMPACT);
+    this.footer.setX(4 + Math.round(footerW / 2));
+    this.nudgeText = new NeonText(this, this.theme, GAME_WIDTH - 4, GAME_HEIGHT - 5, text, {
+      color: nudge.kind === 'next' ? 'lime' : 'amber', anchor: 'right', vAnchor: 0.5, outline: 'none',
+    });
+    this.nudgeZone = this.add.zone(GAME_WIDTH - 2, GAME_HEIGHT - 5, measureText(text) + 8, 12).setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true });
+    this.nudgeZone.on('pointerdown', () => { if (this.alive && !this.leaving && !this.entry) this._openShop({ requested: true }); });
+    this.nudge = nudge;
+  }
+
+  /** @returns {void} */
+  _hideNudge() {
+    if (!this.nudgeText && !this.nudgeZone) return;
+    for (const o of [this.nudgeText, this.nudgeZone]) {
+      try { if (o) o.destroy(); } catch (e) { /* already gone */ }
+    }
+    this.nudgeText = null;
+    this.nudgeZone = null;
+    this.nudge = null;
+    if (this.footer && this.footer.main && this.footer.main.text === RETRY_FOOTER_COMPACT) {
+      this.footer.setText(RETRY_FOOTER);
+      this.footer.setX(GAME_WIDTH / 2);
+    }
+  }
+
   /** @returns {void} */
   _hideShopHint() {
     if (!this.shopHint) return;
@@ -999,6 +1057,7 @@ export class GameOverScene extends Phaser.Scene {
     this.shopArmed = false;
     // "SHOP: B / LB" reads as "open the shop" while it is open; _closeShop re-measures and puts it back.
     this._hideShopHint();
+    this._hideNudge();
     // An interactive full-screen dim under the panel (depth 400 < the panel's 500), as Title and Pause do:
     // without it a click on empty panel space fell through to RETRY / NEW SEED / TITLE (audit U4b). It is
     // inert on purpose; Esc / pad B / the shop's BACK close the shop.
@@ -1194,6 +1253,7 @@ export class GameOverScene extends Phaser.Scene {
     // newly right (a stockpile player who bought the cheap item).
     this._hideShopHint();
     if (this._anythingAffordable()) this._buildShopHint();
+    if (typeof this._syncNudge === 'function') this._syncNudge();
   }
 
   /**
@@ -1552,7 +1612,7 @@ export class GameOverScene extends Phaser.Scene {
     if (action === 'shop') {
       // The footer advertises this key, so it must open the shop even when the popup did not fire — a
       // stockpile player is told about the shop but not interrupted by it.
-      if (this._anythingAffordable()) this._openShop({ requested: true });
+      if (this._anythingAffordable() || this.nudge) this._openShop({ requested: true });
       return;
     }
     if (action === 'confirm') this.retry();
