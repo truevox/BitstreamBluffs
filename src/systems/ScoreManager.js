@@ -91,7 +91,7 @@ export function airtimeFactor(airtimeMs) {
  * @property {number} [shards]        shard bonuses collected.
  * @property {number} [nearMisses]    near-miss bonuses awarded.
  * @property {number} [milestones]    milestone bonuses awarded.
- * @property {{shard:number,nearMiss:number,milestone:number}} [bonusByKind] points per bonus kind.
+ * @property {{shard:number,nearMiss:number,milestone:number,shatter:number}} [bonusByKind] points per bonus kind.
  * @property {Object<string,number>} [comboCounts] additive: highest count per trick type in the pending combo.
  * @property {number} [flow]            additive: current flow multiplier (1..SCORING.flowMax).
  * @property {number} [flowTimeoutFrac] additive: remaining flow timeout 0..1 (0 when flow is 1).
@@ -226,8 +226,8 @@ export class ScoreManager {
     this.trickPoints = 0;
     this.penaltyPoints = 0;
     this.bonusPoints = 0;
-    this.bonusCounts = { shard: 0, nearMiss: 0, milestone: 0 };
-    this.bonusByKind = { shard: 0, nearMiss: 0, milestone: 0 };
+    this.bonusCounts = { shard: 0, nearMiss: 0, milestone: 0, shatter: 0 };
+    this.bonusByKind = { shard: 0, nearMiss: 0, milestone: 0, shatter: 0 };
     this.pending = 0;
     this.comboTricks = [];
     this.paid = {};
@@ -545,7 +545,7 @@ export class ScoreManager {
   /**
    * Immediate bonus (not part of the pending combo, not multiplied, survives crashes and resets).
    * @param {number} points non-negative; rounded, NaN / negatives count as 0.
-   * @param {'shard'|'nearMiss'|'milestone'} kind unknown kinds add points but are not counted per kind.
+   * @param {'shard'|'nearMiss'|'milestone'|'shatter'} kind unknown kinds add points but are not counted per kind.
    * @returns {ScoreSnapshot}
    */
   addBonus(points, kind) {

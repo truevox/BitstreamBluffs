@@ -195,7 +195,7 @@ function captureHazards(scene) {
   const chunks = [];
   for (const chunk of numericAsc(scene.hazards.keys())) {
     const items = scene.hazards.get(chunk).map((h) => ({
-      defId: String(h.def.id), hit: !!h.hit, destroyed: !!h.destroyed, open: !!h.open, rolling: !!h.rolling,
+      defId: String(h.def.id), hit: !!h.hit, shattered: !!h.shattered, destroyed: !!h.destroyed, open: !!h.open, rolling: !!h.rolling,
       nearMissed: !!h.nearMissed, side: opt(h._side), phase: h.phase,
       roll: {
         activeAtMs: opt(h.roll.activeAtMs), offsetPx: h.roll.offsetPx, vPxS: h.roll.vPxS, simMs: h.roll.simMs,
@@ -242,6 +242,7 @@ function captureEffects(s) {
       effects: w.effects.map(String), speedFactor: w.speedFactor,
     })),
     magnetEff: magnetEffRecord(s.magnetEff),
+    overclock: { tier: s.overclock.tier | 0, idleMs: s.overclock.idleMs, prevMask: s.overclock.prevMask | 0, decayMul: s.overclock.decayMul },
   };
 }
 
@@ -274,8 +275,8 @@ function captureKodiak(scene) {
 
 function captureScore(scene) {
   const m = scene.score;
-  exactKeys(m.bonusCounts, ['shard', 'nearMiss', 'milestone'], 'ScoreManager.bonusCounts');
-  exactKeys(m.bonusByKind, ['shard', 'nearMiss', 'milestone'], 'ScoreManager.bonusByKind');
+  exactKeys(m.bonusCounts, ['shard', 'nearMiss', 'milestone', 'shatter'], 'ScoreManager.bonusCounts');
+  exactKeys(m.bonusByKind, ['shard', 'nearMiss', 'milestone', 'shatter'], 'ScoreManager.bonusByKind');
   return {
     mgr: {
       distanceM: m.distanceM, trickPoints: m.trickPoints, penaltyPoints: m.penaltyPoints, bonusPoints: m.bonusPoints,
@@ -283,8 +284,8 @@ function captureScore(scene) {
       lastMilestoneSector: m.lastMilestoneSector | 0,
       linePot: m.linePot, lineLandings: m.lineLandings | 0, lineGroundMs: m.lineGroundMs, lineAirMs: m.lineAirMs, lastRotAtMs: m.lastRotAtMs,
       lastRotValue: m.lastRotValue, perfectStreak: m.perfectStreak | 0, perfectTrickLandings: m.perfectTrickLandings | 0,
-      bonusCounts: { shard: m.bonusCounts.shard, nearMiss: m.bonusCounts.nearMiss, milestone: m.bonusCounts.milestone },
-      bonusByKind: { shard: m.bonusByKind.shard, nearMiss: m.bonusByKind.nearMiss, milestone: m.bonusByKind.milestone },
+      bonusCounts: { shard: m.bonusCounts.shard, nearMiss: m.bonusCounts.nearMiss, milestone: m.bonusCounts.milestone, shatter: m.bonusCounts.shatter },
+      bonusByKind: { shard: m.bonusByKind.shard, nearMiss: m.bonusByKind.nearMiss, milestone: m.bonusByKind.milestone, shatter: m.bonusByKind.shatter },
       comboTricks: m.comboTricks.map(String), paid: kvList(m.paid), counts: kvList(m.counts),
     },
     run: {

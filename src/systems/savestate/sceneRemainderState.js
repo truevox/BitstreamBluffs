@@ -69,6 +69,7 @@ const roots={
  safeSamples:array(obj(many('t x y vx vy ang',F)),64),_contactQueue:array(F,0),_despawn:array(F,0),
  kodiaks:array(bear,8),currentPhys:nullable(phys),wards:obj({wards:array(ward,128)}),
  magnetEff:nullable(powerEffect),_teleMarks:array(mark,6),lastBoost:nullable(obj({amountPxS:F,t:F})),
+ overclock:obj({tier:U,idleMs:F,prevMask:U,decayMul:F}),
 };
 const optional={_crashHazard:nullable(A)};
 export const SCENE_REMAINDER_FIELDS=Object.freeze([...Object.keys(roots),...Object.keys(optional)]);

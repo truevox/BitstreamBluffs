@@ -235,6 +235,11 @@ describe('historical SIM6 schema lock stays immutable', () => {
     // rev 13 score/tricks v2 fields did not exist in the historical layouts
     for (const k of ['linePot', 'lineLandings', 'lineGroundMs', 'lineAirMs', 'lastRotAtMs', 'lastRotValue', 'perfectStreak', 'perfectTrickLandings']) delete oldState.score.mgr[k];
     for (const k of ['tuckMs', 'tuckRelMs', 'grabDone']) delete oldState.tricks.tracker[k];
+    // rev 13 Overclock: hazards.shattered, the 'shatter' bonus kind and effects.overclock did not exist either
+    for (const ch of oldState.hazards.chunks) for (const it of ch.items) delete it.shattered;
+    delete oldState.score.mgr.bonusCounts.shatter;
+    delete oldState.score.mgr.bonusByKind.shatter;
+    delete oldState.effects.overclock;
     const old = {};
     for (const name of lock.order) old[name] = fingerprintOf(encodeSubsystemWith(lock.schemas[name], oldState[name]));
     expect(old).toEqual(lock.reference.subsystems);

@@ -102,10 +102,10 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   hazards: {
-    version: 1,
+    version: 2, // rev 13: + shattered (Landing Shockwave)
     schema: rec(
       ['chunks', list(rec(['chunk', 'i32'], ['items', list(rec(
-        ['defId', 'str'], ['hit', 'bool'], ['destroyed', 'bool'], ['open', 'bool'], ['rolling', 'bool'],
+        ['defId', 'str'], ['hit', 'bool'], ['shattered', 'bool'], ['destroyed', 'bool'], ['open', 'bool'], ['rolling', 'bool'],
         ['nearMissed', 'bool'], ['side', opt('i32')], ['phase', 'f64'],
         ['roll', rec(
           ['activeAtMs', opt('f64')], ['offsetPx', 'f64'], ['vPxS', 'f64'], ['simMs', 'f64'], ['simDist', 'f64'], ['simV', 'f64'],
@@ -127,7 +127,7 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   effects: {
-    version: 1,
+    version: 2, // rev 13: + Momentum Overclock state
     schema: rec(
       ['slowMs', 'f64'], ['slowFactor', 'f64'], ['scrambleMs', 'f64'], ['boostMs', 'f64'], ['boostFactor', 'f64'],
       ['slowmoMs', 'f64'], ['slowmoScale', 'f64'], ['hitStopMs', 'f64'], ['blinkMs', 'f64'], ['resetCooldownMs', 'f64'],
@@ -142,6 +142,8 @@ export const FP_SCHEMAS = Object.freeze({
       ))],
       // The only fields of the active magnet effect the sim reads (ShardMagnet.magnetStrength), defaults resolved.
       ['magnetEff', opt(rec(['pullRadiusPx', 'f64'], ['pullPxS', 'f64']))],
+      // Momentum Overclock (Overclock.js): tier, run-clock ms since the last refreshing landing, previous family mask, decay scale.
+      ['overclock', rec(['tier', 'i32'], ['idleMs', 'f64'], ['prevMask', 'i32'], ['decayMul', 'f64'])],
     ),
   },
 
@@ -169,7 +171,7 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   score: {
-    version: 2, // rev 13: + THE LINE pot, LAST SECOND, perfect streak, STYLE SHIELD cadence
+    version: 3, // rev 13: + THE LINE pot, LAST SECOND, perfect streak, STYLE SHIELD cadence, 'shatter' bonus kind
     schema: rec(
       ['mgr', rec(
         ['distanceM', 'f64'], ['trickPoints', 'f64'], ['penaltyPoints', 'f64'], ['bonusPoints', 'f64'],
@@ -177,8 +179,8 @@ export const FP_SCHEMAS = Object.freeze({
         ['lastMilestoneSector', 'i32'],
         ['linePot', 'f64'], ['lineLandings', 'i32'], ['lineGroundMs', 'f64'], ['lineAirMs', 'f64'], ['lastRotAtMs', 'f64'], ['lastRotValue', 'f64'],
         ['perfectStreak', 'i32'], ['perfectTrickLandings', 'i32'],
-        ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
-        ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
+        ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'], ['shatter', 'f64'])],
+        ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'], ['shatter', 'f64'])],
         ['comboTricks', list('str')], // appended in order; order kept
         ['paid', list(KV)], // sorted by key
         ['counts', list(KV)], // sorted by key
@@ -274,7 +276,7 @@ export const FIELD_SOURCES = Object.freeze({
   }),
   // Hazard instance props, including those RunScene attaches to the instance (`_side`, `nearMissed`, ...).
   Hazard: Object.freeze({
-    hit: 'hazards.chunks.items.hit', destroyed: 'hazards.chunks.items.destroyed', open: 'hazards.chunks.items.open',
+    hit: 'hazards.chunks.items.hit', shattered: 'hazards.chunks.items.shattered', destroyed: 'hazards.chunks.items.destroyed', open: 'hazards.chunks.items.open',
     rolling: 'hazards.chunks.items.rolling', nearMissed: 'hazards.chunks.items.nearMissed',
     _side: 'hazards.chunks.items.side', phase: 'hazards.chunks.items.phase',
     roll: 'hazards.chunks.items.roll',
@@ -318,7 +320,7 @@ export const FIELD_SOURCES = Object.freeze({
     resetCooldownMs: 'effects.resetCooldownMs', glideMs: 'effects.glideMs', glideMul: 'effects.glideMul',
     stabilizeMs: 'effects.stabilizeMs', stabilizeDeg: 'effects.stabilizeDeg', stabilizeBounce: 'effects.stabilizeBounce',
     magnetMs: 'effects.magnetMs', shieldCharges: 'effects.shieldCharges', openingGraces: 'effects.openingGraces',
-    shieldSources: 'effects.shieldSources', wards: 'effects.wards', magnetEff: 'effects.magnetEff',
+    shieldSources: 'effects.shieldSources', wards: 'effects.wards', magnetEff: 'effects.magnetEff', overclock: 'effects.overclock',
   }),
 });
 

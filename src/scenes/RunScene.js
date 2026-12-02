@@ -21,7 +21,7 @@
 import Phaser from 'phaser';
 import {
   SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, PHYSICS, STORAGE, TIMING,
-  TERRAIN, SCORING,
+  TERRAIN, SCORING, OVERCLOCK,
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
@@ -30,6 +30,10 @@ import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from 
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
+import {
+  createOverclock, onLanding as overclockLanding, tick as overclockTick, onCrash as overclockCrash, boostMuls as overclockBoostMuls,
+  dragMul as overclockDragMul, selectShatterTargets, shatterKick,
+} from '../systems/Overclock.js';
 import { TrickTracker } from '../systems/TrickTracker.js';
 import { GlitchDirector } from '../systems/GlitchDirector.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
@@ -417,6 +421,8 @@ export class RunScene extends Phaser.Scene {
     this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
     this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
+    // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. Glitch Mods will pass startTier / decayMul here.
+    this.overclock = createOverclock();
     this.shardChain = 0;
     this.shardChainAt = -1e9;
     this.shardTotal = 0;
@@ -1254,7 +1260,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   onHazard(h) {
-    if (h.hit || this.crashed) return;
+    if (h.hit || h.shattered || this.crashed) return; // shattered by a Landing Shockwave: also `hit`, listed for clarity
     if (this.sled.invulnerableMs > 0) return;
     if (h.isPassable && h.isPassable(this.runTimeMs)) return; // B3: an open Gear Gate is passed (stays armed)
     h.hit = true;
@@ -1600,6 +1606,7 @@ export class RunScene extends Phaser.Scene {
 
     // timers (real time)
     this.tickEffects(dt);
+    this.tickOverclock(dt);
     this.resetCooldownMs = Math.max(0, this.resetCooldownMs - dt);
     if (pad.pressed.reset && this.resetCooldownMs <= 0) this.manualReset();
 
@@ -1991,6 +1998,7 @@ export class RunScene extends Phaser.Scene {
       wards: this.wards,
       glideFrictionMul: this.glideMs > 0 ? this.glideMul : 1,
       stabilizeBounceMul: this.stabilizeMs > 0 ? this.stabilizeBounce : 1,
+      overclockDragMul: overclockDragMul(this.overclockTier()),
     };
   }
 
@@ -2223,7 +2231,7 @@ export class RunScene extends Phaser.Scene {
       if (ledger.streak === undefined) ledger.streak = this.score.perfectStreak || 0;
       ledger.streak = this._nextPerfectStreak(ledger.streak, l.quality, types);
       boostEvent = this.applyLandingPhysics(l, this.score.getMultiplier(types),
-        Math.max(ledger.airTricks, types.length), fs, false, ledger.streak);
+        Math.max(ledger.airTricks, types.length), fs, false, ledger.streak, types);
       ledger.combo.clear();
       ledger.airTricks = 0;
     }
@@ -2269,14 +2277,14 @@ export class RunScene extends Phaser.Scene {
     this.bestCombo = Math.max(this.bestCombo, snap.multiplier);
     this.game.events.emit(EVT.COMBO_CHANGED, {
       multiplier: snap.multiplier, tricks: snap.comboTricks, pendingPoints: snap.pendingPoints, reason,
-      linePot: snap.linePot, lineMul: snap.lineMul, lineBankFrac: snap.lineBankFrac,
+      linePot: snap.linePot, lineMul: snap.lineMul, lineBankFrac: snap.lineBankFrac, overclockTier: this.overclock ? this.overclock.tier : 0,
     });
   }
 
-  /** THE LINE HUD fields (UIScene merges them through TrickHud.mergeExtras from any score / combo / speed payload). */
+  /** THE LINE HUD fields + the Overclock tier (UIScene merges them through TrickHud.mergeExtras from any score / combo / speed payload). */
   lineHudFields() {
     const sc = this.score;
-    return { linePot: sc.linePot, lineMul: sc.getLineMul(), lineBankFrac: sc.getLineBankFrac() };
+    return { linePot: sc.linePot, lineMul: sc.getLineMul(), lineBankFrac: sc.getLineBankFrac(), overclockTier: this.overclock ? this.overclock.tier : 0 };
   }
 
   /** Pure: the perfect-with-trick streak after a landing (mirrors ScoreManager.onLanding for the physics-time boost). */
@@ -2379,7 +2387,7 @@ export class RunScene extends Phaser.Scene {
     this._landings += 1;
     if (options.physicalApplied) {
       if (options.boostEvent) this.emitIf(EVT.LANDING_BOOST, options.boostEvent);
-    } else this.applyLandingPhysics(l, mult, nTricks, fs, true, r.perfectStreak || 0);
+    } else this.applyLandingPhysics(l, mult, nTricks, fs, true, r.perfectStreak || 0, pre.comboTricks || []);
   }
 
   /**
@@ -2395,15 +2403,96 @@ export class RunScene extends Phaser.Scene {
     if (fs) this.fx.ring(fs.x, fs.y - 10, this.palette.cyan, 54, 520);
   }
 
-  applyLandingPhysics(l, mult, nTricks, fs, publish = true, streak = 0) {
+  applyLandingPhysics(l, mult, nTricks, fs, publish = true, streak = 0, types = []) {
     if (l.shortAirBrakeTouchdown) {
       // Micro-touches cannot manufacture boost/rebound, but still pay wobble.
       if (l.quality === 'sloppy') this.sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
+    // Momentum Overclock first: the boost below uses the tier AFTER this landing; the shockwave fires after the boost.
+    const oc = this.applyOverclockLanding(l, types, fs);
     const event = this.applyLandingBoost(l, mult, nTricks, fs, publish, streak);
     this.applySpringRebound(l, fs);
+    if (oc.shockwave) this.fireShockwave(fs, oc);
     return event;
+  }
+
+  // ------------------------------------------------------------------ Momentum Overclock + Landing Shockwave (Overclock.js)
+
+  /** Grade a landing into the Overclock state (tier / timer / family memory) and publish a tier change. @returns {ReturnType<typeof overclockLanding>} */
+  applyOverclockLanding(l, types, fs) {
+    if (!this.overclock) return { shockwave: false };
+    const r = overclockLanding(this.overclock, { quality: l.quality, families: types });
+    if (r.changed) this.emitOverclock(r.previousTier, r.reason, fs);
+    return r;
+  }
+
+  /** Current Overclock tier (0 when the scene has no Overclock state, e.g. a bare test stub). */
+  overclockTier() {
+    return this.overclock ? this.overclock.tier : 0;
+  }
+
+  /** Run-clock decay (one tier per decayMs without a refreshing landing). */
+  tickOverclock(dt) {
+    if (!this.overclock) return;
+    const prev = this.overclock.tier;
+    const r = overclockTick(this.overclock, dt);
+    if (r.changed) this.emitOverclock(prev, r.reason);
+  }
+
+  /** Any crash path (real, shield-absorbed, opening grace, bad landing under grace, Shift reset, Gym retry): tier 0. */
+  resetOverclock() {
+    if (!this.overclock) return;
+    const prev = this.overclock.tier;
+    overclockCrash(this.overclock);
+    if (prev !== 0) this.emitOverclock(prev, 'crash');
+  }
+
+  emitOverclock(previousTier, reason, fs) {
+    const s = this.sled;
+    this.emitIf(EVT.OVERCLOCK_CHANGED, {
+      tier: this.overclock.tier, previousTier, reason, x: fs ? fs.x : s ? s.x : 0, y: fs ? fs.y : s ? s.y : 0,
+      overclockTier: this.overclock.tier, // HUD extras field (TrickHud.mergeExtras)
+    });
+  }
+
+  /**
+   * LANDING SHOCKWAVE: a PERFECT family landing at tier >= 1 sends a ground-hugging wave from the landing x to x + reach. Every
+   * whitelisted ground hazard inside it (Overclock.selectShatterTargets) is flagged `shattered` + `hit` (no Matter body is touched: the
+   * sensor stays, every consumer already skips a `hit` hazard) and pays OVERCLOCK.shatterPoints ('shatter' bonus), shatterShards run
+   * shards (credited like pickups; no RNG) and a capped forward speed kick for the whole wave.
+   */
+  fireShockwave(fs, oc) {
+    const live = [];
+    const byId = new Map();
+    for (const list of this.hazards.values()) for (const h of list) { live.push(h); byId.set(h.hid, h); }
+    const ids = selectShatterTargets(live, fs.x, oc.reach);
+    const sled = this.sled;
+    const col = this.palette[oc.tier >= 3 ? 'magenta' : oc.tier === 2 ? 'amber' : 'cyan'];
+    let points = 0;
+    let shards = 0;
+    for (const id of ids) {
+      const h = byId.get(id);
+      h.shattered = true;
+      h.hit = true;
+      this.score.addBonus(OVERCLOCK.shatterPoints, 'shatter');
+      points += OVERCLOCK.shatterPoints;
+      for (let k = 0; k < OVERCLOCK.shatterShards; k++) {
+        this.shardCount = (this.shardCount || 0) + 1;
+        shards += 1;
+        this.emitIf(EVT.SHARD_COLLECTED, { chain: 0, points: 0, total: this.shardTotal, count: this.shardCount, x: h.cx, y: h.cy });
+      }
+      this.fx.shards(h.cx, h.cy - h.h / 2, sled.vx * 0.3, -60, [col, this.palette.text, h.color], 14);
+      this.fx.sparks(h.cx, h.cy, col, 12, 240, 80);
+    }
+    const kick = shatterKick(ids.length);
+    if (kick > 0) sled.addForwardSpeed(kick);
+    if (points > 0) this.emitScore();
+    this.fx.wave?.(fs.x, fs.y + 6, oc.reach, col, 520 + 80 * oc.tier);
+    this.fx.ring(fs.x, fs.y + 8, col, 50 + 14 * oc.tier, 460);
+    this._zoomKick = Math.max(this._zoomKick, 0.03 + 0.012 * oc.tier);
+    this.shake(1.2 + 0.5 * oc.tier);
+    this.emitIf(EVT.SHOCKWAVE, { x: fs.x, y: fs.y, reach: oc.reach, tier: oc.tier, shattered: ids, points, shards, kickPxS: kick });
   }
 
   /**
@@ -2430,8 +2519,10 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
-    const boostMul = this.upgradeFx?.landingBoostMul || 1;
-    const boostCap = TUNING.boostCapPxS * boostMul;
+    // MOMENTUM OVERCLOCK: amount x (1 + 0.12 tier), cap x (1 + 0.15 tier), on top of the upgrade multiplier.
+    const ocMul = overclockBoostMuls(this.overclockTier());
+    const boostMul = (this.upgradeFx?.landingBoostMul || 1) * ocMul.amount;
+    const boostCap = TUNING.boostCapPxS * (this.upgradeFx?.landingBoostMul || 1) * ocMul.cap;
     // METEOR (R5 divebomb): a clean landing with divebomb held at touchdown boosts as if one trick was landed. The held
     // state is the sled's last applied pad (fingerprinted/saved input), never UI.
     if (this.upgradeFx?.meteor && sled._lastPad?.divebomb && (l.quality === 'good' || l.quality === 'perfect')) {
@@ -2775,6 +2866,7 @@ export class RunScene extends Phaser.Scene {
     s.setPose(x, y - 4, ang, dirx * along, diry * along);
     s.invulnerableMs = TUNING.invulnerableMs;
     this._airTricks = 0;
+    this.resetOverclock(); // manual Shift reset, opening-grace recovery, shield-absorbed wreck: Overclock back to tier 0
     this.tricks.reset();
     this.trail.reset();
     this.safeSamples.length = 0;
@@ -2828,6 +2920,7 @@ export class RunScene extends Phaser.Scene {
       // Its provisional combo belongs to the ended flight, never a later one.
       if (c.cause === 'badLanding') {
         this._airTricks = 0;
+        this.resetOverclock();
         this.tricks.reset();
         this.emitFlow(this.score.onCrash());
         this.emitCombo('crash');
@@ -2853,6 +2946,7 @@ export class RunScene extends Phaser.Scene {
     }
     if (this.shieldCharges > 0) {
       this.shieldCharges -= 1;
+      this.resetOverclock(); // a shield-absorbed hit still ends the momentum (a body wreck also respawns below)
       const spent = spendShieldSource(this.shieldSources); // B2: expire the chip of the pickup whose charge this was
       this.shieldSources = spent.sources;
       this.game.events.emit(EVT.CRASH, {
@@ -2919,6 +3013,7 @@ export class RunScene extends Phaser.Scene {
     placeGymWall(this.bsod, sledLeftCollisionEdge(sled), setup);
     this.bsodBluffs?.reset?.();
     this._airTricks = 0;
+    if (this.overclock) overclockCrash(this.overclock);
     this._landings = 0;
     this._steepMs = 0;
     this._lastHopMs = null;
@@ -2962,6 +3057,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.crashed = true;
+    this.resetOverclock();
     this.crashInfo = { cause: c.cause, hazardId: c.hazardId || null }; // #66: what the coach reads through seekTo({stopOnCrash})
     this.deactivateBsod();
     this.crashTimerMs = 0;

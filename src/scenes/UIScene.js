@@ -253,6 +253,7 @@ export class UIScene extends Phaser.Scene {
     on(EVT.GAME_RESUME, this.onResume);
     on(EVT.RUN_END, this.onRunEnd);
     on(EVT.LANDING_BOOST, this.onBoost);
+    on(EVT.OVERCLOCK_CHANGED, (p) => this._ingestExtras(p)); // carries `overclockTier`: pips light / dim at once, not on the next 100 ms sync
     on(EVT.NEAR_MISS, this.onNearMiss);
     on(EVT.SHARD_COLLECTED, this.onShard);
     on(EVT.MILESTONE, this.onMilestone);

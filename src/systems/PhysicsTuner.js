@@ -519,6 +519,8 @@ export class PhysicsTuner {
 
     // SLIPSTREAM (R5 speed): linear drag only, while |vx| is at the BLAZING tier or faster (ctx.sledVx, Matter state).
     if (Math.abs(ctx.sledVx) >= SCORING.speedStyle[1].minPxS) dragMul *= ctx.upgradeEffects?.slipstreamDragMul || 1;
+    // MOMENTUM OVERCLOCK tier >= 2 (Overclock.dragMul): small linear-drag relief, grounded and airborne; gravity is untouched.
+    dragMul *= ctx.overclockDragMul || 1;
 
     const resistBase = t.groundResist * frictionMul * (groundedTuck ? t.tuckGroundResistMul : 1)
       + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);

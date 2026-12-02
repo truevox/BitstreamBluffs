@@ -257,7 +257,7 @@ function installRunSceneStateKit(global) {
     'stabilizeId', 'blindMs', 'blindTotalMs', 'blindVis', 'magnetMs', 'magnetEff', 'magnetId', '_hopped', '_pushed',
     '_lastHopMs', '_despawn', '_biomeId', 'gymAttemptStartTimeMs', 'gymAttemptStartX', 'gymReadyMs',
     'gymBeatWaitMs', 'gymBeatSnapshot', '_manualPausePending', '_manualPauseSeq', '_leaving', '_teleMarks',
-    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost'];
+    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost', 'overclock'];
   // PRESENTATION_READ_BY_SIM: presentation state the tick reads today (issue #155: updateGroundTelegraph reads
   // this._view.right, built from the camera in renderFrame). Required for exact equivalence until #155 lands.
   const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake'];

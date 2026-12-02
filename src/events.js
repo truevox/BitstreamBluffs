@@ -108,6 +108,10 @@ export const EVT = Object.freeze({
   LINE_LOST: 'bb:lineLost',
   /** Emitter: RunScene (rev 13): every 6th perfect-with-trick landing granted a STYLE SHIELD charge. Payload: { charges, x, y }. */
   STYLE_SHIELD: 'bb:styleShield',
+  /** Emitter: RunScene (rev 13): the Momentum Overclock tier changed. Payload: { tier, previousTier, reason: 'family'|'sloppy'|'decay'|'crash'|'start', x, y }. */
+  OVERCLOCK_CHANGED: 'bb:overclockChanged',
+  /** Emitter: RunScene (rev 13): a PERFECT family landing at tier >= 1 fired a Landing Shockwave. Payload: { x, y, reach, tier, shattered: string[] (stable hazard ids), points, shards, kickPxS }. */
+  SHOCKWAVE: 'bb:shockwave',
 
   /** W2: a mission's target was met mid-run (payload {id,title,xp,shards}). Additive. */
   MISSION_COMPLETED: 'bb:missionCompleted',

@@ -123,6 +123,7 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       PHYSICS: inc('constants.physics'),
       SCORING: inc('constants.scoring'),
+      OVERCLOCK: inc('constants.overclock'),
       TERRAIN: inc('constants.terrain'),
       PIXELS_PER_METER: inc('constants.pixelsPerMeter'),
       MAX_PHYSICS_STEP_MS: inc('engine.maxPhysicsStepMs'),
@@ -316,6 +317,7 @@ export const RULESET_SOURCES = Object.freeze([
   { id: 'bsodAerodynamics', file: 'src/systems/BsodAerodynamics.js', exports: {} },
   { id: 'rng', file: 'src/systems/Rng.js', exports: {} },
   { id: 'scoreManager', file: 'src/systems/ScoreManager.js', exports: {} },
+  { id: 'overclock', file: 'src/systems/Overclock.js', exports: {} }, // rev 13: tier / shockwave logic; its data lives in constants.OVERCLOCK
   { id: 'terrainContact', file: 'src/systems/TerrainContact.js', exports: {} },
   // #121 portable math: causal CODE with no data (like terrainContact). pmath is a facade over the pinned @stdlib packages (their identity is the tripwire file
   // src/systems/pmath-stdlib-lock.json, derived from the lockfile); MatterPortable replaces nine Matter functions. Their exports are functions or identifiers.

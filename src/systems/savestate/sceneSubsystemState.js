@@ -59,7 +59,7 @@ const bools=keys=>Object.fromEntries(keys.map(k=>[k,B]));
 const literals=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,literal(v)]));
 const trick=enumeration(TRICK_TYPES),hint=enumeration(Object.keys(HINT_DEFS));
 const trickMap=dict(TRICK_TYPES,U);
-const bonus=plain(ints(['shard','nearMiss','milestone']));
+const bonus=plain(ints(['shard','nearMiss','milestone','shatter']));
 const event=plain({id:S,kind:enumeration(GLITCH.kinds),startMs:U,durationMs:U,intensity:F});
 const schemas={
  trickCounts:trickMap,

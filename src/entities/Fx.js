@@ -191,6 +191,26 @@ export class Fx {
   }
 
   /**
+   * Landing Shockwave: a bright front racing from x to x + reach along the terrain (ground-hugging), with a fading tail.
+   * Drawn in update() by sampling `groundY` (RunScene.heightFn). Presentation only.
+   * @param {number} x landing x @param {number} y landing y (fallback when there is no terrain sampler)
+   * @param {number} reach px @param {number} color @param {number} [lifeMs]
+   * @returns {void}
+   */
+  wave(x, y, reach, color, lifeMs = 560) {
+    const it = this._take();
+    if (!it) return;
+    it.kind = 3;
+    it.x = x;
+    it.y = y;
+    it.vx = it.vy = 0;
+    it.life = it.max = lifeMs;
+    it.size = reach;
+    it.color = color;
+    it.grav = 0;
+  }
+
+  /**
    * @param {number} dtMs
    * @param {(x:number)=>number} [groundY] surface height for shard bounce.
    * @returns {void}
@@ -210,6 +230,28 @@ export class Fx {
         continue;
       }
       const t = it.life / it.max; // 1 -> 0
+      if (it.kind === 3) {
+        const e = 1 - t * t; // ease-out: the front starts fast
+        const front = it.x + it.size * e;
+        const tail = Math.max(it.x, front - 90);
+        const step = 10;
+        const yAt = (px) => {
+          const gy = groundY ? groundY(px) : null;
+          return (gy != null && Number.isFinite(gy) ? gy : it.y) - 3;
+        };
+        for (let pass = 0; pass < 2; pass++) {
+          g.lineStyle(pass === 0 ? 5 : 2, pass === 0 ? it.color : 0xffffff, (pass === 0 ? 0.45 : 0.9) * Math.min(1, t * 2.2));
+          g.beginPath();
+          g.moveTo(tail, yAt(tail));
+          for (let px = tail + step; px < front; px += step) g.lineTo(px, yAt(px));
+          g.lineTo(front, yAt(front));
+          g.strokePath();
+        }
+        const fy = yAt(front);
+        g.fillStyle(it.color, 0.9 * Math.min(1, t * 2.2));
+        g.fillCircle(front, fy - 2, 4 + 3 * t);
+        continue;
+      }
       if (it.kind === 2) {
         const r = it.size * (1 - t);
         g.lineStyle(2, it.color, 0.9 * t);

@@ -45,6 +45,8 @@ export const SFX = Object.freeze([
   'groundWarn', 'hopCue',
   // juice pass: per-trick voices and graded landings
   'trickFlip', 'trickHeli', 'trickCork', 'trickBrake', 'trickChute', 'landGood', 'landSloppy',
+  // rev 13: Landing Shockwave (low thump + rising sweep, scaled by tier) and Overclock tier-up chime
+  'shockwave', 'overclockUp',
 ]);
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -232,6 +234,8 @@ export class AudioSynth {
           }
         });
         on(EVT.RESPAWN, () => this.playSfx('respawn'));
+        on(EVT.SHOCKWAVE, (p) => this.playSfx('shockwave', { tier: (p && p.tier) || 1 }));
+        on(EVT.OVERCLOCK_CHANGED, (p) => { if (p && p.tier > p.previousTier) this.playSfx('overclockUp', { tier: p.tier }); });
         on(EVT.POWERUP_COLLECTED, () => this.playSfx('powerup'));
         on(EVT.POWERUP_EXPIRED, (p) => { if (p && p.reason === 'timeout') this.playSfx('powerupEnd'); });
         on(EVT.HAZARD_HIT, (p) => {
@@ -711,6 +715,23 @@ export class AudioSynth {
         const n = 84 + Math.min(9, Math.max(0, Math.floor(opts.step || 0))) * 2;
         o('triangle', midi(n), midi(n), 0.12, 0.2);
         o('square', midi(n + 12), midi(n + 12), 0.06, 0.06, 0.03);
+        break;
+      }
+      case 'shockwave': {
+        // low thump + a rising sweep; tier 1..3 lowers the thump, lengthens the sweep and adds a top shimmer
+        const k = clamp01(((Number(opts.tier) || 1) - 1) / 2);
+        o('sine', 120 - 30 * k, 36, 0.3 + 0.12 * k, 0.55 + 0.15 * k);
+        nz(0.16 + 0.06 * k, 0.3, 'lowpass', 1400, 180);
+        o('sawtooth', 150, 700 + 900 * k, 0.32 + 0.14 * k, 0.16 + 0.06 * k, 0.03);
+        if (k > 0.4) o('triangle', midi(84), midi(91), 0.18, 0.14, 0.14);
+        if (k > 0.9) o('triangle', midi(91), midi(96), 0.2, 0.14, 0.2);
+        break;
+      }
+      case 'overclockUp': {
+        const n = 72 + 4 * (Math.max(1, Math.min(3, Number(opts.tier) || 1)) - 1);
+        o('square', midi(n), midi(n), 0.08, 0.12);
+        o('square', midi(n + 7), midi(n + 7), 0.08, 0.12, 0.07);
+        o('triangle', midi(n + 12), midi(n + 12), 0.16, 0.16, 0.14);
         break;
       }
       case 'flowUp': {
