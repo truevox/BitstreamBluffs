@@ -44,6 +44,7 @@ import { PostcardReady } from '../ui/PostcardReady.js';
 import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 import { applyHudResync } from '../ui/HudResync.js';
 import { hintLabel } from '../ui/HintText.js';
+import { glitchMod } from '../systems/GlitchMods.js';
 
 /** #72: the HUD tag of a Replay Takeover run (guest practice keeps its own). */
 const TAKEOVER_TAG = 'TAKEOVER // UNRANKED PRACTICE';
@@ -84,6 +85,8 @@ const POWERUP_INFO = {
   stabilizerRails: { name: 'STABILIZER RAILS', color: 'lime' },
   // Shard Magnet: the black hole that vacuums up shards
   shardMagnet: { name: 'SHARD MAGNET', color: 'magenta' },
+  // Run Glitch Mods: the active pre-run pick rides the chip plumbing; its name and colour come from the event payload (onPowerCollected)
+  glitchMod: { name: 'GLITCH MOD', color: 'magenta' },
 };
 /** B1: a biome hazard names itself on the effect warning line instead of the generic effect label. */
 const HAZARD_LABEL = {
@@ -273,6 +276,8 @@ export class UIScene extends Phaser.Scene {
     on(EVT.HUD_RESYNC, (s) => applyHudResync(this, s)); // #72: takeover handoff rebuilds the whole HUD from sim state
     this.takeoverHud = new TakeoverHud(this, this.theme, this.hud); // #72: SEEKING n% / READY banner
     this.postcardReady = new PostcardReady(this, this.theme, this.hud); // #67: P = postcard at READY, window countdown
+    // Run Glitch Mods: UIScene can miss RUN_START while launching, so also read the frozen run constant directly (like practiceTag).
+    this._showGlitchMod(this.scene.get(SCENES.RUN)?.glitchModId);
 
     const cleanup = () => {
       for (const [evt, fn] of this.listeners) this.game.events.off(evt, fn, this);
@@ -596,6 +601,11 @@ export class UIScene extends Phaser.Scene {
       g.strokeCircle(cx, cy, 6);
       g.fillCircle(cx, cy, 2.5);
       g.fillTriangle(cx + 5, cy - 6, cx + 7, cy - 4, cx + 5, cy - 2);
+    } else if (id === 'glitchMod') {
+      // a glitch: two offset bars and a square tear
+      g.strokeRect(cx - 6, cy - 5, 8, 4);
+      g.strokeRect(cx - 2, cy + 1, 8, 4);
+      g.fillRect(cx + 3, cy - 6, 3, 3);
     } else if (id === 'clockPulse') {
       g.strokeCircle(cx, cy, 6);
       g.lineBetween(cx, cy, cx, cy - 4);
@@ -660,6 +670,7 @@ export class UIScene extends Phaser.Scene {
     this._refreshZone();
     this.frozen = false;
     this.tweens.resumeAll();
+    this._showGlitchMod(p && p.glitchMod);
     if (p) {
       this.dailyRuleId = p.dailyRuleId || this.dailyRuleId;
       this._buildSeedInfo(p.seed, p.dailyOfficial === true);
@@ -1313,13 +1324,24 @@ export class UIScene extends Phaser.Scene {
     if (old) old.text.destroy();
     const info = this._powerInfo(id);
     const t = this._t(0, GAME_HEIGHT - 26, '', { color: 'text', outline: 'dark' });
-    this.powerups.set(id, { total, remaining: total, charges: p.charges || 0, text: t });
+    // Glitch Mod chip: a permanent label (the mod name) instead of the `xN` charge count, coloured by the mod's palette key.
+    const label = id === 'glitchMod' && typeof p.label === 'string' ? p.label : null;
+    if (label) { t.setText(label); this.glitchModKey = p.colorKey || 'magenta'; }
+    this.powerups.set(id, { total, remaining: total, charges: p.charges || 0, text: t, label });
     this._paintPowerups();
     this._layoutPowerups();
-    this._popup(info.name, this._powerColor(id));
+    this._popup(label || info.name, this._powerColor(id));
+  }
+
+  /** Run Glitch Mods: the active mod's HUD chip (reuses the power-up chip: permanent label, no timer). No-op for no / unknown mod. */
+  _showGlitchMod(modId) {
+    const m = glitchMod(modId);
+    if (!m) return;
+    this.onPowerCollected({ id: 'glitchMod', durationMs: 0, charges: 0, granted: true, label: m.name, colorKey: m.color });
   }
 
   _powerColor(id) {
+    if (id === 'glitchMod' && this.glitchModKey) return this.glitchModKey;
     const info = this._powerInfo(id);
     return (this.content.powerups && this.content.powerups[id] && this.content.powerups[id].colorKey) || info.color;
   }
@@ -1736,7 +1758,7 @@ export class UIScene extends Phaser.Scene {
         }
         p.text.setText(`${fmtSec(p.remaining)}S`);
         dirty = true;
-      } else {
+      } else if (!p.label) {
         p.text.setText(`x${p.charges || 1}`);
       }
     }

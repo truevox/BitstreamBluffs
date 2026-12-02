@@ -267,7 +267,7 @@ function installRunSceneStateKit(global) {
   const SERIALIZED_BY_HOOK = ['teleTracker'];
   // CONFIG: rebuilt deterministically at create() from seed + registry + profile; verified equal, never restored.
   const CONFIG = ['seed', 'biomeMask', 'dailyOfficial', 'dailyRuleId', 'dailyMode', 'dailyMods', 'bsodGym', 'loadout',
-    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
+    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'glitchModId', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
     'gymStartX', 'boostFx', 'modded', 'appliedBoosts', 'opening', 'content', 'settings', 'bestM', 'tuner',
     // #69: one-shot registry guest mode cannot be reconstructed from seed alone.
     // We explicitly REFUSE guest practice capture/restore below; only false is admitted.

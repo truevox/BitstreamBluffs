@@ -48,6 +48,11 @@ export const NON_SIM_KEYS = Object.freeze({
   upgradeCatalog: Object.freeze({
     label: 'shop label',
   }),
+  glitchMods: Object.freeze({
+    name: 'draft card title',
+    desc: 'draft card one-line description',
+    color: 'draft card / HUD chip palette key; the simulation reads `effects` only',
+  }),
   upgradeMilestones: Object.freeze({
     label: 'shop/UI milestone name',
     desc: 'shop one-line milestone description',
@@ -240,6 +245,18 @@ export const RULESET_SOURCES = Object.freeze([
     },
   },
   {
+    id: 'glitchMods',
+    file: 'src/systems/GlitchMods.js',
+    exports: {
+      GLITCH_MODS: inc('tables.glitchMods', { omit: omitKeysFor('glitchMods') }),
+      LODESTONE_ALL_RUN_MS: inc('constants.glitchMods.LODESTONE_ALL_RUN_MS'),
+      GLITCH_MOD_IDS: exc('derived: the ids of GLITCH_MODS in table order'),
+      GLITCH_DRAFT_SIZE: exc('how many cards the pre-run draft offers: a menu concern, the pick is the run constant (recorded on the run record / replay header)'),
+      GLITCH_DRAFT_SALT: exc('card selection salt: decides which cards are OFFERED before a run starts; the simulation only ever sees the chosen mod id'),
+      GLITCH_MOD_NONE: exc('registry sentinel for an explicit NO MOD choice (draft UI)'),
+    },
+  },
+  {
     id: 'boosts',
     file: 'src/systems/Boosts.js',
     exports: {
@@ -429,6 +446,8 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/music/MusicPlaylist.js', reason: 'audio playlist: presentation' },
   { file: 'src/systems/music/FullSongRoster.js', reason: 'recorded music source catalog titles and IDs; audio presentation only, never terrain, scoring, physics, RNG, input bits or replay outcomes' },
   { file: 'src/ui/TrickHud.js', reason: 'HUD trick read-out (landing stamp, AT RISK pot, rotation counter, flow hot-bar): pure presentation helpers over event payloads, read no simulation state and write none' },
+  { file: 'src/ui/ModDraftLayout.js', reason: 'Run Glitch Mod draft UI (card rectangles, auto-pick timing, selection model, launch decision): pure presentation; the pick reaches a run only as the recorded mod id, which GlitchMods.js (causal) turns into effects' },
+  { file: 'src/scenes/ModDraftScene.js', reason: 'Run Glitch Mod draft overlay: presentation only; it writes one registry value (REG.GLITCH_MOD) that RunScene freezes in create(), so the simulation never depends on pick timing' },
   { file: 'src/ui/HintText.js', reason: 'in-run hint label wording per control layout: presentation text only, reads no simulation state' },
 ]);
 

@@ -65,6 +65,7 @@ test.each([
  ['OFFICIAL DAILY',r=>r.dailyOfficial=true],
  ['MODDED RUN',r=>r.modded=true],
  ['UPGRADED RUN',r=>r.upgradeRun.enabled=true],
+ ['GLITCH MOD RUN',r=>r.glitchModId='moonBoots'],
  ['MAGNETS ENABLED',r=>r.magnetsDrop=true],
  ['KODIAKS ENABLED',r=>{r.magnetsDrop=true;r.kodiaksOn=true;}],
  ['BOOSTED RUN',r=>r.appliedBoosts=['headStart']],

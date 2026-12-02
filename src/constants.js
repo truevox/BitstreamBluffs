@@ -27,6 +27,8 @@ export const SCENES = Object.freeze({
   GAME_OVER: 'GameOverScene',
   /** #72: where a Replay Takeover ends (retry from the same tick, or back). Never GAME_OVER. */
   TAKEOVER_END: 'TakeoverEndScene',
+  /** Run Glitch Mods: the pre-run pick-1-of-3 overlay (presentation; the choice reaches RunScene via REG.GLITCH_MOD). */
+  MOD_DRAFT: 'ModDraftScene',
 });
 
 /** Keys used with `game.registry` (shared across scenes). See ARCHITECTURE.md section 4. */
@@ -84,6 +86,13 @@ export const REG = Object.freeze({
    * also requires the seed to be today's daily seed. Additive: absent means a practice/ordinary run.
    */
   DAILY_OFFICIAL: 'dailyOfficial',
+  /**
+   * One-shot Run Glitch Mod chosen in the pre-run draft (ModDraftScene): a mod id, or 'none' for NO MOD. RunScene reads and CLEARS
+   * it in create() and freezes it into the run (like the upgrade loadout). Absent = no draft ran = stock. Additive.
+   */
+  GLITCH_MOD: 'glitchMod',
+  /** `{seed, id}` of the last draft pick (a mod id or 'none'): pre-highlights the same card on a retry of that seed. Presentation only. */
+  GLITCH_MOD_MEMORY: 'glitchModMemory',
   /** Contest lane is CLASSIC unless explicitly selected as an official Draft Daily. */
   DAILY_MODE: 'dailyMode',
   /** Frozen independent editable Draft preset for the next launch. */

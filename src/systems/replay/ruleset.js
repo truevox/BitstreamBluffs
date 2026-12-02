@@ -40,6 +40,7 @@ import * as bsodAerodynamicsNs from '../BsodAerodynamics.js';
 import * as rngNs from '../Rng.js';
 import * as scoreManagerNs from '../ScoreManager.js';
 import * as overclockNs from '../Overclock.js';
+import * as glitchModsNs from '../GlitchMods.js';
 import * as terrainContactNs from '../TerrainContact.js';
 import * as pmathNs from '../pmath.js';
 import * as matterPortableNs from '../MatterPortable.js';
@@ -123,6 +124,7 @@ export const DEFAULT_SOURCES = Object.freeze({
   rng: rngNs,
   scoreManager: scoreManagerNs,
   overclock: overclockNs,
+  glitchMods: glitchModsNs,
   terrainContact: terrainContactNs,
   pmath: pmathNs,
   matterPortable: matterPortableNs,

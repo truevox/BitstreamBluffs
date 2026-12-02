@@ -23,6 +23,8 @@ function unsupportedReason(run) {
  if(run.bsodGym)return 'BSOD GYM';
  if(run.dailyOfficial)return 'OFFICIAL DAILY';
  if(run.upgradeRun?.enabled)return 'UPGRADED RUN';
+ // Run Glitch Mods are a one-shot registry pick that a restored fresh scene cannot recreate, so a modded run is refused (never half-restored).
+ if(run.glitchModId)return 'GLITCH MOD RUN';
  // Some high-level profiles enable magnets AND Kodiaks. Show the more
  // specific combination, not an arbitrary generic magnet diagnosis.
  if(run.kodiaksOn)return 'KODIAKS ENABLED';

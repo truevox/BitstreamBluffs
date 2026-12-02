@@ -9,6 +9,7 @@ import {SIM_TICK_HZ} from '../SimClock.js';
 import {SIM_REVISION} from '../replay/ruleset.js';
 import {RUN_RANDOM_VERSION,RUN_STREAMS} from '../RunRandom.js';
 import {KODIAK_VERSION} from '../Kodiaks.js';
+import {isGlitchModId} from '../GlitchMods.js';
 
 export const GHOST_LINK_FORMAT='bb-ghost-link';
 export const GHOST_LINK_VERSION=1;
@@ -28,7 +29,7 @@ const MAX_TICKS=120*600,MAX_CHANGES=30000,MAX_CHECKPOINTS=600,MAX_TRACE_CHARS=85
 const TAPE_FIELDS=[
  'format','version','physicsVersion','simTickHz','runRandomVersion','edgeRows',
  'seed','biomeMask','simRevision','mode','dailyRuleId','dailyRuleSource',
- 'syncLevel','bsod','controlLayout','boosts','upgradeRanks','magnetsDrop',
+ 'syncLevel','bsod','controlLayout','boosts','upgradeRanks','glitchMod','magnetsDrop',
  'kodiaksOn','kodiakPackMode','kodiakVersion','startPose','random',
  'distanceM','score','cause','endTick','inputs','checkpoints','trace',
 ];
@@ -86,7 +87,8 @@ function validate(t){
  if(decoded.length/12 > Math.ceil(t.endTick/4)+1)reject('invalid-trace');
  if(!Array.isArray(t.boosts)||t.boosts.length>32||!t.boosts.every(x=>typeof x==='string'&&textOkay(x))||
    !(t.upgradeRanks===null||plain(t.upgradeRanks))||typeof t.magnetsDrop!=='boolean'||
-   typeof t.kodiaksOn!=='boolean'||!['same','mixed'].includes(t.kodiakPackMode))reject('invalid-loadout');
+   typeof t.kodiaksOn!=='boolean'||!['same','mixed'].includes(t.kodiakPackMode)||
+   (Object.prototype.hasOwnProperty.call(t,'glitchMod')&&!isGlitchModId(t.glitchMod)))reject('invalid-loadout');
  if(JSON.stringify(t).length>GHOST_LINK_MAX_JSON)reject('oversize','Ghost input is too large');
  return t;
 }

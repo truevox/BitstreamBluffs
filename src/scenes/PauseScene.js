@@ -407,6 +407,9 @@ export class PauseScene extends Phaser.Scene {
         runId: this._runId(), reason: 'restart', pauseToken: this.manualPauseToken,
       });
     } catch (e) { console.warn('Restart observer failed; continuing', e); }
+    // RESTART replays the same run, so it keeps the run's Glitch Mod pick (RunScene re-checks eligibility and clears the key).
+    const mod = this.scene.get(SCENES.RUN)?.glitchModId;
+    if (mod && !this.takeoverRun && !this.guestPractice) this.registry.set(REG.GLITCH_MOD, mod);
     this.scene.stop(SCENES.RUN);
     this.scene.stop(SCENES.UI);
     this.scene.start(SCENES.RUN);

@@ -348,6 +348,25 @@ future 3D renderer, but this phase does **not** install a 3D engine. Camera
 bounds and look-ahead have conservative playability floors; subtitles, HUD,
 menu and pause panels retain their native 480x270 screen-space alignment.
 
+## Run Glitch Mod draft (`ModDraftScene`, Marvin, 2026-12-02)
+
+A pick-1-of-3 overlay between the menus and the run: Title START RUN / seed runs, Game Over RETRY and NEW SEED. Shown only when
+UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym, a replay / ghost / takeover / guest practice
+(`GlitchMods.glitchDraftEligible`, `ModDraftLayout.startRunOrDraft`); otherwise the menu goes straight to the run, no overlay.
+
+- **Layout (480x270, `ui/ModDraftLayout.js`).** Title `PICK A GLITCH` (magenta, scale 2), one note line, three 146 x 112 cards side by side
+  (8 px gap, top y 52), a 132 x 24 NO MOD button under them, a keycap legend at y 238. Card = colour bar (the mod's palette key), number
+  badge (scale 2), name (scale 2, wrapped to at most 2 lines), description (scale 1, at most 3 lines), `SPACE` on the highlighted card.
+  Highlight = card lifted 6 px with a glow ring and a full-alpha frame; the others sit at 62% alpha. Reduced motion: no lift animation or pulse.
+- **Input.** `1 2 3`; left / right + Space / Enter; pad d-pad / stick + A; tap or click a card (the whole card is the hit area, 146 x 118);
+  Esc / pad B / the NO MOD button = stock sled. A 3 s ring (top right) picks the highlighted card; moving the highlight keeps at least 1.5 s on it.
+  Input is ignored for the first 140 ms so the retry keypress cannot pick a card.
+- **Retry loop.** The cards are a pure function of the seed (`draftCards(seed)`, never a sim RNG stream), so a retry offers the same three and the
+  card picked last time for that seed is pre-highlighted: Game Over Space -> Space -> ride.
+- **In the run / on Game Over.** The active mod is a HUD chip in the power-up row (icon + its name, no timer; `UIScene._showGlitchMod`) and a
+  `GLITCH MOD` row in the Game Over run report. A modded run is OPEN-board only (`Ranking`), hashed by ledger v3 (`record.glitchMod`).
+- Colours are palette keys only (never `danger`); text is ASCII upper case from the pixel font.
+
 ## Boards, SHOP and the Game Over nudge (Marvin, 2026-12-02)
 
 - **Two leaderboards, OPEN and PURE.** OPEN = every ordinary run (permanent upgrades, boosts, later Glitch Mods);

@@ -199,7 +199,11 @@ export function comboName(tricks, maxChars = SCORING.comboNameMaxChars) {
 }
 
 export class ScoreManager {
-  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number, extraComboStepTypes?:string[]}} [options]
+  /** @param {{pxPerMeter?:number, flowTimeoutMs?:number, flowSloppyKeep?:number, extraComboStepTypes?:string[], lineBankMs?:number,
+   *   lineMulMax?:number, trickPointsMul?:number, noStyleShield?:boolean}} [options]
+   *   Glitch Mods hooks (all optional; absent = the SCORING constants / 1 / false, and they stay OUT of `options` then):
+   *   `lineBankMs` grounded ms before the line pot banks, `lineMulMax` the line multiplier cap, `trickPointsMul` multiplies each
+   *   landing's banked trick points (never the flat perfect bonus, distance or shards), `noStyleShield` stops the STYLE SHIELD cadence.
    *   `extraComboStepTypes` (KICKFLIP, R5 airbrake): trick types that count as combo steps in addition to
    *   SCORING.comboStepTypes (default none). */
   constructor(options = {}) {
@@ -218,6 +222,18 @@ export class ScoreManager {
     /** @type {Object<string,number>} points already paid this combo, per trick type. */
     this.paid = {};
     this.reset();
+  }
+
+  /** THE LINE bank time (ms): option `lineBankMs` (LINE LORD) or SCORING.lineBankMs. */
+  _lineBankMs() {
+    const v = this.options.lineBankMs;
+    return Number.isFinite(v) && v > 0 ? v : SCORING.lineBankMs;
+  }
+
+  /** THE LINE multiplier cap: option `lineMulMax` (LINE LORD) or SCORING.lineMulMax. */
+  _lineMulMax() {
+    const v = this.options.lineMulMax;
+    return Number.isFinite(v) && v >= 1 ? v : SCORING.lineMulMax;
   }
 
   /** Reset everything for a new run. @returns {void} */
@@ -359,7 +375,9 @@ export class ScoreManager {
         && nowMs - this.lastRotAtMs <= SCORING.lastSecondMs && this.comboTricks.length > 0) {
       lastSecond = Math.round(this.lastRotValue * SCORING.lastSecondFrac);
     }
-    const banked = Math.round((this.pending + lastSecond) * multiplierUsed * flowUsed * zoneMul);
+    const tpm = this.options.trickPointsMul;
+    const banked = Math.round((this.pending + lastSecond) * multiplierUsed * flowUsed * zoneMul
+      * (Number.isFinite(tpm) && tpm > 0 ? tpm : 1));
     const bonus = q === 'perfect' ? SCORING.perfectLandingBonus : 0;
     this.trickPoints += bonus;
     // perfect-with-trick streak / STYLE SHIELD cadence (trickless perfect: neutral)
@@ -367,7 +385,7 @@ export class ScoreManager {
     if (q === 'perfect' && hadStep) {
       this.perfectStreak += 1;
       this.perfectTrickLandings += 1;
-      styleShield = this.perfectTrickLandings % SCORING.styleShieldEvery === 0;
+      styleShield = this.options.noStyleShield !== true && this.perfectTrickLandings % SCORING.styleShieldEvery === 0;
     } else if (q !== 'perfect') {
       this.perfectStreak = 0;
     }
@@ -425,7 +443,7 @@ export class ScoreManager {
     else this.lineAirMs += dt;
     if (this.lineAirMs <= SCORING.lineAirGraceMs) {
       this.lineGroundMs += dt;
-      if (this.linePot > 0 && this.lineGroundMs >= SCORING.lineBankMs) change.lineBanked = this._bankLine();
+      if (this.linePot > 0 && this.lineGroundMs >= this._lineBankMs()) change.lineBanked = this._bankLine();
     } else {
       this.lineGroundMs = 0;
     }
@@ -573,13 +591,13 @@ export class ScoreManager {
   /** @returns {number} THE LINE multiplier: min(lineMulMax, 1 + lineMulStep x (landings - 1)); 1 with an empty pot. */
   getLineMul() {
     if (!(this.linePot > 0) || this.lineLandings < 1) return 1;
-    return Math.min(SCORING.lineMulMax, round2(1 + SCORING.lineMulStep * (this.lineLandings - 1)));
+    return Math.min(this._lineMulMax(), round2(1 + SCORING.lineMulStep * (this.lineLandings - 1)));
   }
 
   /** @returns {number} 0..1 grounded progress toward the line bank (0 with an empty pot). */
   getLineBankFrac() {
     if (!(this.linePot > 0)) return 0;
-    return Math.max(0, Math.min(1, this.lineGroundMs / SCORING.lineBankMs));
+    return Math.max(0, Math.min(1, this.lineGroundMs / this._lineBankMs()));
   }
 
   /** Bank the pot x lineMul into trickPoints and clear the line. @returns {null|{points:number,lineMul:number,landings:number}} */

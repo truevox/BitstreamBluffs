@@ -49,6 +49,7 @@ import { LeaderboardView, SettingsView, SeedView, ProfileView, ShopView, DailyMo
 import { titleBadgeLayout } from '../ui/ProfileLayout.js';
 import { randomSeed, idToLabel, fmtInt } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
+import { startRunOrDraft } from '../ui/ModDraftLayout.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
@@ -1069,7 +1070,7 @@ export class TitleScene extends Phaser.Scene {
  * @returns {void}
  */
 function launchRun(scene) {
-  const go = () => scene.scene.start(SCENES.RUN);
+  const go = () => startRunOrDraft(scene); // Run Glitch Mods: the pick-1-of-3 draft when eligible, else straight to the run
   const bd = scene.backdrop;
   const warpMs = bd && typeof bd.warp === 'function' ? bd.warp({ duration: 700 }) : 0;
   const accent = bd && scene.theme && scene.theme.pal ? scene.theme.pal.cyan : undefined;

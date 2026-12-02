@@ -30,6 +30,7 @@ import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from 
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
+import { composeEffects, sanitizeGlitchModId, glitchMod as glitchModOf, glitchDraftEligible, scoreOptionsFor, overclockOptionsFor } from '../systems/GlitchMods.js';
 import {
   createOverclock, onLanding as overclockLanding, tick as overclockTick, onCrash as overclockCrash, boostMuls as overclockBoostMuls,
   dragMul as overclockDragMul, selectShatterTargets, shatterKick,
@@ -337,7 +338,17 @@ export class RunScene extends Phaser.Scene {
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };
       this.unlockedBoosts = Object.fromEntries(boosts.map((id) => [id, true]));
     }
-    this.upgradeFx = this.upgradeRun.effects;
+    // RUN GLITCH MOD (GlitchMods.js): the pre-run draft pick, a run constant frozen here exactly like the loadout. Read-and-clear of
+    // the one-shot registry key keeps a later start that skips the draft (Daily, a start that bypasses the draft) stock; Pause RESTART re-sets it to keep the run's mod. Only an ELIGIBLE run may carry
+    // one (the boost / upgrade exclusions mirrored); a replay restores the RECORDED mod from its tape, never the live registry or profile.
+    const draftPick = reg.get(REG.GLITCH_MOD);
+    if (!this.coachSim) reg.remove(REG.GLITCH_MOD);
+    this.glitchModId = replay ? sanitizeGlitchModId(rp.glitchMod)
+      : glitchDraftEligible({
+        upgradesEnabled: prof.upgradesEnabled === true, dailyOfficial: this.dailyOfficial, dailyMode: this.dailyMode,
+        bsodGym: this.bsodGym, guest: this.guestPractice, practice: this.unrankedPractice,
+      }) ? sanitizeGlitchModId(draftPick) : null;
+    this.upgradeFx = composeEffects(this.upgradeRun.effects, this.glitchModId);
     // Shard Magnets drop from Sync Level 5, and on every Daily (equal pickups on an official board).
     // A ghost replay restores the recorded choice so the course matches.
     this.magnetsDrop = rp ? rp.magnetsDrop
@@ -372,6 +383,8 @@ export class RunScene extends Phaser.Scene {
       flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
       // KICKFLIP (R5 airbrake): the AirBrake kick counts as a combo-step trick. Config, not saved run state.
       extraComboStepTypes: this.upgradeFx?.kickflip ? ['airBrake'] : [],
+      // Glitch Mods (LINE LORD bank time / cap, trick points x, no Style Shield): only the non-default keys, so a stock run is unchanged.
+      ...scoreOptionsFor(this.upgradeFx),
     });
     this.score.reset();
     this.tricks = new TrickTracker();
@@ -421,8 +434,8 @@ export class RunScene extends Phaser.Scene {
     this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
     this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
-    // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. Glitch Mods will pass startTier / decayMul here.
-    this.overclock = createOverclock();
+    // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. OVERCLOCKED (Glitch Mods) passes startTier / decayMul.
+    this.overclock = createOverclock(overclockOptionsFor(this.upgradeFx));
     this.shardChain = 0;
     this.shardChainAt = -1e9;
     this.shardTotal = 0;
@@ -513,7 +526,7 @@ export class RunScene extends Phaser.Scene {
     const isDaily = this.dailyOfficial;
     const boostOpts = { daily: isDaily, unlocked: this.unlockedBoosts };
     this.boostFx = boostEffects(this.loadout, boostOpts);
-    this.modded = this.dailyMode==='draft'||this.boostFx.modded || this.upgradeRun.enabled;
+    this.modded = this.dailyMode==='draft'||this.boostFx.modded || this.upgradeRun.enabled || this.glitchModId !== null;
     // The ids that actually applied, written onto the record (and so into the v2 ledger hash).
     const applied = loadoutForRun(this.loadout, boostOpts).boosts;
     this.appliedBoosts = Object.keys(applied).filter((id) => applied[id]).sort();
@@ -630,6 +643,7 @@ export class RunScene extends Phaser.Scene {
       dailyMode:this.dailyMode,
       gym: this.bsodGym === true, // Gym READY remains an independent mode
       practice: this.unrankedPractice === true, // explicitly unranked: suppress mission/award toasts
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // additive: the run's Glitch Mod
       ...(this.takeover ? { takeover: true } : {}), // #72: UNRANKED PRACTICE / TAS
     });
   }
@@ -694,6 +708,7 @@ export class RunScene extends Phaser.Scene {
       controlLayout: this.settings?.controlLayout || 'tricksRight',
       boosts: [...(this.appliedBoosts || [])],
       upgradeRanks: this.upgradeRun?.enabled ? { ...this.upgradeRun.ranks } : null,
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // Run Glitch Mods: only when a mod was picked (stock headers unchanged)
       magnetsDrop: this.magnetsDrop === true,
       kodiaksOn: this.kodiaksOn === true,
       kodiakPackMode: this.kodiakPackMode,
@@ -1360,7 +1375,8 @@ export class RunScene extends Phaser.Scene {
       // Shard Magnet: pulls shards in for durationMs. Strength = def x MAGNET PULL upgrade (never time).
       // MAGNET MEASURE stretches the duration.
       durationMs = this.magnetDurationFor(eff);
-      this.magnetMs = durationMs;
+      // LODESTONE glitch mod: the all-run magnet is never shortened by a pickup (the pickup's own chip still runs its course).
+      this.magnetMs = this.upgradeFx?.lodestoneAllRun === true ? Math.max(this.magnetMs, durationMs) : durationMs;
       this.magnetEff = eff;
       this.magnetId = def.id;
     } else if (eff.kind === 'stabilize') {
@@ -2039,10 +2055,14 @@ export class RunScene extends Phaser.Scene {
   grantLodestone() {
     const def = this.content?.powerups?.shardMagnet;
     const ms = this.upgradeFx?.lodestoneMs;
-    if (!(ms > 0) || this.magnetsDrop !== true || !def?.effect) return null;
+    // LODESTONE glitch mod (`lodestoneAllRun`): a magnet for the whole run, granted even where magnets do not drop; it never ticks
+    // down (tickBiomeEffects) and is not announced as a pickup (its mod chip says so). The rank-5 perk stays drop-gated and timed.
+    const allRun = this.upgradeFx?.lodestoneAllRun === true;
+    if (!(ms > 0) || (this.magnetsDrop !== true && !allRun) || !def?.effect) return null;
     this.magnetMs = ms;
     this.magnetEff = def.effect;
     this.magnetId = def.id;
+    if (allRun) return null;
     // `granted`: a perk, not a pickup. The HUD and SFX treat it like one; missions must not count it (MissionsService).
     return { id: def.id, durationMs: ms, charges: 0, granted: true };
   }
@@ -2077,7 +2097,7 @@ export class RunScene extends Phaser.Scene {
       this.stabilizeMs -= dt;
       if (this.stabilizeMs <= 0) { this.stabilizeMs = 0; this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.stabilizeId, reason: 'timeout' }); }
     }
-    if (this.magnetMs > 0) {
+    if (this.magnetMs > 0 && this.upgradeFx?.lodestoneAllRun !== true) {
       this.magnetMs -= dt;
       if (this.magnetMs <= 0) { this.magnetMs = 0; this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.magnetId, reason: 'timeout' }); }
     }
@@ -2359,7 +2379,7 @@ export class RunScene extends Phaser.Scene {
       styleMix: !!r.styleMix, lastSecond: r.lastSecond || 0, perfectStreak: r.perfectStreak || 0,
       grabDowngrade: !!l.grabDowngrade, linePot: r.linePot, lineMul: r.lineMul, lineLandings: r.lineLandings,
     });
-    if (r.styleShield) this.grantStyleShield(fs);
+    if (r.styleShield && !this.upgradeFx?.noStyleShield) this.grantStyleShield(fs);
     this.emitFlow(r.flowChange);
     this.emitCombo('landing');
     this.emitScore();
@@ -2929,7 +2949,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     const distM = (fs.x - this.startX) / PIXELS_PER_METER;
-    if (c.cause !== 'hazard' && c.cause !== 'chasm' && distM < TUNING.openingGraceM && this.openingGraces < TUNING.openingGraceMax) {
+    if (c.cause !== 'hazard' && c.cause !== 'chasm' && distM < TUNING.openingGraceM && this.openingGraces < TUNING.openingGraceMax && !this.upgradeFx?.noOpeningGrace) {
       // opening grace: recover instead of ending the run (no Hashed Backup charge used)
       this.openingGraces += 1;
       this.sled.invulnerableMs = Math.max(this.sled.invulnerableMs, 1200);
@@ -3111,8 +3131,10 @@ export class RunScene extends Phaser.Scene {
       // W4: set only when a boost was actually active. Ranking keeps it off clean boards; since decision 6
       // the v2 ledger hash covers it, with the ids of the boosts that applied.
       ...(this.modded ? { modded: true, boosts: [...(this.appliedBoosts || [])] } : {}),
-      ...(this.upgradeRun?.enabled || this.dailyMode==='draft'
+      ...(this.upgradeRun?.enabled || this.dailyMode==='draft' || this.glitchModId
         ? { upgradeRanks: { ...this.upgradeRun.ranks } } : {}),
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // hashed by ledger v3
+
       ...(this.dailyMode==='draft'?{
         dailyMode:'draft',draftRulesVersion:DRAFT_RULES_VERSION,draftBudget:DRAFT_BUDGET,
       }:{}),
@@ -3124,7 +3146,7 @@ export class RunScene extends Phaser.Scene {
       bonusPoints: Math.round(snap.bonusPoints || 0),
       // Decision 6: new records are ledger-hash v2 (every gameplay and result field).
       hashV: this.dailyMode==='draft'?DRAFT_LEDGER_HASH_V:
-        this.upgradeRun?.enabled ? UPGRADE_LEDGER_HASH_V : LEDGER_HASH_V,
+        this.upgradeRun?.enabled || this.glitchModId ? UPGRADE_LEDGER_HASH_V : LEDGER_HASH_V,
       ledgerHash: '',
     };
     record.ledgerHash = SaveStore.computeLedgerHash(record);
@@ -3262,7 +3284,7 @@ export class RunScene extends Phaser.Scene {
     for (const w of (this.wards && this.wards.wards) || []) add(w.id, w.msLeft);
     if (this.glideMs > 0) add(this.glideId, this.glideMs);
     if (this.stabilizeMs > 0) add(this.stabilizeId, this.stabilizeMs);
-    if (this.magnetMs > 0) add(this.magnetId, this.magnetMs);
+    if (this.magnetMs > 0 && this.upgradeFx?.lodestoneAllRun !== true) add(this.magnetId, this.magnetMs);
     const effects = [];
     if (this.slowMs > 0) effects.push({ effect: 'slow', remainingMs: Math.round(this.slowMs) });
     if (this.scrambleMs > 0) effects.push({ effect: 'scramble', remainingMs: Math.round(this.scrambleMs) });

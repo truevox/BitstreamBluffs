@@ -52,6 +52,8 @@ import { CemeteryMontageView } from '../ui/CemeteryMontageView.js';
 import { sanitizeMontageStyle } from '../systems/ghost/montageSettings.js';
 import { ATTEMPT_HISTORY_KEY } from '../systems/ghost/attemptHistoryService.js';
 import { uiSfx } from '../ui/Sound.js';
+import { startRunOrDraft } from '../ui/ModDraftLayout.js';
+import { glitchMod } from '../systems/GlitchMods.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { gameOverLine } from '../systems/CrashReport.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
@@ -341,6 +343,8 @@ export class GameOverScene extends Phaser.Scene {
     const cand = [
       { pri: 0, row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
       { pri: 1, row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
+      // Run Glitch Mods: the mod this run rode (a modded run is OPEN-board only); kept ahead of the lower-priority rows.
+      glitchMod(rec.glitchMod) && { pri: 1.5, row: ['GLITCH MOD', glitchMod(rec.glitchMod).name, ''] },
       bonus > 0 && { pri: 2, row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
       penalty > 0 && { pri: 3, row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
       { pri: 4, row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
@@ -1678,7 +1682,7 @@ export class GameOverScene extends Phaser.Scene {
     // previous value survive in the registry, which was correct only by accident.
     this.registry.set(REG.BIOME_MASK, Number(this.rec.biomeMask) || 0);
     uiSfx(this, 'uiSelect', { pitch: 1.3 });
-    this.scene.start(SCENES.RUN);
+    startRunOrDraft(this); // Run Glitch Mods: same seed -> same 3 cards, last pick pre-highlighted
   }
 
   /** @returns {void} */
@@ -1698,7 +1702,7 @@ export class GameOverScene extends Phaser.Scene {
       Object.values((this.registry.get(REG.CONTENT) || {}).biomes || {}),
     ));
     uiSfx(this, 'uiSelect');
-    this.scene.start(SCENES.RUN);
+    startRunOrDraft(this);
   }
 
   /** @returns {void} */

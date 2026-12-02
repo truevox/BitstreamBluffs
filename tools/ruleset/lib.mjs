@@ -44,6 +44,7 @@ export const TRIPWIRE_FILES = Object.freeze([
   'src/systems/Kodiaks.js',
   'src/systems/MarkerLayout.js', // #253 visual-origin helper can mutate causal terrain via heightAt; protect it
   'src/systems/MatterPortable.js',
+  'src/systems/GlitchMods.js',
   'src/systems/Overclock.js',
   'src/systems/PermanentUpgrades.js',
   'src/systems/PhysicsTuner.js',

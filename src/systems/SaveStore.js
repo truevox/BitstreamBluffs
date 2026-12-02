@@ -16,6 +16,7 @@ import { defaultSongSelection, sanitizeSongSelection } from './music/MusicPlayli
 import { xxHash32 } from './Rng.js';
 import { DailyPatch } from './DailyPatch.js';
 import { activeUpgradeRanks } from './PermanentUpgrades.js';
+import { isGlitchModId } from './GlitchMods.js';
 import { DEFAULT_CONTROL_LAYOUT, normalizeControlLayout } from './ControlLayouts.js';
 import { DEFAULT_ATTEMPT_KEEP, DEFAULT_MONTAGE_STYLE, sanitizeAttemptKeep, sanitizeMontageStyle } from './ghost/montageSettings.js';
 import { BOARDS, BOARD_PURE, onBoard, competingBoard, countsForDailyBest,countsForDraftDailyBest, countsForStreak } from './Ranking.js';
@@ -247,6 +248,8 @@ export function sanitizeRun(raw) {
   //    any hash: it is not gameplay. Imported runs never extend the Daily streak (decision 1).
   if ([LEDGER_HASH_V,UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V].includes(raw.hashV)) r.hashV = raw.hashV;
   if (raw.hashV === UPGRADE_LEDGER_HASH_V || raw.hashV===DRAFT_LEDGER_HASH_V) r.upgradeRanks = activeUpgradeRanks(raw.upgradeRanks);
+  // Run Glitch Mods: the picked mod id, hashed by v3 (a modded run is always v3). Absent = no mod (v3 bytes unchanged).
+  if (raw.hashV === UPGRADE_LEDGER_HASH_V && isGlitchModId(raw.glitchMod)) r.glitchMod = raw.glitchMod;
   if (raw.hashV===DRAFT_LEDGER_HASH_V) {
     r.dailyMode=raw.dailyMode==='draft'?'draft':'invalid';
     r.draftRulesVersion=Number.isSafeInteger(raw.draftRulesVersion)?raw.draftRulesVersion:0;
@@ -332,7 +335,9 @@ export function computeLedgerHashV3(record) {
   const ranks = activeUpgradeRanks(r.upgradeRanks);
   const applied = Object.keys(ranks).length > 0;
   const pairs = Object.keys(ranks).map(id => [id, ranks[id]]);
-  return xxHash32(JSON.stringify(['v3', computeLedgerHashV2(r), applied, pairs])).toString(16).padStart(8, '0');
+  // Glitch Mods: appended only when a mod was picked, so every mod-free v3 record keeps its exact hash.
+  const mod = isGlitchModId(r.glitchMod) ? [r.glitchMod] : [];
+  return xxHash32(JSON.stringify(['v3', computeLedgerHashV2(r), applied, pairs, ...mod])).toString(16).padStart(8, '0');
 }
 
 /** v4 binds the separate OFFICIAL DAILY DRAFT competitive rules. The

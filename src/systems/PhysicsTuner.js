@@ -517,12 +517,20 @@ export class PhysicsTuner {
       gravityMul *= 1 + t.scrambleGravityWobble * pmath.sin(tm * 11) * pmath.cos(tm * 4.3);
     }
 
+    // GLITCH MODS (GlitchMods.composeEffects; every key neutral when absent): HEAVY METAL gravity / grounded drag, MOON BOOTS airborne gravity.
+    const modFx = ctx.upgradeEffects;
+    if (modFx) {
+      gravityMul *= modFx.gravityMul || 1;
+      if (ctx.airborne) gravityMul *= modFx.airGravityMul || 1;
+      else dragMul *= modFx.groundDragMul || 1;
+    }
+
     // SLIPSTREAM (R5 speed): linear drag only, while |vx| is at the BLAZING tier or faster (ctx.sledVx, Matter state).
     if (Math.abs(ctx.sledVx) >= SCORING.speedStyle[1].minPxS) dragMul *= ctx.upgradeEffects?.slipstreamDragMul || 1;
     // MOMENTUM OVERCLOCK tier >= 2 (Overclock.dragMul): small linear-drag relief, grounded and airborne; gravity is untouched.
     dragMul *= ctx.overclockDragMul || 1;
 
-    const resistBase = t.groundResist * frictionMul * (groundedTuck ? t.tuckGroundResistMul : 1)
+    const resistBase = t.groundResist * frictionMul * (groundedTuck ? t.tuckGroundResistMul : 1) * (ctx.airborne ? 1 : (ctx.upgradeEffects?.groundDragMul || 1))
       + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);
     const frictionBrake = ctx.braking && !ctx.airborne ? t.brakeFrictionMul : 1;
 

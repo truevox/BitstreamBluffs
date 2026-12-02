@@ -776,6 +776,17 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
     kick (30 each, 90 per wave). Events: `OVERCLOCK_CHANGED {tier, previousTier, reason, overclockTier}`, `SHOCKWAVE {x, y, reach, tier,
     shattered, points, shards, kickPxS}`; `overclockTier` also rides `lineHudFields` / COMBO_CHANGED. Presentation: `Fx.wave`, SFX
     `shockwave` / `overclockUp`. Fingerprint schemas: `effects` v2 (+overclock), `hazards` v2 (+shattered), `score` v3 (+'shatter' bonus kind).
+  * RUN GLITCH MODS (`systems/GlitchMods.js`, causal, in the ruleset tripwire and `tables.glitchMods`; draft UI `scenes/ModDraftScene.js` + `ui/ModDraftLayout.js`
+    are non-causal). 8 mods (DOUBLE HOP, MOON BOOTS, HEAVY METAL, OVERCLOCKED, LINE LORD, LODESTONE, SLOW WALL, GLASS CANNON), each an `effects` object.
+    The pick is a one-shot registry value `REG.GLITCH_MOD` (mod id or `'none'`) written by ModDraftScene; `RunScene.create` reads and CLEARS it, keeps it only
+    for an eligible run (upgrades on; not official Daily / Daily Draft / Gym / replay / guest), freezes it as `this.glitchModId` (fingerprint RUN_CONSTANT) and
+    folds it into the permanent-upgrade effects with `composeEffects(upgradeRun.effects, id)` (multiplicative keys multiply, booleans OR) so the existing
+    `upgradeFx` plumbing carries it: PhysicsTuner (`gravityMul`, `airGravityMul`, `groundDragMul`, `hopMul`, `doubleHop`), landing boost, BsodPursuit acceleration,
+    ScoreManager options (`trickPointsMul`, `lineBankMs`, `lineMulMax`, `noStyleShield`; absent for a stock run), `createOverclock({startTier, decayMul})`,
+    `noOpeningGrace` (resolveCrash) and the all-run magnet (`lodestoneAllRun`: never ticks down, granted without the magnet-drop gate). Replays take the mod from the
+    tape header / manifest `loadout.glitchMod` (`resolveReplaySetup().glitchMod`), never the live registry or profile. A modded run sets `modded` (OPEN board only), writes
+    `record.glitchMod` (ledger hash v3 covers it; absent = v3 bytes unchanged) and `glitchMod` on the tape header (only when set). A run with a mod is refused by
+    Suspend (`GLITCH MOD RUN`). Cards: `draftCards(seed)` = partial Fisher-Yates over the mod ids seeded by FNV-1a of `seed|glitchmods|v1`.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in

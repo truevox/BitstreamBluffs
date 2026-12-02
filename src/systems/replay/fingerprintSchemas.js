@@ -466,6 +466,7 @@ export const NON_CAUSAL = Object.freeze({
     dailyOfficial: RUN_CONSTANT, dailyMode: RUN_CONSTANT, dailyRuleId: RUN_CONSTANT, dailyMods: RUN_CONSTANT,
     loadout: RUN_CONSTANT, unlockedBoosts: RUN_CONSTANT, upgradeRun: RUN_CONSTANT, upgradeFx: RUN_CONSTANT,
     magnetsDrop: RUN_CONSTANT, kodiakPackMode: RUN_CONSTANT, boostFx: RUN_CONSTANT, modded: RUN_CONSTANT,
+    glitchModId: RUN_CONSTANT + ' (Run Glitch Mod id from the pre-run draft, or null; its effects are folded into upgradeFx)',
     appliedBoosts: RUN_CONSTANT, opening: RUN_CONSTANT + ' (Head Start opening, derived from the loadout)',
     startX: RUN_CONSTANT + ' (spawn x; manifest start pose)', tuner: 'stateless PhysicsTuner (pure function of the context)',
     // Gym only (never evidence-eligible, section 4.3 lane rules)
