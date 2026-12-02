@@ -47,7 +47,8 @@ const SAFE_TEXT=/^[A-Z0-9 .!+\-]+$/;
 // RunRecord.tricks is the authoritative *performed* trick-event ledger,
 // including midair tricks later lost to a crash, so the goal says PERFORM,
 // not LAND or BANK. No extra payout or new scoring rules.
-const STUNT_TYPES=Object.freeze([...SCORING.comboStepTypes, 'corkscrew']);
+// Rotational stunts only (the hold-tuck GRAB is a combo step but not a rotation): keeps the curated ceiling at 5.
+const STUNT_TYPES=Object.freeze(['backflip','frontflip','helicopterCCW','helicopterCW','corkscrew']);
 const isRecord=o=>o&&typeof o==='object'&&!Array.isArray(o)&&
  (Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
 

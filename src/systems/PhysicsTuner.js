@@ -153,6 +153,8 @@ export const TUNING = Object.freeze({
   streakSpeedHi: 700,
   /** Hit-stop (ms of frozen physics) on perfect/hard landings and on a crash. */
   hitStopLandingMs: 45,
+  /** Hit-stop on a perfect landing that is the 3rd+ link of a perfect-with-trick streak (SIM_REVISION 13). */
+  hitStopStreakMs: 80,
   hitStopCrashMs: 70,
   /** Trick -> speed loop. Boost = base x comboMult x (1 + trickCountBonus x (tricks-1)); perfect x perfectMul; capped. */
   boostBasePxS: 60,

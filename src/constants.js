@@ -142,7 +142,34 @@ export const SCORING = Object.freeze({
    * Only these trick types add a comboStep when first performed in a jump. Air brake / parachute keep their base
    * points but do not step the multiplier, so flips and helicopter spins are the stars.
    */
-  comboStepTypes: Object.freeze(['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW']),
+  comboStepTypes: Object.freeze(['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW', 'corkscrew', 'tuckGrab']),
+  /**
+   * SIM_REVISION 13 style layer.
+   * GRAB: holding tuck continuously while airborne registers a grab at tuckGrabStepMs; count 1/2/3 at 1x/2x/3x that hold
+   * (cap tuckGrabMaxCount). Still holding tuck at touchdown, or released < tuckGrabReleaseGraceMs before it, drops the
+   * landing one grade (perfect->good, good->sloppy; sloppy stays sloppy, never a crash).
+   * STYLE MIX: a jump whose combo spans >= styleMixFamilies distinct trick families gets one extra comboStep.
+   * LAST SECOND: a rotation completed within lastSecondMs of a clean landing is paid again x lastSecondFrac.
+   */
+  tuckGrabStepMs: 350,
+  tuckGrabMaxCount: 3,
+  tuckGrabReleaseGraceMs: 150,
+  styleMixFamilies: 3,
+  lastSecondMs: 150,
+  lastSecondFrac: 0.5,
+  /**
+   * THE LINE: clean landings pour their points into a pot instead of banking; the pot banks (x lineMul) after lineBankMs
+   * continuously grounded. lineMul = min(lineMulMax, 1 + lineMulStep x (landings - 1)). A crash loses the pot.
+   */
+  lineBankMs: 1500,
+  lineMulStep: 0.1,
+  lineMulMax: 2.0,
+  /** Perfect-with-trick streak: each extra link adds this to the landing boost's perfect multiplier (capped). */
+  perfectStreakBoostStep: 0.1,
+  perfectStreakBoostMax: 2.0,
+  perfectStreakHitStopMin: 3,
+  /** STYLE SHIELD: every Nth perfect-with-trick landing in a run grants one shield charge (source 'styleShield', max 1 held). */
+  styleShieldEvery: 6,
   /**
    * Flow streak: run-level multiplier that survives landings (applied to banked trick points on top of the combo
    * multiplier; distance and flat bonuses are never multiplied).
@@ -179,6 +206,7 @@ export const SCORING = Object.freeze({
     helicopterCCW: 80,
     helicopterCW: 80,
     corkscrew: 135, // composite pitch+yaw: harder than a helicopter
+    tuckGrab: 60, // hold-tuck grab: linear hold factor (1/2/3) instead of rotationFactor
     airBrake: 40,
     parachute: 40,
   }),
@@ -191,6 +219,7 @@ export const TRICK_TYPES = Object.freeze([
   'helicopterCCW',
   'helicopterCW',
   'corkscrew',
+  'tuckGrab',
   'airBrake',
   'parachute',
 ]);

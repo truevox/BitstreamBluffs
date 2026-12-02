@@ -2147,7 +2147,8 @@ export class ShopView extends View {
 
   _setUpgradeMode(on) {
     const prof = this._profile();
-    const next = { ...prof, upgradesEnabled: !!on };
+    // upgradesChosen: the player decided, so ProfileStore keeps an OFF across reloads instead of defaulting it ON.
+    const next = { ...prof, upgradesEnabled: !!on, upgradesChosen: true };
     try {
       this.scene.registry.set(REG.PROFILE, this.store ? this.store.save(next) : next);
     } catch {

@@ -153,7 +153,12 @@ export function sanitizeProfile(raw, levels) {
   p.bank = nonNeg(raw.bank);
   p.upgrades = sanitizeUpgradeRanks(raw.upgrades);
   p.courseArchive = sanitizeCourseArchive(raw.courseArchive);
-  p.upgradesEnabled = raw.upgradesEnabled === true;
+  // UPGRADE MODE defaults ON (2026-12-02). A saved `false` only counts when `upgradesChosen === true`, i.e. the
+  // player flipped the toggle after this change shipped. Older saves (no marker) wrote `false` purely because it
+  // was the old default and cannot be told apart from a deliberate OFF, so they migrate to ON. The marker is
+  // persisted from then on, so a later explicit OFF survives every reload.
+  p.upgradesChosen = raw.upgradesChosen === true;
+  p.upgradesEnabled = p.upgradesChosen ? raw.upgradesEnabled === true : true;
   // Device-local preset for the separate ranked Daily Draft ruleset. NOT
   // permanently owned upgrades and NEVER a drain on the shard bank.
   const dailyDraft=raw.dailyDraft&&typeof raw.dailyDraft==='object'?raw.dailyDraft:{};

@@ -204,9 +204,13 @@ export function defaultProfile() {
     // records what the player owns. Additive, default-off, and safe on an old save by omission - which is
     // why it needs no saveVersion bump.
     boosts: { errorCorrection: false, headStart: false },
-    // Permanent ranks persist forever; OFF by default so clean/daily competition stays unchanged.
+    // Permanent ranks persist forever. UPGRADE MODE is ON by default (Marvin, 2026-12-02): bought ranks are felt
+    // without a settings hunt. Runs that apply ranks are MODDED and rank on the OPEN board; the PURE board and the
+    // official Daily never take upgrades. `upgradesChosen` records that the player explicitly set the toggle:
+    // only then is a saved `upgradesEnabled: false` honoured (see ProfileStore.sanitizeProfile).
     upgrades: emptyUpgradeRanks(),
-    upgradesEnabled: false,
+    upgradesEnabled: true,
+    upgradesChosen: false,
     // #56: count distinct retained course libraries, never a sixth ghost on one course.
     courseArchive: {v:1,included:8,purchased:0,migrated:false},
     dailyDraft: {version:DRAFT_RULES_VERSION,ranks:sanitizeDraftRanks({})},
