@@ -39,8 +39,9 @@ test('scheduled names/variants are immutable and all bound to canonical UTC cour
 });
 
 test('historical dates and unscheduled dates are unchanged ordinary Daily runs',()=>{
+ // 2026-12-31 is after the last curated row, so it now gets a generated goal (daily-generated-events.test.js).
  for(const dateKey of ['2026-11-28','2026-11-29','2026-12-01','2026-12-04',
-  '2000-01-01','2026-12-31']){
+  '2000-01-01']){
   expect(dailyEventForDateKey(dateKey)).toBeNull();
   expect(DailyPatch.infoForDateKey(dateKey)).not.toBeNull();
  }
