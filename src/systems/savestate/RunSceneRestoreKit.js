@@ -285,6 +285,7 @@ function installRunSceneStateKit(global) {
     'streaks', 'flashRect', 'blindRect', 'bsodEdge', 'windPom', 'startGate', 'bestMarker', 'deathMarker', 'ghostRiders',
     'kodiakRider', 'blackHole', '_worldDanceMotionQuery', '_frameDt', 'heightFn', 'shake',
     '_cameraIntent', // #155 regenerated immutable render-only intent; never serialize as causal state
+    '_airZoomK', '_punchAgeMs', // v2.29.1 juice: airtime pull-out envelope / perfect-landing punch age; cam.zoom only (renderGuard + fingerprint PRESENTATION), re-eased after a resume
     '_suspendStageActive', // #424 ephemeral staging presentation/observer mute; never stored as a normal run field
     // SIM9: bridge look/veil and cached span are visual; marker height reads joined mesh,
     // not speculative terrain. Matches the shipped RunScene fingerprint exclusions.

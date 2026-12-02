@@ -79,6 +79,8 @@ try{
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const newCtx=async()=>{
   const c=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+ // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft. These probes are about a STOCK run (no draft, no mod), so a fresh profile explicitly chooses upgrades off (set only when absent, so persistence checks are untouched).
+  await c.addInitScript(()=>{try{if(!localStorage.getItem('bb.profile'))localStorage.setItem('bb.profile',JSON.stringify({v:1,upgradesChosen:true,upgradesEnabled:false}));}catch{}});
   // The scenario seeds carry no date, so RunScene applies TODAY's Daily Rule; the air/neg save
   // picks then moved with the UTC calendar (2026-12-02 'airDancer' left no airborne tick >= 900 on
   // mask 1). Pin the starting wall-clock date (setSystemTime: time keeps flowing, because the
