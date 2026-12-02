@@ -41,7 +41,9 @@ import { LeaderboardTable, ruleLabel } from '../ui/LeaderboardTable.js';
 import { copyText } from '../ui/Clipboard.js';
 import { fmtInt, fmtClock, fmtMult, fmtSec, randomSeed, INITIALS_LENGTH, shareableSeed } from '../ui/Format.js';
 import { toastLayout } from '../ui/AchievementsLayout.js';
-import { enabledBiomeMask } from '../systems/ProfileStore.js';
+import { enabledBiomeMask, shopItem } from '../systems/ProfileStore.js';
+import { nextUnlockLine, nextLevelRow } from '../systems/NextUnlock.js';
+import { BOOST_DEFS } from '../systems/Boosts.js';
 import { canAffordAnything, shopState } from '../systems/ShopPrompt.js';
 import { ShopView } from '../ui/Views.js';
 import { GhostFavoritesView } from '../ui/GhostFavoritesView.js';
@@ -652,8 +654,27 @@ export class GameOverScene extends Phaser.Scene {
       if (bits.length) return ellipsize(bits.join(' / '), 280);
     }
     const toNext = awards.progress ? awards.progress.xpToNext : 0;
-    if (toNext > 0) return `${fmtInt(toNext)} XP TO NEXT`;
+    if (toNext > 0) return this._nextUnlockLine(awards.progress, toNext);
     return 'MAX SYNC';
+  }
+
+  /**
+   * NEXT UNLOCK teaser: "<N> XP TO <biome | LVL n: cosmetic | boost | title>" (NextUnlock.js decides which, and cuts).
+   * Names come from the same sources the rest of the game uses: biome labels, the shop catalogue, BOOST_DEFS.
+   */
+  _nextUnlockLine(progress, toNext) {
+    try {
+      const levels = ((this.registry.get(REG.CONTENT) || {}).progression || {}).levels;
+      const next = nextLevelRow(progress && progress.level, levels);
+      const names = {
+        biome: (id) => biomeLabel(id, this.registry),
+        cosmetic: (id) => { const item = shopItem(id); return item && item.name ? item.name : String(id || '').replace(/-/g, ' '); },
+        boost: (id) => { const def = BOOST_DEFS[id]; return def && def.name ? def.name : String(id || ''); },
+      };
+      const line = nextUnlockLine({ xpToNext: toNext, next, names, maxPx: 280, measure: measureText, ellipsize });
+      if (line) return line;
+    } catch (e) { /* fall through to the plain line */ }
+    return `${fmtInt(toNext)} XP TO NEXT`;
   }
 
   _buildButtons() {

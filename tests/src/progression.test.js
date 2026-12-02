@@ -234,7 +234,7 @@ describe('defaultProfile', () => {
     expect(p.equipped).toEqual({ trail: 'default', glow: 'default', rider: 'default', theme: 'default', title: 'default' });
     expect(p.biomeOff).toBe(0);
     expect('biomeMask' in p).toBe(false); // the legacy opt-in mask is no longer part of the shape
-    expect(p.missions).toEqual({ counter: 0, active: [], progress: {} });
+    expect(p.missions).toEqual({ counter: 0, active: [], progress: {}, rerolls: 0, freeRerollDay: null });
     expect(p.achievements).toEqual({});
     expect(p.credited).toEqual([]);
   });

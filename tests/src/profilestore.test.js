@@ -194,7 +194,7 @@ describe('sanitizeProfile', () => {
     expect(p.unlocked.cosmetics).toEqual([]);
     expect(p.unlocked.boosts).toEqual({ b: 1 });
     expect(p.credited).toEqual(['h1', 'h2']);
-    expect(p.missions).toEqual({ counter: 0, active: [], progress: {} });
+    expect(p.missions).toEqual({ counter: 0, active: [], progress: {}, rerolls: 0, freeRerollDay: null });
     expect(p.achievements).toEqual({});
   });
 

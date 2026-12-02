@@ -215,7 +215,7 @@ export function defaultProfile() {
     courseArchive: {v:1,included:8,purchased:0,migrated:false},
     dailyDraft: {version:DRAFT_RULES_VERSION,ranks:sanitizeDraftRanks({})},
     bsodGym: { discovered: false, owned: false },
-    missions: { counter: 0, active: [], progress: {} },
+    missions: { counter: 0, active: [], progress: {}, rerolls: 0, freeRerollDay: null },
     achievements: {},
     credited: [],
     // Marvin decision 3: biomes actually ENTERED in a run, and biomes ridden through a whole sector without

@@ -208,6 +208,10 @@ export function sanitizeProfile(raw, levels) {
     // mission and pay it three times on a single run.
     active: strArr(strArr(m.active).map(migrateMissionId)).slice(0, 3),
     progress: canonicalMissionProgress(m.progress),
+    // Mission reroll (MissionReroll.js). `rerolls` seeds the replacement draw and only ever grows; absent reads as 0.
+    // `freeRerollDay` is the UTC day ('YYYY-MM-DD') of the last free reroll; absent or malformed reads as null.
+    rerolls: nonNeg(m.rerolls),
+    freeRerollDay: typeof m.freeRerollDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.freeRerollDay) ? m.freeRerollDay : null,
   };
   // W5: {id: unlockMs}. Only finite timestamps survive: a NaN or a string would sort unpredictably in the
   // Profile grid, and a junk key would render as a nameless row.
@@ -880,10 +884,14 @@ export class ProfileStore {
   applyMissions(roll) {
     if (!roll || typeof roll !== 'object') return this.profile;
     const p = this.profile;
+    const prevM = p.missions && typeof p.missions === 'object' ? p.missions : {};
     const missions = {
       counter: nonNeg(roll.counter),
       active: strArr(roll.active).slice(0, 3),
       progress: roll.progress && typeof roll.progress === 'object' ? { ...roll.progress } : {},
+      // A roll never touches the reroll state; carry it over so a finished run cannot reset the free-reroll day.
+      rerolls: nonNeg(prevM.rerolls),
+      freeRerollDay: prevM.freeRerollDay ?? null,
     };
     const next = {
       ...p,
@@ -908,6 +916,30 @@ export class ProfileStore {
     this.profile = sanitizeProfile(next, this.levels);
     this.save();
     return this.profile;
+  }
+
+  /**
+   * Atomic mission reroll, with the same contract as buyUpgrade: a refusal leaves memory and storage untouched.
+   * `reroll` is the pure rule `rerollMissionSlot(profile)` from MissionReroll.js, passed in because that module
+   * imports Missions.js, which imports this file. It must return `{ok, reason, profile, free, cost, templateId}`.
+   * @param {function(Object):Object} reroll
+   * @returns {{ok:boolean, reason:string, profile:Object, free?:boolean, cost?:number, templateId?:string|null}}
+   */
+  buyMissionReroll(reroll) {
+    const tx = typeof reroll === 'function' ? reroll(this.profile) : null;
+    if (!tx || !tx.ok || !tx.profile || tx.profile === this.profile) {
+      return { ok: false, reason: (tx && tx.reason) || 'refused', profile: this.profile };
+    }
+    if (!this.storage) return { ok: false, reason: 'storage-unavailable', profile: this.profile };
+    const clean = sanitizeProfile(tx.profile, this.levels);
+    try {
+      this.storage.setItem(PROFILE_KEY, JSON.stringify(clean));
+    } catch {
+      return { ok: false, reason: 'storage-unavailable', profile: this.profile };
+    }
+    this.profile = clean;
+    this.backend = 'localStorage';
+    return { ok: true, reason: 'rerolled', profile: this.profile, free: tx.free, cost: tx.cost, templateId: tx.templateId };
   }
 
   /**
