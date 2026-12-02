@@ -1,0 +1,54 @@
+{
+  "id": "crevasse-step",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1200,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.18,
+      "y": 12
+    },
+    {
+      "x": 0.28,
+      "y": 70
+    },
+    {
+      "x": 0.4,
+      "y": 78
+    },
+    {
+      "x": 0.52,
+      "y": 150
+    },
+    {
+      "x": 0.64,
+      "y": 158
+    },
+    {
+      "x": 0.78,
+      "y": 225
+    },
+    {
+      "x": 0.88,
+      "y": 232
+    },
+    {
+      "x": 1,
+      "y": 250
+    }
+  ],
+  "tags": [
+    "steps"
+  ],
+  "modIds": [
+    "highBandwidth"
+  ],
+  "biomes": [
+    "garbage-dump-glacier"
+  ]
+}

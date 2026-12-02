@@ -17,6 +17,11 @@ import { readDir } from './_helpers.js';
 
 const BATCH1 = ['ridges', 'drift', 'terraces', 'currents', 'facets'];
 const W6 = [...new Set(readDir('biomes').map((b) => b.background))].filter((id) => !BATCH1.includes(id)).sort();
+/** Batch-1 motifs that now carry decor too. Together with W6 they are every decorated motif. */
+const BATCH1_DECOR = ['terraces', 'currents', 'facets'];
+const DECORATED = [...W6, ...BATCH1_DECOR];
+/** The only motifs with no decor: BiomeFx draws their sky and ridgelines. */
+const NO_DECOR = ['ridges', 'drift'];
 const SCROLLS = [0, 137, 480, 1001, 2500, 7777, 40_000, 123_456, 12_345_678];
 const TIMES = [0, 250, 1600, 9999];
 const XM = 96; // decor anchored just off screen may overhang this far (gear teeth, cane hooks, ring)
@@ -79,14 +84,14 @@ describe('audit T1: the W6 backdrops', () => {
     expect(shapes).not.toContain('peak');
   });
 
-  test.each(W6)('%s: the decor pass draws something on every screen', (id) => {
+  test.each(DECORATED)('%s: the decor pass draws something on every screen', (id) => {
     for (const x of SCROLLS) {
       const d = motifDecor(id, x, 1000);
       expect({ id, x, n: d.length >= 4 }).toEqual({ id, x, n: true });
     }
   });
 
-  test.each(W6)('%s: decor is deterministic per seed and differs between seeds', (id) => {
+  test.each(DECORATED)('%s: decor is deterministic per seed and differs between seeds', (id) => {
     for (const x of [0, 2500, 123_456]) {
       expect(motifDecor(id, x, 700, 0)).toEqual(motifDecor(id, x, 700, 0));
       expect(motifDecor(id, x, 700, 9)).toEqual(motifDecor(id, x, 700, 9));
@@ -96,7 +101,7 @@ describe('audit T1: the W6 backdrops', () => {
     expect(differs).toBe(true);
   });
 
-  test.each(W6)('%s: it animates from scene time, and only from scene time', (id) => {
+  test.each(DECORATED)('%s: it animates from scene time, and only from scene time', (id) => {
     // Same time => same frame (no Math.random / Date.now); different time => something moved.
     const moved = SCROLLS.some((x) => JSON.stringify(motifDecor(id, x, 0)) !== JSON.stringify(motifDecor(id, x, 1234)));
     expect(moved).toBe(true);
@@ -105,7 +110,7 @@ describe('audit T1: the W6 backdrops', () => {
     expect(a).toEqual(b);
   });
 
-  test.each(W6)('%s: every decor primitive stays on screen', (id) => {
+  test.each(DECORATED)('%s: every decor primitive stays on screen', (id) => {
     for (const x of SCROLLS) {
       for (const t of TIMES) {
         for (const d of motifDecor(id, x, t)) {
@@ -131,15 +136,15 @@ describe('audit T1: the W6 backdrops', () => {
     }
   });
 
-  test.each(W6)('%s: only palette keys, never the danger colour', (id) => {
+  test.each(DECORATED)('%s: only palette keys, never the danger colour', (id) => {
     const keys = new Set(motifGeometry(id, 0).layers.map((l) => l.color));
     for (const x of SCROLLS) for (const t of TIMES) for (const d of motifDecor(id, x, t)) keys.add(d.color);
     for (const k of keys) expect(PALETTE_KEYS).toContain(k);
     expect(keys.has('danger')).toBe(false);
   });
 
-  test('batch-1 motifs and the base backdrop have no decor (their draws are unchanged)', () => {
-    for (const id of [...BATCH1, null, undefined, 'nope']) expect(motifDecor(id, 500, 500)).toEqual([]);
+  test('ridges, drift and the base backdrop have no decor (their draws are unchanged)', () => {
+    for (const id of [...NO_DECOR, null, undefined, 'nope']) expect(motifDecor(id, 500, 500)).toEqual([]);
   });
 });
 
@@ -151,13 +156,14 @@ describe('audit T1: the renderer draws the W6 backdrops', () => {
     expect(baseCalls.some((c) => c[0] === 'fillCircle')).toBe(false);
   });
 
-  test.each(W6)('%s: the frame differs from the base frame and includes its decor', (id) => {
+  test.each(DECORATED)('%s: the frame differs from the base frame and includes its decor', (id) => {
     for (const x of [0, 2500, 123_456]) {
       const calls = drawLog(id, x, 1000);
       expect(calls).not.toEqual(drawLog(null, x, 1000));
-      // Each decor primitive costs at least one draw call beyond the two silhouette layers.
-      const geomOnly = drawLog(null, x, 1000).length;
-      expect(calls.length).toBeGreaterThan(geomOnly + motifDecor(id, x, 1000).length);
+      // Each decor primitive costs at least one draw call beyond the silhouette layers (6 calls each) and the
+      // grid. The sky presets change how much sky is drawn per motif, so the base frame is not a fair baseline.
+      const silhouetteCalls = motifGeometry(id, x).layers.length * 6;
+      expect(calls.length).toBeGreaterThan(silhouetteCalls + motifDecor(id, x, 1000).length);
     }
   });
 
@@ -172,7 +178,7 @@ describe('audit T1: the renderer draws the W6 backdrops', () => {
     }
   });
 
-  test.each(W6)('%s: draw cost stays within 2.5x the base backdrop on every screen', (id) => {
+  test.each(DECORATED)('%s: draw cost stays within 2.5x the base backdrop on every screen', (id) => {
     // The backdrop is redrawn every frame (no cache), so the guard is calls per frame. Sweep a long
     // stretch of run, not a handful of positions: item density varies along the tile.
     const xs = [...SCROLLS];

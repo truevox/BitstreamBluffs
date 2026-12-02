@@ -1,7 +1,7 @@
 /**
  * W3 — biomes batch 1: sector assignment and biome content.
  *
- * `biomeForSector` is the whole of W3's terrain-side change. Everything else is data. That makes it
+ * `biomeForRegion` (was `biomeForSector` before 1500 m regions, 2026-12-01) is the whole of W3's terrain-side change. Everything else is data. That makes it
  * the one function where a mistake silently rewrites terrain, so the tests here are weighted towards
  * the properties that would break existing players: mask 0 must be the home biome everywhere, the
  * choice must not depend on call order or on how much terrain has been generated, and sectors 0-1
@@ -9,7 +9,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { TerrainGenerator, biomeForSector, BASE_BIOME_ID } from '../../src/systems/TerrainGenerator.js';
+import { TerrainGenerator, biomeForRegion, BASE_BIOME_ID, BIOME_REGION_M } from '../../src/systems/TerrainGenerator.js';
 import { SECTOR_M } from '../../src/systems/TerrainGenerator.js';
 import { makeGen, loadContent, readDir } from './_helpers.js';
 import { PALETTE_KEYS, PALETTE_NAMES } from '../../src/constants.js';
@@ -23,7 +23,7 @@ const BIOMES = readDir('biomes');
  * function reach for content) is what keeps it pure; without them every biome assertion below would
  * pass trivially because nothing could ever be drawn.
  */
-const bio = (seed, sector, mask) => biomeForSector(seed, sector, mask, BIOMES);
+const bio = (seed, region, mask) => biomeForRegion(seed, region, mask, BIOMES);
 const byId = (arr) => Object.fromEntries(arr.map((d) => [d.id, d]));
 
 /** Bit of a biome id, from the data (not typed here: the data owns the mask). */
@@ -158,12 +158,13 @@ describe('biome content — src/data/biomes/*.json', () => {
     }
   });
 
-  test('each biome names 2-3 chunk template ids that exist', () => {
+  test('each biome names 2-4 chunk template ids that exist', () => {
     const chunks = byId(readDir('chunks'));
     for (const b of BIOMES) {
       expect({ id: b.id, n: (b.chunks || []).length }).toMatchObject({ id: b.id, n: expect.any(Number) });
       expect(b.chunks.length).toBeGreaterThanOrEqual(2);
-      expect(b.chunks.length).toBeLessThanOrEqual(3);
+      // raised from 3 to 4 for biome signature templates (owner request 2026-12-01)
+      expect(b.chunks.length).toBeLessThanOrEqual(4);
       for (const cid of b.chunks) {
         expect({ biome: b.id, chunk: cid, exists: Boolean(chunks[cid]) }).toMatchObject({
           biome: b.id, chunk: cid, exists: true,
@@ -175,15 +176,15 @@ describe('biome content — src/data/biomes/*.json', () => {
 
 const ALL_MASK = BIOMES.reduce((m, b) => m | b.bit, 0);
 
-describe('biomeForSector', () => {
+describe('biomeForRegion (package 4b: biomes are assigned per BIOME_REGION_M region, was per 500 m sector)', () => {
   const ALL = ALL_MASK;
 
-  test('sectors 0 and 1 are always the home biome, whatever the mask', () => {
-    // Every seed and daily key starts with two home (Debutmont) sectors, so every run opens the same way.
+  test('region 0 (the first 1500 m) is always the home biome, whatever the mask', () => {
+    // Every seed and daily key starts in a home (Debutmont) region, so every run opens the same way.
+    expect(BIOME_REGION_M).toBeGreaterThanOrEqual(1000);
     for (const mask of [0, ALL, bitOf('debutmont'), bitOf('crystal-cavern')]) {
       for (const seed of ['alpha', 'bitstream-bluffs', '2026-11-13']) {
         expect({ seed, mask, s0: bio(seed, 0, mask) }).toMatchObject({ seed, mask, s0: BASE_BIOME_ID });
-        expect({ seed, mask, s1: bio(seed, 1, mask) }).toMatchObject({ seed, mask, s1: BASE_BIOME_ID });
       }
     }
   });
@@ -260,7 +261,7 @@ describe('biomeForSector', () => {
 
   test('the sector length used matches the generator, so banners and terrain agree', () => {
     // A banner that fires on a different boundary than the terrain changes would be visibly wrong.
-    expect(SECTOR_M).toBe(500);
+    expect(SECTOR_M).toBe(500); // sectors (breathers, difficulty, banners) are unchanged; only biomes moved to regions
     const gen = makeGen('alpha');
     // Chunk 0 starts in sector 1 (1-based, see TerrainChunk.sector); sector 2 begins at 500 m.
     expect(gen.getChunk(0).sector).toBe(1);

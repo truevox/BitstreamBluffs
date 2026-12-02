@@ -1,0 +1,50 @@
+{
+  "id": "kelp-swells",
+  "kind": "spline",
+  "weight": 3,
+  "minDistanceM": 0,
+  "lengthPx": 1700,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.15,
+      "y": 30
+    },
+    {
+      "x": 0.3,
+      "y": 26
+    },
+    {
+      "x": 0.45,
+      "y": 62
+    },
+    {
+      "x": 0.6,
+      "y": 58
+    },
+    {
+      "x": 0.75,
+      "y": 92
+    },
+    {
+      "x": 0.9,
+      "y": 88
+    },
+    {
+      "x": 1,
+      "y": 118
+    }
+  ],
+  "tags": [
+    "roller"
+  ],
+  "modIds": [
+    "slowMotion"
+  ],
+  "biomes": [
+    "underwater-mountain"
+  ]
+}

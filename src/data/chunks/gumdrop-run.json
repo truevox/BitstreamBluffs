@@ -1,0 +1,42 @@
+{
+  "id": "gumdrop-run",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1400,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.25,
+      "y": 200
+    },
+    {
+      "x": 0.35,
+      "y": 220
+    },
+    {
+      "x": 0.5,
+      "y": 330
+    },
+    {
+      "x": 0.75,
+      "y": 500
+    },
+    {
+      "x": 1,
+      "y": 640
+    }
+  ],
+  "tags": [
+    "fast"
+  ],
+  "modIds": [
+    "highBandwidth"
+  ],
+  "biomes": [
+    "candy-cane-canyon"
+  ]
+}

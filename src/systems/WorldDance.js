@@ -49,8 +49,8 @@ export function readWorldDanceAudio(audio, allowed) {
  * These are cosmetic multipliers; the intensity never leaks to physics.
  */
 const DANCE_MOTIF_STYLES=Object.freeze({
-    ridges:[1,0.7,0], drift:[0.8,0.55,0], terraces:[0.8,0.6,0],
-    currents:[0.85,0.75,0], facets:[0.85,0.55,0],
+    ridges:[1,0.7,0], drift:[0.8,0.55,0], terraces:[0.8,0.6,0.7],
+    currents:[0.85,0.75,0.8], facets:[0.85,0.55,0.7],
     stars:[0.9,0.65,0.75],
     'candy-stripes':[1,0.55,1],
     jellyfish:[0.85,0.5,0.85],

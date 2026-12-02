@@ -899,6 +899,8 @@ the base-weight draw (2.2:1) all answer Debutmont, never `null`. The home biome 
 pool, so its mask bit is a no-op and it is never double-weighted. The draw count and order are unchanged,
 so every non-home pick for a seed and mask is what it was.
 
+**Regions and bridge length (v2.29, SIM12).** Biome assignment is per 1500 m region (`BIOME_REGION_M`); breathers and difficulty stay per 500 m `SECTOR_M`. Arcade bridges run 300–440 m (×1.5 cap, 660 m). The sector-length figures in the next paragraph are the pre-v2.29 values. Each biome's `terrain` feel profile and the chunk `biomes` exclusivity are simulation content and part of the rulesetId. Past the first sector the base hazard count is set by `HAZARD_MIN_SPACING_PX`, not the density, so a flat biome fills nearly every slot; the profile's `hazardSpacingMul` (1–2.5) widens that gap in its biome only (Steampunk 2.1, Underwater 2.5), and `tests/src/biome-hazard-density.test.js` keeps every moderate biome at or below Debutmont's hazards per km.
+
 **Arcade is the bridge between biomes (#65).** `biomeAtPosition(seed, xM, mask, defs)` is the biome at a position:
 the sector's biome, except the first `arcadeBridgeLengthM(sectorStart)` metres of a sector whose biome differs
 from the previous sector's, which are arcade (`null`). Length is 1/6 of `SECTOR_M` (~83 m) at the run start,
@@ -1356,7 +1358,7 @@ Decision 3: "Biome discovery means actually encountering the biome; track unlock
 - **Completed:** the sled rode one of that biome's sectors from its start to its end (`SECTOR_M`, 500 m), and the run's crash is not inside that sector. Only the run-ending crash counts. A crash absorbed by a Hashed Backup, or an opening-grace recovery, does not void completion, because the run went on. Completed implies encountered.
 
 **Detection** is the pure `BiomeDiscovery.detectBiomeVisits({biomeAt, furthestX, crashX, pxPerMeter})` (`biomeAt` is the run's `terrain.biomeAtX`; each sector 0..furthest is probed once), which returns `{encountered, completed}` in canonical `BIOME_IDS` order.
-- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `sectorOfX(furthestX)` was entered. Sector `s` was crossed to its end if and only if the furthest sector is past `s`.
+- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `regionOfX(furthestX)` was entered (package 4b: biome regions of BIOME_REGION_M metres replaced 500 m sectors here). Region `s` was crossed to its end if and only if the furthest sector is past `s`.
 - `BIOME_IDS` is a static list, pinned by a test to `src/data/biomes` and to `levels.json` `biomeOrder`. The sanitizer must not depend on the level table it is handed: the fallback table's empty `biomeOrder` would erase every encounter on the next save.
 
 **Data flow.**

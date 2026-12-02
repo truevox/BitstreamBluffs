@@ -12,7 +12,7 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 
 test('five source-pinned real-game QA captures show the daily rule, varied biomes, a completed flip and a physical BSOD chase',()=>{
  const audit=verifySteamNaturalReview(actual,root,{sourceMode:'pinned-commit'});
- expect(audit).toMatchObject({ok:true,errors:[],candidates:5,airborne:2,
+ expect(audit).toMatchObject({ok:true,errors:[],candidates:5,airborne:3,
   representedBiomes:expect.arrayContaining(['debutmont','candy-cane-canyon','sky-jellyfish-mountain','crystal-cavern','underwater-mountain']),
   bsodChaseCandidates:1,dailyCandidates:1,trickCandidates:1,storeUploadReady:false,ownerApprovalRequired:true});
  const meterScores=actual.screenshots.map(x=>x.meta.runDistanceMeters);
@@ -45,7 +45,9 @@ test('exact screenshot image hashes, source files and capture recipe are protect
  expect(verifySteamNaturalReview(v,root,{sourceMode:'pinned-commit'}).errors).toContain('modified-gameplay-image:'+v.screenshots[2].file);
  const w=copy(actual);w.captureSourceDigests['src/scenes/RunScene.js']='a'.repeat(64);
  expect(verifySteamNaturalReview(w,root,{sourceMode:'pinned-commit'}).errors.some(x=>x.includes('game-source-drift'))).toBe(true);
- expect(verifySteamNaturalReview(actual,root,{sourceMode:'working-tree'}).errors).toContain('game-source-drift-recapture-required:src/scenes/RunScene.js');
+ // A later RunScene.js than the capture source must demand a recapture in working-tree mode too
+ // (2026-12-02 SIM12 recapture: the working tree now equals the capture source, so simulate the drift).
+ expect(verifySteamNaturalReview(w,root,{sourceMode:'working-tree'}).errors).toContain('game-source-drift-recapture-required:src/scenes/RunScene.js');
  const r=copy(actual);r.recipeSha256='0'.repeat(64);
  expect(verifySteamNaturalReview(r,root,{sourceMode:'pinned-commit'}).errors).toContain('capture-recipe-sha256-changed');
 });

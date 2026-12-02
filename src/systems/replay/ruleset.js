@@ -79,7 +79,9 @@ import * as matterPortableNs from '../MatterPortable.js';
 //     Also rev 10 (WP9): Shard Magnet perks at rank 5. FLOW FEED (magnetMagnitude): each shard collected while a magnet runs adds FLOW_FEED_MS (500) to the flow timer while flow > 1, never above the flow timeout (ScoreManager.feedFlow). AFTERGLOW (magnetMeasure): each such shard adds AFTERGLOW_MS (150) to the magnet, never above its full duration. LODESTONE (magnetMyriad): a run starts with a LODESTONE_MS (5000) magnet where magnets drop; applied once at run start, never on savestate restore or Gym/practice retry. Effect keys flowFeedMs / afterglowMs / lodestoneMs are 0 below rank 5.
 // 11: 2026-12-01 owner override: grounded flip/tilt controls no longer exert
 //     rotation torque. Airborne flips retain their current authority.
-export const SIM_REVISION = 11;
+// 12: 2026-12-01 owner request (Marvin): per-biome terrain feel profiles + exclusive signature chunks,
+//     1500 m biome regions, 300-440 m arcade bridges, hazardSpacingMul; mask-0 terrain unchanged.
+export const SIM_REVISION = 12;
 
 /**
  * `SIM_REVISION` of the last ruleset RELEASED on main. While the current SIM_REVISION is above
@@ -87,7 +89,7 @@ export const SIM_REVISION = 11;
  * accepts a `behavior-change-unreleased:` attestation. Set this to SIM_REVISION in the PR that releases a ruleset: from
  * then on a behavior change needs a real SIM_REVISION bump. Not part of the ruleset document or the id.
  */
-export const LAST_RELEASED_SIM_REVISION = 11; // v2.28.3 release: owner-approved air-only pitch controls
+export const LAST_RELEASED_SIM_REVISION = 12; // v2.29.0 release (biome slope personalities)
 
 export const RULESET_FORMAT = 'bb-ruleset';
 export const RULESET_FORMAT_VERSION = 1;

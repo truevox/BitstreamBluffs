@@ -3,7 +3,8 @@
  *
  * HONEST SCOPE: the owner target is 300 s = 36 000 ticks at the 120 Hz fixed step (SIM_TICK_HZ). No input tape found
  * survives that long under default game rules (the BSOD wall accelerates 4 px/s^2 from 300 px/s, so a ~550 px/s sled is
- * overtaken well before 300 s). The recorded tape below is the LONGEST continuous run found: it survives to its fatal
+ * overtaken well before 300 s). The recorded tape below is the longest continuous run found that also crosses >= 2 biomes
+ * (SIM11: 156.4 s on mask 7; SIM10 had 175.6 s on mask 3): it survives to its fatal
  * tick and the test requires BOTH sides to die on that same tick with the same score, then refuses continuation.
  *
  *  - control   = the real game path: RunScene.update() driven by an input router, with the REAL renderFrame/refreshPalette
@@ -62,8 +63,8 @@ function reactiveHopTape(cfg){
 
 if(process.env.BB_REGEN_CONTINUOUS_TAPE){
  test('regenerate continuous 300 s tape fixture',()=>{
-  const cfg={seed:'P122-CONT-5',biomeMask:3,level:12,dailyRuleDay:GOLDEN_QA_UTC_DAY,
-   spikeLookaheadS:0.3,chasmLookaheadS:0.4,cooldownTicks:30};
+  const cfg={seed:'P122-CONT-5',biomeMask:7,level:12,dailyRuleDay:GOLDEN_QA_UTC_DAY,
+   spikeLookaheadS:0.25,chasmLookaheadS:0.4,cooldownTicks:30}; // SIM11 (2026-12-01): mask 3 -> 7, spike 0.3 -> 0.25. With 1500 m regions mask 3 enters only one biome before dying, and at 0.3 P122-CONT-1..72 all die before 18 000 ticks; searched seeds 1-24 x {0.25, 0.3} x masks {3, 7, 11}
   const r=reactiveHopTape(cfg);
   expect(r.ticks).toBeGreaterThan(18000);
   fs.writeFileSync(FIXTURE,JSON.stringify({format:'bb-p122-continuous-input-tape',version:1,tickHz:TICK_HZ,
@@ -105,15 +106,16 @@ function observe(s){
 }
 const count=(log,pre)=>log.filter(([,k])=>k.startsWith(pre)).length;
 
-// Pinned observed SIM11 golden for the recorded tape, independently compared tick-for-tick
-// between rendered real RunScene and headless SimWorld; no prerecorded input or historical
-// user evidence was rewritten (Node 22, Matter 0.20, pinned Daily rule).
-const EXPECTED={ticks:21071,simulatedSeconds:21071/120,crashed:true,finalScore:13453,
- finalDistanceM:5368.505041552489,checkpoints:175,
- coverage:{shieldUses:7,shieldChargesSpent:7,paletteRepaints:9,biomeEnters:5},
- perTickChainSha256:'3f17a394f2dd0879cf884bd5ca77cbb0797e9114dbf9cc1325045cccb1c192dc',
- checkpointChainSha256:'29dd7edfa10cdf2af139cfd0015b003ae4a275dca3471a3b9b9252e1ea910ed2',
- finalCombined:'xxh32x2:ad5cc5757d3e2f1c'};
+// Pinned observed golden for the recorded tape (Node 22, Matter 0.20, pinned Daily rule).
+// SIM12 re-record (2026-12-01, biome regions/feel): was 21071 ticks, score 13453, 5368.505 m, mask 3, biomeEnters 5,
+// perTick 3f17a394..., checkpoints fbd67fda..., final xxh32x2:ad5cc5757d3e2f1c. Merged with main's SIM11 (air-only flips):
+// checkpoint chain a6feb046... -> 3673ec43...; per-tick chain, score and final tick unchanged.
+const EXPECTED={ticks:18771,simulatedSeconds:18771/120,crashed:true,finalScore:8179,
+ finalDistanceM:3599.5774883585304,checkpoints:156,
+ coverage:{shieldUses:4,shieldChargesSpent:4,paletteRepaints:5,biomeEnters:3},
+ perTickChainSha256:'d4a3c149a96270579d722461d51c191390ae38aa22ee6739aac45c751045878f',
+ checkpointChainSha256:'3673ec43cf622e852e1512a00abc0889444bd9ff622d043e486a90a3c6986597',
+ finalCombined:'xxh32x2:4386b596b27c217f'};
 
 describe('#122 one continuous run: SimWorld headless vs real game path, per tick',()=>{
  test('fixture is one uninterrupted tape at the real 120 Hz fixed step, longer than 150 s',()=>{

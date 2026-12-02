@@ -17,7 +17,8 @@ import { MAX_TURN_DEG } from '../../src/systems/TerrainGenerator.js';
 
 const MICRO = 512;
 const SEEDS = ['alpha', 'beta', 'swell'];
-const CHUNKS = 120;
+// 300, was 120: with 1500 m biome regions (2026-12-01) a Micro-only run can first reach Micro around chunk 110-130.
+const CHUNKS = 300;
 const CONTENT = loadContent();
 const DEW = JSON.parse(fs.readFileSync('src/data/terrainMods/dew-swell.json', 'utf8'));
 const SW = DEW.terrainSwell;

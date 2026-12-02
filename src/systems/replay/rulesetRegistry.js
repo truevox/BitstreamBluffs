@@ -90,9 +90,9 @@ export const CONTENT_GROUPS = Object.freeze(['chunks', 'hazards', 'powerups', 't
 const TERRAIN_GENERATOR_NUMERIC = [
   'AIR_CHANCE_END', 'AIR_CHANCE_FULL_M', 'AIR_CHANCE_START', 'AIR_CLEARANCE_PX', 'AIR_HAZARD_MIN_M', 'AIR_MIN_DX_PX',
   'AIR_NEAR_MISS_BELOW_PX', 'AIR_SPEED_HI_MUL', 'AIR_SPEED_LO_MUL', 'AIR_U_MAX', 'AIR_U_MIN',
-  'ARCADE_BRIDGE_CAP_MUL', 'ARCADE_BRIDGE_MAX_FRAC', 'ARCADE_BRIDGE_MIN_FRAC', 'ARCADE_BRIDGE_RAMP_M', 'BASE_SECTORS',
+  'ARCADE_BRIDGE_CAP_MUL', 'ARCADE_BRIDGE_MAX_M', 'ARCADE_BRIDGE_MIN_M', 'ARCADE_BRIDGE_RAMP_M', 'BASE_REGIONS',
   'BIOME_BASE_WEIGHT', 'BIOME_BLIND_REACT_MS', 'BIOME_BLIND_SPEED_MUL', 'BIOME_EDGE_MARGIN_PX', 'BIOME_GENTLE_SLOW_FACTOR',
-  'BIOME_HAZARD_CLEARANCE_PX', 'BIOME_HAZARD_MAX_CHANCE', 'BIOME_REPLACE_SLACK_PX', 'BIOME_SLOT_DRAWS',
+  'BIOME_HAZARD_CLEARANCE_PX', 'BIOME_HAZARD_MAX_CHANCE', 'BIOME_REGION_M', 'BIOME_REPLACE_SLACK_PX', 'BIOME_SLOT_DRAWS',
   'BIOME_SPAWN_DEFAULT_CHANCE', 'BIOME_SPAWN_MAX_CHANCE', 'BREATHER_CALM_PX', 'CREST_TURN_DEG', 'HAZARD_DENSITY_CAP_M',
   'HAZARD_DENSITY_MUL', 'HAZARD_DENSITY_TAIL', 'HAZARD_DENSITY_TAIL_END_M', 'HAZARD_END_MARGIN_PX',
   'HAZARD_MIN_SPACING_PX', 'HAZARD_MIN_X_PX', 'HAZARD_RETRY_FROM_M', 'HAZARD_RETRY_STEP_PX', 'HAZARD_SAFE_PX',
@@ -176,7 +176,7 @@ export const RULESET_SOURCES = Object.freeze([
     file: 'src/systems/TerrainGenerator.js',
     exports: {
       ...bucket('constants.terrainGenerator', TERRAIN_GENERATOR_NUMERIC),
-      // #65: the id of the biome that owns every sector the mask does not select (the generator answers it by default).
+      // #65: the id of the biome that owns every 1500 m region the mask does not select (the generator answers it by default).
       BASE_BIOME_ID: inc('constants.terrainGenerator.BASE_BIOME_ID'),
     },
   },
@@ -403,6 +403,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/entities/Background.js', reason: 'background motifs: draw-only' },
   { file: 'src/entities/BillboardArt.js', reason: 'billboard artwork catalogue/URLs: draw-only' },
   { file: 'src/entities/GhostRider.js', reason: 'ghost sprite alpha/depth: draw-only' },
+  { file: 'src/entities/GroundStyles.js', reason: 'per-biome ground contour/decoration styles for TerrainMesh._drawChunk: draw-only, colliders and generator untouched' },
   { file: 'src/entities/GroundTelegraph.js', reason: 'hazard warning badge layout: draw-only' },
   { file: 'src/entities/KodiakRider.js', reason: 'sprite depth: draw-only' },
   { file: 'src/entities/SongBillboard.js', reason: 'music billboard layout and artwork: draw-only' },

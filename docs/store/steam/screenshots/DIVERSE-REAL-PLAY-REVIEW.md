@@ -11,11 +11,11 @@ The QA harness selects biomeMask=2047 before RunScene.create(), representing an 
 | Candidate | Actual biome | Sim tick | Scored distance | Score | Additional witness |
 | --- | --- | ---: | ---: | ---: | --- |
 | BSOD chase | Debutmont | 3,290 | 308.94 m | 523 | 47 km/h; 0.65 proximity; 1,189 px gap; 11.409 s estimated time-to-impact |
-| Space Mountain | Space Mountain | 6,804 | 1,365.53 m | 2,070 | Grounded |
-| Sky Jellyfish | Sky Jellyfish Mountain | 6,804 | 1,295.65 m | 1,790 | Grounded |
-| Vertigo Vents | Vertigo Vents | 6,804 | 1,238.39 m | 1,543 | Airborne |
-| Underwater Mountain | Underwater Mountain | 6,804 | 1,209.75 m | 1,714 | Grounded |
-| Garbage Dump Glacier | Garbage Dump Glacier | 6,804 | 1,207.43 m | 1,857 | Airborne |
+| Space Mountain | Space Mountain | 11,404 | 2,159.20 m | 3,774 | Grounded; seed steam-s3-13 |
+| Sky Jellyfish | Sky Jellyfish Mountain | 11,284 | 2,326.50 m | 3,901 | Grounded; seed steam-s3-182 |
+| Vertigo Vents | Vertigo Vents | 11,764 | 2,092.47 m | 3,607 | Airborne; seed steam-s3-7 |
+| Underwater Mountain | Underwater Mountain | 11,404 | 2,110.21 m | 3,655 | Grounded; seed steam-s3-4 |
+| Garbage Dump Glacier | Garbage Dump Glacier | 11,524 | 2,112.92 m | 3,697 | Grounded; seed steam-s3-51 |
 
 ## Visual review
 
@@ -60,3 +60,12 @@ These are actual candidate frames, not a proposed final ordering. Review composi
 ## P1 #155 current-source fidelity recapture — 2026-11-30
 
 This six-image supplemental set was **re-executed** under the integrated Pulp branch, retaining **Original** as the default camera mode. The source baseline is merge commit `175b415fd781f4747c551666fdad993eeb602af6`, and the previous source was `a9b06299770e0ecde36a4c27ce9f38ba5c254788`. All six captured native RunScene/Matter state witnesses were byte-equal to the historical pre-camera witnesses, including scores, ticks, distances, biome identities, speed, BSOD gap/proximity and estimated impact. The actual current-source PNGs were saved and SHA-256-pinned independently; no old pixels were relabeled as new output. Git history preserves all original evidence. The actual captures remain deterministic scripted QA inputs, NOT a Steam shipping build or evidence of human play. The storefront rights ledger remains entirely pending and owner approvals absent.
+
+## SIM12 biome-region recapture — 2026-12-02 (PR #632)
+
+SIM12 assigns biomes per 1500 m region, so on mask 2047 every non-Debutmont biome now starts past ~1.9 km and the five natural-biome witnesses (captured at 1.21–1.37 km) replayed as Debutmont. At the owner's request the set was recaptured from source commit `f2afcdb753a76365604ec18c02384c27b4d62f74`:
+
+- New natural-biome seeds (`steam-s3-13`, `-182`, `-7`, `-4`, `-51`) were chosen so each required biome is reached and the QA rider is still riding at the capture frame (2.09–2.33 km, frames 5,640–5,880 of 6,000). The garbage-glacier frame was moved past a SECTOR/STAY LOW overlay.
+- The capture helper now accepts the steamNatural runner's real 7,200-frame cap (it previously stopped at 3,600).
+- The BSOD witness (309 m, Debutmont) replayed exactly equal to its previous capture and was re-recorded from the same source so all six PNGs share one commit.
+- Two independent full-recipe runs produced identical metadata; `check-steam-diverse-natural.mjs --historical` and `verify-steam-diverse-natural-browser.mjs --historical` pass. Still candidate-only and not upload-approved; owner review is required again.
