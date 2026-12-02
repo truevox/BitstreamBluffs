@@ -8,7 +8,8 @@
  * Usage:
  *   node tools/store/capture-steam-diverse-natural.mjs <out-dir> '<options-json>'
  *
- * The existing steamNatural runner caps at 3,600 render frames. Every saved
+ * The steamNatural runner caps at 7,200 render frames (SIM12's 1500 m biome
+ * regions put the first non-Debutmont biome past ~1.9 km, beyond 3,600). Every saved
  * image is a genuine full-frame Phaser render; output is candidate evidence,
  * not owner-approved Steam media or human-play proof.
  */
@@ -33,8 +34,8 @@ const mask=Number.isSafeInteger(options.biomeMask)?options.biomeMask:2047;
 if(mask<0||mask>2047)throw Error('biomeMask must be a valid 11-biome mask');
 if(!Array.isArray(options.seeds)||options.seeds.length<1||options.seeds.length>12)
  throw Error('Provide 1..12 deterministic seed strings');
-if(!Number.isSafeInteger(options.frames)||options.frames<100||options.frames>3600)
- throw Error('frames must be 100..3600 (the certified capture runner cap)');
+if(!Number.isSafeInteger(options.frames)||options.frames<100||options.frames>7200)
+ throw Error('frames must be 100..7200 (the steamNatural runner cap)');
 const port=await new Promise(resolve=>{
  const server=createServer();
  server.listen(0,'127.0.0.1',()=>{const p=server.address().port;server.close(()=>resolve(p));});
