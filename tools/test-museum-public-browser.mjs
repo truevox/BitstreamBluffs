@@ -47,11 +47,31 @@ try {
   const scope=await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;return reg.scope;});
   assert.equal(new URL(scope).pathname,base,'service worker scope matches game base');
   const reloadStart=Date.now();
+  // Diagnostics for the post-reload wait, printed only if it times out.
+  const pending=new Map(),consoleTail=[];
+  const onReq=r=>pending.set(r,{t:Date.now(),url:r.url()}),onDone=r=>pending.delete(r);
+  const onConsole=m=>{consoleTail.push(m.type()+': '+m.text().slice(0,160));if(consoleTail.length>12)consoleTail.shift();};
+  page.on('request',onReq);page.on('requestfinished',onDone);page.on('requestfailed',onDone);page.on('console',onConsole);
   await page.reload({waitUntil:'domcontentloaded'});
   // Same 60 s budget as the first boot: CI runners have taken over 30 s here.
-  await page.waitForFunction(()=>{const g=window.__bbGame,s=g?.scene?.getScene('TitleScene');
-    return !!(g?.scene?.isActive('TitleScene')&&s?.museumButton?.scene&&navigator.serviceWorker.controller);},
-    null,{timeout:60000});
+  try{
+   await page.waitForFunction(()=>{const g=window.__bbGame,s=g?.scene?.getScene('TitleScene');
+     return !!(g?.scene?.isActive('TitleScene')&&s?.museumButton?.scene&&navigator.serviceWorker.controller);},
+     null,{timeout:60000});
+  }catch(err){
+   const state=await page.evaluate(async()=>{const g=window.__bbGame,reg=await navigator.serviceWorker.getRegistration();
+     const pre=g?.scene?.getScene('PreloadScene')?.load;
+     return {readyState:document.readyState,url:location.href,game:!!g,
+      activeScenes:g?g.scene.getScenes(true).map(x=>x.sys.settings.key):[],
+      museumButton:!!g?.scene?.getScene('TitleScene')?.museumButton?.scene,
+      controller:navigator.serviceWorker.controller?.scriptURL||null,
+      sw:{active:reg?.active?.state||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null},
+      preload:pre?{progress:pre.progress,inflight:pre.inflight?.size,queued:pre.list?.size}:null};}).catch(e=>({evaluateError:e.message}));
+   console.log('MUSEUM_OFFLINE_RELOAD_DIAG',JSON.stringify({ms:Date.now()-reloadStart,state,
+    pending:[...pending.values()].map(p=>p.url.replace(origin,'')+' '+(Date.now()-p.t)+'ms').slice(0,15),
+    console:consoleTail,pageErrors:errors.slice(-5)}));
+   throw err;
+  }finally{page.off('request',onReq);page.off('requestfinished',onDone);page.off('requestfailed',onDone);page.off('console',onConsole);}
   await context.setOffline(true);
   pass('offline service worker controls game before entering Museum',{base,reloadMs:Date.now()-reloadStart});
  }
