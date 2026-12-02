@@ -22,6 +22,20 @@ try {
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const museumRequests=[];
  page.on('request',r=>museumRequests.push({method:r.method(),url:r.url()}));
+ // The Title enters attract mode after 20 s idle (TitleScene ATTRACT_MS) and then swallows the first key or
+ // chip click as a wake-up (WAKE_SWALLOW_MS 220). Slow CI runners can cross that threshold before the test acts,
+ // which made the offline steps flaky. Wake it the way a player would before pressing M or clicking the chip.
+ const titleReady=()=>{const g=window.__bbGame,s=g?.scene?.getScene('TitleScene');
+  return !!(g?.scene?.isActive('TitleScene')&&s?.museumButton?.scene);};
+ const wakeTitle=async()=>{
+  await page.waitForFunction(titleReady,null,{timeout:60000});
+  if(await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').attract)){
+   await page.keyboard.press('Shift');
+   await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').attract,null,{timeout:5000});
+  }
+  await page.waitForFunction(()=>{const s=window.__bbGame.scene.getScene('TitleScene');
+   return !s.attract&&!s.view&&!s.starting&&s.time.now-s.attractExitAt>220;},null,{timeout:5000});
+ };
  const boot=async()=>{
   await page.goto(origin+base+'index.html',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
@@ -32,11 +46,34 @@ try {
  if(offline){
   const scope=await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;return reg.scope;});
   assert.equal(new URL(scope).pathname,base,'service worker scope matches game base');
+  const reloadStart=Date.now();
+  // Diagnostics for the post-reload wait, printed only if it times out.
+  const pending=new Map(),consoleTail=[];
+  const onReq=r=>pending.set(r,{t:Date.now(),url:r.url()}),onDone=r=>pending.delete(r);
+  const onConsole=m=>{consoleTail.push(m.type()+': '+m.text().slice(0,160));if(consoleTail.length>12)consoleTail.shift();};
+  page.on('request',onReq);page.on('requestfinished',onDone);page.on('requestfailed',onDone);page.on('console',onConsole);
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
-    !!navigator.serviceWorker.controller,null,{timeout:30000});
+  // Same 60 s budget as the first boot: CI runners have taken over 30 s here.
+  try{
+   await page.waitForFunction(()=>{const g=window.__bbGame,s=g?.scene?.getScene('TitleScene');
+     return !!(g?.scene?.isActive('TitleScene')&&s?.museumButton?.scene&&navigator.serviceWorker.controller);},
+     null,{timeout:60000});
+  }catch(err){
+   const state=await page.evaluate(async()=>{const g=window.__bbGame,reg=await navigator.serviceWorker.getRegistration();
+     const pre=g?.scene?.getScene('PreloadScene')?.load;
+     return {readyState:document.readyState,url:location.href,game:!!g,
+      activeScenes:g?g.scene.getScenes(true).map(x=>x.sys.settings.key):[],
+      museumButton:!!g?.scene?.getScene('TitleScene')?.museumButton?.scene,
+      controller:navigator.serviceWorker.controller?.scriptURL||null,
+      sw:{active:reg?.active?.state||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null},
+      preload:pre?{progress:pre.progress,inflight:pre.inflight?.size,queued:pre.list?.size}:null};}).catch(e=>({evaluateError:e.message}));
+   console.log('MUSEUM_OFFLINE_RELOAD_DIAG',JSON.stringify({ms:Date.now()-reloadStart,state,
+    pending:[...pending.values()].map(p=>p.url.replace(origin,'')+' '+(Date.now()-p.t)+'ms').slice(0,15),
+    console:consoleTail,pageErrors:errors.slice(-5)}));
+   throw err;
+  }finally{page.off('request',onReq);page.off('requestfinished',onDone);page.off('requestfailed',onDone);page.off('console',onConsole);}
   await context.setOffline(true);
-  pass('offline service worker controls game before entering Museum',{base});
+  pass('offline service worker controls game before entering Museum',{base,reloadMs:Date.now()-reloadStart});
  }
  const layout=await page.evaluate(()=>{
   const s=window.__bbGame.scene.getScene('TitleScene');
@@ -45,6 +82,7 @@ try {
      a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y))};
  });
  assert.equal(layout.nonoverlap,true,'title chips must not overlap');pass('title chip layout',layout);
+ await wakeTitle();
  await page.keyboard.press('m');
  await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
  assert.match(await page.title(),/Museum of Bad Physics/);
@@ -52,7 +90,7 @@ try {
   document.getElementById('historical-status').dataset.tone==='error',null,{timeout:15000});
  const archiveStatus=await page.locator('#historical-status').innerText();
  assert.equal(await page.locator('#historical-status').getAttribute('data-tone'),'ok',archiveStatus);
- assert.match(archiveStatus,/Current simulator SIM9/);
+ assert.ok(archiveStatus.includes(`Current simulator SIM${SIM_REVISION}.`),archiveStatus);
  const historical=await page.locator('#historical-gallery .historical-card').evaluateAll(cards=>cards.map(card=>({
   id:card.dataset.fixtureId,revision:card.dataset.simRevision,provenance:card.dataset.provenance,
   scoreVisible:card.dataset.scoreVisible,title:card.querySelector('h2')?.textContent,
@@ -117,8 +155,9 @@ try {
  pass('clear revokes URLs, bad JSON rejected and zero file-upload requests');
  await back.click();
  await page.waitForURL('**/index.html',{timeout:12000});
- await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:60000});
+ await page.waitForFunction(titleReady,null,{timeout:60000});
  pass('back to game returns to Title');
+ await wakeTitle();
  const target=await page.evaluate(()=>{
   const m=window.__bbGame.scene.getScene('TitleScene').museumButton;
   const b=document.querySelector('canvas').getBoundingClientRect();

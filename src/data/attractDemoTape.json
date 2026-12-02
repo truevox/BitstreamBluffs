@@ -9,7 +9,7 @@
  "biomeMask": 3,
  "simRevision": 11,
  "rulesetId": "sha256:45b6416e9b780689b6ec0f5b6808306b7b6705aafd5595cd1a06f25fe59f7e6b",
- "buildId": "sha256:553dc3c990734e438dcf8b73f16b5efe73a68d2fd8117b545efe624395056fdd",
+ "buildId": "sha256:cd7355d9ce891e561a58bfd5c55873da90f96f060ab8f512a035b715fe383478",
  "mode": "normal",
  "dailyRuleId": "slickLines",
  "dailyRuleSource": "seed-date",
