@@ -745,6 +745,7 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
   multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
   tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
   carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
+* **SIM_REVISION 13 (v2.30.0, 2026-12-02)** is the fun pass: the scoring/style layer, Momentum Overclock + Landing Shockwave, Run Glitch Mods and grounded tuck below. Ruleset `sha256:776e76e2...`; SIM12 and older tapes/ghosts do not replay identically (pre-third-party-launch policy: no migration). Re-pinned with it: attract reel + demo, `qa-real-physics-golden.json`, the simworld-continuous-longest checkpoint chain, the Steam store witnesses. Mission reroll and NEXT UNLOCK are meta/presentation only.
 * **SIM_REVISION 13 scoring/style layer** (ScoreManager + TrickTracker; constants in `SCORING`, `TUNING.hitStopStreakMs`, `TUNING.tuckGround*`):
   * `comboStepTypes` now also holds `corkscrew` and the new `tuckGrab` (GRAB: tuck held continuously while airborne, count 1/2/3 at
     350/700/1050 ms, worth = `trickBase.tuckGrab` x linear `grabFactor(count)` x airtime x speed tier, pay-only-the-increase). TrickTracker

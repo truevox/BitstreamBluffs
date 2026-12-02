@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.30.0 — Fun pass, part 2: THE LINE, Overclock, Glitch Mods and two boards (2026-12-02)
+
+### ✨ Added
+- **THE LINE.** Clean landings pour their points into an unbanked pot with a line multiplier that grows from x1.0 to x2.0 as you chain landings. Stay on the ground for 1.5 seconds (small bumps under 150 ms of air keep counting) and the pot banks. A sloppy landing banks it at once; a crash loses it. The HUD shows the pot and a bank bar.
+- **GRAB.** Hold tuck while airborne for a grab trick that scores by hold time (350, 700 and 1050 ms for grab 1, 2 and 3) and counts as a combo step. Letting go too late, or still holding at touchdown, drops the landing one grade (never a crash).
+- **STYLE MIX.** Three or more different trick families in one jump (flip, helicopter, corkscrew, grab) add a free combo step. Corkscrew is now a combo step too.
+- **LAST SECOND.** A rotation finished within 150 ms of a clean landing is paid again at half value.
+- **Perfect streak and Style Shield.** Back-to-back perfect landings raise the landing boost (up to x2.0) and add an 80 ms hit-stop from streak 3. Every sixth perfect trick landing grants a Style Shield (one held at a time) that absorbs a hit.
+- **Grounded tuck.** Tucking on the ground now keeps full gravity and sheds drag: about 10 to 14 percent more cruise speed on 10 to 20 degree slopes. Airborne tuck is unchanged.
+- **Momentum Overclock and Landing Shockwave.** A perfect landing with a new trick family raises your Overclock tier (0 to 3): bigger landing boosts and speed caps, and less drag at tier 2 and up. Sloppy landings drop a tier, so do 6 seconds of idling, and a crash resets it. A perfect trick landing at tier 1 or higher fires a ground shockwave (200, 275 or 350 px) that shatters ground hazards ahead of you for 75 points and 2 Data Shards each, plus a capped speed kick. Air hazards, chasms and the BSOD stay lethal.
+- **Run Glitch Mods.** Before each run pick 1 of 3 seeded modifiers (1/2/3, arrows and Space, pad or tap; the last pick is pre-highlighted and confirms after 3 seconds, so Game Over to ride stays two presses): DOUBLE HOP, MOON BOOTS, HEAVY METAL, OVERCLOCKED, LINE LORD, LODESTONE, SLOW WALL and GLASS CANNON. Mods never change shard payouts, are kept on Pause RESTART, and are recorded with the run.
+- **OPEN and PURE boards.** OPEN is every ordinary run (upgrades, boosts, Glitch Mods); PURE is the stock sled only. A pure run appears on both boards; a modded run only on OPEN. The Title leaderboard and Game Over switch boards. Permanent upgrades are now on by default (an explicit choice still persists).
+- **Title SHOP and Game Over nudge.** The Title has a SHOP row for upgrades, and Game Over shows one compact upgrade nudge (what your shards can buy next, or how close you are). The Game Over XP line now names what the next level unlocks (NEXT UNLOCK, for example 340 XP TO GARBAGE DUMP GLACIER).
+- **Mission reroll.** On the Title, X, pad RT or a tap on the missions list opens a reroll view. The first reroll each UTC day is free, then 15 Data Shards. It is deterministic, respects mission tiers and never duplicates a live slot.
+
+### 🔧 Changed
+- **Simulation revision SIM13 (released with this version).** Scoring, Overclock, Glitch Mods and grounded tuck change causal behavior and fingerprinted state. Replays, ghosts and tapes recorded on SIM12 or earlier do not replay identically. Under the pre-third-party-launch compatibility policy there is no migration layer and no old-engine support. The ruleset id, source tripwire, title physics reel and demo, real-physics goldens and Steam store witnesses are re-captured for SIM13. [skip netlify]
+
 ## v2.29.1 — Fun pass, part 1: tricks you can read and feel, a kinder level curve (2026-12-02)
 
 ### ✨ Added
