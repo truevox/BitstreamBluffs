@@ -29,7 +29,8 @@ const opt=name=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3);
 // is AIRBORNE) or `lateN` (last sampled tick <= terminal-N). `negN` = first sampled tick >= N where live
 // RunScene.hitStopMs is already negative (spent hit-stop residual; Suspend was refused here before the fix). Defaults differ from #612 (seed compiled-biome-mask,
 // masks 1/3, saves at ticks ~181): other seeds/masks, deep and airborne saves.
-const scenarios=(opt('scenarios')||'whole-run-parity-424:1:air420,air900;whole-run-parity-b:3:air700,neg900,late150')
+const MIN_SUFFIX_TICKS=60;
+const scenarios=(opt('scenarios')||'whole-run-parity-424:1:air420,air900;whole-run-parity-b:3:air700,late150;whole-run-parity-f:1:neg180')
  .split(';').map(x=>{const [seed,mask,k]=x.split(':');return {seed,mask:Number(mask),ks:k.split(',')};});
 const noControl=args.includes('--no-control');
 for(const sc of scenarios)assert(Number.isSafeInteger(sc.mask)&&sc.mask>0&&sc.mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -107,7 +108,6 @@ try{
    if(!proto.__origPadsFor)proto.__origPadsFor=proto.padsFor;
    proto.padsFor=function(pad,ticks){
     const r=window.__bbGame.scene.getScene('RunScene'),out=[];
-    if(ticks>0&&window.__air&&r.sled)window.__air.push([this.tick,r.sled.grounded===false?1:0,r.hitStopMs<0?1:0]);
     for(let i=0;i<ticks;i++){
      const t=this.tick+1+i;
      if(window.__stopAt!=null&&t>window.__stopAt)break;
@@ -118,6 +118,14 @@ try{
     }
     return out;
    };
+   // Sample airborne / negative hit-stop state after EVERY simulation tick (not once per rendered frame),
+   // so the chosen save ticks are identical on fast and slow machines. Observation only; the step is unchanged.
+   if(window.__air&&!run.__airSampled){
+    run.__airSampled=true;const step=run._stepTick;
+    run._stepTick=function(tickPad,verify){const res=step.call(this,tickPad,verify);
+     if(window.__air&&this.sled)window.__air.push([this.simClock.tick,this.sled.grounded===false?1:0,this.hitStopMs<0?1:0]);
+     return res;};
+   }
    window.__tapeHookRuns.push({runId:payload.runId,resumed:!!payload.resumed,tick:run.simClock.tick});
   });
  },{src:TAPE_SRC,stopAt,perturb,sampleAir});
@@ -183,12 +191,20 @@ try{
  const ks=sc.ks.map(tok=>{
   if(/^\d+$/.test(tok))return Number(tok);
   const n=Number(tok.replace(/^(air|late|neg)/,''));
-  const pick=tok.startsWith('air')?air.find(([t,a])=>t>=n&&a&&t+100<end)
-   :tok.startsWith('neg')?air.find(([t,a,neg])=>t>=n&&neg&&t+100<end)
+  // One minimum resumed suffix (MIN_SUFFIX_TICKS) for token picks and the range check below.
+  const pick=tok.startsWith('air')?air.find(([t,a])=>t>=n&&a&&t+MIN_SUFFIX_TICKS<=end)
+   // negN: the first tick at or after N with a live negative hit-stop residual; physics tuning can move landings,
+   // so fall back to the latest such tick before N (still >=180). The residual itself is asserted at save time.
+   :tok.startsWith('neg')?(air.find(([t,a,neg])=>t>=n&&neg&&t+MIN_SUFFIX_TICKS<=end)||
+     [...air].reverse().find(([t,a,neg])=>t<n&&t>=180&&neg))
    :[...air].reverse().find(([t])=>t<=end-n&&t>=180);
-  assert(pick,`no sampled tick for ${tok}`);return pick[0];
+  if(!pick){const spans=[];for(const [t,a] of air){if(!a)continue;const last=spans[spans.length-1];
+    if(last&&t===last[1]+1)last[1]=t;else spans.push([t,t]);}
+   const negTicks=air.filter(x=>x[2]).map(x=>x[0]);
+   assert.fail(`no sampled tick for ${tok} in ${seed} mask ${mask}: terminal ${end}, airborne spans ${JSON.stringify(spans.slice(-12))}, negative hit-stop ticks ${negTicks.length} (first ${negTicks[0]}, last ${negTicks[negTicks.length-1]})`);}
+  return pick[0];
  });
- for(const K of ks)assert(K>=180&&K+60<=end,`K=${K} outside run (terminal ${end})`);
+ for(const K of ks)assert(K>=180&&K+MIN_SUFFIX_TICKS<=end,`K=${K} outside run (terminal ${end})`);
 
  // ---- Arm B/C: suspend at K, offline cold resume, same remaining tape ----
  const resumeArm=async(K,perturb)=>{

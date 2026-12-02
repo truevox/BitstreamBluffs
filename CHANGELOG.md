@@ -4,6 +4,7 @@
 
 - Museum of Bad Physics: the "current simulator" label and the current/historical/future tagging of imported tapes now follow the live SIM_REVISION (11). Before, the page still said "Current simulator SIM9" and tagged tapes from the current game as a future revision. The classification test is now relative to SIM_REVISION, so the next revision bump can't silently break it again.
 - QA: fix the intermittent offline Museum CI step. After 20 s idle the title enters attract mode and, by design, swallows the first key; slow runners pressed M after that point. The test now wakes the title first and gives the offline reload the same 60 s budget as first boot. No gameplay, physics, scoring or replay change.
+- QA: the whole-run Suspend/Resume parity script now samples airborne and hit-stop state on every simulation tick, not once per rendered frame, so its save points no longer depend on machine speed. Its save points were re-derived after SIM 11 moved landings; the negative hit-stop residual case now uses a seed that still produces one.
 - Re-capture the pinned title demo from the compiled v2.28.4 build; the exact-build ID is the only changed field. [skip netlify]
 
 

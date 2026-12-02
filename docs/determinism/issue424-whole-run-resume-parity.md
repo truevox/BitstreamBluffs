@@ -39,7 +39,7 @@ where live `hitStopMs<0`; `lateN` = last sampled tick <= terminal-N.
     node tools/pwa/build-pages-site.mjs / dist-parity-qa
     export CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome   # local only
     node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
-    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,neg900,late150' [--no-control]
+    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,late150;seed3:1:neg180' [--no-control]
 
 Workflow: `.github/workflows/compiled-resume-whole-run-parity-qa.yml` (path filtered, no deploy).
 
@@ -84,6 +84,30 @@ and decays with the same unclamped `if(blinkMs>0){blinkMs-=dt;...}`, so after an
 negative and refuse Suspend. It is read only as `>0`, so the validator admits the same one-tick residual for it. An audit of
 every timer in the validator list found all others clamp to exactly 0 on expiry. The browser arms here exercise the
 `hitStopMs` case; the `blinkMs` case is covered by unit tests only (no near-miss residual save point was driven in Chromium).
+
+## Update 2026-12-02 (SIM 11, v2.28.3): save points re-derived
+
+The SIM 11 release changed hop and flip handling, so these scripted runs land differently:
+- `whole-run-parity-424` now ends at tick 1250 and `whole-run-parity-b` at 1218.
+- Neither seed now makes a perfect or hard landing, so neither ever has a negative hit-stop residual.
+
+The script's save points were chosen from airborne samples taken once per *rendered frame*, so which ticks it saw depended on machine speed (CI flaked with `no sampled tick for air900`).
+
+Changes:
+- **Sampling:** air and residual state is now recorded after **every simulation tick**, by wrapping that test page's `_stepTick` for observation only. Save points are therefore identical on every machine.
+- **Margin:** one minimum resumed suffix, `MIN_SUFFIX_TICKS = 60`, is used both for picking save points and for the range check. It was 100 and 60 before.
+- **Negative-residual save point:** it moved to a seed that still produces one, `whole-run-parity-f` mask 1 (`neg180` picks tick 767, hit-stop −5.000000000000009). The arm still asserts the live value is below zero at save time.
+- **Failure messages** now list the run's airborne spans and its negative-residual ticks.
+
+Default scenarios (local compiled offline PWA run, 179 s):
+
+| Seed | Mask | Reference terminal | Save ticks | Result |
+|---|---|---|---|---|
+| whole-run-parity-424 | 1 | 1250 | 474 (air), 1150 (air) | identical |
+| whole-run-parity-b | 3 | 1218 | 700 (air), 1068 (ground) | identical |
+| whole-run-parity-f | 1 | 1229 | 767 (ground, hit-stop −5.000000000000009) | identical |
+
+The negative control (seed 424, tilt forced after K 474) diverges in `tapeDigest`, `evidenceCoreDigest` and `inputRows`.
 
 ## Remaining for #424
 
