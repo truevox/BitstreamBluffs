@@ -302,8 +302,8 @@ describe('layout is deterministic', () => {
 });
 
 describe('replay identity', () => {
-  test('SIM_REVISION 12 keeps SIM10 Speed & Style and SIM11 air-only flips, and adds per-biome terrain feel, 1500 m regions and 300-440 m bridges', () => {
-    expect(SIM_REVISION).toBe(12);
+  test('SIM_REVISION 13 keeps SIM10 Speed & Style, SIM11 air-only flips and SIM12 terrain feel, and adds the fun-pass scoring, Overclock and Glitch Mods on top of per-biome terrain feel, 1500 m regions and 300-440 m bridges', () => {
+    expect(SIM_REVISION).toBe(13);
     expect(LAST_RELEASED_SIM_REVISION).toBe(SIM_REVISION);
   });
   test('GHOST_PHYSICS_VERSION stays 1: it only maps legacy tapes (Replay Contract v1 section 7.2)', () => {

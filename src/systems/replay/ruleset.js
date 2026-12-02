@@ -83,7 +83,16 @@ import * as matterPortableNs from '../MatterPortable.js';
 //     rotation torque. Airborne flips retain their current authority.
 // 12: 2026-12-01 owner request (Marvin): per-biome terrain feel profiles + exclusive signature chunks,
 //     1500 m biome regions, 300-440 m arcade bridges, hazardSpacingMul; mask-0 terrain unchanged.
-export const SIM_REVISION = 12;
+// 13: 2026-12-02 fun pass (owner-requested, pre-third-party-launch break): scoring overhaul and run modifiers.
+//     - ScoreManager: THE LINE (consecutive-trick chain pays a growing line multiplier), GRAB (hold-to-grab air bonus),
+//       STYLE MIX (distinct-trick variety bonus), LAST SECOND (late-save landing bonus), perfect-landing streak,
+//       Style Shield (a banked streak absorbs one sloppy landing), and the grounded tuck (SimWorld/Sled input path).
+//     - Overclock.js: Momentum Overclock speed tiers and the Landing Shockwave (new causal module; data in constants.OVERCLOCK).
+//     - GlitchMods.js: Run Glitch Mods (8 seeded run modifiers, pick 1 of 3 before each run, recorded as a mod id).
+//     - Boards: OPEN / PURE run classes; permanent upgrades are on by default in OPEN runs (loadout enters the ruleset).
+//     - Mission reroll and NEXT UNLOCK teaser are presentation/economy only and do not alter tick outcomes.
+//     Older tapes, ghosts and replays do not replay identically (pre-third-party-launch compatibility policy: no migration).
+export const SIM_REVISION = 13;
 
 /**
  * `SIM_REVISION` of the last ruleset RELEASED on main. While the current SIM_REVISION is above
@@ -91,7 +100,7 @@ export const SIM_REVISION = 12;
  * accepts a `behavior-change-unreleased:` attestation. Set this to SIM_REVISION in the PR that releases a ruleset: from
  * then on a behavior change needs a real SIM_REVISION bump. Not part of the ruleset document or the id.
  */
-export const LAST_RELEASED_SIM_REVISION = 12; // v2.29.0 release (biome slope personalities)
+export const LAST_RELEASED_SIM_REVISION = 13; // v2.30.0 release (fun pass: scoring overhaul, Overclock, Glitch Mods)
 
 export const RULESET_FORMAT = 'bb-ruleset';
 export const RULESET_FORMAT_VERSION = 1;
