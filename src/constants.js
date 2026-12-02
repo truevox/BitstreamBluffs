@@ -214,6 +214,36 @@ export const SCORING = Object.freeze({
   }),
 });
 
+/**
+ * MOMENTUM OVERCLOCK + LANDING SHOCKWAVE (rev 13; owner issue #232 Part 1, scoped down). Tier 0..maxTier, run-clock only.
+ * A PERFECT landing whose jump held a trick FAMILY (flip / heli / cork / grab; never air brake or parachute) that the previous
+ * family landing did not, adds a tier. Boost and drag scale with the tier; a PERFECT family landing at tier >= 1 fires a forward
+ * ground wave (reachPx[tier]) that shatters whitelisted ground hazards.
+ */
+export const OVERCLOCK = Object.freeze({
+  maxTier: 3,
+  /** Run-clock ms without a refreshing landing before the tier bleeds one step (the timer then restarts). */
+  decayMs: 6000,
+  /** Landing boost amount x (1 + boostAmountPerTier x tier); boost cap x (1 + boostCapPerTier x tier). */
+  boostAmountPerTier: 0.12,
+  boostCapPerTier: 0.15,
+  /** From this tier on, drag x (1 - dragReliefPerTier x (tier - dragReliefFromTier + 1)). No gravity change. */
+  dragReliefFromTier: 2,
+  dragReliefPerTier: 0.06,
+  /** Shockwave reach in px ahead of the landing x, by tier after the landing update (index = tier). */
+  reachPx: Object.freeze([0, 200, 275, 350]),
+  /** Per shattered hazard: bonus points ('shatter' bonus kind), shards credited like pickups, forward speed kick (capped per wave). */
+  shatterPoints: 75,
+  shatterShards: 2,
+  shatterKickPxS: 30,
+  shatterKickMaxPxS: 90,
+  /** Hazard def ids a shockwave may shatter. Ground placement only; glitchChasm, air hazards, gustFront and the BSOD wall never. */
+  shatterWhitelist: Object.freeze([
+    'packetSpike', 'rollingBoulder', 'dewDrop', 'gearGate', 'overflowFirewall', 'garbageDataVent', 'groomerCat',
+    'seaweedTangle', 'chocolateRiver', 'shatterWall',
+  ]),
+});
+
 /** Trick type identifiers (see TrickEvent in events.js). */
 export const TRICK_TYPES = Object.freeze([
   'backflip',
