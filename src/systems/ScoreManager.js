@@ -26,6 +26,19 @@
  *                of combo) using the value AFTER this landing's gain. Distance and flat bonuses are never multiplied.
  *   landing      perfect = +20 flat (not multiplied); sloppy/good just bank; crash forfeits the whole pending combo.
  *   reset        Shift: pending combo dropped, SCORING.resetPenaltyPoints deducted (total floored at 0).
+ *
+ * SIM_REVISION 13 layer:
+ *   grab         'tuckGrab': worth base x holdFactor(count 1..3) x airtimeFactor x speed tier (linear, not 2^n - 1).
+ *   style mix    >= SCORING.styleMixFamilies distinct trick families (flip / heli / cork / grab) in one jump = +1 comboStep.
+ *   last second  a rotation increment completed <= SCORING.lastSecondMs before a clean landing is paid again x 0.5.
+ *   THE LINE     a clean landing's banked points go into linePot instead of trickPoints (lineLandings += 1,
+ *                lineMul = min(lineMulMax, 1 + lineMulStep x (landings - 1))). The pot banks x lineMul after lineBankMs
+ *                continuously grounded (tick), immediately on a sloppy landing (ends the line), leniently on a shield-
+ *                absorbed mid-air hit and on bankLine() (run end). A crash / Shift reset / wreck respawn loses it. The
+ *                perfect-landing flat bonus still pays at once. getTotal() never includes the unbanked pot.
+ *   streak       consecutive perfect landings that carried >= 1 combo-step trick (trickless perfects are neutral;
+ *                good / sloppy / crash / reset break it). Every SCORING.styleShieldEvery-th such landing in the run raises
+ *                `styleShield` on the landing result (RunScene grants the charge).
  */
 import { SCORING } from '../constants.js';
 import pmath from './pmath.js';
@@ -83,6 +96,11 @@ export function airtimeFactor(airtimeMs) {
  * @property {number} [flow]            additive: current flow multiplier (1..SCORING.flowMax).
  * @property {number} [flowTimeoutFrac] additive: remaining flow timeout 0..1 (0 when flow is 1).
  * @property {number} [bestFlow]        additive: best flow reached this run.
+ * @property {number} [linePot]         additive (rev 13): unbanked THE LINE points (not in `total`).
+ * @property {number} [lineMul]         additive: current line multiplier (1 when the pot is empty).
+ * @property {number} [lineBankFrac]    additive: grounded progress toward banking, 0..1 (0 when the pot is empty).
+ * @property {number} [lineLandings]    additive: clean landings in the current line.
+ * @property {number} [perfectStreak]   additive: current perfect-with-trick streak.
  */
 
 /**
@@ -110,17 +128,41 @@ export function milestoneBonus(sector) {
   return n >= 1 ? SCORING.milestoneBasePoints * Math.min(n, SCORING.milestoneMaxSector) : 0;
 }
 
+/** Trick family for STYLE MIX (null = not a family: air brake / parachute). */
+const FAMILY = {
+  backflip: 'flip', frontflip: 'flip', helicopterCCW: 'heli', helicopterCW: 'heli', corkscrew: 'cork', tuckGrab: 'grab',
+};
+/** Types whose count increase is a ROTATION (LAST SECOND applies to these only). */
+const ROTATION_TYPES = ['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW', 'corkscrew'];
+
+/**
+ * Linear worth factor of a hold-tuck grab (1, 2, 3 at 350 / 700 / 1050 ms of continuous hold).
+ * @param {number} count
+ * @returns {number} 1..SCORING.tuckGrabMaxCount
+ */
+export function grabFactor(count) {
+  return Math.max(1, Math.min(SCORING.tuckGrabMaxCount, Math.floor(count) || 1));
+}
+
+/** Number of distinct STYLE MIX families in a set of trick types. Pure. @param {string[]} types @returns {number} */
+export function trickFamilyCount(types) {
+  const fams = new Set();
+  for (const t of types || []) if (FAMILY[t]) fams.add(FAMILY[t]);
+  return fams.size;
+}
+
 const NAME_PARTS = {
   backflip: 'BACKFLIP',
   frontflip: 'FRONTFLIP',
   helicopterCCW: 'HELI',
   helicopterCW: 'HELI',
   corkscrew: 'CORKSCREW',
+  tuckGrab: 'GRAB',
   airBrake: 'AIR BRAKE',
   parachute: 'PARACHUTE',
 };
 const SHORT_PARTS = { 'AIR BRAKE': 'BRAKE', PARACHUTE: 'CHUTE' };
-const NAME_ORDER = ['BACKFLIP', 'FRONTFLIP', 'HELI', 'CORKSCREW', 'AIR BRAKE', 'PARACHUTE'];
+const NAME_ORDER = ['BACKFLIP', 'FRONTFLIP', 'HELI', 'CORKSCREW', 'GRAB', 'AIR BRAKE', 'PARACHUTE'];
 const COUNT_WORDS = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUAD '];
 
 /**
@@ -195,6 +237,14 @@ export class ScoreManager {
     this.flowRemainingMs = 0;
     this.bestFlow = SCORING.flowStart;
     this.lastMilestoneSector = 0;
+    // SIM_REVISION 13: THE LINE, LAST SECOND, perfect streak, STYLE SHIELD cadence.
+    this.linePot = 0;
+    this.lineLandings = 0;
+    this.lineGroundMs = 0;
+    this.lastRotAtMs = -1;
+    this.lastRotValue = 0;
+    this.perfectStreak = 0;
+    this.perfectTrickLandings = 0;
   }
 
   /**
@@ -216,9 +266,9 @@ export class ScoreManager {
 
   /**
    * Register a trick performed mid-air (from TrickTracker). Provisional until landing.
-   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number,speedPxS?:number}} trick TrickEvent from
+   * @param {{type:string,count:number,rotationDeg:number,airtimeMs:number,speedPxS?:number,timeMs?:number}} trick TrickEvent from
    *   TrickTracker; additive `speedPxS` = horizontal speed |vx| px/s when the trick fired (VELOCITY BONUS; absent or
-   *   non-finite = no bonus).
+   *   non-finite = no bonus); additive `timeMs` = run clock when it fired (LAST SECOND; absent = no last-second credit).
    * @returns {{value:number, isNew:boolean, multiplier:number, speedTier:(string|null)}} value = provisional points
    *   ADDED by this event, before the combo multiplier. isNew = this type raised the multiplier (false for air brake /
    *   parachute). speedTier = additive: label of the velocity tier applied, or null.
@@ -230,11 +280,17 @@ export class ScoreManager {
     const isNew = firstOfType && this._isComboStep(trick.type);
     this.counts[trick.type] = Math.max(this.counts[trick.type] || 0, Math.floor(trick.count) || 1);
     const tier = speedTier(trick.speedPxS);
-    const worth = base * rotationFactor(trick.count) * airtimeFactor(trick.airtimeMs) * (tier ? tier.mul : 1);
+    const factor = trick.type === 'tuckGrab' ? grabFactor(trick.count) : rotationFactor(trick.count);
+    const worth = base * factor * airtimeFactor(trick.airtimeMs) * (tier ? tier.mul : 1);
     const before = this.paid[trick.type] || 0;
     const value = Math.max(0, Math.round(worth - before));
     this.paid[trick.type] = before + value;
     this.pending += value;
+    // LAST SECOND bookkeeping: the most recent rotation increment and when (run clock) it was paid.
+    if (value > 0 && ROTATION_TYPES.includes(trick.type) && Number.isFinite(trick.timeMs)) {
+      this.lastRotAtMs = trick.timeMs;
+      this.lastRotValue = value;
+    }
     const multiplier = this.getMultiplier();
     if (multiplier > this.bestCombo) this.bestCombo = multiplier;
     return { value, isNew, multiplier, speedTier: tier ? tier.label : null };
@@ -244,23 +300,36 @@ export class ScoreManager {
    * Landing: bank pending tricks x multiplier x flow, add perfect bonus, reset combo. A crash landing forfeits everything.
    * @param {{quality:'perfect'|'good'|'sloppy'|'crash'}} landing LandingResult from TrickTracker.
    *   Pass the already graded quality (classifyLanding with the mid-spin penalty applied).
-   * @param {{zoneScoreMul?:number}} [opts] additive (W3): bonus multiplier from terrain-mod zones the sled
+   * @param {{zoneScoreMul?:number, timeMs?:number}} [opts] additive: `timeMs` = run clock at touchdown (LAST SECOND).
+   *   Additive (W3) `zoneScoreMul`: bonus multiplier from terrain-mod zones the sled
    *   is standing in at the landing (Crystal Cavern's echo zone). Bounded by the caller; clamped to
    *   >= 1 here so a mod can never reduce a payout, only add to it. Multiplies the banked trick points
    *   only - never the perfect-landing flat bonus or distance points, so the echo cannot inflate the
    *   parts of a score that are meant to be identical everywhere.
    * @returns {{banked:number, bonus:number, multiplierUsed:number, flowUsed:number, flowChange:FlowChange,
-   *   comboName:string}} banked = pending x combo x flowUsed; flowUsed is the flow AFTER this landing's gain (so the first
+   *   comboName:string, styleMix:boolean, lastSecond:number, perfectStreak:number, styleShield:boolean,
+   *   linePot:number, lineMul:number, lineLandings:number, lineBanked:(null|{points:number,lineMul:number,landings:number})}}
+   *   `banked` = pending x combo x flowUsed (the points THIS landing earned; they go to the line pot, or bank at once on a sloppy
+   *   landing); styleMix = the combo carried the extra STYLE MIX step; lastSecond = extra pending points added by LAST
+   *   SECOND; perfectStreak = streak after this landing; styleShield = this landing is a STYLE SHIELD milestone;
+   *   lineBanked = a line bank this landing triggered (sloppy). banked = pending x combo x flowUsed; flowUsed is the flow AFTER this landing's gain (so the first
    *   clean trick landing already pays), or the flow carried in when nothing was gained; comboName = display name of
    *   the jump's tricks ('' if none), captured before the combo clears.
    */
   onLanding(landing, opts) {
     const multiplierUsed = this.getMultiplier();
+    const styleMix = this._styleMix();
     const name = comboName(this.comboTricks.map((type) => ({ type, count: this.counts[type] })));
     if (landing && landing.quality === 'crash') {
       const flowUsed = this.flow;
       this._clearCombo();
-      return { banked: 0, bonus: 0, multiplierUsed, flowUsed, flowChange: this._clearFlow('crash'), comboName: name };
+      this.perfectStreak = 0;
+      const crashFlow = this._clearFlow('crash');
+      const lost = this._loseLine();
+      if (lost) crashFlow.lineLost = lost;
+      return { banked: 0, bonus: 0, multiplierUsed, flowUsed, flowChange: crashFlow, comboName: name,
+        styleMix: false, lastSecond: 0, perfectStreak: 0, styleShield: false, linePot: this.linePot, lineMul: this.getLineMul(),
+        lineLandings: this.lineLandings, lineBanked: null };
     }
     const hadTricks = this.comboTricks.length > 0;
     // KICKFLIP's extra step types never farm flow from a micro-touch (a short AirBrake touchdown pays no boost either).
@@ -282,9 +351,33 @@ export class ScoreManager {
     }
     const flowUsed = this.flow;
     const zoneMul = Math.max(1, (opts && Number.isFinite(opts.zoneScoreMul) ? opts.zoneScoreMul : 1));
-    const banked = Math.round(this.pending * multiplierUsed * flowUsed * zoneMul);
+    // LAST SECOND: the final rotation increment landed within lastSecondMs of a clean touchdown pays again x lastSecondFrac.
+    let lastSecond = 0;
+    const nowMs = opts && Number.isFinite(opts.timeMs) ? opts.timeMs : NaN;
+    if (clean && this.lastRotAtMs >= 0 && this.lastRotValue > 0 && Number.isFinite(nowMs)
+        && nowMs - this.lastRotAtMs <= SCORING.lastSecondMs && this.comboTricks.length > 0) {
+      lastSecond = Math.round(this.lastRotValue * SCORING.lastSecondFrac);
+    }
+    const banked = Math.round((this.pending + lastSecond) * multiplierUsed * flowUsed * zoneMul);
     const bonus = q === 'perfect' ? SCORING.perfectLandingBonus : 0;
-    this.trickPoints += banked + bonus;
+    this.trickPoints += bonus;
+    // perfect-with-trick streak / STYLE SHIELD cadence (trickless perfect: neutral)
+    let styleShield = false;
+    if (q === 'perfect' && hadStep) {
+      this.perfectStreak += 1;
+      this.perfectTrickLandings += 1;
+      styleShield = this.perfectTrickLandings % SCORING.styleShieldEvery === 0;
+    } else if (q !== 'perfect') {
+      this.perfectStreak = 0;
+    }
+    // THE LINE: clean landings pour into the pot; a sloppy landing adds its own points then banks the whole pot.
+    let lineBanked = null;
+    if (banked > 0) {
+      this.linePot += banked;
+      this.lineLandings += 1;
+    }
+    this.lineGroundMs = 0;
+    if (q === 'sloppy') lineBanked = this._bankLine();
     this._clearCombo();
     if (!flowChange) {
       flowChange = this._halveFlow('halved', this.options.flowSloppyKeep);
@@ -293,29 +386,45 @@ export class ScoreManager {
       this.flowRemainingMs = this.options.flowTimeoutMs;
       flowChange.timeoutFrac = 1;
     }
-    return { banked, bonus, multiplierUsed, flowUsed, flowChange, comboName: name, zoneMul };
+    if (lineBanked) flowChange.lineBanked = lineBanked;
+    return { banked, bonus, multiplierUsed, flowUsed, flowChange, comboName: name, zoneMul, styleMix, lastSecond,
+      perfectStreak: this.perfectStreak, styleShield, linePot: this.linePot, lineMul: this.getLineMul(),
+      lineLandings: this.lineLandings, lineBanked };
   }
 
   /**
    * Advance the flow timeout. Call every frame with the frame delta (run clock, excludes pause); never wall clock.
    * Each expiry halves the bonus above 1.0 and restarts the timer; when the bonus falls below
    * SCORING.flowClearBelow flow is cleared instead.
+   * Also advances THE LINE bank timer: while `opts.grounded` the pot's grounded time grows by dtMs (leaving the ground resets
+   * it); at SCORING.lineBankMs the pot banks (the returned change then carries `lineBanked`). A missing `opts.grounded`
+   * counts as airborne.
    * @param {number} dtMs
+   * @param {{grounded?:boolean}} [opts]
    * @returns {FlowChange} reason 'timeout': `lost` false = halved (emit FLOW_CHANGED), `lost` true = cleared (FLOW_LOST).
+   *   Additive `lineBanked` ({points, lineMul, landings}) when this tick banked the line.
    */
-  tick(dtMs) {
+  tick(dtMs, opts) {
+    const dt = Math.max(0, Number(dtMs) || 0);
+    let change = null;
     if (this.flow > SCORING.flowStart) {
-      this.flowRemainingMs -= Math.max(0, Number(dtMs) || 0);
+      this.flowRemainingMs -= dt;
       if (this.flowRemainingMs <= 0) {
-        const change = this._halveFlow('timeout');
+        change = this._halveFlow('timeout');
         if (!change.lost) {
           this.flowRemainingMs = this.options.flowTimeoutMs;
           change.timeoutFrac = 1;
         }
-        return change;
       }
     }
-    return this._flowChange(this.flow, 'none');
+    if (!change) change = this._flowChange(this.flow, 'none');
+    if (opts && opts.grounded) {
+      this.lineGroundMs += dt;
+      if (this.linePot > 0 && this.lineGroundMs >= SCORING.lineBankMs) change.lineBanked = this._bankLine();
+    } else {
+      this.lineGroundMs = 0;
+    }
+    return change;
   }
 
   /**
@@ -326,9 +435,25 @@ export class ScoreManager {
    * @returns {FlowChange} reason 'halved' (changed false when flow was already 1).
    */
   onShieldHit(dropCombo = false) {
-    if (dropCombo) this._clearCombo();
-    if (this.flow <= SCORING.flowStart) return this._flowChange(this.flow, 'none');
-    return this._halveFlow('halved');
+    // THE LINE: a shield-absorbed mid-air hit banks the pot (lenient); a wreck + respawn (dropCombo) loses it.
+    let lineBanked = null;
+    let lineLost = null;
+    if (dropCombo) {
+      this._clearCombo();
+      lineLost = this._loseLine();
+    } else lineBanked = this._bankLine();
+    const change = this.flow <= SCORING.flowStart ? this._flowChange(this.flow, 'none') : this._halveFlow('halved');
+    if (lineBanked) change.lineBanked = lineBanked;
+    if (lineLost) change.lineLost = lineLost;
+    return change;
+  }
+
+  /**
+   * Run end without a crash (quit, survived window, limits): bank the line pot at its current multiplier.
+   * @returns {null|{points:number,lineMul:number,landings:number}} null when the pot was empty.
+   */
+  bankLine() {
+    return this._bankLine();
   }
 
   /**
@@ -337,7 +462,11 @@ export class ScoreManager {
    */
   onCrash() {
     this._clearCombo();
-    return this._clearFlow('crash');
+    this.perfectStreak = 0;
+    const change = this._clearFlow('crash');
+    const lost = this._loseLine();
+    if (lost) change.lineLost = lost;
+    return change;
   }
 
   /**
@@ -399,7 +528,10 @@ export class ScoreManager {
   penalizeReset() {
     const comboPenalty = this.comboTricks.length;
     this._clearCombo();
+    this.perfectStreak = 0;
     const flowChange = this._clearFlow('reset');
+    const lost = this._loseLine();
+    if (lost) flowChange.lineLost = lost;
     const pointsLost = Math.min(SCORING.resetPenaltyPoints, this.getSnapshot().total);
     this.penaltyPoints += pointsLost;
     return { comboPenalty, pointsLost, flowChange };
@@ -423,8 +555,54 @@ export class ScoreManager {
 
   /** @returns {number} current multiplier = 1 + 0.25 * unique flip / helicopter types (SCORING.comboStepTypes). */
   getMultiplier(trickTypes = this.comboTricks) {
-    const steps = trickTypes.filter((t) => this._isComboStep(t)).length;
+    const steps = trickTypes.filter((t) => this._isComboStep(t)).length
+      + (trickFamilyCount(trickTypes) >= SCORING.styleMixFamilies ? 1 : 0);
     return SCORING.comboStart + SCORING.comboStep * steps;
+  }
+
+  /** @returns {boolean} the pending combo spans >= SCORING.styleMixFamilies trick families (the extra STYLE MIX step). */
+  _styleMix() {
+    return trickFamilyCount(this.comboTricks) >= SCORING.styleMixFamilies;
+  }
+
+  /** @returns {number} THE LINE multiplier: min(lineMulMax, 1 + lineMulStep x (landings - 1)); 1 with an empty pot. */
+  getLineMul() {
+    if (!(this.linePot > 0) || this.lineLandings < 1) return 1;
+    return Math.min(SCORING.lineMulMax, round2(1 + SCORING.lineMulStep * (this.lineLandings - 1)));
+  }
+
+  /** @returns {number} 0..1 grounded progress toward the line bank (0 with an empty pot). */
+  getLineBankFrac() {
+    if (!(this.linePot > 0)) return 0;
+    return Math.max(0, Math.min(1, this.lineGroundMs / SCORING.lineBankMs));
+  }
+
+  /** Bank the pot x lineMul into trickPoints and clear the line. @returns {null|{points:number,lineMul:number,landings:number}} */
+  _bankLine() {
+    if (!(this.linePot > 0)) {
+      this.linePot = 0;
+      this.lineLandings = 0;
+      this.lineGroundMs = 0;
+      return null;
+    }
+    const lineMul = this.getLineMul();
+    const points = Math.round(this.linePot * lineMul);
+    const landings = this.lineLandings;
+    this.trickPoints += points;
+    this.linePot = 0;
+    this.lineLandings = 0;
+    this.lineGroundMs = 0;
+    return { points, lineMul, landings };
+  }
+
+  /** Forfeit the pot. @returns {null|{points:number,landings:number}} null when the pot was empty. */
+  _loseLine() {
+    const had = this.linePot > 0;
+    const out = had ? { points: this.linePot, landings: this.lineLandings } : null;
+    this.linePot = 0;
+    this.lineLandings = 0;
+    this.lineGroundMs = 0;
+    return out;
   }
 
   /** @returns {number} points from whole metres; allocation-free (per-frame callers). */
@@ -458,6 +636,11 @@ export class ScoreManager {
       flow: this.flow,
       flowTimeoutFrac: this.getFlowTimeoutFraction(),
       bestFlow: this.bestFlow,
+      linePot: this.linePot,
+      lineMul: this.getLineMul(),
+      lineBankFrac: this.getLineBankFrac(),
+      lineLandings: this.lineLandings,
+      perfectStreak: this.perfectStreak,
     };
   }
 
@@ -466,6 +649,8 @@ export class ScoreManager {
     this.comboTricks = [];
     this.paid = {};
     this.counts = {};
+    this.lastRotAtMs = -1;
+    this.lastRotValue = 0;
   }
 
   _flowChange(previous, reason) {

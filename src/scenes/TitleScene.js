@@ -27,7 +27,8 @@ import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
-import { rankableOnly } from '../systems/Ranking.js';
+import { onBoard, competingBoard } from '../systems/Ranking.js';
+import { upgradeLoadoutForRun } from '../systems/PermanentUpgrades.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
@@ -272,9 +273,9 @@ export class TitleScene extends Phaser.Scene {
   _buildMenu() {
     const theme = this.theme;
     // Panel height is DERIVED from the row count (MissionsLayout.titleMenuLayout), not hard-coded, so a future
-    // row cannot be silently clipped. Six rows fill the band on the grid floor exactly; a seventh would run
-    // through the control hint. ACHIEVEMENTS and the SHARD SHOP therefore live in PROFILE, and the controls
-    // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
+    // row cannot be silently clipped. Six rows fill the band on the grid floor at a 16 px pitch; the seventh
+    // (SHOP) tightens the pitch to 14 px, and an eighth would not fit. ACHIEVEMENTS stays in PROFILE (as does
+    // PROFILE -> SHOP), and the controls reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
       { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
       { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
@@ -295,6 +296,8 @@ export class TitleScene extends Phaser.Scene {
           openProfile();
         },
       },
+      // Top-level SHOP (2026-12-02): the same ShopView as PROFILE -> SHOP, closing straight back to this menu.
+      { kind: 'action', label: 'SHOP', color: 'amber', onSelect: () => this._openView(new ShopView(this, theme, { onClose: () => this._closeView() })) },
       { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: () => this._openView(new LeaderboardView(this, theme, { onClose: () => this._closeView() })) },
       { kind: 'action', label: 'SETTINGS', color: 'cyan', onSelect: () => this._openView(new SettingsView(this, theme, { onClose: () => this._closeView() })) },
     ];
@@ -420,9 +423,11 @@ export class TitleScene extends Phaser.Scene {
     try {
       const store = this.registry.get(REG.SAVE_STORE);
       Promise.resolve(store.getRecentRuns(1000)).then((all) => {
-        // Clean runs only (Ranking.rankableOnly): a Head Start run is a different game and must not set
-        // the device BEST shown on the Title, any more than it can set a clean leaderboard entry.
-        const runs = rankableOnly(all);
+        // The device BEST is on the board the NEXT run competes on (Ranking): OPEN while permanent upgrades will
+        // apply (the default once any are bought), PURE otherwise, so the number is never one the run could not
+        // chase. Boost selection is made later on the pre-run screen and is not predicted here.
+        const upgraded = upgradeLoadoutForRun(this.registry.get(REG.PROFILE)).enabled;
+        const runs = (Array.isArray(all) ? all : []).filter((r) => onBoard(r, competingBoard({ modded: upgraded })));
         if (!runs.length || !this.bestText.scene) return;
         const m = Math.max(...runs.map((r) => r.distanceM || 0));
         const sc = Math.max(...runs.map((r) => r.score || 0));

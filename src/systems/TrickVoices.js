@@ -10,6 +10,7 @@ export const TRICK_VOICES = Object.freeze({
   helicopterCW: Object.freeze({ sfx: 'trickHeli', dir: 1 }),
   helicopterCCW: Object.freeze({ sfx: 'trickHeli', dir: -1 }),
   corkscrew: Object.freeze({ sfx: 'trickCork' }),
+  tuckGrab: Object.freeze({ sfx: 'trickBrake' }), // a short low thunk: the grab is a held pose, not a spin
   airBrake: Object.freeze({ sfx: 'trickBrake' }),
   parachute: Object.freeze({ sfx: 'trickChute' }),
 });

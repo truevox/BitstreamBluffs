@@ -175,6 +175,8 @@ export const FP_SCHEMAS = Object.freeze({
         ['distanceM', 'f64'], ['trickPoints', 'f64'], ['penaltyPoints', 'f64'], ['bonusPoints', 'f64'],
         ['bestCombo', 'f64'], ['flow', 'f64'], ['flowRemainingMs', 'f64'], ['bestFlow', 'f64'], ['pending', 'f64'],
         ['lastMilestoneSector', 'i32'],
+        ['linePot', 'f64'], ['lineLandings', 'i32'], ['lineGroundMs', 'f64'], ['lastRotAtMs', 'f64'], ['lastRotValue', 'f64'],
+        ['perfectStreak', 'i32'], ['perfectTrickLandings', 'i32'],
         ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
         ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
         ['comboTricks', list('str')], // appended in order; order kept
@@ -196,7 +198,7 @@ export const FP_SCHEMAS = Object.freeze({
         ['air', 'bool'], ['airStart', 'f64'], ['tiltNet', 'f64'], ['heliNet', 'f64'], ['tiltDone', 'f64'],
         ['heliDone', 'f64'], ['corkscrewNet', 'f64'], ['corkscrewDone', 'f64'], ['brakeMs', 'f64'], ['chuteMs', 'f64'],
         ['heliMax', 'f64'], ['prevAngle', 'f64'], ['brakeDone', 'bool'], ['chuteDone', 'bool'], ['heliHeld', 'bool'],
-        ['havePrev', 'bool'], ['prevHeli', opt('f64')],
+        ['havePrev', 'bool'], ['prevHeli', opt('f64')], ['tuckMs', 'f64'], ['tuckRelMs', 'f64'], ['grabDone', 'i32'],
       )],
       ['airTricks', 'f64'], ['landings', 'f64'], ['steepMs', 'f64'], // RunScene._airTricks (read by the landing boost), _landings, _steepMs (hint inputs, kept per spec 6.3)
     ),
@@ -248,6 +250,9 @@ export const FIELD_SOURCES = Object.freeze({
     lastMilestoneSector: 'score.mgr.lastMilestoneSector', bonusCounts: 'score.mgr.bonusCounts',
     bonusByKind: 'score.mgr.bonusByKind', comboTricks: 'score.mgr.comboTricks', paid: 'score.mgr.paid',
     counts: 'score.mgr.counts',
+    linePot: 'score.mgr.linePot', lineLandings: 'score.mgr.lineLandings', lineGroundMs: 'score.mgr.lineGroundMs',
+    lastRotAtMs: 'score.mgr.lastRotAtMs', lastRotValue: 'score.mgr.lastRotValue', perfectStreak: 'score.mgr.perfectStreak',
+    perfectTrickLandings: 'score.mgr.perfectTrickLandings',
   }),
   TrickTracker: Object.freeze({
     _air: 'tricks.tracker.air', _airStart: 'tricks.tracker.airStart', _tiltNet: 'tricks.tracker.tiltNet',
@@ -256,6 +261,7 @@ export const FIELD_SOURCES = Object.freeze({
     _brakeMs: 'tricks.tracker.brakeMs', _chuteMs: 'tricks.tracker.chuteMs', _heliMax: 'tricks.tracker.heliMax',
     _prevAngle: 'tricks.tracker.prevAngle', _brakeDone: 'tricks.tracker.brakeDone', _chuteDone: 'tricks.tracker.chuteDone',
     _heliHeld: 'tricks.tracker.heliHeld', _havePrev: 'tricks.tracker.havePrev', _prevHeli: 'tricks.tracker.prevHeli',
+    _tuckMs: 'tricks.tracker.tuckMs', _tuckRelMs: 'tricks.tracker.tuckRelMs', _grabDone: 'tricks.tracker.grabDone',
   }),
   BsodPursuit: Object.freeze({
     active: 'bsod.active', wallX: 'bsod.wallX', wallSpeedPxS: 'bsod.wallSpeedPxS',

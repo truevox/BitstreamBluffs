@@ -27,7 +27,7 @@ import {
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
-import { boardsModded, rankableOnly, isOfficialDaily } from '../systems/Ranking.js';
+import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily, BOARD_OPEN } from '../systems/Ranking.js';
 import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
 import { MenuInput } from '../ui/MenuInput.js';
@@ -487,9 +487,10 @@ export class GameOverScene extends Phaser.Scene {
     const out = { seedLine: '', seedKey: 'amber', streak: 0 };
     const store = this.registry.get(REG.SAVE_STORE);
     if (!store || !rec || !rec.id || rec.id === 'none' || !rec.seed) return out;
-    // An unranked boosted run has no seed best, no daily best and no streak to announce: none of those
-    // tables will contain it. Saying nothing is the honest answer; the panel says MODDED - UNRANKED.
-    if (boardsModded(rec)) { out.unranked = true; return out; }
+    // A modded run (upgrades / boosts) competes on the OPEN board, a pure run on PURE (Ranking.competingBoard):
+    // its seed best is judged against that board only. Daily best and the streak stay pure-only by construction
+    // (an official Daily never takes upgrades), so a modded run simply never reaches the daily branch below.
+    const board = competingBoard(rec) || undefined;
     const score = Number(rec.score) || 0;
     const line = (label, prev) => {
       if (!prev || score > prev.bestScore) return { text: `NEW ${label} BEST`, key: 'lime' };
@@ -498,7 +499,7 @@ export class GameOverScene extends Phaser.Scene {
     try {
       // D6: seed-best compares only within the same biome mask. Without the scope, a mask-31 run
       // would be judged against mask-0 runs and report a "NEW SEED BEST" it never set.
-      const prev = store.getSeedStats(rec.seed, { excludeRunId: rec.id, biomeMask: Number(rec.biomeMask) || 0 });
+      const prev = store.getSeedStats(rec.seed, { excludeRunId: rec.id, biomeMask: Number(rec.biomeMask) || 0, board });
       const l = line('SEED', prev);
       out.seedLine = l.text;
       out.seedKey = l.key;
@@ -522,13 +523,6 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   _buildChaseLines(panel, chase) {
-    if (chase.unranked) {
-      // Occupy the same slot the seed-best line would, so the player is told why there is no best here
-      // rather than being left to infer it from a missing line.
-      const u = new NeonText(this, this.theme, 218, 22, 'MODDED - UNRANKED', { color: 'amber', anchor: 'right', outline: 'none' });
-      panel.add(u);
-      return;
-    }
     if (!chase.seedLine) return;
     const t = new NeonText(this, this.theme, 218, 22, chase.seedLine, { color: chase.seedKey, anchor: 'right', outline: 'none' });
     panel.add(t);
@@ -673,18 +667,17 @@ export class GameOverScene extends Phaser.Scene {
       }
     };
     this._loadBest(store, rec, safe);
-    // A boosted run is NOT rankable while MODDED_RUNS_RANKED is false, so it must be judged against the
-    // MODDED board and must never be offered clean-board initials or a seed best (CC Friday's W4 defect 4:
-    // a boosted run was shown NEW TOP 10! and NEW SEED BEST, neither of which the clean board would keep).
-    // The decision comes from Ranking.js, not from a flag test here.
+    // A run is judged on the board it COMPETES on (Ranking.competingBoard): a modded run (upgrades / boosts) on
+    // OPEN, a pure run on PURE (its result is also listed on OPEN). Initials entry, the top-10 and the shown
+    // board all use that one board. The decision comes from Ranking.js, not from a flag test here.
     const draft=rec.dailyMode==='draft';
     const modded = boardsModded(rec);
     const when=new Date(rec.startedAt||Date.now());
     Promise.all([
       safe(() => draft ? store.qualifiesForDailyDraftTop10(rec.score,when)
-        : (modded ? store.qualifiesForModdedTop10(rec.score) : store.qualifiesForTop10(rec.score)), false),
+        : store.qualifiesForTop10(rec.score, rec), false),
       safe(() => draft ? store.getDailyDraftLeaderboard(10,when)
-        : (modded ? store.getModdedLeaderboard(10) : store.getLeaderboard(10)), []),
+        : store.getLeaderboard(10, { board: competingBoard(rec) || undefined }), []),
     ]).then(([qualifies, rows]) => {
       if (!this.alive || this.leaving) return;
       this._reportBoardPending=false;
@@ -700,23 +693,17 @@ export class GameOverScene extends Phaser.Scene {
   /**
    * Compare this run with the device best (all stored runs except this one). Cosmetic, async, never blocks.
    *
-   * A boosted run is compared against the MODDED board's histories, not against clean runs: telling a
-   * boosted player they set a "DISTANCE BEST" the clean board will never show them is exactly the false
-   * promise CC Friday caught.
-   *
-   * The reverse holds too: a clean run is compared only with runs a clean board may hold (Ranking.js
-   * `rankableOnly`). Comparing it with every stored run told a clean player they were "8,400 M SHORT OF"
-   * a Head Start run's distance (audit F-LEAD-2).
+   * Each run is compared only with runs on the board it competes on (Ranking.js `sameBoardAs`): a modded run
+   * with the OPEN board, a pure run with PURE. A pure player is never told they were "8,400 M SHORT OF" an
+   * upgraded or Head Start run's distance (audit F-LEAD-2); the purist's personal ladder stays pure.
    */
   _loadBest(store, rec, safe) {
     const draft=rec.dailyMode==='draft';
     const modded = boardsModded(rec);
     safe(() => draft ? store.getDailyDraftLeaderboard(1000,new Date(rec.startedAt||Date.now()))
-      : (modded ? store.getModdedLeaderboard(1000) : store.getRecentRuns(1000)), []).then((all) => {
-      const runs = draft||modded||!Array.isArray(all) ? all : rankableOnly(all);
+      : store.getRecentRuns(1000), []).then((all) => {
+      const runs = draft||!Array.isArray(all) ? all : all.filter(sameBoardAs(rec));
       if (!this.alive || !Array.isArray(runs) || rec.cause === 'quit' && !(rec.score > 0)) return;
-      // The modded board only holds runs WITH initials, so the player's own just-finished run may not be in
-      // it yet. Comparing against that board is still right: it is the list this run will actually appear on.
       const others = runs.filter((r) => r && r.id !== rec.id);
       if (!others.length) return;
       const bestM = Math.max(...others.map((r) => r.distanceM || 0));
@@ -754,7 +741,7 @@ export class GameOverScene extends Phaser.Scene {
     const theme = this.theme;
     this.board.setVisible(false);
     // A boosted run only ever qualifies for the MODDED board (see _resolveBoard), so say so.
-    this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW MODDED TOP 10!' : 'NEW TOP 10!');
+    this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW OPEN TOP 10!' : 'NEW PURE TOP 10!');
     const last = (this.registry.get(REG.SETTINGS) || {}).lastInitials || '';
     // Every y here comes from MissionsLayout.entryLayout(), where SAVE and the hint rects are asserted
     // disjoint. Hand-tuning these numbers is what put the SAVE button on top of both hint lines: the
@@ -858,7 +845,7 @@ export class GameOverScene extends Phaser.Scene {
     const modded = boardsModded(this.rec);
     const draft=this.rec.dailyMode==='draft';
     this._leaveEntry();
-    this.right.setColorKey('cyan').setTitle(draft?'DAILY DRAFT':modded ? 'MODDED' : 'LEDGER');
+    this.right.setColorKey('cyan').setTitle(draft?'DAILY DRAFT':modded ? 'OPEN' : 'PURE');
     const ok = await this._persist(initials);
     if (!this.alive || this.leaving) return;
     let rows = this.rows;
@@ -866,7 +853,7 @@ export class GameOverScene extends Phaser.Scene {
       try {
         const store = this.registry.get(REG.SAVE_STORE);
         rows = (await (draft?store.getDailyDraftLeaderboard(10,new Date(this.rec.startedAt||Date.now()))
-          :modded ? store.getModdedLeaderboard(10) : store.getLeaderboard(10))) || [];
+          :store.getLeaderboard(10, { board: competingBoard(this.rec) || undefined }))) || [];
       } catch (e) {
         rows = this.rows;
       }
@@ -885,7 +872,7 @@ export class GameOverScene extends Phaser.Scene {
 
   /**
    * @param {string} [highlightId] this run's record id, if it is on the board being shown
-   * @param {boolean} [modded] the run is boosted and therefore unranked on the clean board
+   * @param {boolean} [modded] the run is modded, so the rows are the OPEN board (otherwise PURE)
    */
   _showBoard(highlightId, modded) {
     this.board.setVisible(true);
@@ -895,11 +882,11 @@ export class GameOverScene extends Phaser.Scene {
     const title = this.rec?.dailyMode==='draft'
       ? (highlightId?'DAILY DRAFT // YOU MADE IT':'DAILY DRAFT // TOP 10')
       : modded
-        ? (highlightId ? 'MODDED // YOU ARE ON THE BOARD' : 'MODDED // TOP 10')
-        : (highlightId ? 'LEDGER // YOU ARE ON THE BOARD' : 'LEDGER // TOP 10');
+        ? (highlightId ? 'OPEN // YOU ARE ON THE BOARD' : 'OPEN // TOP 10')
+        : (highlightId ? 'PURE // YOU ARE ON THE BOARD' : 'PURE // TOP 10');
     const store = this.registry?.get(REG.SAVE_STORE);
     const runId = this.rec?.id;
-    const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'MODDED' : 'LEDGER';
+    const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'OPEN' : 'PURE';
     const persistence = store?.getRunPersistence?.(runId);
     const display = status => status === 'session-only' ? prefix + ' // SESSION ONLY'
       : status === 'pending' ? prefix + ' // SAVING' : title;

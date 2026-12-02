@@ -281,6 +281,8 @@ function captureScore(scene) {
       distanceM: m.distanceM, trickPoints: m.trickPoints, penaltyPoints: m.penaltyPoints, bonusPoints: m.bonusPoints,
       bestCombo: m.bestCombo, flow: m.flow, flowRemainingMs: m.flowRemainingMs, bestFlow: m.bestFlow, pending: m.pending,
       lastMilestoneSector: m.lastMilestoneSector | 0,
+      linePot: m.linePot, lineLandings: m.lineLandings | 0, lineGroundMs: m.lineGroundMs, lastRotAtMs: m.lastRotAtMs,
+      lastRotValue: m.lastRotValue, perfectStreak: m.perfectStreak | 0, perfectTrickLandings: m.perfectTrickLandings | 0,
       bonusCounts: { shard: m.bonusCounts.shard, nearMiss: m.bonusCounts.nearMiss, milestone: m.bonusCounts.milestone },
       bonusByKind: { shard: m.bonusByKind.shard, nearMiss: m.bonusByKind.nearMiss, milestone: m.bonusByKind.milestone },
       comboTricks: m.comboTricks.map(String), paid: kvList(m.paid), counts: kvList(m.counts),
@@ -301,6 +303,7 @@ function captureTricks(scene) {
       heliDone: t._heliDone, corkscrewNet: t._corkscrewNet, corkscrewDone: t._corkscrewDone, brakeMs: t._brakeMs,
       chuteMs: t._chuteMs, heliMax: t._heliMax, prevAngle: t._prevAngle, brakeDone: !!t._brakeDone,
       chuteDone: !!t._chuteDone, heliHeld: !!t._heliHeld, havePrev: !!t._havePrev, prevHeli: opt(t._prevHeli),
+      tuckMs: t._tuckMs, tuckRelMs: t._tuckRelMs, grabDone: t._grabDone | 0,
     },
     airTricks: scene._airTricks, landings: scene._landings, steepMs: scene._steepMs,
   };

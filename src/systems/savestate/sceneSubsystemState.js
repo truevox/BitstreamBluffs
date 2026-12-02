@@ -77,10 +77,11 @@ const schemas={
   ...ints(['trickPoints','penaltyPoints','bonusPoints']),bonusCounts:bonus,bonusByKind:bonus,
   pending:U,comboTricks:arr(trick,TRICK_TYPES.length),bestCombo:F,counts:trickMap,
   flow:F,flowRemainingMs:F,bestFlow:F,lastMilestoneSector:U,
+  ...ints(['linePot','lineLandings','perfectStreak','perfectTrickLandings','lastRotValue']),lineGroundMs:F,lastRotAtMs:F,
  }),
  tricks:obj('TrickTracker',{
   options:plain({}),minAirtimeMs:literal(DEFAULT_MIN_AIRTIME_MS),_noTricks:arr(trick,0),
-  _air:B,...floats(['_airStart','_tiltNet','_heliNet','_tiltDone','_heliDone','_corkscrewNet','_corkscrewDone','_brakeMs','_chuteMs']),
+  _air:B,...floats(['_airStart','_tiltNet','_heliNet','_tiltDone','_heliDone','_corkscrewNet','_corkscrewDone','_brakeMs','_chuteMs','_tuckMs','_tuckRelMs','_grabDone']),
   ...bools(['_brakeDone','_chuteDone']),_heliMax:F,_heliHeld:B,_prevAngle:F,_prevHeli:nullable(F),_havePrev:B,
  }),
  glitch:obj('GlitchDirector',{

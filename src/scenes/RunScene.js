@@ -1594,6 +1594,7 @@ export class RunScene extends Phaser.Scene {
       this.game.events.emit(HUD_SPEED_EVENT, {
         speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
         flowTimeoutMs: this.score.options.flowTimeoutMs, // non-causal HUD sync: FLOW KEEPER lengthens the drain
+        ...this.lineHudFields(), // THE LINE pot / multiplier / bank-timer ring (rev 13)
       });
     }
 
@@ -1661,7 +1662,7 @@ export class RunScene extends Phaser.Scene {
         stepElapsedMs+=stepMs;
         // Preserve Flow expiry before the matching landing in the ledger;
         // yaw was already advanced before Matter resolved the contact.
-        landingLedger.entries.push({ stepMs });
+        landingLedger.entries.push({ stepMs, grounded: !!sled.grounded });
         const paidKick=!!sled.airBrakeKickPulse;
         if (paidKick) kickSinceTouchdown=true;
         sled.airBrakeKickPulse=0; // retain actual event in local ordered tick evidence
@@ -2218,8 +2219,11 @@ export class RunScene extends Phaser.Scene {
     let boostEvent;
     if (l) {
       const types = [...ledger.combo];
+      // perfect-with-trick streak AFTER this landing (the score commit later reproduces the same value)
+      if (ledger.streak === undefined) ledger.streak = this.score.perfectStreak || 0;
+      ledger.streak = this._nextPerfectStreak(ledger.streak, l.quality, types);
       boostEvent = this.applyLandingPhysics(l, this.score.getMultiplier(types),
-        Math.max(ledger.airTricks, types.length), fs, false);
+        Math.max(ledger.airTricks, types.length), fs, false, ledger.streak);
       ledger.combo.clear();
       ledger.airTricks = 0;
     }
@@ -2235,7 +2239,7 @@ export class RunScene extends Phaser.Scene {
    */
   commitTouchdownLedger(ledger, survived) {
     for (const entry of ledger.entries) {
-      if (entry.stepMs !== undefined) this.emitFlow(this.score.tick(entry.stepMs));
+      if (entry.stepMs !== undefined) this.emitFlow(this.score.tick(entry.stepMs, { grounded: entry.grounded }));
       else if (survived && entry.upd) this.handleTricksAndLanding(entry.upd, entry.fs, entry.options);
       else if (entry.crashLanding && this.pendingCrash?.cause === 'badLanding') {
         this.emitCrashLanding(entry.crashLanding, entry.fs);
@@ -2256,6 +2260,7 @@ export class RunScene extends Phaser.Scene {
     this.lastTotal = total;
     this.game.events.emit(EVT.SCORE_CHANGED, {
       total, distancePoints: this.score.getDistancePoints(), trickPoints: this.score.trickPoints, delta,
+      ...this.lineHudFields(),
     });
   }
 
@@ -2264,12 +2269,31 @@ export class RunScene extends Phaser.Scene {
     this.bestCombo = Math.max(this.bestCombo, snap.multiplier);
     this.game.events.emit(EVT.COMBO_CHANGED, {
       multiplier: snap.multiplier, tricks: snap.comboTricks, pendingPoints: snap.pendingPoints, reason,
+      linePot: snap.linePot, lineMul: snap.lineMul, lineBankFrac: snap.lineBankFrac,
     });
+  }
+
+  /** THE LINE HUD fields (UIScene merges them through TrickHud.mergeExtras from any score / combo / speed payload). */
+  lineHudFields() {
+    const sc = this.score;
+    return { linePot: sc.linePot, lineMul: sc.getLineMul(), lineBankFrac: sc.getLineBankFrac() };
+  }
+
+  /** Pure: the perfect-with-trick streak after a landing (mirrors ScoreManager.onLanding for the physics-time boost). */
+  _nextPerfectStreak(streak, quality, comboTypes) {
+    if (quality === 'perfect') {
+      const hadStep = (comboTypes || []).some((t) => this.score._isComboStep(t));
+      return hadStep ? streak + 1 : streak;
+    }
+    return 0;
   }
 
   /** Publish a ScoreManager FlowChange: FLOW_LOST when cleared, else FLOW_CHANGED when the value moved. */
   emitFlow(fc) {
     if (!fc) return;
+    if (fc.lineBanked) this.game.events.emit(EVT.LINE_BANKED, { ...fc.lineBanked, x: this.sled ? this.sled.x : 0, y: this.sled ? this.sled.y : 0 });
+    if (fc.lineLost) this.game.events.emit(EVT.LINE_LOST, { ...fc.lineLost });
+    if (fc.lineBanked || fc.lineLost) this.emitScore();
     if (fc.lost) {
       this.game.events.emit(EVT.FLOW_LOST, { previous: fc.previous, reason: fc.reason });
     } else if (fc.changed) {
@@ -2283,7 +2307,7 @@ export class RunScene extends Phaser.Scene {
     for (const t of upd.tricks || []) {
       // VELOCITY BONUS: horizontal speed at the moment the trick event fires (no bonus when the state has no vx)
       const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
-      const r = this.score.addTrick({ ...t, speedPxS });
+      const r = this.score.addTrick({ ...t, speedPxS, timeMs: fs && Number.isFinite(fs.timeMs) ? fs.timeMs : undefined });
       const n = Math.max(1, t.count || 1);
       // THERMAL (R5 canopy): each rotation TrickEvent that arrives while airborne with the chute closed refunds canopy
       // fuel (clamped to full). Events are consumed exactly once here (the ledger path commits through this loop too);
@@ -2297,6 +2321,7 @@ export class RunScene extends Phaser.Scene {
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
         speedTier: r.speedTier,
+        ...(t.holdMs !== undefined ? { holdMs: Math.round(t.holdMs) } : {}),
       });
       this._airTricks += n;
       if (/flip$/i.test(t.type)) this.tutDoneId('flip');
@@ -2316,13 +2341,17 @@ export class RunScene extends Phaser.Scene {
     const pre = this.score.getSnapshot();
     const mult = pre.multiplier || 1;
     const nTricks = Math.max(airTricks, (pre.comboTricks || []).length);
-    const r = this.score.onLanding(l, { zoneScoreMul: options.zoneScoreMul ?? this._zoneScoreMulAt(fs.x) });
+    const r = this.score.onLanding(l, { zoneScoreMul: options.zoneScoreMul ?? this._zoneScoreMulAt(fs.x), timeMs: fs && Number.isFinite(fs.timeMs) ? fs.timeMs : undefined });
     this.game.events.emit(EVT.LANDING, {
       quality: l.quality, angleDeg: l.angleDeg || 0, impactSpeedPxS: l.impactSpeedPxS || 0, airtimeMs: l.airtimeMs || 0,
       bonusPoints: r.bonus, bankedPoints: r.banked, hard: !!l.hard, x: fs.x, y: fs.y,
       // additive (HUD): named combo, the multipliers applied, and whether an unfinished helicopter spin cost a grade
       comboName: r.comboName || '', comboMult: r.multiplierUsed, flowUsed: r.flowUsed, midSpin: !!l.midSpin,
+      // additive (rev 13): style layer + THE LINE
+      styleMix: !!r.styleMix, lastSecond: r.lastSecond || 0, perfectStreak: r.perfectStreak || 0,
+      grabDowngrade: !!l.grabDowngrade, linePot: r.linePot, lineMul: r.lineMul, lineLandings: r.lineLandings,
     });
+    if (r.styleShield) this.grantStyleShield(fs);
     this.emitFlow(r.flowChange);
     this.emitCombo('landing');
     this.emitScore();
@@ -2343,22 +2372,36 @@ export class RunScene extends Phaser.Scene {
     if (qualifiesForPunch(l.quality, r.multiplierUsed)) this._punchAgeMs = 0;
     if (l.hard) this.shake(TUNING.shakeHardLanding);
     if (l.quality === 'perfect' || l.hard) {
-      this.hitStopMs = Math.max(this.hitStopMs, TUNING.hitStopLandingMs);
+      const streakStop = l.quality === 'perfect' && (r.perfectStreak || 0) >= SCORING.perfectStreakHitStopMin;
+      this.hitStopMs = Math.max(this.hitStopMs, streakStop ? TUNING.hitStopStreakMs : TUNING.hitStopLandingMs);
       this.sled.squash = l.hard ? 1 : 0.6;
     } else if (imp > 250) this.sled.squash = 0.35;
     this._landings += 1;
     if (options.physicalApplied) {
       if (options.boostEvent) this.emitIf(EVT.LANDING_BOOST, options.boostEvent);
-    } else this.applyLandingPhysics(l, mult, nTricks, fs);
+    } else this.applyLandingPhysics(l, mult, nTricks, fs, true, r.perfectStreak || 0);
   }
 
-  applyLandingPhysics(l, mult, nTricks, fs, publish = true) {
+  /**
+   * STYLE SHIELD: every SCORING.styleShieldEvery-th perfect-with-trick landing grants one shield charge through the same pool as
+   * a shield pickup (source 'styleShield'), at most one held from this source. BSOD still ignores shields.
+   */
+  grantStyleShield(fs) {
+    if (shieldChargesFor(this.shieldSources, 'styleShield', this.shieldCharges) > 0) return;
+    this.shieldCharges += 1;
+    this.shieldSources = addShieldSource(this.shieldSources, 'styleShield', 1);
+    this.game.events.emit(EVT.POWERUP_COLLECTED, { id: 'styleShield', durationMs: 0, charges: 1 });
+    this.game.events.emit(EVT.STYLE_SHIELD, { charges: 1, x: fs ? fs.x : 0, y: fs ? fs.y : 0 });
+    if (fs) this.fx.ring(fs.x, fs.y - 10, this.palette.cyan, 54, 520);
+  }
+
+  applyLandingPhysics(l, mult, nTricks, fs, publish = true, streak = 0) {
     if (l.shortAirBrakeTouchdown) {
       // Micro-touches cannot manufacture boost/rebound, but still pay wobble.
       if (l.quality === 'sloppy') this.sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
-    const event = this.applyLandingBoost(l, mult, nTricks, fs, publish);
+    const event = this.applyLandingBoost(l, mult, nTricks, fs, publish, streak);
     this.applySpringRebound(l, fs);
     return event;
   }
@@ -2380,7 +2423,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** Trick -> speed loop (TUNING.boost*): a clean landing after tricks gives a forward burst and a stretch of low drag. */
-  applyLandingBoost(l, mult, nTricks, fs, publish = true) {
+  applyLandingBoost(l, mult, nTricks, fs, publish = true, streak = 0) {
     const sled = this.sled;
     if (l.quality === 'sloppy') {
       sled.wobble(TUNING.sloppySpeedKeep);
@@ -2397,7 +2440,10 @@ export class RunScene extends Phaser.Scene {
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));
-      if (l.quality === 'perfect') amt *= TUNING.boostPerfectMul;
+      if (l.quality === 'perfect') {
+        // perfect streak: each extra consecutive perfect-with-trick landing adds to the perfect multiplier (capped)
+        amt *= Math.min(SCORING.perfectStreakBoostMax, TUNING.boostPerfectMul + SCORING.perfectStreakBoostStep * Math.max(0, streak - 1));
+      }
       amt = Math.min(boostCap, amt * boostMul);
     } else if (l.quality === 'perfect') {
       amt = TUNING.boostPerfectNoTrickPxS * boostMul;
@@ -2406,7 +2452,7 @@ export class RunScene extends Phaser.Scene {
     sled.addForwardSpeed(amt);
     sled.boostMs = TUNING.boostDragMs * (this.upgradeFx?.boostDragMul || 1);
     this.lastBoost = { amountPxS: Math.round(amt), t: this.runTimeMs };
-    const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks };
+    const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks, perfectStreak: streak };
     if (publish) this.emitIf(EVT.LANDING_BOOST, event);
     const k = Math.min(1, amt / boostCap);
     const sp = sled.speed || 1;
@@ -3190,6 +3236,7 @@ export class RunScene extends Phaser.Scene {
     const rec = this.ghostRecorder;
     this.ghostRecorder = null;
     if (!this.takeover) return;
+    if (cause !== 'crash') this.emitFlow({ lineBanked: this.score.bankLine() }); // a non-crash end banks THE LINE before the score is read
     this.takeover.cause = cause || 'crash';
     this._recordPostcardOutcome(this.takeover.cause);
     if (!rec) return;

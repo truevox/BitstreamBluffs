@@ -66,27 +66,29 @@ export class LeaderboardView extends View {
     // The footer used to be one 329px line on the button row, so it ran under MODDED and BACK. It is split:
     // the short half stays on the button row (it ends at x 129, MODDED starts at 292) and the rule-flag
     // note moves to the free line above, left of the key hint.
-    this.panel.add(new NeonText(scene, theme, 12, this.h - 18, 'ONE LEDGER PER DEVICE.', {
+    // Names the board on screen (and what is allowed on it); updated by _loadBoard on every switch.
+    this.boardNote = new NeonText(scene, theme, 12, this.h - 18, '', {
       color: 'text', outline: 'none',
-    }).setAlpha(0.55));
+    }).setAlpha(0.55);
+    this.panel.add(this.boardNote);
     this.panel.add(new NeonText(scene, theme, 12, this.h - 38, 'MAGENTA RULE FLAG = DAILY PATCH ACTIVE.', {
       color: 'text', outline: 'none',
     }).setAlpha(0.55));
-    // W4: two boards. The clean board is what the game has always shown; the modded board is where a
-    // boosted run goes instead of vanishing. Both come from SaveStore, both decide through Ranking.js, so
-    // this view never tests `modded` itself.
+    // Two boards (2026-12-02): OPEN holds every run (upgrades, boosts and mods allowed); PURE holds only stock
+    // runs, which also appear on OPEN. Both come from SaveStore, both decide through Ranking.js, so this view
+    // never tests `modded` itself. It opens on OPEN: that is where most players' runs (upgrades on) are listed.
     this.store = scene.registry.get(REG.SAVE_STORE);
-    this.showingModded = false;
+    this.showingPure = false;
     this.emptyText = null;
     this.loadToken = 0;
     this.tabBtn = new Button(scene, theme, {
-      x: this.w - 148, y: this.h - 24, w: 68, h: 16, label: 'MODDED', color: 'amber',
+      x: this.w - 148, y: this.h - 24, w: 68, h: 16, label: 'PURE', color: 'amber',
       onClick: () => this._toggleBoard(),
     });
     this.panel.add(this.tabBtn);
     // The switch was pointer-only: no key reached it. The keycap row in the title-tab line (see the super
     // call) names every key that now does.
-    // Focus ring for the two buttons (MODDED/CLEAN, BACK). Starts on the tab so confirm switches boards.
+    // Focus ring for the two buttons (PURE/OPEN, BACK). Starts on the tab so confirm switches boards.
     this.focusIdx = 0;
     this.focusG = new Phaser.GameObjects.Graphics(scene);
     this.panel.add(this.focusG);
@@ -96,39 +98,39 @@ export class LeaderboardView extends View {
 
   _loadBoard() {
     const store = this.store;
-    this.tabBtn.setLabel(this.showingModded ? 'CLEAN' : 'MODDED');
+    // The button names the board it SWITCHES TO; the note names the board on screen.
+    this.tabBtn.setLabel(this.showingPure ? 'OPEN' : 'PURE');
+    this.boardNote?.setText(this.showingPure ? 'PURE: STOCK SLED, NO UPGRADES/BOOSTS.' : 'OPEN: UPGRADES + BOOSTS ALLOWED.');
     if (!store) { this.table.setEntries([]); return; }
     // A request token: a slow read for the board the player has already left must not paint over the
     // board they switched to.
     this.loadToken += 1;
     const token = this.loadToken;
-    const modded = this.showingModded;
-    const p = modded
-      ? Promise.resolve(store.getModdedLeaderboard(10))
-      : Promise.resolve(store.getLeaderboard(10));
+    const pure = this.showingPure;
+    const p = Promise.resolve(store.getLeaderboard(10, { board: pure ? 'pure' : 'open' }));
     p.then((rows) => {
       if (!this.alive || token !== this.loadToken) return;
-      // An empty board must say WHICH board is empty and why, or an empty modded board reads as a bug
-      // rather than as "no boosted runs yet". The table draws it in place of its generic message.
+      // An empty board must say WHICH board is empty and why, or an empty PURE board reads as a bug
+      // rather than as "no stock-sled runs yet". The table draws it in place of its generic message.
       const empty = !rows || rows.length === 0;
-      this.emptyText = empty ? `NO ${modded ? 'MODDED' : 'CLEAN'} RUNS RECORDED YET` : null;
+      this.emptyText = empty ? `NO ${pure ? 'PURE' : 'OPEN'} RUNS RECORDED YET` : null;
       this.table.setEntries(rows || [], this.highlightId, empty ? {
         title: this.emptyText,
-        sub: modded ? 'RUNS WITH A BOOST ON LAND HERE' : 'FINISH A RUN TO CLAIM A SPOT',
+        sub: pure ? 'RUNS WITHOUT UPGRADES OR BOOSTS LAND HERE' : 'FINISH A RUN TO CLAIM A SPOT',
       } : undefined);
     }).catch(() => {
       if (this.alive && token === this.loadToken) this.table.setEntries([]);
     });
   }
 
-  /** @param {boolean} modded which board to show; a no-op when it is already showing. */
-  _showBoard(modded) {
-    if (this.showingModded === Boolean(modded)) return;
+  /** @param {boolean} pure which board to show; a no-op when it is already showing. */
+  _showBoard(pure) {
+    if (this.showingPure === Boolean(pure)) return;
     this._toggleBoard();
   }
 
   _toggleBoard() {
-    this.showingModded = !this.showingModded;
+    this.showingPure = !this.showingPure;
     uiSfx(this.scene, 'uiSelect');
     this._loadBoard();
   }
@@ -142,7 +144,7 @@ export class LeaderboardView extends View {
   }
 
   /**
-   * Left shows CLEAN and right shows MODDED (directional, so a held key cannot flicker between boards);
+   * Left shows OPEN and right shows PURE (directional, so a held key cannot flicker between boards);
    * N / pad X-Y ('alt') toggles from anywhere; up/down move focus between the tab and BACK; confirm
    * activates whichever holds focus.
    */

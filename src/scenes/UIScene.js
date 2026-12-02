@@ -54,7 +54,7 @@ export const HUD_SPEED_EVENT = 'bb:hudSpeed';
 
 const TRICK_NAMES = {
   backflip: 'BACKFLIP', frontflip: 'FRONTFLIP', helicopterCCW: 'HELI CCW', helicopterCW: 'HELI CW',
-  airBrake: 'AIR BRAKE', parachute: 'PARACHUTE', corkscrew: 'CORKSCREW',
+  airBrake: 'AIR BRAKE', parachute: 'PARACHUTE', corkscrew: 'CORKSCREW', tuckGrab: 'GRAB',
 };
 const ZONE_INFO = {
   highBandwidth: { name: 'HIGH BANDWIDTH', sub: 'LOW FRICTION', color: 'cyan' },
@@ -73,6 +73,8 @@ const POWERUP_INFO = {
   // B2 biome pickups
   crystalClearGoggles: { name: 'GOGGLES', color: 'cyan' },
   heatShield: { name: 'HEAT SHIELD', color: 'magenta' },
+  // rev 13: earned, not picked up (every 6th perfect-with-trick landing); rides the shield chip plumbing
+  styleShield: { name: 'STYLE SHIELD', color: 'cyan' },
   // B3 biome pickups
   sandrunnerSkis: { name: 'SANDRUNNER SKIS', color: 'amber' },
   royalJellyWax: { name: 'JELLY WAX', color: 'amber' },
@@ -262,6 +264,8 @@ export class UIScene extends Phaser.Scene {
     on(EVT.TUTORIAL_HINT, this.onHint);
     on(EVT.FLOW_CHANGED, this.onFlowChanged);
     on(EVT.FLOW_LOST, this.onFlowLost);
+    on(EVT.LINE_BANKED, this.onLineBanked);
+    on(EVT.LINE_LOST, this.onLineLost);
     // W2: toast the moment a mission is met, not just at run end.
     on(EVT.MISSION_COMPLETED, this.onMissionCompleted);
     on(EVT.MUSIC_TRACK_CHANGED, this.onMusicTrackChanged);
@@ -598,7 +602,7 @@ export class UIScene extends Phaser.Scene {
     } else if (id === 'packetBurst') {
       g.fillTriangle(cx - 5, cy - 6, cx - 5, cy + 6, cx, cy);
       g.fillTriangle(cx, cy - 6, cx, cy + 6, cx + 5, cy);
-    } else if (id === 'hashedBackup') {
+    } else if (id === 'hashedBackup' || id === 'styleShield') {
       g.beginPath();
       g.moveTo(cx - 5, cy - 6);
       g.lineTo(cx + 5, cy - 6);
@@ -1271,6 +1275,16 @@ export class UIScene extends Phaser.Scene {
       }
     }
     this.flowStep = step;
+  }
+
+  /** THE LINE banked: a short strip with the points that landed in the total. */
+  onLineBanked(p) {
+    if (p && Number.isFinite(p.points) && p.points > 0) this._strip(`LINE BANKED +${fmtInt(Math.round(p.points))}`, 'lime');
+  }
+
+  /** THE LINE lost to a crash / wreck / reset. */
+  onLineLost(p) {
+    if (p && Number.isFinite(p.points) && p.points > 0) this._strip(`LINE LOST -${fmtInt(Math.round(p.points))}`, 'danger');
   }
 
   onFlowLost() {
