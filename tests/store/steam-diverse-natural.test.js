@@ -16,7 +16,11 @@ describe('#447 diverse Steam screenshot evidence is honest and source-pinned',()
   });
  });
  test('does not silently relabel source from the pre-Pulp camera as current',()=>{
-  const fresh=verifySteamDiverseNaturalManifest(source,root);
+  // 2026-12-02 SIM12 recapture: the working tree now equals the capture source, so simulate a later
+  // RunScene.js; working-tree mode must still refuse to relabel the old capture as current.
+  const drifted=JSON.parse(JSON.stringify(source));
+  drifted.captureSourceDigests['src/scenes/RunScene.js']='a'.repeat(64);
+  const fresh=verifySteamDiverseNaturalManifest(drifted,root);
   expect(fresh.ok).toBe(false);
   expect(fresh.errors).toContain('source-drift:src/scenes/RunScene.js');
   expect(verifySteamDiverseNaturalManifest(source,root,{sourceMode:'pinned-commit'}).ok).toBe(true);

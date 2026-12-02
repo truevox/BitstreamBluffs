@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 12,
-  "attestation": "no-behavior-change: juice pass is presentation-only (camera air-zoom/punch envelopes, landing fx, aura, trail flow scale, audio voices; optional-chained cosmetic fx calls); sim, RNG streams, tape and hit-stop untouched",
+  "attestation": "no-behavior-change: fun pass Phase A juice is presentation-only (camera air-zoom/punch envelopes, landing fx, aura, trail flow scale, audio voices); sim, RNG streams, tape and hit-stop untouched",
   "changedFiles": [
     "src/scenes/RunScene.js"
   ],

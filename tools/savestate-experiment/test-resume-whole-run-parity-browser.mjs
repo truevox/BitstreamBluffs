@@ -73,11 +73,18 @@ await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 const t0=Date.now();
+const QA_FIXED_UTC='2026-12-01T12:00:00.000Z'; // Daily Rule 'stickyBits' (see newCtx)
 try{
  browser=await chromium.launch({executablePath:exe||process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const newCtx=async()=>{
   const c=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+  // The scenario seeds carry no date, so RunScene applies TODAY's Daily Rule; the air/neg save
+  // picks then moved with the UTC calendar (2026-12-02 'airDancer' left no airborne tick >= 900 on
+  // mask 1). Pin the starting wall-clock date (setSystemTime: time keeps flowing, because the
+  // SimClock accumulator reads Date.now; setFixedTime would freeze the run at tick 0). No game
+  // source changes; arms A/B/C all start on this date.
+  await c.clock.setSystemTime(new Date(QA_FIXED_UTC));
   await c.route('**/*',route=>{
    if(route.request().url().startsWith(origin+'/'))return route.continue();
    outbound.push(route.request().method()+':'+route.request().url());return route.abort();
