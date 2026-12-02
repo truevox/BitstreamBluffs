@@ -425,6 +425,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/SaveStore.js', reason: 'local ledger and sharecode formats (V1-V4 hashes are not simulation; never rehashed)' },
   { file: 'src/systems/music/MusicPlaylist.js', reason: 'audio playlist: presentation' },
   { file: 'src/systems/music/FullSongRoster.js', reason: 'recorded music source catalog titles and IDs; audio presentation only, never terrain, scoring, physics, RNG, input bits or replay outcomes' },
+  { file: 'src/ui/HintText.js', reason: 'in-run hint label wording per control layout: presentation text only, reads no simulation state' },
 ]);
 
 /**

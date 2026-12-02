@@ -36,6 +36,7 @@ import { TakeoverHud } from '../ui/TakeoverHud.js';
 import { PostcardReady } from '../ui/PostcardReady.js';
 import { ATTRACT_DEMO_SOURCE } from '../systems/replay/AttractDemo.js';
 import { applyHudResync } from '../ui/HudResync.js';
+import { hintLabel } from '../ui/HintText.js';
 
 /** #72: the HUD tag of a Replay Takeover run (guest practice keeps its own). */
 const TAKEOVER_TAG = 'TAKEOVER // UNRANKED PRACTICE';
@@ -103,11 +104,6 @@ const EFFECT_INFO = {
   gust: { label: 'GUST', color: 'cyan', showMs: 700 },
 };
 
-const HINT_TEXT = {
-  keyboard: { push: 'W  PUSH', hop: 'SPACE  HOP', flip: 'IN AIR  HOLD A / D  FLIP', tuck: 'A+D  TUCK', boost: 'CLEAN LANDING = SPEED BOOST' },
-  touch: { push: 'TAP PUSH', hop: 'TAP HOP', flip: 'IN AIR  HOLD TILT  FLIP', tuck: 'HOLD TUCK', boost: 'CLEAN LANDING = SPEED BOOST' },
-  gamepad: { push: 'RT  PUSH', hop: 'A  HOP', flip: 'IN AIR  HOLD STICK L / R  FLIP', tuck: 'LT  TUCK', boost: 'CLEAN LANDING = SPEED BOOST' },
-};
 const CHAIN_LIFE_MS = 2500;
 /** Backstop only: RunScene's HintScheduler (systems/HintScheduler.js) owns hint timing and always sends the hide. */
 const HINT_MAX_MS = 8000;
@@ -830,16 +826,9 @@ export class UIScene extends Phaser.Scene {
     const ov = router && router.pad && router.pad.overlay;
     const src = router && router.pad && router.pad.state && router.pad.state.lastSource;
     const mode = (ov && ov.isVisible && ov.isVisible()) || src === 'touch' ? 'touch' : src === 'gamepad' ? 'gamepad' : 'keyboard';
-    // A valley-recovery hint is allowed, but it must NEVER teach the secret
-    // BSOD close-escape trick. The default Trick Deck uses the canopy where
-    // Classic used a manual push; swapped controls use UP for the sail.
+    // Label wording per control layout lives in ui/HintText.js (valley push hints never teach the BSOD escape).
     const layout = this.registry.get(REG.SETTINGS)?.controlLayout || 'tricksRight';
-    const valley = p.id === 'push' && layout !== 'classic';
-    const label = valley
-      ? (mode === 'keyboard'
-        ? layout === 'tricksLeft' ? 'STALLED? HOP + UP SAIL' : 'STALLED? HOP + W SAIL'
-        : 'STALLED? HOP + SAIL')
-      : HINT_TEXT[mode][p.id] || '';
+    const label = hintLabel(p.id, mode, layout);
     if (!label) return;
     this.hintId = p.id;
     this.hintX = 0; // _layout picks the free spot on the next frame
