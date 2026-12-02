@@ -1431,7 +1431,7 @@ export class UIScene extends Phaser.Scene {
     }
     this.airTurns = 0;
     this.airKey = '';
-    this.airText.setAlpha(0);
+    this.airText?.setAlpha(0);
   }
 
   onRespawn(p) {

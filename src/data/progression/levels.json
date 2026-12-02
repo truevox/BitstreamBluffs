@@ -84,7 +84,7 @@
     },
     {
       "level": 11,
-      "xpMin": 24250,
+      "xpMin": 2050,
       "title": "Handshake Hero",
       "biome": null,
       "cosmetic": null,
@@ -92,7 +92,7 @@
     },
     {
       "level": 12,
-      "xpMin": 28475,
+      "xpMin": 2575,
       "title": "Uplink Runner",
       "biome": null,
       "cosmetic": "theme-magenta",
@@ -100,7 +100,7 @@
     },
     {
       "level": 13,
-      "xpMin": 33000,
+      "xpMin": 3250,
       "title": "Downlink Diver",
       "biome": "crystal-cavern",
       "cosmetic": null,
@@ -108,7 +108,7 @@
     },
     {
       "level": 14,
-      "xpMin": 37825,
+      "xpMin": 4075,
       "title": "Bitstream Baron",
       "biome": null,
       "cosmetic": null,
@@ -116,7 +116,7 @@
     },
     {
       "level": 15,
-      "xpMin": 42975,
+      "xpMin": 5100,
       "title": "Packet Storm",
       "biome": null,
       "cosmetic": "trail-magenta",
@@ -124,7 +124,7 @@
     },
     {
       "level": 16,
-      "xpMin": 48400,
+      "xpMin": 6425,
       "title": "Wireless Wraith",
       "biome": "space-mountain",
       "cosmetic": null,
@@ -132,7 +132,7 @@
     },
     {
       "level": 17,
-      "xpMin": 54125,
+      "xpMin": 8050,
       "title": "Compression King",
       "biome": null,
       "cosmetic": null,
@@ -140,7 +140,7 @@
     },
     {
       "level": 18,
-      "xpMin": 60150,
+      "xpMin": 10100,
       "title": "Bandwidth Banshee",
       "biome": null,
       "cosmetic": "glow-cyan",
@@ -148,7 +148,7 @@
     },
     {
       "level": 19,
-      "xpMin": 66450,
+      "xpMin": 12675,
       "title": "Terabit Titan",
       "biome": "candy-cane-canyon",
       "cosmetic": null,
@@ -156,7 +156,7 @@
     },
     {
       "level": 20,
-      "xpMin": 73050,
+      "xpMin": 15925,
       "title": "Resonance Rider",
       "biome": null,
       "cosmetic": "rider-lime",
@@ -164,7 +164,7 @@
     },
     {
       "level": 21,
-      "xpMin": 79925,
+      "xpMin": 19975,
       "title": "Nightshade Node",
       "biome": null,
       "cosmetic": null,
@@ -172,7 +172,7 @@
     },
     {
       "level": 22,
-      "xpMin": 87100,
+      "xpMin": 25075,
       "title": "Quantum Quill",
       "biome": "sky-jellyfish-mountain",
       "cosmetic": null,
@@ -180,7 +180,7 @@
     },
     {
       "level": 23,
-      "xpMin": 94550,
+      "xpMin": 31475,
       "title": "Overclock Oracle",
       "biome": null,
       "cosmetic": "theme-amber",
@@ -188,7 +188,7 @@
     },
     {
       "level": 24,
-      "xpMin": 102275,
+      "xpMin": 39500,
       "title": "Teraflop Trickster",
       "biome": null,
       "cosmetic": null,
@@ -196,7 +196,7 @@
     },
     {
       "level": 25,
-      "xpMin": 110275,
+      "xpMin": 49575,
       "title": "Jellyfish Signal",
       "biome": "steampunk-slopes",
       "cosmetic": null,
@@ -204,7 +204,7 @@
     },
     {
       "level": 26,
-      "xpMin": 118550,
+      "xpMin": 62200,
       "title": "Steam Circuit",
       "biome": "micro-mountain",
       "cosmetic": "trail-amber",
@@ -212,7 +212,7 @@
     },
     {
       "level": 27,
-      "xpMin": 127075,
+      "xpMin": 78075,
       "title": "Micronaut",
       "biome": "vertigo-vents",
       "cosmetic": null,
@@ -220,7 +220,7 @@
     },
     {
       "level": 28,
-      "xpMin": 135900,
+      "xpMin": 97975,
       "title": "Vent Diver",
       "biome": null,
       "cosmetic": null,
@@ -228,7 +228,7 @@
     },
     {
       "level": 29,
-      "xpMin": 145000,
+      "xpMin": 122975,
       "title": "Full Duplex",
       "biome": null,
       "cosmetic": "glow-magenta",
