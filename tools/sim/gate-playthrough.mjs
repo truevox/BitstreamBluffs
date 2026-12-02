@@ -2886,15 +2886,16 @@ async function main() {
     }
 
     // ---- Decision 3 (#65 model): Debutmont is the base biome, so every run starts in it and it is encountered from
-    // sector 0. A real seed@2 run that rides into a Garbage Dump Glacier sector (sector 2, from 1000 m; d3gate0 is chosen
-    // so sector 2 is Garbage Dump Glacier behind an arcade bridge (about 1122-1193 m) and sector 3 is Debutmont again)
+    // sector 0. A real seed@2 run that rides into a Garbage Dump Glacier sector (biome region 1, from 1500 m; d3gate2 is chosen
+    // so region 1 is Garbage Dump Glacier behind an arcade bridge (1507-1869 m) and region 2 is Debutmont again: the 1500 m
+    // regions of #632 moved the Glacier of the old d3gate0, whose first Glacier now starts in region 2 at 3000 m)
     // records Garbage Dump Glacier ENCOUNTERED through the real RUN_END -> ProgressionService path, alongside the home
     // biome. The fixture has already encountered Pyramid Peak, so the run ends with 3 biomes seen (home + Pyramid +
     // Glacier): Explorer (biomes-2) and its reward trail-hue-aurora unlock; then the real Profile view and Achievements
-    // grid show SEEN. Lead hand-play: seed d3gate0@2, ride past 1200 m.
+    // grid show SEEN. Lead hand-play: seed d3gate2@2, ride past 1900 m.
     {
       const name = {
-        enc: 'decision 3: a d3gate0@2 run that enters a Garbage Dump Glacier sector records it encountered with the home biome, and Profile labels it GARBAGE DUMP GLACIER SEEN',
+        enc: 'decision 3: a d3gate2@2 run that enters a Garbage Dump Glacier sector records it encountered with the home biome, and Profile labels it GARBAGE DUMP GLACIER SEEN',
         ach: 'decision 3: the second encountered biome unlocks Explorer (biomes-2) with trail-hue-aurora, and the grid shows 2/2',
       };
       const profile = { ...JSON.parse(JSON.stringify(PROFILE)), biomeProgress: { encountered: ['pyramid-peak'], completed: [] } };
@@ -2908,7 +2909,7 @@ async function main() {
           await wait(900);
           const t = g.scene.getScene('TitleScene');
           t.starting = false;
-          t.startRun('d3gate0@2');
+          t.startRun('d3gate2@2');
           let run = null;
           const t0 = Date.now();
           while (Date.now() - t0 < 15000) {
@@ -2924,9 +2925,9 @@ async function main() {
           let visits = null;
           const onEnd = (p) => { visits = p && p.biomeVisits; };
           g.events.on('bb:runEnd', onEnd);
-          // Put the real sled 100 m past the arcade bridge into sector 2 and let the live loop ride it (BIOME_ENTER, furthest distance).
+          // Put the real sled 100 m past the arcade bridge (it ends at 1869 m) into region 1 and let the live loop ride it (BIOME_ENTER, furthest distance).
           const s = run.sled;
-          const sx = 1300 * 20;
+          const sx = 1970 * 20;
           run.streamTerrain(sx);
           const ang = run.slopeAt(sx);
           s.setPose(sx, run.terrain.heightAt(sx) - 18, ang, Math.cos((ang * Math.PI) / 180) * 400, Math.sin((ang * Math.PI) / 180) * 400);
@@ -3229,7 +3230,7 @@ async function main() {
       }
     }
 
-    // Seeds re-found for #65 (b3pyramid5 here, b3pyramid6 for the tuning block, b3steam3, b3micro1): the terrain a seed builds changed (Debutmont base, arcade bridges), so
+    // Seeds re-found for #65 (b3pyramid5 here, b3pyramid53 for the tuning block (re-found for #632's 1500 m regions: b3pyramid6 no longer spawns a rollingBoulder), b3steam3, b3micro1): the terrain a seed builds changed (Debutmont base, arcade bridges), so
     // the old seeds' first hazard instances no longer suited these probes.
     // ---- B3 (biome full treatment, "Motion"): per biome, a real seed@<bit> run of the built game. The moving hazard's real
     // entity is driven by the live frame loop (run.update -> renderFrame -> Hazard.update -> HazardMotion) with the real
@@ -3577,7 +3578,7 @@ async function main() {
     {
       const { ROLL_ACTIVATE_PX, rollParams } = await import(path.join(ROOT, 'src/systems/HazardMotion.js'));
       const ROLLERS = [
-        { name: 'Pyramid Peak', seed: 'b3pyramid6', mask: 4, hazard: 'rollingBoulder' },
+        { name: 'Pyramid Peak', seed: 'b3pyramid53', mask: 4, hazard: 'rollingBoulder' },
         { name: 'Micro Mountain', seed: 'b3micro1', mask: 512, hazard: 'dewDrop' },
       ];
       for (const R of ROLLERS) {
@@ -3711,20 +3712,20 @@ async function main() {
         else pass(name, `${run}: at ${o.m} m; moving sled (200 px/s): never caught, closest ${moving.gapMin} px ahead; stopped sled ${stopped.startGap} px ahead of the start: reached after ${stopped.hitMs} ms at <= ${stopped.maxV} px/s, on screen the whole approach (${stopped.behindPx} px of ground on screen behind the sled), ${stopped.hits}`);
       }
     }
-    // ---- Micro Mountain glow-up. (1) HUGE bees: a real beegate0@512 run (sector 2, 1000-1500 m, is Micro Mountain after an arcade bridge, 1086-1585 m,
-    // sector 3 is base terrain) rides the live loop into Micro; the backdrop draws bees (Background.beeCount, sampled
+    // ---- Micro Mountain glow-up. (1) HUGE bees: a real beegate9@512 run (biome region 1, 1500-3000 m, is Micro Mountain after an arcade bridge, 1518-1892 m,
+    // region 2 is base terrain again after another bridge, 3110-3454 m; #632's 1500 m regions moved the Micro of the old beegate9, whose first Micro is region 4) rides the live loop into Micro; the backdrop draws bees (Background.beeCount, sampled
     // over 3 s since a bee drifts on and off screen), and the backdrop Graphics is below the terrain, hazard,
     // pickup and sled depths. A mask-0 run draws none. (2) The Neon Sled Drone: the real Shard Shop lists it locked
     // (COMPLETE MICRO MOUNTAIN, disabled, selecting it changes nothing); the same seed ridden through the whole Micro
-    // sector and crashed in sector 3 completes it, the credit grants rider-drone and Game Over toasts it; the shop
+    // sector and crashed in region 2 completes it, the credit grants rider-drone and Game Over toasts it; the shop
     // then reads EQUIP, equipping writes equipped.rider = drone; and the next run's real Sled draws the drone.
-    // Lead hand-play: seed beegate0@512, ride past 1500 m, crash; Profile -> SHARD SHOP -> RIDER page.
+    // Lead hand-play: seed beegate9@512, ride past 3000 m, crash; Profile -> SHARD SHOP -> RIDER page.
     {
       const name = {
-        bees: 'Micro glow: a beegate0@512 run in its Micro sector draws HUGE bees in the backdrop, behind the terrain, hazards, pickups and sled',
+        bees: 'Micro glow: a beegate9@512 run in its Micro sector draws HUGE bees in the backdrop, behind the terrain, hazards, pickups and sled',
         noBees: 'Micro glow: a mask-0 run draws no bees',
         locked: 'Micro glow: the Shard Shop rider page lists NEON SLED DRONE locked as COMPLETE MICRO MOUNTAIN, and selecting it does nothing',
-        grant: 'Micro glow: a beegate0@512 run that completes the Micro sector grants rider-drone, and Game Over toasts UNLOCKED NEON SLED DRONE',
+        grant: 'Micro glow: a beegate9@512 run that completes the Micro sector grants rider-drone, and Game Over toasts UNLOCKED NEON SLED DRONE',
         equip: 'Micro glow: the shop then shows NEON SLED DRONE as EQUIP, and equipping it writes equipped.rider = drone',
         draws: 'Micro glow: the next run\'s real Sled draws the drone (riderShape drone, rotors and blinking lights)',
       };
@@ -3768,10 +3769,10 @@ async function main() {
               }
               return { most, frames, motif };
             };
-            let run = await startAt(g, 'beegate0@512');
+            let run = await startAt(g, 'beegate9@512');
             if (!run) return { fatal: 'RunScene never produced a live sled (micro)' };
             const s = run.sled;
-            const sx = 1300 * 20; // inside the Micro stretch (1086-1585 m): sector 2 opens with an arcade bridge (#65)
+            const sx = 2000 * 20; // inside the Micro stretch (1892-3110 m): region 1 opens with an arcade bridge (#65)
             run.streamTerrain(sx);
             const ang = run.slopeAt(sx);
             s.setPose(sx, run.terrain.heightAt(sx) - 18, ang, Math.cos((ang * Math.PI) / 180) * 300, Math.sin((ang * Math.PI) / 180) * 300);
@@ -3783,11 +3784,11 @@ async function main() {
               hazards: [...run.hazards.values()].flat().map((h) => h.gfx && h.gfx.depth).filter((d) => Number.isFinite(d)),
               powerups: [...run.powerups.values()].flat().map((p) => p.gfx && p.gfx.depth).filter((d) => Number.isFinite(d)),
             };
-            run = await startAt(g, 'beegate0', 0);
+            run = await startAt(g, 'beegate9', 0);
             if (!run) return { fatal: 'RunScene never produced a live sled (mask 0)' };
             const baseMask = run.biomeMask;
-            run.streamTerrain(1060 * 20);
-            run.sled.setPose(1060 * 20, run.terrain.heightAt(1060 * 20) - 18, run.slopeAt(1060 * 20), 300, 0);
+            run.streamTerrain(2000 * 20); // the same spot the Micro arm sampled
+            run.sled.setPose(2000 * 20, run.terrain.heightAt(2000 * 20) - 18, run.slopeAt(2000 * 20), 300, 0);
             const base = await sample(run, 2000);
             run.sled.invulnerableMs = 0;
             return { micro, depths, base: { ...base, mask: baseMask } };
@@ -3805,7 +3806,7 @@ async function main() {
           else pass(name.bees, `motif dew-drops, up to ${out.micro.most} bee(s) over ${out.micro.frames} samples; backdrop depth ${d.bg} < terrain ${d.terrain}, sled ${d.sled}, hazards ${[...new Set(d.hazards)]}, pickups ${[...new Set(d.powerups)]}`);
           if (out.base.mask !== 0) fail(name.noBees, `the control run is at mask ${out.base.mask}, not 0`);
           else if (out.base.most !== 0) fail(name.noBees, `mask-0 run drew ${out.base.most} bee(s) (motif ${out.base.motif})`);
-          else pass(name.noBees, `run mask 0 at 1060 m: beeCount 0 over ${out.base.frames} samples, motif ${out.base.motif}`);
+          else pass(name.noBees, `run mask 0 at 2000 m: beeCount 0 over ${out.base.frames} samples, motif ${out.base.motif}`);
         }
       }
       // (2) the skin, end to end
@@ -3849,8 +3850,8 @@ async function main() {
             await wait(100);
             const afterLockedTry = { rider: (prof().equipped || {}).rider, owned: ((prof().unlocked || {}).cosmetics || []).includes('rider-drone') };
             shop.close();
-            // complete the Micro sector (sector 2) and crash in sector 3
-            const run = await startAt(g, 'beegate0@512');
+            // complete the Micro region (region 1) and crash in region 2
+            const run = await startAt(g, 'beegate9@512');
             if (!run) return { fatal: 'RunScene never produced a live sled' };
             const entered = [];
             const onEnter = (p) => { if (p && p.id) entered.push(p.id); };
@@ -3867,8 +3868,8 @@ async function main() {
               const t0 = Date.now();
               while (Date.now() - t0 < untilMs && !(stop && stop())) { s.invulnerableMs = 600000; await wait(50); }
             };
-            await ride(1060, 1500, () => entered.includes('micro-mountain'));
-            await ride(1520, 600);
+            await ride(1880, 1500, () => entered.includes('micro-mountain')); // the bridge ends at 1892 m
+            await ride(3020, 600); // past the 3000 m region boundary: Micro is completed, the crash is in region 2
             s.invulnerableMs = 0;
             run.pendingCrash = { cause: 'chasm' };
             let over = null;
@@ -3896,7 +3897,7 @@ async function main() {
             const equipped = (prof().equipped || {}).rider;
             shop.close();
             // the next run draws it
-            const next = await startAt(g, 'beegate0', 0);
+            const next = await startAt(g, 'beegate9', 0);
             if (!next) return { fatal: 'the next run never produced a live sled' };
             await wait(600);
             const lights0 = next.sled.drone ? next.sled.drone.lights.map((l) => l.on) : null;
@@ -4330,18 +4331,19 @@ async function main() {
           g.events.on('bb:landing', onLand);
           try {
             // the run's own bouncySpring zone and its own Stabilizer Rails
-            // The FIRST spring (chunk 11) has a genuine Packet Spike 880px
-            // downstream; its bounce reaches it during the 120-frame sample.
-            // For a controlled A/B/C comparison use the SAME seeded world's
-            // spring at pinned chunk 29: it has a naturally clear 1600px
+            // b4jelly54@128 only reaches Sky Jellyfish Mountain in biome region 6 (9000 m+, since #632's 1500 m
+            // regions), so its springs start at chunk 86 and the first one (chunk 86) has a genuine Glitch Chasm
+            // downstream. For a controlled A/B/C comparison use the SAME seeded world's
+            // spring at pinned chunk 132 (14405 m; chunks 88, 91 and 137 are hazard-clear too but the plain control
+            // bounces or the spring pogoes there): it has a naturally clear 1600px
             // runout and gives an actual >= 120px/s, non-pogo rebound. This is not a
             // replacement simulator or a hazard mask: the actual terrain,
             // colliders and hazards remain live during all three arms.
-            const SPRING_FIXTURE_CHUNK = 29;
+            const SPRING_FIXTURE_CHUNK = 132;
             const springChunk = T.getChunk(SPRING_FIXTURE_CHUNK);
             const realZone = springChunk.zones.find((q) => q.modId === 'bouncySpring');
             const zone = realZone ? { ...realZone, chunk: SPRING_FIXTURE_CHUNK } : null;
-            if (!zone) return { fatal: 'the real bouncySpring zone moved from pinned safe-runout chunk 29' };
+            if (!zone) return { fatal: 'the real bouncySpring zone moved from pinned safe-runout chunk 132' };
             let rails = null;
             for (let i = 0; i < 200 && !rails; i++) { const ch = T.getChunk(i); const s = ch.powerups.find((q) => q.defId === 'stabilizerRails'); if (s) rails = { ch, sp: s }; }
             // the colliders of the zone have to exist before the sled is dropped into it
