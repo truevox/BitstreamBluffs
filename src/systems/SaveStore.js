@@ -18,7 +18,7 @@ import { DailyPatch } from './DailyPatch.js';
 import { activeUpgradeRanks } from './PermanentUpgrades.js';
 import { DEFAULT_CONTROL_LAYOUT, normalizeControlLayout } from './ControlLayouts.js';
 import { DEFAULT_ATTEMPT_KEEP, DEFAULT_MONTAGE_STYLE, sanitizeAttemptKeep, sanitizeMontageStyle } from './ghost/montageSettings.js';
-import { isRankable, isModdedOnly, countsForDailyBest,countsForDraftDailyBest, countsForStreak } from './Ranking.js';
+import { BOARDS, BOARD_PURE, onBoard, competingBoard, countsForDailyBest,countsForDraftDailyBest, countsForStreak } from './Ranking.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './DailyDraft.js';
 
 /**
@@ -633,7 +633,10 @@ export class SaveStore {
 
   /**
    * Leaderboard = runs that have initials, sorted by score desc (ties: older first).
+   * `opts.board` is 'open' (every ordinary run) or 'pure' (stock sled only; the default); Ranking.js owns
+   * what each board contains.
    * @param {number} [limit=10]
+   * @param {{board?:'open'|'pure'}} [opts]
    * @returns {Promise<RunRecord[]>}
    */
   async getLeaderboard(limit = 10, opts = {}) {
@@ -659,48 +662,18 @@ export class SaveStore {
   }
 
   /**
-   * The MODDED board: boosted runs only. Spec W4 gives them "their own leaderboard tab" rather than
-   * simply hiding them, so a boosted run's score is still visible to the player who earned it.
-   * @param {number} [limit=10]
-   * @returns {Promise<RunRecord[]>}
-   */
-  async getModdedLeaderboard(limit = 10, opts = {}) {
-    const idx = this.runs.map((r, i) => [r, i])
-      .filter(([r]) => r.initials && isModdedOnly(r, opts));
-    idx.sort((a, b) => b[0].score - a[0].score || a[0].endedAt - b[0].endedAt || a[1] - b[1]);
-    return idx.slice(0, Math.max(0, limit)).map(([r]) => boardRow(r));
-  }
-
-  /**
-   * Whether `score` would place on the MODDED top 10.
-   *
-   * Separate from qualifiesForTop10 because that method's `opts` doubles as BOTH the candidate's ranking
-   * permission and the board filter; a boosted candidate cannot be expressed there without also making the
-   * boosted runs already on the board rankable. The modded board is defined by isModdedOnly, so this asks
-   * that same helper rather than testing the flag.
-   *
    * @param {number} score
-   * @returns {Promise<boolean>}
-   */
-  async qualifiesForModdedTop10(score) {
-    const board = this.runs.filter((r) => r.initials && isModdedOnly(r))
-      .sort((a, b) => b.score - a.score || a.endedAt - b.endedAt);
-    if (board.length < 10) return true;
-    return score > board[9].score;
-  }
-
-  /**
-   * @param {number} score
+   * @param {{board?:'open'|'pure', modded?:boolean, dailyMode?:string}} [opts] the candidate run (or an explicit
+   *   board). A run is judged on the board it COMPETES on (Ranking.competingBoard): a pure run on PURE, a
+   *   modded run on OPEN. Ranking.js decides; this method never looks at the flag itself.
    * @returns {Promise<boolean>} true if `score` would place in the top 10 (board not full, or beats 10th).
    */
   async qualifiesForTop10(score, opts = {}) {
-    // `opts` carries the candidate's `modded` flag, so it IS the record to rank: the helper decides, and
-    // this method never looks at the flag itself. Whether a boosted run may rank is the constant's
-    // business; duplicating that test here is precisely the scatter the gate forbids.
-    if (!isRankable(opts, opts)) return false;
-    const board = this._board(opts);
-    if (board.length < 10) return true;
-    return score > board[9].score;
+    const board = BOARDS.includes(opts && opts.board) ? opts.board : competingBoard(opts);
+    if (!board) return false;
+    const rows = this._board({ board });
+    if (rows.length < 10) return true;
+    return score > rows[9].score;
   }
 
   /**
@@ -785,6 +758,7 @@ export class SaveStore {
   /**
    * Best score / best distance / attempt count among stored runs on `seed`. Synchronous O(n) scan of the in-memory
    * mirror (a few thousand runs is well under a millisecond). Counts every stored run, crash or quit.
+   * `opts.board` ('open' | 'pure', default pure) picks which board's runs count.
    * Pass `excludeRunId` (the run that just finished) to compare against the PREVIOUS best:
    * NEW SEED BEST when `!prev || run.score > prev.bestScore`. Best score and best distance are independent maxima.
    * @param {string} seed
@@ -803,7 +777,7 @@ export class SaveStore {
     let bestDistanceM = 0;
     for (const r of this.runs) {
       if (r.seed !== seed || (ex !== null && r.id === ex)) continue;
-      if (!isRankable(r, opts)) continue;
+      if (!onBoard(r, BOARDS.includes(opts && opts.board) ? opts.board : BOARD_PURE)) continue;
       // Old records predate the field and are mask 0 by definition (they were played before biomes).
       if (wantMask !== null && ((r.biomeMask >>> 0) || 0) !== wantMask) continue;
       attempts++;
@@ -833,7 +807,7 @@ export class SaveStore {
       if (r.seed !== info.seed || (ex !== null && r.id === ex)) continue;
       // Official runs are on the date's mask by construction; the explicit mask (and rule) filter is
       // inside Ranking.isOfficialDaily, so it is one tested check rather than two copies (decision 1).
-      if (!(opts.mode==='draft'?countsForDraftDailyBest(r, opts):countsForDailyBest(r, opts))) continue;
+      if (!(opts.mode==='draft'?countsForDraftDailyBest(r):countsForDailyBest(r))) continue;
       attempts++;
       if (r.score > bestScore) bestScore = r.score;
       if (r.distanceM > bestDistanceM) bestDistanceM = r.distanceM;
@@ -861,7 +835,7 @@ export class SaveStore {
       // because the streak is about DAYS played, not placed runs, so it has its own loop - which is
       // exactly why this surface needed its own route through the one helper.
       // Decisions 1/2: a typed daily seed (practice) or an imported run never holds a day.
-      if (!countsForStreak(r, opts)) continue;
+      if (!countsForStreak(r)) continue;
       const k = DailyPatch.dateKeyFromSeed(r.seed);
       if (k && k <= todayKey) days.add(k);
     }
@@ -883,7 +857,7 @@ export class SaveStore {
   /** @returns {RunRecord[]} sorted initialed runs (live objects; callers copy). */
   _board(opts) {
     const idx = this.runs.map((r, i) => [r, i])
-      .filter(([r]) => r.initials && isRankable(r, opts));
+      .filter(([r]) => r.initials && onBoard(r, BOARDS.includes(opts && opts.board) ? opts.board : BOARD_PURE));
     idx.sort((a, b) => b[0].score - a[0].score || a[0].endedAt - b[0].endedAt || a[1] - b[1]);
     return idx.map(([r]) => r);
   }

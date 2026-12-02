@@ -65,6 +65,16 @@ export const TUNING = Object.freeze({
   /** Quadratic drag (1/px) giving a soft terminal velocity on very steep slopes (about +0.15/s at 500 px/s; was 0.00009). */
   quadDrag: 0.0003,
   /**
+   * GROUNDED TUCK (SIM_REVISION 13): tucking on the ground no longer cuts gravity (that made a grounded tuck barely faster
+   * down a slope); it keeps full gravity and trims linear drag, runner resistance and quadratic drag by these factors.
+   * Airborne tuck is unchanged (gravity x tuckGravityMul float, drag x tuckDragMul). Calibrated with groundedTuckSteadyGain()
+   * (tests/src/tuck-grounded.test.js): ~ +10..14 % steady cruise speed on 10..20 degree slopes. The brief's 0.5 / 0.7 / 0.6
+   * would model at +30..50 % (too strong), so these are the calibrated values.
+   */
+  tuckGroundDragMul: 0.85,
+  tuckGroundResistMul: 0.9,
+  tuckGroundQuadMul: 0.9,
+  /**
    * Runner contact normals (TerrainContact.js). Matter's SAT picks the minimum-overlap axis, which at the 16 px quad seams is
    * often a wall axis or one of the 24-gon runner's own 15 degree face axes instead of the ground's normal ("ghost" normals).
    * With this on, every runner/terrain contact uses the quad's top-face normal. This was the root cause of the post-landing
@@ -275,6 +285,21 @@ export const TUNING = Object.freeze({
  *   none; zone `physics.landingRebound`, larger share wins, times stabilizeBounceMul^2; BiomeEffects.springRebound).
  */
 
+/**
+ * Pure steady-state cruise-speed model on a constant slope (px/s), using the same terms the sim applies per second:
+ * gravity along the slope (rolling share 0.65, as TerrainGenerator._roll), linear drag (frictionAir x 60 per s), runner
+ * resistance (groundResist) and quadratic drag (quadDrag v^2). Solves  g sin(a) = (lin + resist) v + quad v^2.
+ * @param {number} slopeDeg
+ * @param {{gravityPxS2:number, frictionAir:number, groundResist:number, quadDrag:number}} phys EffectivePhysics fields.
+ * @returns {number} steady speed px/s
+ */
+export function steadyCruiseSpeed(slopeDeg, phys) {
+  const a = 0.65 * phys.gravityPxS2 * pmath.sin((slopeDeg * Math.PI) / 180);
+  const lin = phys.frictionAir * 60 + phys.groundResist;
+  const q = phys.quadDrag;
+  return (-lin + Math.sqrt(lin * lin + 4 * q * a)) / (2 * q);
+}
+
 /** px/s -> Matter per-step velocity for a step of deltaMs. @param {number} pxPerS @param {number} deltaMs @returns {number} */
 export function pxPerSecToStep(pxPerS, deltaMs) {
   return (pxPerS * deltaMs) / 1000;
@@ -467,9 +492,11 @@ export class PhysicsTuner {
     if (ctx.slowed) speedMul *= ctx.slowFactor || b.slowFactor;
     let dragMul = 1;
     let steerMul = 1;
+    // Grounded tuck (ctx.airborne === false) keeps full gravity and trades it for lower ground resistance / quad drag below.
+    const groundedTuck = !!ctx.tucked && ctx.airborne === false;
     if (ctx.tucked) {
-      gravityMul *= b.tuckGravityMul;
-      dragMul *= b.tuckDragMul;
+      if (!groundedTuck) gravityMul *= b.tuckGravityMul;
+      dragMul *= groundedTuck ? t.tuckGroundDragMul : b.tuckDragMul;
       speedMul *= daily.tuckSpeedMul || 1;
       steerMul *= daily.tuckSteerMul == null ? 1 : daily.tuckSteerMul;
     }
@@ -491,7 +518,8 @@ export class PhysicsTuner {
     // SLIPSTREAM (R5 speed): linear drag only, while |vx| is at the BLAZING tier or faster (ctx.sledVx, Matter state).
     if (Math.abs(ctx.sledVx) >= SCORING.speedStyle[1].minPxS) dragMul *= ctx.upgradeEffects?.slipstreamDragMul || 1;
 
-    const resistBase = t.groundResist * frictionMul + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);
+    const resistBase = t.groundResist * frictionMul * (groundedTuck ? t.tuckGroundResistMul : 1)
+      + (ctx.braking && !ctx.airborne ? t.brakeResist : 0);
     const frictionBrake = ctx.braking && !ctx.airborne ? t.brakeFrictionMul : 1;
 
     return {
@@ -512,7 +540,7 @@ export class PhysicsTuner {
       steerMul,
       tiltSign,
       groundResist: resistBase,
-      quadDrag: t.quadDrag * glide.quadMul,
+      quadDrag: t.quadDrag * glide.quadMul * (groundedTuck ? t.tuckGroundQuadMul : 1),
       pushForceMul: (daily.pushForceMul || 1) * zonePushMul,
       beltDrivePxS2: beltDrive,
       beltDirection,
