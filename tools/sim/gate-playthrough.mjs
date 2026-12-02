@@ -59,7 +59,7 @@ const WITH_BOOSTS = process.argv.includes('--with-boosts');
 const EXPECTED_WITH_BOOSTS = 77; // B4 Sky Jellyfish bounce: +2 (the bouncySpring rebound is felt on the real sled - same pose, three arms: plain ground, spring zone, spring + Rails - and it does not pogo); B4: +5 (meteor crash + killer named, meteor air-telegraphed + dodged hands-off, gust impulse on the real sled and never the killer, each stabilizer saves a real landing; Rails damp the bouncySpring); Readable Chaos 3: +4 (real crash named / slowed / on Game Over, late hop verdict, absorbed hit is no crash, DIED HERE on retry); B3 tuning: +2 (each rolling hazard never catches a moving sled and overtakes a stopped one slowly, in view); Micro glow-up: +6 (bees on Micro, none on mask 0, drone locked in the shop, granted + toast, equip, drawn next run); Readable Chaos: +3 (ground telegraph off-screen, camera at 1200 px/s, B3 predicted arrival / gate verdict); B3: +6 (each moving hazard moves and crashes, each glide on the real sled, Treads vs the conveyor); B2: +4 (blind per Sight hazard, Goggles ward, Heat Shield); B1: +8 (hazard and power-up per Wards biome); decisions 1/2/4/6: +4; T2: +1 (the real sled rides the Micro dew swell); decision 3: +2
 const EXPECTED_WITHOUT_BOOSTS = 65; // B4 Sky Jellyfish bounce: +2; B4: +5; Readable Chaos 3: +4; B3 tuning: +2; Micro glow-up: +6; Readable Chaos: +3; B3: +6; B2: +4; B1: +8; decisions 1/2/6: +3 (Head Start needs --with-boosts); T2: +1; decision 3: +2
 
-// xpMin 42975 is level 15: it has unlocked all five W3 biomes (10 underwater, 13 crystal; the #65 ladder is one slot lower)
+// xpMin 5100 is level 15 (v2.29.1 level curve; it was 42975 before): it has unlocked all five W3 biomes (10 underwater, 13 crystal; the #65 ladder is one slot lower)
 // and Error Correction (15), but not Space Mountain (16), so the fixture's mask 31 is reachable and no sixth biome sneaks in. Set XP, not `level`: ProfileStore derives level from XP on every
 // load, and derives `pendingBiomes` from the level table on top of that, so a hand-set level or mask
 // alone is silently discarded.
@@ -68,13 +68,18 @@ const EXPECTED_WITHOUT_BOOSTS = 65; // B4 Sky Jellyfish bounce: +2; B4: +5; Read
 // biome and is never in a mask (#65).
 const PROFILE_RUN_MASK = 2 | 4 | 8 | 16;
 const PROFILE = {
-  v: 1, xp: 42975, level: 15, bank: 0, biomeOff: 0, // unlocked biomes default ON (#65); the legacy `biomeMask` is ignored by the game
+  v: 1, xp: 5100, level: 15, bank: 0, biomeOff: 0, // unlocked biomes default ON (#65); the legacy `biomeMask` is ignored by the game
   pendingBiomes: ['debutmont', 'garbage-dump-glacier', 'pyramid-peak', 'underwater-mountain', 'crystal-cavern'],
   // Level 15 has crossed both boost unlock levels (Head Start 8, Error Correction 15). A real profile
   // gets these from grantLevelRewards when the level is crossed; a fixture that sets XP directly must
   // carry them, or the boost checks would be testing a locked boost (which correctly does nothing).
   unlocked: { biomes: [], cosmetics: [], boosts: { headStart: 8, errorCorrection: 15 } },
   boosts: { errorCorrection: false, headStart: false },
+  // v2.30.0: UPGRADE MODE defaults ON, which offers the Run Glitch Mod draft before every START RUN and makes a
+  // stock-profile run "modded" (OPEN board). This fixture is the PURE (stock sled) player these checks were written
+  // for, so it makes the explicit choice (`upgradesChosen`) to leave upgrades off; the draft/OPEN paths are covered by
+  // tests/src/mod-draft*.test.js, tests/src/ranking*.test.js and the built-game probes below that name them.
+  upgradesChosen: true, upgradesEnabled: false,
   missions: { counter: 0, active: [], progress: {} }, achievements: {}, credited: [],
   lifetime: { runs: 0, distanceM: 0, playMs: 0, score: 0, tricks: {}, shards: 0, nearMisses: 0,
     bestScore: 0, bestDistanceM: 0, bestCombo: 1, maxAirtimeMs: 0 },
@@ -85,6 +90,9 @@ const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8
 const defsIn = (dir) => Object.fromEntries(fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.json')).map((f) => { const d = readJson(path.join(dir, f)); return [d.id, d]; }));
 const HAZ_DEFS = defsIn('src/data/hazards');
 const PU_DEFS = defsIn('src/data/powerups');
+// v2.29.1 made achievements pay Data Shards (level / first-run rungs trip on a fixture profile's first evaluation). A bank-sensitive
+// probe (broke player, buying, the crossing run) must start from the bank it states, so it carries every achievement as already earned.
+const ALL_ACHIEVEMENTS_EARNED = Object.fromEntries(readJson('src/data/achievements/achievements.json').achievements.map((x) => [x.id, 1]));
 
 const results = [];
 const fail = (name, detail) => { results.push({ name, ok: false, detail }); };
@@ -490,7 +498,10 @@ async function main() {
               if (over.shopView && over.shopView.panel) walk(over.shopView.panel.list);
               return out;
             };
-            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t));
+            // v2.30.0: the Game Over upgrade nudge replaces the quiet SHOP: B / LB hint while shown; both open the shop. "NEXT: <TRACK> R<n> - <cost> SHARDS" is the
+            // affordable form (the same offer as the hint). The not-yet-affordable "<n> SHARDS TO ..." form is NOT an offer to buy, so it is not counted
+            // (a broke player's run now also banks achievement shards, so bank > 0 and they may legitimately be "close").
+            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
             if (pressRetry) {
               // Press retry BEFORE the popup would fire: the run must restart and no shop may appear.
               over.retry();
@@ -517,13 +528,13 @@ async function main() {
       // even though the hint must show. This is the case that separates "affordable" from "newly affordable".
       const rich = await probeShop(SHOP_RICH);
       if (rich.fatal) fail('shop autoprompt: rich profile reaches Game Over', rich.fatal);
-      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had no SHOP: B (bank ${rich.bankAtOver})`);
+      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither SHOP: B nor the upgrade nudge (bank ${rich.bankAtOver})`);
       else if (rich.openAfterDelay) fail('stockpile player is not interrupted', `flag=${rich.flag}`);
       else if (!rich.retried) fail('retry works from a stockpile Game Over', 'RunScene did not start');
       else pass('stockpile: hint shown, no unrequested popup, retry works', `bank=${rich.bankAtOver}`);
 
       // Broke: nothing affordable at all -> no hint, no popup.
-      const poor = { ...JSON.parse(JSON.stringify(PROFILE)), bank: 0 };
+      const poor = { ...JSON.parse(JSON.stringify(PROFILE)), bank: 0, achievements: { ...ALL_ACHIEVEMENTS_EARNED } };
       // A run that PAYS shards cannot leave the player broke, so the broke case must also earn nothing.
       const broke = await probeShop(poor, { shards: 0 });
       if (broke.fatal) fail('shop autoprompt: broke profile reaches Game Over', broke.fatal);
@@ -750,7 +761,7 @@ async function main() {
             if (!over1.revealDone) return { fatal: 'Game Over reveal never finished (modded board)' };
             const boardOnly = inspectScene(over1);
 
-            // Also exercise a qualifying modded run (score >= 200) -> NEW MODDED TOP 10! -> saveEntry('MRV') -> MODDED // YOU ARE ON THE BOARD.
+            // Also exercise a qualifying modded run (score >= 200) -> NEW OPEN TOP 10 -> saveEntry('MRV') -> OPEN // YOU ARE ON THE BOARD.
             const store = g.registry.get('saveStore');
             const qualRec = {
               id: 'gate-mod-qual', seed: 'gate-seed', biomeMask: 0, score: 1500, distanceM: 320,
@@ -781,11 +792,14 @@ async function main() {
           else {
             const checkState = (label, st) => {
               const all = st.texts.join(' | ') + ' | ' + st.title;
-              const claimsClean = /\bNEW TOP 10\b/.test(all) || /NEW SEED BEST/.test(all) || /TODAY'S BEST/.test(all);
-              if (claimsClean) return `claims clean-board honour: ${all.slice(0, 160)}`;
+              // Two boards (v2.30.0): a modded run competes on the OPEN board, so NEW TOP 10 / NEW SEED BEST are honest
+              // claims about OPEN (the title below must say so); it must never claim a Daily honour, and its title must be OPEN, never PURE.
+              const claimsClean = /TODAY'S BEST/.test(all);
+              if (claimsClean) return `claims a Daily honour: ${all.slice(0, 160)}`;
               if (!st.title) return `missing ledger title ${JSON.stringify(st.diag)}`;
-              if (!/MODDED/i.test(st.title)) return `title missing MODDED: "${st.title}"`;
-              if (!/MODDED/i.test(all)) return `screen missing MODDED: ${all.slice(0, 160)}`;
+              if (!/\bOPEN\b/i.test(st.title)) return `title missing OPEN: "${st.title}"`;
+              if (/\bPURE\b/i.test(st.title)) return `modded run titled as the PURE board: "${st.title}"`;
+              if (!/\bOPEN\b/i.test(all)) return `screen missing OPEN: ${all.slice(0, 160)}`;
               if (st.count < 25) return `too few glyphs (${st.count})`;
               if (st.minInkH < 7.9) return `clipped glyph height minInkH=${st.minInkH}`;
               if (st.clipped.length) return `out-of-bounds/clipped: ${st.clipped.slice(0, 3).join(' | ')}`;
@@ -797,8 +811,8 @@ async function main() {
             const err3 = checkState('afterSave', seen.afterSave);
             if (err1) fail('modded Game Over (board) is honest and non-overlapping', err1);
             else if (err2) fail('modded Game Over (initials entry) is honest and non-overlapping', err2);
-            else if (err3) fail('modded Game Over (after saveEntry) stays MODDED and non-overlapping', err3);
-            else pass('modded Game Over labels the run modded, keeps MODDED across saveEntry, and has zero glyph overlaps', `board="${seen.boardOnly.title}", saved="${seen.afterSave.title}", glyphs=${seen.entryState.count}`);
+            else if (err3) fail('modded Game Over (after saveEntry) stays OPEN and non-overlapping', err3);
+            else pass('modded Game Over labels the run OPEN-board, keeps OPEN across saveEntry, and has zero glyph overlaps', `board="${seen.boardOnly.title}", saved="${seen.afterSave.title}", glyphs=${seen.entryState.count}`);
           }
         }
       } finally { await page.close(); }
@@ -1074,7 +1088,8 @@ async function main() {
     if (WITH_BOOSTS) {
       const buyProfile = JSON.parse(JSON.stringify(PROFILE));
       buyProfile.bank = 275;
-      buyProfile.xp = 48400;
+      buyProfile.achievements = { ...ALL_ACHIEVEMENTS_EARNED };
+      buyProfile.xp = 6425; // level 16 under the v2.29.1 level curve (was 48400)
       buyProfile.unlocked.cosmetics = [];
       buyProfile.equipped = { trail: 'default', glow: 'default', rider: 'default', theme: 'default', title: 'default' };
       const { page, errors } = await bootWithProfile(browser, port, buyProfile);
@@ -1148,9 +1163,9 @@ async function main() {
             return bad;
           };
 
-          // SHARD SHOP now lives in PROFILE, because six 2x rows is all the Title band holds.
+          // SHARD SHOP is reachable from PROFILE; since v2.30.0 it also has its own top-level Title row (seven rows at a 15 px pitch).
           const titles = ((t.menu && t.menu.items) || []).map((i) => String(i.label || ''));
-          if (titles.some((x) => /SHOP/i.test(x))) return { fatal: `shop still on Title menu: ${JSON.stringify(titles)}` };
+          if (titles.filter((x) => /^SHOP$/i.test(x)).length !== 1) return { fatal: `Title menu should carry exactly one SHOP row: ${JSON.stringify(titles)}` };
           const profileItem = (t.menu.items || []).find((i) => /PROFILE/i.test(String(i.label || '')));
           if (!profileItem) return { fatal: `no PROFILE entry: ${JSON.stringify(titles)}` };
           profileItem.onSelect();
@@ -1278,10 +1293,16 @@ async function main() {
           }
           const rects = [...byPos.values()];
           const bad = [];
+          // v2.30.0: the seventh Title row (SHOP) tightens the 2x row pitch to 15 px (MissionsLayout.titleMenuLayout, DESIGN.md).
+          // The font is 7 ink rows + 1 descender row + 1 gap (PixelFont.FONT_LINE_H = 9); the 8/9 `inkH` above counts the
+          // descender row, which uppercase text with no g/j/p/q/y never inks. For the OVERLAP test only, text with no
+          // descender is measured at its real 7/9 ink height, so 14 px of 2x ink in a 15 px pitch is the designed 1 px gap.
+          // minInkH / clipping below keep the conservative 8/9.
+          const overlapInk = (r) => (/[gjpqy,;]/.test(r.text) ? r.inkH : r.h * (7 / 9));
           for (let i = 0; i < rects.length; i++) {
             for (let j = i + 1; j < rects.length; j++) {
               const a = rects[i]; const b = rects[j];
-              if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.inkH && b.y < a.y + a.inkH) {
+              if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + overlapInk(b) && b.y < a.y + overlapInk(a)) {
                 bad.push(`${a.text} <-> ${b.text}`);
               }
             }
@@ -1310,14 +1331,14 @@ async function main() {
         if (out.fatal) fail('title: menu renders', out.fatal);
         else if (errors.length) fail('title: no page errors', errors.join(' | '));
         else if (out.count < 30) fail('title: the probe actually measured the screen', `only ${out.count} glyphs read`);
-        else if (out.menuRows !== 6) fail('title: the menu has six rows', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
+        else if (out.menuRows !== 7) fail('title: the menu has seven rows (START RUN .. SETTINGS incl. SHOP)', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
         else if (out.bad.length) fail('title: no two glyphs overlap', out.bad.slice(0, 4).join(' | '));
         else if (out.minInkH < 7.9) fail('title: every glyph keeps a full ink height', `minInkH=${out.minInkH}`);
         else if (out.dailyTop !== null && out.lastRowBottom !== null && out.lastRowBottom > out.dailyTop) {
           fail('title: the last menu row clears the DAILY PATCH strip', `row bottom ${out.lastRowBottom.toFixed(1)} > strip top ${out.dailyTop}`);
         } else if (out.dailyTop !== null && out.panelBottom !== null && out.panelBottom > out.dailyTop) {
           fail('title: the menu panel clears the DAILY PATCH strip', `panel bottom ${out.panelBottom} > strip top ${out.dailyTop}`);
-        } else pass('title: six rows, no overlapping glyphs, and the menu clears the DAILY PATCH strip', `${out.count} glyphs, last row bottom ${out.lastRowBottom && out.lastRowBottom.toFixed(1)} vs strip ${out.dailyTop}`);
+        } else pass('title: seven rows, no overlapping glyphs, and the menu clears the DAILY PATCH strip', `${out.count} glyphs, last row bottom ${out.lastRowBottom && out.lastRowBottom.toFixed(1)} vs strip ${out.dailyTop}`);
       } finally { await page.close(); }
     }
 
@@ -1401,7 +1422,7 @@ async function main() {
       } finally { await page.close(); }
     }
 
-    // ---- 8. the leaderboard has a modded tab, and it opens
+    // ---- 8. the leaderboard has an OPEN / PURE tab, and it opens (v2.30.0 two boards: opens on OPEN, the tab names the board it switches to)
     if (WITH_BOOSTS) {
       const { page, errors } = await bootWithProfile(browser, port, JSON.parse(JSON.stringify(PROFILE)));
       try {
@@ -1421,11 +1442,11 @@ async function main() {
           return { ok: true };
         }).catch((e) => ({ fatal: String(e) }));
         // Switch boards with REAL keys (audit U3: this used to call view._toggleBoard(), which passed
-        // while no key could switch the board). Right shows MODDED, Left shows CLEAN.
+        // while no key could switch the board). Right shows PURE, Left shows OPEN.
         const readTab = () => page.evaluate(() => {
           const view = window.__bbGame.scene.getScene('TitleScene').view;
           const lbl = view && view.tabBtn && view.tabBtn.label && view.tabBtn.label.main ? view.tabBtn.label.main.text : null;
-          return { label: lbl, modded: Boolean(view && view.showingModded) };
+          return { label: lbl, pure: Boolean(view && view.showingPure) };
         });
         if (!out.fatal) {
           const before = await readTab();
@@ -1433,15 +1454,15 @@ async function main() {
           const right = await readTab();
           await page.keyboard.press('ArrowLeft'); await new Promise((r) => setTimeout(r, 700));
           const left = await readTab();
-          out.cleanLabel = before.label; out.moddedLabel = right.label; out.toggled = right.modded; out.back = !left.modded;
+          out.cleanLabel = before.label; out.moddedLabel = right.label; out.toggled = right.pure; out.back = !left.pure;
         }
         if (out.fatal) fail('leaderboard: opens with a board tab', out.fatal);
         else if (errors.length) fail('leaderboard: no page errors', errors.join(' | '));
-        else if (out.cleanLabel !== 'MODDED') fail('leaderboard: clean board offers the modded tab', `tab read ${out.cleanLabel}`);
-        else if (!out.toggled) fail('leaderboard: tab switches to the modded board', 'showingModded stayed false');
-        else if (out.moddedLabel !== 'CLEAN') fail('leaderboard: modded board offers the way back', `tab read ${out.moddedLabel}`);
-        else if (!out.back) fail('leaderboard: ArrowLeft returns to the clean board', 'still modded');
-        else pass('leaderboard: clean/modded tab both ways by keyboard', 'ArrowRight -> MODDED, ArrowLeft -> CLEAN');
+        else if (out.cleanLabel !== 'PURE') fail('leaderboard: the OPEN board offers the PURE tab', `tab read ${out.cleanLabel}`);
+        else if (!out.toggled) fail('leaderboard: tab switches to the PURE board', 'showingPure stayed false');
+        else if (out.moddedLabel !== 'OPEN') fail('leaderboard: the PURE board offers the way back', `tab read ${out.moddedLabel}`);
+        else if (!out.back) fail('leaderboard: ArrowLeft returns to the OPEN board', 'still PURE');
+        else pass('leaderboard: OPEN/PURE tab both ways by keyboard', 'ArrowRight -> PURE, ArrowLeft -> OPEN');
       } finally { await page.close(); }
     }
 
