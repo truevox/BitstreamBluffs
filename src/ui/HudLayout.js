@@ -168,3 +168,37 @@ export function bottomLeftStack(n, touch = []) {
     slot,
   };
 }
+
+/**
+ * Top-right HUD column (right edge x 472). Top to bottom: COMBO label/value/info (y 4..39, owned by UIScene), the AT RISK pot,
+ * the flow hot-bar, the optional LINE pot row and the OVERCLOCK pip row. Rows that are not showing take no room and the rows under
+ * them do not move (a stable column reads faster mid-trick). The pot frame is 20 px high: a scale-2 number (16 px) plus 2 px padding.
+ */
+export const RIGHT_COLUMN = Object.freeze({
+  right: 472,
+  pot: Object.freeze({ y: 41, h: 20, pad: 3, labelGap: 4 }),
+  flow: Object.freeze({ y: 66, barDy: 12, barW: 64, barH: 5, glowPad: 4 }),
+  line: Object.freeze({ y: 90, h: 10, ringR: 4 }),
+  overclock: Object.freeze({ y: 103, h: 8, pip: 6, pipGap: 2 }),
+});
+
+/** Where the centre stack puts the mid-air rotation counter and the landing stamp (they are never visible together). */
+export const TRICK_SLOT = Object.freeze({ air: 44, stamp: 44 });
+
+/**
+ * Box (game px) of the AT RISK pot frame for a label and number of the given measured widths (unscaled font px).
+ * The number is drawn at scale 2, the label at scale 1.
+ * @returns {{x:number,y:number,w:number,h:number}}
+ */
+export function potBox(labelPx, numberPx) {
+  const { right, pot } = RIGHT_COLUMN;
+  const w = pot.pad + labelPx + pot.labelGap + numberPx * 2 + pot.pad;
+  return { x: right - w, y: pot.y, w, h: pot.h };
+}
+
+/** Box of the flow bar including its glow rings (what centre banners must keep clear of). */
+export function flowBarBox() {
+  const { right, flow } = RIGHT_COLUMN;
+  const g = flow.glowPad;
+  return { x: right - flow.barW - g, y: flow.y + flow.barDy - g, w: flow.barW + 2 * g, h: flow.barH + 2 * g };
+}

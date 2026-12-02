@@ -50,6 +50,8 @@ export const RENDER_OWNED = Object.freeze({
     '_camY', // camera follow state advanced by updateCamera; read only by camera/zoom code
     '_zoom', // camera zoom set by updateCamera; presentation (cam.zoom)
     '_zoomKick', // landing zoom punch decayed by updateCamera; presentation
+    '_airZoomK', // juice: airtime camera pull-out envelope eased by updateCamera; presentation (cam.zoom only)
+    '_punchAgeMs', // juice: age of the perfect-landing zoom punch, advanced by updateCamera; presentation (cam.zoom only)
     'shakeAmp', // screen-shake amplitude decayed by updateCamera; read only there
     '_view', // visible-world rect built by _updateView (lazily created on the first frame); the sim reads it only in updateGroundTelegraph, which feeds audio cues (issue 155)
     'blackHole', // magnet black-hole visual, created lazily by renderFrame

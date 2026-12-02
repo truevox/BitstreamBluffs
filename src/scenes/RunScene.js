@@ -83,7 +83,8 @@ import { layoutMarkerLabels, joinedMarkerHeight } from '../systems/MarkerLayout.
 import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
 import { planTelegraphMarks as planTelegraph, TelegraphTracker } from '../systems/HazardTelegraph.js';
-import { speedZoom, ZOOM_FLOOR } from '../systems/CameraZoom.js';
+import { speedZoom, ZOOM_FLOOR, airZoomTarget, easeAirZoom, airZoomMul, punchInMul, qualifiesForPunch, PUNCH_MS } from '../systems/CameraZoom.js';
+import { burstScale, sprayCount } from '../systems/JuiceCurves.js';
 import {droneCameraIntent,effectivePulpLevel,PULP_SAFE} from '../systems/PulpCameraIntent.js';
 import { installTerrainContactFix } from '../systems/TerrainContact.js';
 import { installPortableMatter } from '../systems/MatterPortable.js';
@@ -413,6 +414,8 @@ export class RunScene extends Phaser.Scene {
     this.blinkMs = 0;
     this._zoom = 1;
     this._zoomKick = 0;
+    this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
+    this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
     this.shardChain = 0;
     this.shardChainAt = -1e9;
@@ -1862,8 +1865,9 @@ export class RunScene extends Phaser.Scene {
       const a = sled.body.angle;
       const c = pmath.cos(a);
       const s = pmath.sin(a);
-      this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed);
-    }
+      this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed, this.score ? this.score.flow : 1, dt);
+      this.fx.aura(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
+    } else if (this.fx.auraGfx) this.fx.auraGfx.clear();
     // the crash beat (CrashReport.crashBeat): hit-stop, then 400 ms of FX at 0.25x; visual only, the run clock is stopped
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
     this.updateCamera(dt);
@@ -2326,6 +2330,17 @@ export class RunScene extends Phaser.Scene {
     const imp = l.impactSpeedPxS || 0;
     this.fx.sparks(fs.x, fs.y + 8, col, Math.round(clamp(6 + imp / 45, 6, 28)), clamp(110 + imp * 0.25, 110, 280), 90);
     if (l.quality === 'perfect') this.fx.ring(fs.x, fs.y + 10, this.palette.lime, 30, 360);
+    // Juice (cosmetic): ring burst + snow spray scaled on a log scale of the banked points; punch-in on a big perfect landing.
+    if (l.quality === 'perfect' || l.quality === 'good') {
+      const bk = burstScale(r.banked);
+      const reduced = isReducedMotion(this);
+      if (l.quality === 'perfect') {
+        this.fx.ring(fs.x, fs.y + 10, this.palette.cyan, 44 + 40 * bk, 480);
+        if (bk > 0.55) this.fx.ring(fs.x, fs.y + 10, this.palette.amber, 60 + 50 * bk, 620);
+      }
+      this.fx.snowSpray(fs.x, fs.y + 6, fs.vx || 0, bk, this.palette.text, Math.round(sprayCount(bk) * (reduced ? 0.5 : 1) * (l.quality === 'perfect' ? 1 : 0.6)));
+    }
+    if (qualifiesForPunch(l.quality, r.multiplierUsed)) this._punchAgeMs = 0;
     if (l.hard) this.shake(TUNING.shakeHardLanding);
     if (l.quality === 'perfect' || l.hard) {
       this.hitStopMs = Math.max(this.hitStopMs, TUNING.hitStopLandingMs);
@@ -3512,7 +3527,19 @@ export class RunScene extends Phaser.Scene {
     this._zoom += (zt - this._zoom) * (1 - pmath.exp((-TUNING.zoomLerp * dt) / 1000));
     this._zoomKick = Math.max(0, this._zoomKick - dt / 260 * 0.05);
     const crashZoom = this.crashed ? crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).zoomMul : 1; // crash beat zoom-in
-    const z = Math.round(clamp((this._zoom - this._zoomKick) * crashZoom, ZOOM_FLOOR, 1.2) * 200) / 200;
+    // Juice (presentation only; reads sim state, writes only the two camera envelopes): the camera breathes out with airtime /
+    // height above the terrain (up to 12 %) and punches in ~6 % for 180 ms on a perfect landing with a >= 1.5x combo. Reduced
+    // motion halves both amplitudes. (Pulp 'less' returned above with the zoom pinned to 1; drone owns its own zoom.)
+    const juiceAmp = isReducedMotion(this) ? 0.5 : 1;
+    let airTarget = 0;
+    if (!this.crashed && s.grounded === false) {
+      const gy = this.heightFn ? this.heightFn(s.x) : null;
+      airTarget = airZoomTarget(s.airtimeMs, Number.isFinite(gy) ? gy - s.y : 0);
+    }
+    this._airZoomK = easeAirZoom(this._airZoomK || 0, airTarget, dt);
+    if (this._punchAgeMs < PUNCH_MS) this._punchAgeMs += dt;
+    const juiceZoom = airZoomMul(this._airZoomK, juiceAmp) * punchInMul(this._punchAgeMs, juiceAmp);
+    const z = Math.round(clamp((this._zoom - this._zoomKick) * crashZoom * juiceZoom, ZOOM_FLOOR, 1.2) * 200) / 200;
     if (z !== cam.zoom) {
       cam.setZoom(z);
       this.applyZoomCompensation(z);

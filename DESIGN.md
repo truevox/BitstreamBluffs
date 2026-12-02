@@ -129,6 +129,28 @@ gets an icon or a word, so it survives the colour-blind palette.
 | `Backdrop` / `MenuArt` | `Backdrop.js`, `MenuArt.js` | Sun, layered mountains, logo, rider. Tinted art with procedural fallbacks. |
 | `DomTextBox` | `DomTextBox.js` | Real text input when typing is needed (keeps typed keys away from the input router). |
 
+### 5.1 In-run trick HUD (stamp, AT RISK pot, rotation counter, flow hot-bar)
+
+Goal: mid-air the player always sees what is at stake, and every landing gets a punchy verdict. Source: `src/scenes/UIScene.js`;
+pure logic (words, sizes, pulse, timelines) in `src/ui/TrickHud.js`; rectangles in `src/ui/HudLayout.js` (`RIGHT_COLUMN`, `TRICK_SLOT`).
+All of it is presentation: it reads event payloads (and, read-only, the tracker's rotation accumulators) and never writes to the sim.
+
+| Component | What it shows | Spec |
+|---|---|---|
+| **Rotation counter** | Live count of the current spin while airborne: `BACK 1.5`, `FRONT 0.5`, `SPIN 2.0`, `CORK 1.0`. Hidden below a quarter turn, hidden on landing. | Scale 2, centre, glow, `TRICK_SLOT.air` (y 44, centre stack). Cyan, amber once a full turn is credited, lime plus a tick (`✓`) while inside the 20 degree "stop here" window of a whole turn. Decimals, not fractions (no `½` glyph). Falls back to completed turns from `EVT.TRICK` when the tracker is not readable. |
+| **Landing stamp** | `PERFECT!` (lime), `CLEAN` (cyan, grade good), `SLOPPY` (amber). Under it, when tricks banked: the chain (`BACKFLIP ▶ HELI ▶ CORKSCREW`, from `comboName` with ` + ` swapped for the `▶` glyph) and `+N` (`xM` when the combo multiplier is above 1). A crash gets no stamp; the crash banner owns it. | Centre, `TRICK_SLOT.stamp` (y 44), stacked by `stackY` under BOOST and above the trick popups, so it never covers the sled (which sits in the left third) or the fixed rows. Title scale is an integer 2 to 4 on a log scale of banked points (under 200 small, 2000 and up big; a perfect is never under 3). Chain scale 2 (title 3+) or 1. Every line is at most `POPUP_MAX_W` (440 px), ellipsized if longer. Motion: scale-pop from 0.55 to 1.18 to 1 over 350 ms, detail lines land at about 90 ms, hold to 600 ms, fade out by 900 ms. Reduce motion: no pop, 500 ms hold, gone by 750 ms. |
+| **AT RISK pot** | `AT RISK +N`: pending points x combo multiplier x flow, i.e. what a clean landing would bank. | Top-right, frame `RIGHT_COLUMN.pot` (y 41, 20 px high, right edge 472). Label scale 1, number scale 2. The word `AT RISK` carries the meaning, colour is amber (magenta from about 1,000 points). Intensity is log scale 0 at 100 points to 1 at 10,000: pulse rate 1.1 to 4.3 Hz, deeper alpha swing, 1 px frame becoming 2 px at intensity 0.6, glow rings from 0.35 and 0.7. Hidden when nothing is pending, so it disappears on landing. Reduce motion: steady frame, no pulse. |
+| **LINE pot row** (hook) | `LINE +N xM` with a bank-timer ring (radius 4, drains clockwise, danger colour under 25%). | `RIGHT_COLUMN.line` (y 90), scale 1. Drawn only when a HUD payload carries `linePot` (and optionally `lineMul`, `lineBankFrac`). The row never moves the rows above it. |
+| **OVERCLOCK pips** (hook) | The word `OVERCLOCK` and three 6 px pips, filled up to the tier. | `RIGHT_COLUMN.overclock` (y 103). Drawn only when `overclockTier` is 1 to 3; undefined or 0 hides it. |
+| **Flow hot-bar** | `FLOW x2.00` and a 64 x 5 px framed, quarter-notched gauge draining with the flow timeout. | Top-right, text at y 66, bar at y 78. Colour steps at 1.5 / 2 / 2.5 (cyan, lime, amber, magenta). Glow rings (1 px, pulsing) appear at x2, x2.5 and x3. A gain flashes the bar white for 260 ms. Under 25% timeout the bar blinks danger. FLOW LOST: the bar cracks along a fixed zig-zag, halves slump apart, flickers out over 650 ms in danger colour, next to the existing `FLOW LOST` text. Reduce motion: steady glow, no blink, the crack holds then drops. |
+
+Rules for this group:
+
+- Optional sim fields (`linePot`, `lineMul`, `lineBankFrac`, `overclockTier`) are read from any HUD payload (`COMBO_CHANGED`, `SCORE_CHANGED`, `HUD_SPEED_EVENT`, `LANDING`) by `mergeExtras`. Absent keeps the last value, `null` clears. The HUD never invents them and never derives a line total itself.
+- The right column rows are fixed (a stable column reads faster mid-trick) and listed in `_fixedRects`, so the centre stack routes around them. It is disjoint from the touch thumb pads, which float in the lower half of the screen; the tests assert the column ends above y 135.
+- Respects the existing settings: `reduceMotion` (via `isReducedMotion`) and the palette (colour-blind palette keys; the verdicts are words, never colour alone). There is no HUD scale, minimal-HUD or high-contrast setting in the code today, so none is read.
+- Glyph check: only `▶` and `✓` are used beyond ASCII (both pass `hasGlyph`). `½`, `▸`, `×` and `·` do not exist in the pixel font.
+
 ## 6. Layout
 
 - **Every rectangle comes from a layout module** (`MissionsLayout`, `ProfileLayout`, `ShopLayout`,
@@ -295,7 +317,7 @@ Loading, empty, error, success and partial are all designed. Highlights:
   chips into the TODAY card and the rest into a MORE row.
 - **Title hierarchy (1A):** decided, not built. One primary action, one TODAY card, PRESS START only
   in true attract mode, and the `ENTER SEED` / sub-label overlap fixed.
-- **Not yet reviewed:** the HUD and the Game Over screen as they run live.
+- **Not yet reviewed:** the Game Over screen as it runs live. The in-run trick HUD has a spec (section 5.1) but has not had a design review.
 - **Not yet designed:** the Autopilot screen, the age screen and the honor-button panel.
 - **Lab engine vs. Lab UI:** the Lab's engine side is landing (real Web Worker bootstrap #134, local
   checkpoint storage #451, play-aware admission governor #453), but none of the Lab screens in §10

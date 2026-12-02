@@ -561,6 +561,14 @@ All additive; no public signature changed.
    when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` and `.bb-thumb` zones mapped through the canvas
    rectangle. Screenshots: `node tools/sim/shots.mjs hud <outDir>` (scenarios in `tools/sim/shots-hud.js`, with an overlap probe).
 
+9. **Trick HUD** (`ui/TrickHud.js`, pure, listed in `NON_CAUSAL_MODULES`; rectangles in `ui/HudLayout.js` `RIGHT_COLUMN` / `TRICK_SLOT`): the landing grade stamp
+   (PERFECT! / CLEAN / SLOPPY, replaces the old PERFECT flash and bank line; chain name and `+N` underneath, log-scaled size, 350 ms pop, gone by 900 ms),
+   the mid-air rotation counter (reads `RunScene.tricks._air / _tiltNet / _heliNet / _corkscrewNet` read-only, falls back to `EVT.TRICK` counts), the AT RISK
+   pot (the old pending line, framed, pulse scales with pot size), and the flow hot-bar (glow rings at x2 / x2.5 / x3, gain flash, FLOW LOST crack). The stamp and counter
+   stack in the centre slot and slide sideways around the sled's screen box (`UIScene._sledRect`, camera view and `sled.x/y` only). Optional LINE pot
+   (`linePot`, `lineMul`, `lineBankFrac`) and OVERCLOCK tier (`overclockTier`) fields are rendered when any HUD payload carries them; nothing is derived or invented.
+   Spec and numbers: `DESIGN.md` section 5.1. Tests: `tests/src/trick-hud.test.js`.
+
 ## Gameplay addenda (gameplay engineer; all additive)
 
 * **Matter 0.20 units**: `Body.setVelocity/getVelocity/AngularVelocity` are normalised to a 1000/60 ms base step, NOT the

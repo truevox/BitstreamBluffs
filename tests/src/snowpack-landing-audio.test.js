@@ -34,7 +34,7 @@ test('throwing musical-physics landing effect cannot interrupt gameplay event or
 	events.on(EVT.LANDING,tail); // like other authoritative gameplay consumers
 	expect(()=>events.emit(EVT.LANDING,land)).not.toThrow();
 	expect(audio._stemMusic.onLanding).toHaveBeenCalledWith(land);
-	expect(audio.playSfx).toHaveBeenCalledWith('landPerfect');
+	expect(audio.playSfx).toHaveBeenCalledWith('landPerfect', expect.objectContaining({ semis: expect.any(Number) }));
 	expect(tail).toHaveBeenCalledWith(land);
 	audio.destroy();
 });

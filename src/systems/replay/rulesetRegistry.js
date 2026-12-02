@@ -410,6 +410,8 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/BiomeTransition.js', reason: 'arcade bridge dissolve look model (#65): a pure function of the sled x that only drives the veil and palette; nothing here reaches terrain, physics, hazards or score' },
   { file: 'src/systems/BiomeDiscovery.js', reason: 'profile progression bookkeeping (which biomes were seen); the run records the resulting biomeMask' },
   { file: 'src/systems/BsodGym.js', reason: 'Gym mode setup and pricing; gym runs are never evidence-eligible (contract 4.3 info.lane)' },
+  { file: 'src/systems/JuiceCurves.js', reason: 'juice pass: landing burst scale, speed-tier aura and trail flow scale; draw-only, reads sim values, feeds nothing back' },
+  { file: 'src/systems/TrickVoices.js', reason: 'juice pass: trick/landing -> synth voice mapping and combo pentatonic; audio-only' },
   { file: 'src/systems/CameraZoom.js', reason: 'camera zoom stages: presentation (any sim read of camera view is #140/#155 territory)' },
   { file: 'src/systems/PulpCameraIntent.js', reason: 'renderer-agnostic Pulp camera intent and level bounds: deterministic presentation only; never feeds physics, input, hazards, scoring or replay authority' },
   { file: 'src/systems/ControlLayouts.js', reason: 'input binding layouts; the recorded pad bits are the protocol (bb-pad)' },
@@ -425,6 +427,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/SaveStore.js', reason: 'local ledger and sharecode formats (V1-V4 hashes are not simulation; never rehashed)' },
   { file: 'src/systems/music/MusicPlaylist.js', reason: 'audio playlist: presentation' },
   { file: 'src/systems/music/FullSongRoster.js', reason: 'recorded music source catalog titles and IDs; audio presentation only, never terrain, scoring, physics, RNG, input bits or replay outcomes' },
+  { file: 'src/ui/TrickHud.js', reason: 'HUD trick read-out (landing stamp, AT RISK pot, rotation counter, flow hot-bar): pure presentation helpers over event payloads, read no simulation state and write none' },
   { file: 'src/ui/HintText.js', reason: 'in-run hint label wording per control layout: presentation text only, reads no simulation state' },
 ]);
 

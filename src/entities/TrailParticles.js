@@ -8,6 +8,7 @@
  * generated at runtime (no image assets).
  */
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
+import { flowTrailScale } from '../systems/JuiceCurves.js';
 
 const TEX_KEY = 'bb-spark';
 const MAX_POINTS = 30;
@@ -40,6 +41,7 @@ export class TrailParticles {
     this.points = [];
     this.destroyed = false;
     this.speedRef = 900;
+    this.flowK = 1; // eased trail width/intensity multiplier from the Flow multiplier (1..1.8)
 
     if (!scene.textures.exists(TEX_KEY)) {
       const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -101,13 +103,21 @@ export class TrailParticles {
    * @param {number} x sled world x (trail anchor).
    * @param {number} y sled world y (trail anchor).
    * @param {number} speedPxS
+   * @param {number} [flow=1] current Flow multiplier (1..3): widens and brightens the ribbon
+   * @param {number} [dtMs=16.7] render dt for the (frame-rate independent) ease of the flow scale
    * @returns {void}
    */
-  update(x, y, speedPxS) {
+  update(x, y, speedPxS, flow = 1, dtMs = 16.7) {
     if (this.destroyed) return;
     const pts = this.points;
-    pts.push({ x, y, s: speedPxS });
-    if (pts.length > MAX_POINTS) pts.shift();
+    // recycle the oldest point instead of allocating one per frame
+    let pt;
+    if (pts.length >= MAX_POINTS) { pt = pts.shift(); pt.x = x; pt.y = y; pt.s = speedPxS; } else pt = { x, y, s: speedPxS };
+    pts.push(pt);
+    const fk = flowTrailScale(flow);
+    this.flowK += (fk - this.flowK) * (1 - Math.exp(-(dtMs > 0 ? dtMs : 0) / 250));
+    const wk = this.flowK;
+    const ak = 1 + (wk - 1) * 0.6; // alpha lift, capped below
 
     const col = this.colorForSpeed(speedPxS);
     const g = this.gfx;
@@ -118,16 +128,16 @@ export class TrailParticles {
       const a = pts[i - 1];
       const b = pts[i];
       const c = this.colorForSpeed(b.s);
-      const wMax = 2 + Math.min(3, speedPxS / 300);
-      g.lineStyle(wMax * t * 2.4, c, 0.14 * t);
+      const wMax = (2 + Math.min(3, speedPxS / 300)) * wk;
+      g.lineStyle(wMax * t * 2.4, c, Math.min(1, 0.14 * t * ak));
       g.lineBetween(a.x, a.y, b.x, b.y);
-      g.lineStyle(Math.max(0.6, wMax * t), c, 0.9 * t);
+      g.lineStyle(Math.max(0.6, wMax * t), c, Math.min(1, 0.9 * t * ak));
       g.lineBetween(a.x, a.y, b.x, b.y);
     }
 
     if (speedPxS > 40) {
       this.emitter.setParticleTint(col);
-      const count = speedPxS > 450 ? 2 : 1;
+      const count = (speedPxS > 450 ? 2 : 1) + (wk >= 1.4 ? 1 : 0);
       this.emitter.emitParticleAt(x, y, count);
     }
   }

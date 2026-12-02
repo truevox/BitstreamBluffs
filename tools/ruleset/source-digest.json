@@ -3,10 +3,9 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 12,
-  "attestation": "sim-revision-bumped: SIM12 biome terrain feel profiles (incl. hazardSpacingMul), exclusive signature chunks, 1500 m regions, 300-440 m bridges; TerrainMesh draw-only",
+  "attestation": "no-behavior-change: juice pass is presentation-only (camera air-zoom/punch envelopes, landing fx, aura, trail flow scale, audio voices); sim, RNG streams, tape and hit-stop untouched",
   "changedFiles": [
-    "src/entities/TerrainMesh.js",
-    "src/systems/TerrainGenerator.js"
+    "src/scenes/RunScene.js"
   ],
   "files": {
     "src/constants.js": "sha256:7dfebe64023934b4ec5ce6a593113c80d4ed5f1f549fff8aebdeb6a331dc549f",
@@ -15,7 +14,7 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:5cfec6df36ce49041418ff64f1e5cca1b8fd35a186a6c33cef8fa80fd9d9018a",
     "src/entities/TerrainMesh.js": "sha256:16d9fec0827dadb143abd2b42b24c81c642a59e0e41b912af09d5963cc845f16",
-    "src/scenes/RunScene.js": "sha256:7f473c181b522c29f444ac64472337749287d2a2c1b30d6c2afdf997d905891d",
+    "src/scenes/RunScene.js": "sha256:fd0b89ab6f57a4ba3e5cffa662532ef0a902c192fe083a8b38b5721f92889575",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
