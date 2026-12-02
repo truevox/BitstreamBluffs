@@ -329,6 +329,14 @@ export class RunScene extends Phaser.Scene {
       const ranks=draftActiveRanks(validDraftRanks(proposed)?proposed:{});
       this.upgradeRun={enabled:Object.keys(ranks).length>0,ranks,effects:upgradeEffects(ranks)};
     }
+    // #424 Resume: the suspended run's own upgrade ranks and Glitch Mod (from the SAVE), never the live profile / registry pick.
+    // Read-and-clear like the draft pick; a replay or coach simulation never takes it.
+    const resumeLoadout = replay || this.coachSim ? undefined : reg.get(REG.RESUME_LOADOUT);
+    if (!this.coachSim) reg.remove(REG.RESUME_LOADOUT);
+    const resumed = resumeLoadout && typeof resumeLoadout === 'object' ? resumeLoadout : null;
+    // Through the SAME loadout function as a fresh start (UPGRADE MODE forced on for the saved ranks): identical tree / economy filtering AND
+    // identical catalogue key order (the saved header is canonical-JSON, key-sorted), so the CONFIG digest compare sees byte-equal JSON.
+    if (resumed) this.upgradeRun = upgradeLoadoutForRun({ upgrades: resumed.upgradeRanks, upgradesEnabled: true });
     if (replay) {
       // The recorded upgrade ranks and boosts, exactly; nothing from the live profile.
       const ranks = replay.upgradeRanks && typeof replay.upgradeRanks === 'object' ? { ...replay.upgradeRanks } : {};
@@ -344,6 +352,7 @@ export class RunScene extends Phaser.Scene {
     const draftPick = reg.get(REG.GLITCH_MOD);
     if (!this.coachSim) reg.remove(REG.GLITCH_MOD);
     this.glitchModId = replay ? sanitizeGlitchModId(rp.glitchMod)
+      : resumed ? sanitizeGlitchModId(resumed.glitchMod)
       : glitchDraftEligible({
         upgradesEnabled: prof.upgradesEnabled === true, dailyOfficial: this.dailyOfficial, dailyMode: this.dailyMode,
         bsodGym: this.bsodGym, guest: this.guestPractice, practice: this.unrankedPractice,

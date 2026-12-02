@@ -786,8 +786,12 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
     ScoreManager options (`trickPointsMul`, `lineBankMs`, `lineMulMax`, `noStyleShield`; absent for a stock run), `createOverclock({startTier, decayMul})`,
     `noOpeningGrace` (resolveCrash) and the all-run magnet (`lodestoneAllRun`: never ticks down, granted without the magnet-drop gate). Replays take the mod from the
     tape header / manifest `loadout.glitchMod` (`resolveReplaySetup().glitchMod`), never the live registry or profile. A modded run sets `modded` (OPEN board only), writes
-    `record.glitchMod` (ledger hash v3 covers it; absent = v3 bytes unchanged) and `glitchMod` on the tape header (only when set). A run with a mod is refused by
-    Suspend (`GLITCH MOD RUN`). Cards: `draftCards(seed)` = partial Fisher-Yates over the mod ids seeded by FNV-1a of `seed|glitchmods|v1`.
+    `record.glitchMod` (ledger hash v3 covers it; absent = v3 bytes unchanged) and `glitchMod` on the tape header (only when set). A run with a mod (and an UPGRADED run) IS
+    suspendable (#424): the saved recorder header carries `upgradeRanks` and the optional `glitchMod`; Resume copies them into the one-shot
+    `REG.RESUME_LOADOUT` (manualSuspendController `resumeLoadoutFromCandidate`), which RunScene.create reads and clears INSTEAD of the live profile /
+    `REG.GLITCH_MOD` (ranks go through `upgradeLoadoutForRun` for identical key order, the CONFIG digest hashes JSON text), so a profile change between
+    Suspend and Resume cannot alter the resumed run. ScoreManager's mod options (`lineBankMs`, `lineMulMax`, `trickPointsMul`, `noStyleShield`) are optional
+    keys of the `score.options` subsystem schema. Still refused: magnets, Kodiaks, boosts, official Daily / Draft Daily, Gym, practice, replay. Cards: `draftCards(seed)` = partial Fisher-Yates over the mod ids seeded by FNV-1a of `seed|glitchmods|v1`.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in

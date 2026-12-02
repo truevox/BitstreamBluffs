@@ -335,3 +335,79 @@ describe('record, ledger and replay', () => {
     expect(runScene(base([[REG.GHOST_REPLAY, { ...tape, glitchMod: 'bogus' }]])).glitchModId).toBeNull();
   });
 });
+
+describe('#424 Resume: the suspended run\'s ranks and mod come from the SAVE (REG.RESUME_LOADOUT), never the live profile', () => {
+  const resume = (loadout, extra = []) => base([[REG.RESUME_LOADOUT, loadout], ...extra]);
+
+  test('saved ranks + mod rebuild the same effects, modded flag, score options and header as the original run', () => {
+    const prof = { ...UP_ON, upgrades: { hop: 4 } };
+    const original = runScene(base([[REG.PROFILE, prof], [REG.GLITCH_MOD, 'lineLord']]));
+    const saved = withBody(original)._ghostHeader();
+    expect(saved.upgradeRanks).toEqual({ hop: 4 });
+    expect(saved.glitchMod).toBe('lineLord');
+    // The profile CHANGES between suspend and resume: more ranks, a different tree, upgrades toggled off, a new bank.
+    for (const changed of [{ ...UP_ON, upgrades: { hop: 9, speed: 5 } }, { ...UP_ON, upgrades: {} },
+      { ...UP_ON, upgradesEnabled: false, upgrades: { hop: 4 } }, { upgradesEnabled: false, bank: 99999 }]) {
+      const values = resume({ upgradeRanks: saved.upgradeRanks, glitchMod: saved.glitchMod }, [[REG.PROFILE, changed], [REG.GLITCH_MOD, 'glassCannon']]);
+      const resumed = runScene(values);
+      expect(JSON.stringify(resumed.upgradeRun)).toBe(JSON.stringify(original.upgradeRun)); // CONFIG compares JSON text: key ORDER matters
+      expect(JSON.stringify(resumed.upgradeFx)).toBe(JSON.stringify(original.upgradeFx));
+      expect(resumed.upgradeFx).toEqual(original.upgradeFx);
+      expect(resumed.glitchModId).toBe('lineLord');
+      expect(resumed.modded).toBe(true);
+      expect(resumed.score.options).toEqual(original.score.options);
+      expect(hop(resumed)).toBe(hop(original));
+      expect(withBody(resumed)._ghostHeader().upgradeRanks).toEqual(saved.upgradeRanks);
+      expect(withBody(resumed)._ghostHeader().glitchMod).toBe('lineLord');
+      expect(values.has(REG.RESUME_LOADOUT)).toBe(false); // one-shot
+    }
+  });
+
+  test('every mod\'s causal effects survive a profile that has upgrades OFF (SLOW WALL, OVERCLOCKED, LODESTONE, GLASS CANNON, DOUBLE HOP)', () => {
+    const off = { upgradesEnabled: false, boosts: {}, unlocked: { biomes: [], cosmetics: [], titles: [], boosts: {} } };
+    const ofMod = (id, profile) => runScene(profile ? resume({ upgradeRanks: null, glitchMod: id }, [[REG.PROFILE, off]]) : base([[REG.GLITCH_MOD, id]]));
+    for (const id of ['moonBoots', 'heavyMetal', 'overclocked', 'lineLord', 'lodestone', 'slowWall', 'glassCannon', 'doubleHop']) {
+      const orig = ofMod(id, false), res = ofMod(id, true);
+      expect(res.glitchModId).toBe(id);
+      expect(res.upgradeFx).toEqual(orig.upgradeFx);
+      expect(res.score.options).toEqual(orig.score.options);
+      expect(res.overclock).toEqual(orig.overclock);
+      expect(res.magnetMs).toBe(orig.magnetMs);
+      expect(res.magnetId).toBe(orig.magnetId);
+      expect(res.bsod.accelerationPxS2).toBe(orig.bsod.accelerationPxS2);
+      expect(res.modded).toBe(true);
+    }
+  });
+
+  test('a saved STOCK run resumes stock even when the live profile / registry would now grant ranks and a mod', () => {
+    const prof = { ...UP_ON, upgrades: { hop: 4 } };
+    const s = runScene(resume({ upgradeRanks: null, glitchMod: null }, [[REG.PROFILE, prof], [REG.GLITCH_MOD, 'glassCannon']]));
+    expect(s.upgradeRun.enabled).toBe(false);
+    expect(s.glitchModId).toBeNull();
+    expect(s.modded).toBe(false);
+    expect(hop(s)).toBe(1);
+  });
+
+  test('ledger / board identity: a resumed modded + upgraded run saves the same record fields and stays OPEN-board only', () => {
+    const prof = { ...UP_ON, upgrades: { hop: 4 } };
+    const orig = crash(runScene(base([[REG.PROFILE, prof], [REG.GLITCH_MOD, 'glassCannon']])));
+    const res = crash(runScene(resume({ upgradeRanks: { hop: 4 }, glitchMod: 'glassCannon' }, [[REG.PROFILE, { upgradesEnabled: false }]])));
+    for (const k of ['modded', 'glitchMod', 'upgradeRanks', 'hashV', 'boosts']) expect(res[k]).toEqual(orig[k]);
+    expect(verifyLedgerHash(res)).toBe(true);
+    expect(boardsFor(res)).toEqual(['open']);
+  });
+
+  test('economy ranks and junk ids in a forged resume loadout never enter the run', () => {
+    const s = runScene(resume({ upgradeRanks: { hop: 2, styleDividend: 3 }, glitchMod: 'bogus' }));
+    expect(s.glitchModId).toBeNull();
+    expect(s.upgradeRun.ranks).not.toHaveProperty('styleDividend');
+  });
+
+  test('a replay never takes the resume loadout', () => {
+    const tape = { seed: 'alpha', biomeMask: 0, inputs: [], checkpoints: [], dailyRuleId: 'none', syncLevel: 3, magnetsDrop: true,
+      kodiaksOn: false, kodiakPackMode: 'same', upgradeRanks: null, boosts: [] };
+    const s = runScene(resume({ upgradeRanks: { hop: 4 }, glitchMod: 'lineLord' }, [[REG.GHOST_REPLAY, tape]]));
+    expect(s.glitchModId).toBeNull();
+    expect(s.upgradeRun.enabled).toBe(false);
+  });
+});

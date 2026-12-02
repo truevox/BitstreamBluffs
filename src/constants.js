@@ -93,6 +93,12 @@ export const REG = Object.freeze({
   GLITCH_MOD: 'glitchMod',
   /** `{seed, id}` of the last draft pick (a mod id or 'none'): pre-highlights the same card on a retry of that seed. Presentation only. */
   GLITCH_MOD_MEMORY: 'glitchModMemory',
+  /**
+   * One-shot loadout of a SUSPENDED run being resumed (#424): `{upgradeRanks: ranks|null, glitchMod: id|null}` copied from the saved
+   * recorder header by manualSuspendController. RunScene reads and CLEARS it in create() and builds its upgrade loadout and Glitch Mod
+   * from it, never from the live profile or REG.GLITCH_MOD (mirrors a replay's tape header). Absent = an ordinary start.
+   */
+  RESUME_LOADOUT: 'resumeLoadout',
   /** Contest lane is CLASSIC unless explicitly selected as an official Draft Daily. */
   DAILY_MODE: 'dailyMode',
   /** Frozen independent editable Draft preset for the next launch. */

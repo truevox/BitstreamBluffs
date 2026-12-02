@@ -22,7 +22,7 @@ import {EVT} from '../../events.js';
 
 const fail=(code)=>({ok:false,code});
 const ids=[REG.SEED,REG.BIOME_MASK,REG.DAILY_OFFICIAL,REG.DAILY_MODE,REG.BSOD_GYM,
- REG.GUEST_PRACTICE,REG.GHOST_REPLAY,REG.TAKEOVER];
+ REG.GUEST_PRACTICE,REG.GHOST_REPLAY,REG.TAKEOVER,REG.RESUME_LOADOUT,REG.GLITCH_MOD];
 const snapshotRegistry=r=>new Map(ids.map(k=>{const value=r.get(k);return [k,{exists:value!==undefined,value}];}));
 function restoreRegistry(r,saved){
  for(const [key,s] of saved){
@@ -45,7 +45,18 @@ export function stockResumeBiomeMask(candidate){
   throw Error('suspend:invalid-recorded-biome-mask');
  return mask>>>0;
 }
-function configureStockResume(reg,seed,sourceBiomeMask){
+/**
+ * The suspended run's permanent-upgrade ranks and Glitch Mod, from the SAVED recorder header (the same bytes the strict codec
+ * validates against the fresh scene's header). Absent keys = a stock run. A forged value can only fail the header/CONFIG compare.
+ */
+export function resumeLoadoutFromCandidate(candidate){
+ const header=candidate?.sections?.recorder?.recorder?.header;
+ const ranks=header?.upgradeRanks;
+ const mod=header?.glitchMod;
+ return {upgradeRanks:ranks&&typeof ranks==='object'?{...ranks}:null,
+  glitchMod:typeof mod==='string'?mod:null};
+}
+function configureStockResume(reg,seed,sourceBiomeMask,loadout){
  if(!Number.isSafeInteger(sourceBiomeMask)||sourceBiomeMask<0||
   sourceBiomeMask>0xffffffff||Object.is(sourceBiomeMask,-0))
   throw Error('suspend:invalid-source-biome-mask');
@@ -54,6 +65,8 @@ function configureStockResume(reg,seed,sourceBiomeMask){
  reg.set(REG.DAILY_OFFICIAL,false);
  reg.set(REG.DAILY_MODE,'classic');
  reg.set(REG.BSOD_GYM,false);
+ reg.set(REG.RESUME_LOADOUT,loadout);
+ reg.remove?.(REG.GLITCH_MOD); // a stale draft pick can never colour a resume
  for(const key of [REG.GUEST_PRACTICE,REG.GHOST_REPLAY,REG.TAKEOVER])reg.remove?.(key);
 }
 
@@ -98,7 +111,7 @@ async function resumeManualRunLocked(title,Phaser,{slot=new LocalSuspendSlot(),
   if(source.runId!==claim.runId||source.tick!==claim.tick||!source.seed)
    throw Error('candidate-header-mismatch');
   originalRegistry=snapshotRegistry(reg);
-  configureStockResume(reg,source.seed,stockResumeBiomeMask(source));
+  configureStockResume(reg,source.seed,stockResumeBiomeMask(source),resumeLoadoutFromCandidate(source));
   if(!title.scene.isActive(SCENES.TITLE))throw Error('title-left');
   arm=armStage(game);
   game.scene.start(SCENES.RUN);
