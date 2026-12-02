@@ -1,10 +1,12 @@
 # Morgan — Bitstream Bluffs working checkpoint
 
-Last reconciled: 2026-12-02 14:04 UTC. Main `17d39a21fdb6530af8331fad09e9797e9b58f8c6` (v2.29.0/SIM12) [exact Pages build, offline/install and deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/46811893354) passed. No independent installed-client update check.
+Last reconciled: 2026-12-02 18:42 UTC. Main `17d39a21fdb6530af8331fad09e9797e9b58f8c6` (v2.29.0/SIM12) [exact Pages build, offline/install and deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/46811893354) passed. No independent installed-client update check.
 Goal: advance the handed [#168](https://github.com/truevox/BitstreamBluffs/issues/168)
 portfolio one independently testable Morgan slice at a time. The tracker is a closed historical report, not feature completion. “Keep going” means reconcile the two open issues and six owned draft dispositions, not take over another lane or merge a draft.
 
 ## Next actions
+
+- **#634 pending scoring dependency for #157/#287:** [#634](https://github.com/truevox/BitstreamBluffs/pull/634) entered draft at `14003094`; main remains shipped SIM12. Its actual diff already changes `ScoreManager`, `TrickTracker` and scoring constants (including provisional Line banking and combo eligibility), even though #287’s test file is untouched. Keep #287’s independent review scoped to the shipped SIM12 baseline. If the new scoring lands, first run the unchanged fixture on exact new main and separate stable utility-credit/duplicate invariants from intentional landing, combo and total changes before refreshing or proposing merge. No takeover, new balance decision, approval or modification of #634.
 
 - **#632 shipped; Steam #447 remains review-only:** [#632](https://github.com/truevox/BitstreamBluffs/pull/632) merged at `17d39a21` from `bbac05d8`. PR records owner-requested recapture; no further recapture approval needed for that completed work. Exact merged [Steam browser replay](https://github.com/truevox/BitstreamBluffs/actions/runs/46811893634/job/143223923422) independently passed all five natural and six supplemental witnesses; clean capsule audit passed. No asset selected or approved for upload yet. Inspect Candy Cane rider at lower edge and NEAR MISS in header/main crops before selection; verify App ID/Store Presence fields, art and rights before submission.
 
