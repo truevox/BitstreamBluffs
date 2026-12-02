@@ -212,7 +212,7 @@ describe('ScoreManager reset penalty and reset()', () => {
     expect(s.getSnapshot()).toEqual({
       total: 0, distancePoints: 0, trickPoints: 0, distanceM: 0, multiplier: 1, comboTricks: [], pendingPoints: 0,
       bestCombo: 1, penaltyPoints: 0, bonusPoints: 0, shards: 0, nearMisses: 0, milestones: 0,
-      bonusByKind: { shard: 0, nearMiss: 0, milestone: 0 },
+      bonusByKind: { shard: 0, nearMiss: 0, milestone: 0, shatter: 0 },
       comboCounts: {}, flow: 1, flowTimeoutFrac: 0, bestFlow: 1,
       linePot: 0, lineMul: 1, lineBankFrac: 0, lineLandings: 0, perfectStreak: 0,
     });
@@ -242,7 +242,7 @@ describe('ScoreManager bonuses (shards / near misses / milestones)', () => {
     expect(snap.nearMisses).toBe(1);
     expect(snap.milestones).toBe(1);
     expect(snap.bonusPoints).toBe(650);
-    expect(snap.bonusByKind).toEqual({ shard: 50, nearMiss: 100, milestone: 500 });
+    expect(snap.bonusByKind).toEqual({ shard: 50, nearMiss: 100, milestone: 500, shatter: 0 });
     expect(snap.total).toBe(10 + 650);
   });
 

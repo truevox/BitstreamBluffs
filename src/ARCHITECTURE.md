@@ -764,6 +764,18 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
   * Grounded tuck keeps full gravity and trims drag / runner resistance / quad drag (`PhysicsTuner`, `steadyCruiseSpeed`); airborne tuck is unchanged.
   * New saved/fingerprinted state: ScoreManager `linePot lineLandings lineGroundMs lastRotAtMs lastRotValue perfectStreak perfectTrickLandings`,
     TrickTracker `_tuckMs _tuckRelMs _grabDone` (fingerprint `score` / `tricks` schemas v2).
+  * MOMENTUM OVERCLOCK + LANDING SHOCKWAVE (`systems/Overclock.js`, constants `OVERCLOCK`; causal, in the ruleset tripwire). Tier 0..3 in
+    `RunScene.overclock = {tier, idleMs, prevMask, decayMul}` (fingerprint `effects.overclock`, savestate root `overclock`). Families: flip, heli,
+    cork, grab (air brake / parachute never). PERFECT landing with a family absent from the previous family landing: tier +1 (cap 3);
+    PERFECT/GOOD with any family: timer refresh; SLOPPY: -1; 6000 ms (x `decayMul`) idle: -1 and restart; crash / shield-absorbed wreck /
+    opening-grace and Shift respawn / bad landing under grace / Gym retry: 0. Graded at physical touchdown in `applyLandingPhysics`
+    (`applyOverclockLanding`), so the boost uses the tier after the landing: boost amount x(1 + 0.12 t), cap x(1 + 0.15 t); tier >= 2 drag
+    relief via `ctx.overclockDragMul` (linear drag only). A PERFECT family landing at tier >= 1 calls `fireShockwave`: whitelisted
+    ground hazards (`OVERCLOCK.shatterWhitelist`, `Overclock.selectShatterTargets`) within [x, x + reach(tier)] get `shattered = true` and
+    `hit = true` (no Matter body touched; every consumer already skips `hit`), pay 75 ('shatter' bonus kind), +2 `shardCount` and a capped
+    kick (30 each, 90 per wave). Events: `OVERCLOCK_CHANGED {tier, previousTier, reason, overclockTier}`, `SHOCKWAVE {x, y, reach, tier,
+    shattered, points, shards, kickPxS}`; `overclockTier` also rides `lineHudFields` / COMBO_CHANGED. Presentation: `Fx.wave`, SFX
+    `shockwave` / `overclockUp`. Fingerprint schemas: `effects` v2 (+overclock), `hazards` v2 (+shattered), `score` v3 (+'shatter' bonus kind).
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in

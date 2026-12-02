@@ -93,3 +93,13 @@ test('wrong byte kind and noncanonical bytes refuse',()=>{
  expect(()=>decodeEntityState('not bytes',ctx)).toThrow();
  expect(()=>decodeEntityState(new Uint8Array([...wire,32]),ctx)).toThrow();
 });
+test('a hazard shattered by a Landing Shockwave roundtrips (shattered is a fixed boolean field, never silently dropped)',()=>{
+ const g=fresh(),h=g.hazards.__map[0][1].__arr[0].__obj;
+ expect(h.shattered).toBe(false);
+ h.shattered=true;h.hit=true;
+ const bytes=encodeEntityState(g,ctx);
+ expect(decodeEntityState(bytes,ctx)).toEqual(g);
+ expect(hazard(parseCanonical(bytes)).shattered).toBe(true);
+ const missing=fresh();delete missing.hazards.__map[0][1].__arr[0].__obj.shattered;
+ expect(()=>encodeEntityState(missing,ctx)).toThrow();
+});

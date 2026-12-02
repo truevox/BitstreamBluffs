@@ -239,17 +239,27 @@ export class Fx {
           const gy = groundY ? groundY(px) : null;
           return (gy != null && Number.isFinite(gy) ? gy : it.y) - 3;
         };
-        for (let pass = 0; pass < 2; pass++) {
-          g.lineStyle(pass === 0 ? 5 : 2, pass === 0 ? it.color : 0xffffff, (pass === 0 ? 0.45 : 0.9) * Math.min(1, t * 2.2));
-          g.beginPath();
-          g.moveTo(tail, yAt(tail));
-          for (let px = tail + step; px < front; px += step) g.lineTo(px, yAt(px));
-          g.lineTo(front, yAt(front));
-          g.strokePath();
+        // zoomed-out camera (~0.45x): widths are in world px, so keep them chunky. A ribbon that swells toward the front, then a bright edge.
+        const lift = 30 * Math.min(1, t * 2);
+        const pts = [];
+        const top = [];
+        const span = Math.max(1, front - tail);
+        for (let px = tail; px < front; px += step) {
+          const y = yAt(px);
+          pts.push({ x: px, y });
+          top.push({ x: px, y: y - lift * ((px - tail) / span) });
         }
-        const fy = yAt(front);
-        g.fillStyle(it.color, 0.9 * Math.min(1, t * 2.2));
-        g.fillCircle(front, fy - 2, 4 + 3 * t);
+        const yf = yAt(front);
+        pts.push({ x: front, y: yf });
+        top.push({ x: front, y: yf - lift });
+        g.fillStyle(it.color, 0.5 * Math.min(1, t * 2));
+        g.fillPoints(top.concat(pts.slice().reverse()), true);
+        g.lineStyle(10, it.color, 0.5 * Math.min(1, t * 2.2));
+        g.strokePoints(pts, false, false);
+        g.lineStyle(3, 0xffffff, 0.55 * Math.min(1, t * 2.2));
+        g.strokePoints(pts, false, false);
+        g.fillStyle(it.color, 0.95 * Math.min(1, t * 2.2));
+        g.fillCircle(front, yf - 4, 7 + 5 * t);
         continue;
       }
       if (it.kind === 2) {

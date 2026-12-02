@@ -2488,7 +2488,7 @@ export class RunScene extends Phaser.Scene {
     const kick = shatterKick(ids.length);
     if (kick > 0) sled.addForwardSpeed(kick);
     if (points > 0) this.emitScore();
-    this.fx.wave?.(fs.x, fs.y + 6, oc.reach, col, 520 + 80 * oc.tier);
+    this.fx.wave?.(fs.x, fs.y + 6, oc.reach, col, 340 + 40 * oc.tier);
     this.fx.ring(fs.x, fs.y + 8, col, 50 + 14 * oc.tier, 460);
     this._zoomKick = Math.max(this._zoomKick, 0.03 + 0.012 * oc.tier);
     this.shake(1.2 + 0.5 * oc.tier);

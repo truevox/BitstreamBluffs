@@ -155,7 +155,7 @@ describe('fingerprintState', () => {
   });
 
   test('every schema declares a positive integer schemaVersion (bumped only by a reviewed layout change)', () => {
-    const expected = { sled: 3, matter: 2, kodiak: 2, score: 2, tricks: 2 }; // v3 SIM9: AirBrake one-shot and paid-lift ownership; historical v2 immutable; score/tricks v2 = SIM13 THE LINE + GRAB
+    const expected = { sled: 3, matter: 2, kodiak: 2, score: 3, tricks: 2, hazards: 2, effects: 2 }; // v3 SIM9: AirBrake one-shot and paid-lift ownership; historical v2 immutable; score/tricks v2 = SIM13 THE LINE + GRAB; score v3 + hazards v2 + effects v2 = SIM13 Overclock / shatter
     for (const n of FP_SUBSYSTEMS) expect([n, FP_SCHEMAS[n].version]).toEqual([n, expected[n] || 1]);
   });
 });

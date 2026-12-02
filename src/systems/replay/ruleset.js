@@ -39,6 +39,7 @@ import * as shardMagnetNs from '../ShardMagnet.js';
 import * as bsodAerodynamicsNs from '../BsodAerodynamics.js';
 import * as rngNs from '../Rng.js';
 import * as scoreManagerNs from '../ScoreManager.js';
+import * as overclockNs from '../Overclock.js';
 import * as terrainContactNs from '../TerrainContact.js';
 import * as pmathNs from '../pmath.js';
 import * as matterPortableNs from '../MatterPortable.js';
@@ -121,6 +122,7 @@ export const DEFAULT_SOURCES = Object.freeze({
   bsodAerodynamics: bsodAerodynamicsNs,
   rng: rngNs,
   scoreManager: scoreManagerNs,
+  overclock: overclockNs,
   terrainContact: terrainContactNs,
   pmath: pmathNs,
   matterPortable: matterPortableNs,
