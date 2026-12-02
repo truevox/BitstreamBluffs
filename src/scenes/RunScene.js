@@ -1866,7 +1866,7 @@ export class RunScene extends Phaser.Scene {
       const c = pmath.cos(a);
       const s = pmath.sin(a);
       this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed, this.score ? this.score.flow : 1, dt);
-      this.fx.aura(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
+      this.fx.aura?.(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
     } else if (this.fx.auraGfx) this.fx.auraGfx.clear();
     // the crash beat (CrashReport.crashBeat): hit-stop, then 400 ms of FX at 0.25x; visual only, the run clock is stopped
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
@@ -2338,7 +2338,7 @@ export class RunScene extends Phaser.Scene {
         this.fx.ring(fs.x, fs.y + 10, this.palette.cyan, 44 + 40 * bk, 480);
         if (bk > 0.55) this.fx.ring(fs.x, fs.y + 10, this.palette.amber, 60 + 50 * bk, 620);
       }
-      this.fx.snowSpray(fs.x, fs.y + 6, fs.vx || 0, bk, this.palette.text, Math.round(sprayCount(bk) * (reduced ? 0.5 : 1) * (l.quality === 'perfect' ? 1 : 0.6)));
+      this.fx.snowSpray?.(fs.x, fs.y + 6, fs.vx || 0, bk, this.palette.text, Math.round(sprayCount(bk) * (reduced ? 0.5 : 1) * (l.quality === 'perfect' ? 1 : 0.6)));
     }
     if (qualifiesForPunch(l.quality, r.multiplierUsed)) this._punchAgeMs = 0;
     if (l.hard) this.shake(TUNING.shakeHardLanding);
