@@ -127,7 +127,8 @@ describe('ProgressionService', () => {
     // undefined and the player was never shown the prize they had just earned (e.g. a big run
     // jumping L1 -> L3 silently hid the L2 'trail-cyan' cosmetic).
     const { game, svc } = await make();
-    game.events.emit(EVT.RUN_END, { record: rec({ distanceM: 20000, score: 60000, tricks: { a: 10 }, shards: 50, nearMisses: 10, durationMs: 200000, maxAirtimeMs: 4000 }) });
+    // 2000 m = 200 XP: past level 2 (80) and level 3 (180), short of level 4 (340).
+    game.events.emit(EVT.RUN_END, { record: rec({ distanceM: 2000 }) });
     const awards = game.registry.get(REG.LAST_AWARDS);
     expect(awards.levelBefore).toBe(1);
     expect(awards.levelAfter).toBe(3);

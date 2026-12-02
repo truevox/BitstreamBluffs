@@ -8,7 +8,10 @@
       "desc": "Finish your first run.",
       "group": "distance",
       "metric": "runs",
-      "target": 1
+      "target": 1,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "ten-runs",
@@ -16,7 +19,10 @@
       "desc": "Finish 10 runs.",
       "group": "distance",
       "metric": "runs",
-      "target": 10
+      "target": 10,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "fifty-runs",
@@ -24,7 +30,10 @@
       "desc": "Finish 50 runs.",
       "group": "distance",
       "metric": "runs",
-      "target": 50
+      "target": 50,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "runs-100",
@@ -32,7 +41,10 @@
       "desc": "Finish 100 runs.",
       "group": "distance",
       "metric": "runs",
-      "target": 100
+      "target": 100,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "runs-250",
@@ -40,7 +52,10 @@
       "desc": "Finish 250 runs.",
       "group": "distance",
       "metric": "runs",
-      "target": 250
+      "target": 250,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "runs-500",
@@ -48,7 +63,10 @@
       "desc": "Finish 500 runs.",
       "group": "distance",
       "metric": "runs",
-      "target": 500
+      "target": 500,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "dist-1k",
@@ -56,7 +74,10 @@
       "desc": "Ride 1,000 m in a single run.",
       "group": "distance",
       "metric": "bestDistanceM",
-      "target": 1000
+      "target": 1000,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "dist-5k",
@@ -64,7 +85,10 @@
       "desc": "Ride 5,000 m in a single run.",
       "group": "distance",
       "metric": "bestDistanceM",
-      "target": 5000
+      "target": 5000,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "dist-10k",
@@ -72,7 +96,10 @@
       "desc": "Ride 10,000 m in one run.",
       "group": "distance",
       "metric": "bestDistanceM",
-      "target": 10000
+      "target": 10000,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "dist-25k",
@@ -80,7 +107,10 @@
       "desc": "Ride 25,000 m in one run.",
       "group": "distance",
       "metric": "bestDistanceM",
-      "target": 25000
+      "target": 25000,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "dist-25k-total",
@@ -88,7 +118,10 @@
       "desc": "Ride 25,000 m in total.",
       "group": "distance",
       "metric": "totalDistanceM",
-      "target": 25000
+      "target": 25000,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "dist-100k-total",
@@ -96,7 +129,10 @@
       "desc": "Ride 100,000 m in total.",
       "group": "distance",
       "metric": "totalDistanceM",
-      "target": 100000
+      "target": 100000,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "dist-500k-total",
@@ -104,7 +140,10 @@
       "desc": "Ride 500,000 m in total.",
       "group": "distance",
       "metric": "totalDistanceM",
-      "target": 500000
+      "target": 500000,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "score-10k",
@@ -112,7 +151,10 @@
       "desc": "Score 10,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 10000
+      "target": 10000,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "score-50k",
@@ -120,7 +162,10 @@
       "desc": "Score 50,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 50000
+      "target": 50000,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "score-100k",
@@ -128,7 +173,10 @@
       "desc": "Score 100,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 100000
+      "target": 100000,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "score-250k",
@@ -136,7 +184,10 @@
       "desc": "Score 250,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 250000
+      "target": 250000,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "score-500k",
@@ -144,7 +195,10 @@
       "desc": "Score 500,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 500000
+      "target": 500000,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "score-1m",
@@ -152,7 +206,10 @@
       "desc": "Score 1,000,000 in a run.",
       "group": "distance",
       "metric": "bestScore",
-      "target": 1000000
+      "target": 1000000,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "combo-5",
@@ -160,7 +217,10 @@
       "desc": "Land a x1.25 combo.",
       "group": "skill",
       "metric": "bestCombo",
-      "target": 1.25
+      "target": 1.25,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "combo-10",
@@ -168,7 +228,10 @@
       "desc": "Land a x1.5 combo.",
       "group": "skill",
       "metric": "bestCombo",
-      "target": 1.5
+      "target": 1.5,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "combo-20",
@@ -176,7 +239,10 @@
       "desc": "Land a x1.75 combo.",
       "group": "skill",
       "metric": "bestCombo",
-      "target": 1.75
+      "target": 1.75,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "combo-2",
@@ -184,7 +250,10 @@
       "desc": "Land a x2 combo.",
       "group": "skill",
       "metric": "bestCombo",
-      "target": 2
+      "target": 2,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "airtime-2s",
@@ -192,7 +261,10 @@
       "desc": "Stay in the air for 2 seconds.",
       "group": "skill",
       "metric": "maxAirtimeMs",
-      "target": 2000
+      "target": 2000,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "airtime-5s",
@@ -200,7 +272,10 @@
       "desc": "Stay in the air for 5 seconds.",
       "group": "skill",
       "metric": "maxAirtimeMs",
-      "target": 5000
+      "target": 5000,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "airtime-10s",
@@ -208,7 +283,10 @@
       "desc": "Stay airborne for 10 seconds.",
       "group": "skill",
       "metric": "maxAirtimeMs",
-      "target": 10000
+      "target": 10000,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "airtime-20s",
@@ -216,7 +294,10 @@
       "desc": "Stay airborne for 20 seconds.",
       "group": "skill",
       "metric": "maxAirtimeMs",
-      "target": 20000
+      "target": 20000,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "tricks-10",
@@ -224,7 +305,10 @@
       "desc": "Land 10 tricks.",
       "group": "skill",
       "metric": "tricksLanded",
-      "target": 10
+      "target": 10,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "tricks-100",
@@ -232,7 +316,10 @@
       "desc": "Land 100 tricks.",
       "group": "skill",
       "metric": "tricksLanded",
-      "target": 100
+      "target": 100,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "tricks-500",
@@ -240,7 +327,10 @@
       "desc": "Land 500 tricks.",
       "group": "skill",
       "metric": "tricksLanded",
-      "target": 500
+      "target": 500,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "tricks-1000",
@@ -248,7 +338,10 @@
       "desc": "Land 1,000 tricks.",
       "group": "skill",
       "metric": "tricksLanded",
-      "target": 1000
+      "target": 1000,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "tricks-2500",
@@ -256,7 +349,10 @@
       "desc": "Land 2,500 tricks.",
       "group": "skill",
       "metric": "tricksLanded",
-      "target": 2500
+      "target": 2500,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "trick-kinds-5",
@@ -264,7 +360,10 @@
       "desc": "Land 5 different tricks.",
       "group": "skill",
       "metric": "trickKinds",
-      "target": 5
+      "target": 5,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "near-miss-50",
@@ -272,7 +371,10 @@
       "desc": "50 near misses.",
       "group": "skill",
       "metric": "nearMisses",
-      "target": 50
+      "target": 50,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "near-miss-100",
@@ -280,7 +382,10 @@
       "desc": "Survive 100 near misses.",
       "group": "skill",
       "metric": "nearMisses",
-      "target": 100
+      "target": 100,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "near-miss-250",
@@ -288,7 +393,10 @@
       "desc": "Survive 250 near misses.",
       "group": "skill",
       "metric": "nearMisses",
-      "target": 250
+      "target": 250,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "bluff-the-bsod",
@@ -314,7 +422,10 @@
       "desc": "Finish a Daily run.",
       "group": "daily",
       "metric": "dailyRuns",
-      "target": 1
+      "target": 1,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "daily-10",
@@ -322,7 +433,10 @@
       "desc": "Finish 10 official Dailies.",
       "group": "daily",
       "metric": "dailyRuns",
-      "target": 10
+      "target": 10,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "daily-30",
@@ -330,7 +444,10 @@
       "desc": "Finish 30 official Dailies.",
       "group": "daily",
       "metric": "dailyRuns",
-      "target": 30
+      "target": 30,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "streak-3",
@@ -338,7 +455,10 @@
       "desc": "A 3-day Daily streak.",
       "group": "daily",
       "metric": "bestStreak",
-      "target": 3
+      "target": 3,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "streak-7",
@@ -346,7 +466,10 @@
       "desc": "A 7-day Daily streak.",
       "group": "daily",
       "metric": "bestStreak",
-      "target": 7
+      "target": 7,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "streak-14",
@@ -354,7 +477,10 @@
       "desc": "Maintain a 14-day Daily streak.",
       "group": "daily",
       "metric": "bestStreak",
-      "target": 14
+      "target": 14,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "streak-30",
@@ -362,7 +488,10 @@
       "desc": "Maintain a 30-day Daily streak.",
       "group": "daily",
       "metric": "bestStreak",
-      "target": 30
+      "target": 30,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "shards-100",
@@ -370,7 +499,10 @@
       "desc": "Collect 100 Data Shards.",
       "group": "collection",
       "metric": "shards",
-      "target": 100
+      "target": 100,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "shards-1000",
@@ -378,7 +510,10 @@
       "desc": "Collect 1,000 Data Shards.",
       "group": "collection",
       "metric": "shards",
-      "target": 1000
+      "target": 1000,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "shards-2500",
@@ -386,7 +521,10 @@
       "desc": "Collect 2,500 run Data Shards.",
       "group": "collection",
       "metric": "shards",
-      "target": 2500
+      "target": 2500,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "shards-10000",
@@ -394,7 +532,10 @@
       "desc": "Collect 10,000 run Data Shards.",
       "group": "collection",
       "metric": "shards",
-      "target": 10000
+      "target": 10000,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "level-10",
@@ -402,7 +543,10 @@
       "desc": "Reach Sync Level 10.",
       "group": "collection",
       "metric": "level",
-      "target": 10
+      "target": 10,
+      "reward": {
+        "shards": 10
+      }
     },
     {
       "id": "level-15",
@@ -410,7 +554,10 @@
       "desc": "Reach Sync Level 15.",
       "group": "collection",
       "metric": "level",
-      "target": 15
+      "target": 15,
+      "reward": {
+        "shards": 20
+      }
     },
     {
       "id": "level-20",
@@ -418,7 +565,10 @@
       "desc": "Reach Sync Level 20.",
       "group": "collection",
       "metric": "level",
-      "target": 20
+      "target": 20,
+      "reward": {
+        "shards": 35
+      }
     },
     {
       "id": "level-25",
@@ -426,7 +576,10 @@
       "desc": "Reach Sync Level 25.",
       "group": "collection",
       "metric": "level",
-      "target": 25
+      "target": 25,
+      "reward": {
+        "shards": 50
+      }
     },
     {
       "id": "level-30",
@@ -434,7 +587,10 @@
       "desc": "Reach Sync Level 30.",
       "group": "collection",
       "metric": "level",
-      "target": 30
+      "target": 30,
+      "reward": {
+        "shards": 75
+      }
     },
     {
       "id": "biomes-2",

@@ -35,6 +35,8 @@ export function stampGrade(quality) {
 /** Banked points at which the stamp is at its smallest / biggest (log scale in between). */
 export const STAMP_SMALL_BELOW = 200;
 export const STAMP_BIG_FROM = 2000;
+/** Widest the chain line may be at scale 2 (px); longer chains use scale 1 so the whole stamp stays narrow. */
+export const STAMP_CHAIN_BIG_MAX_W = 240;
 
 /**
  * 0..1 position of `points` on the log scale between "small" (<= 200) and "big" (>= 2000).
@@ -92,7 +94,7 @@ export function stampLayout(p, maxW = POPUP_MAX_W) {
   let chain = null;
   const name = chainLabel(p.comboName);
   if (name && banked > 0) {
-    const cScale = tScale >= 3 && measureText(name) * 2 <= maxW ? 2 : 1;
+    const cScale = tScale >= 3 && measureText(name) * 2 <= STAMP_CHAIN_BIG_MAX_W ? 2 : 1; // a long chain drops to scale 1 so the stamp stays narrow enough to slide around the sled
     const text = fitLine(name, cScale, maxW);
     chain = { text, scale: cScale, y, h: 8 * cScale };
     y += chain.h + 2;

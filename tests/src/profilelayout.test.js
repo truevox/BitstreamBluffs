@@ -94,8 +94,8 @@ describe('ProfileLayout.profileLayout — no overlap, nothing clipped', () => {
   });
 
   test('reached signatures are highlighted and the rest stay readable', () => {
-    // Level 5: only Debutmont (the base biome, level 1) is reached, so this checks both the reached and locked styles.
-    const layout = profileLayout({ profile: atXp(4000), levels });
+    // Level 3 (180-339 XP): only Debutmont (the base biome, level 1) is reached, so this checks both the reached and locked styles.
+    const layout = profileLayout({ profile: atXp(300), levels });
     const byText = (t) => layout.items.find((i) => i.key.startsWith('sig-') && i.text === t);
     expect(byText('DEBUTMONT').color).toBe('amber');
     expect(byText('DEBUTMONT').alpha).toBe(1);
@@ -108,23 +108,23 @@ describe('ProfileLayout.profileLayout — no overlap, nothing clipped', () => {
     // with zero runs), so the label now says what it counts.
     const head = (xp) => profileLayout({ profile: atXp(xp), levels }).items.find((i) => i.key === 'sig-head').text;
     expect(head(0)).toBe('SIGNATURES UNLOCKED 1/11'); // the base biome, Debutmont, from the first run
-    expect(head(3800)).toBe('SIGNATURES UNLOCKED 2/11'); // Garbage Dump Glacier at level 4 (3,750 XP)
+    expect(head(levels.levels[3].xpMin)).toBe('SIGNATURES UNLOCKED 2/11'); // Garbage Dump Glacier at level 4 (340 XP)
     expect(head(148700)).toBe('SIGNATURES UNLOCKED 11/11'); // level 29 clears every biome reward (last at level 28)
   });
 });
 
 describe('ProfileLayout.profileLayout — content', () => {
   test('level, title and XP come from the profile and the level table', () => {
-    const p = atXp(2000); // level 3 (needs 1,200; level 4 needs 3,750)
+    const p = atXp(300); // level 3 (needs 180; level 4 needs 340)
     const items = profileLayout({ profile: p, levels }).items;
     expect(items.find((i) => i.key === 'level').text).toBe('SYNC LEVEL 3');
     expect(items.find((i) => i.key === 'title').text).toBe('PACKET JOCKEY');
-    expect(items.find((i) => i.key === 'xp').text).toBe('XP 2,000');
-    expect(items.find((i) => i.key === 'tonext').text).toBe('1,750 TO L4'); // thousands-separated
+    expect(items.find((i) => i.key === 'xp').text).toBe('XP 300');
+    expect(items.find((i) => i.key === 'tonext').text).toBe('40 TO L4'); // thousands-separated
   });
 
   test('a stale level field is corrected by XP (level is derived, never trusted)', () => {
-    const p = { ...atXp(2000), level: 30 };
+    const p = { ...atXp(300), level: 30 };
     const layout = profileLayout({ profile: p, levels });
     expect(layout.items.find((i) => i.key === 'level').text).toBe('SYNC LEVEL 3');
   });
@@ -227,7 +227,7 @@ describe('ProfileLayout.titleBadgeLayout', () => {
   });
 
   test('shows the level and its title', () => {
-    const b = titleBadgeLayout({ profile: { ...atXp(2000), level: 30 }, levels });
+    const b = titleBadgeLayout({ profile: { ...atXp(300), level: 30 }, levels });
     expect(b.level).toBe(3); // derived from XP, the lying level field is ignored
     expect(b.items.map((i) => i.text)).toEqual(['SYNC LEVEL 3', 'PACKET JOCKEY']);
   });

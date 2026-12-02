@@ -849,7 +849,7 @@ export class UIScene extends Phaser.Scene {
       const ring = lineRingFrac(ex);
       if (ring !== null) {
         const r = RIGHT_COLUMN.line.ringR;
-        const cx = RIGHT_COLUMN.right - measureText(line) - r - 3;
+        const cx = RIGHT_COLUMN.right - measureText(line) - r - 5;
         const cy = RIGHT_COLUMN.line.y + 4;
         lg.lineStyle(1, pal.bgAlt, 1);
         lg.strokeCircle(cx, cy, r);

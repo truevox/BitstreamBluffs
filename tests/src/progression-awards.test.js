@@ -135,13 +135,13 @@ describe('LVL-1: a level crossed by mission XP is announced like one crossed by 
   });
 
   test('run XP and mission XP crossing two levels list both rewards', async () => {
-    const { game, svc } = serviceWithMissionXp(1150);
+    const { game, svc } = serviceWithMissionXp(100);
     await svc.init();
-    // 1000 m = 100 XP (level 2), + 1150 mission XP = 1250: past level 3's threshold as well.
+    // 1000 m = 100 XP (level 2), + 100 mission XP = 200: past level 3's threshold (180) as well.
     game.events.emit(EVT.RUN_END, { record: rec({ distanceM: 1000 }) });
     const view = game.registry.get(REG.LAST_AWARDS);
     const lv3 = LEVELS.levels[2];
-    expect(1250 >= lv3.xpMin).toBe(true);
+    expect(200 >= lv3.xpMin && 200 < LEVELS.levels[3].xpMin).toBe(true);
     expect(view.leveledTo).toBe(3);
     expect(view.rewardsEarned.map((r) => r.level)).toEqual([2, 3]);
   });

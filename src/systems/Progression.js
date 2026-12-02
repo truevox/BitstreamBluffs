@@ -53,7 +53,7 @@ const FALLBACK_TABLE = Object.freeze({
   levels: Object.freeze([
     Object.freeze({ level: 1, xpMin: 0, title: 'Signal Virgin', biome: null, cosmetic: null, boost: null }),
     Object.freeze({ level: 2, xpMin: 80, title: 'Bit Runner', biome: null, cosmetic: 'trail-cyan', boost: null }),
-    Object.freeze({ level: 3, xpMin: 1200, title: 'Packet Jockey', biome: null, cosmetic: null, boost: null }),
+    Object.freeze({ level: 3, xpMin: 180, title: 'Packet Jockey', biome: null, cosmetic: null, boost: null }),
   ]),
   biomeOrder: Object.freeze([]),
 });

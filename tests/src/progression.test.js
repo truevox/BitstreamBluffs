@@ -162,26 +162,27 @@ describe('tuning targets (D-C: state the numbers)', () => {
     expect(TABLE.levels[1].xpMin).toBeGreaterThan(weakest);
   });
 
-  test('the base biome is granted at level 1; the first EARNED biome lands within 14-28 minutes of measured play', () => {
+  test('the base biome is granted at level 1; the first EARNED biome lands at about run 11 of measured play', () => {
     // Issue #65: Debutmont (the old level-4 reward) is now the base biome, granted at level 1. The first biome a
-    // player earns is Garbage Dump Glacier, which takes over the old level-4 slot and the original pacing band.
+    // player earns is Garbage Dump Glacier at level 4. Pacing (2026-12-02 re-spacing): level 3 at about runs 5-6
+    // and level 4 at about runs 10-12 of the measured hands-off fixture (cumulative 184 XP at run 6, 342 at run 11).
     expect(TABLE.levels[0].biome).toBe('debutmont');
     const firstBiome = TABLE.levels.find((l) => l.biome && l.level > 1);
     expect(firstBiome.biome).toBe('garbage-dump-glacier');
     expect(firstBiome.level).toBe(4);
-    // Replay the measured runs until the first biome's threshold is crossed; count real seconds.
-    let xp = 0;
-    let ms = 0;
-    let i = 0;
-    while (xp < firstBiome.xpMin && i < 10000) {
-      const rec2 = asRecord(FIXTURE.runs[i % FIXTURE.runs.length]);
-      xp += xpForRun(rec2).total;
-      ms += rec2.durationMs;
-      i += 1;
-    }
-    const minutes = ms / 60000;
-    expect(minutes).toBeGreaterThanOrEqual(14);
-    expect(minutes).toBeLessThanOrEqual(28);
+    const runsToReach = (threshold) => {
+      let xp = 0;
+      let i = 0;
+      while (xp < threshold && i < 10000) {
+        xp += xpForRun(asRecord(FIXTURE.runs[i % FIXTURE.runs.length])).total;
+        i += 1;
+      }
+      return i;
+    };
+    expect(runsToReach(TABLE.levels[2].xpMin)).toBeGreaterThanOrEqual(5);
+    expect(runsToReach(TABLE.levels[2].xpMin)).toBeLessThanOrEqual(6);
+    expect(runsToReach(firstBiome.xpMin)).toBeGreaterThanOrEqual(10);
+    expect(runsToReach(firstBiome.xpMin)).toBeLessThanOrEqual(12);
   });
 
   test('the curve keeps rising and all 11 biomes arrive by the cap', () => {

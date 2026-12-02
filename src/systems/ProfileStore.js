@@ -545,8 +545,11 @@ export function unlockAchievementsFor(profile, run, opts = {}) {
 }
 
 /**
- * Grant an achievement's cosmetic or title reward. Unknown reward types are ignored rather than thrown:
+ * Grant an achievement's cosmetic, title or shard reward. Unknown reward types are ignored rather than thrown:
  * a future reward kind shipping ahead of its grant path must not break a run's credit.
+ * A shard reward ({shards: N}) lands in the spendable bank, the same place a run's Data Shards do. It does NOT
+ * touch lifetime.shards, which counts collected shards only, so a reward can never unlock another shard achievement.
+ * Callers invoke this once per stamped unlock, so the reward is paid exactly when the achievement is stamped.
  * @param {Object} profile mutated in place (already a fresh copy)
  * @param {Object} def
  * @returns {void}
@@ -554,6 +557,7 @@ export function unlockAchievementsFor(profile, run, opts = {}) {
 export function grantAchievementReward(profile, def) {
   const r = def && def.reward;
   if (!r || typeof r !== 'object') return;
+  if (Number.isSafeInteger(r.shards) && r.shards > 0) profile.bank = nonNeg(profile.bank) + r.shards;
   if (typeof r.cosmetic === 'string' && r.cosmetic) {
     const u = profile.unlocked && typeof profile.unlocked === 'object' ? profile.unlocked : { biomes: [], cosmetics: [], boosts: {} };
     const list = Array.isArray(u.cosmetics) ? u.cosmetics : [];

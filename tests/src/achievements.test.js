@@ -74,7 +74,8 @@ describe('the catalogue', () => {
     for (const a of ACHIEVEMENTS.filter((x) => x.reward)) {
       const r = a.reward;
       const ok = (typeof r.cosmetic === 'string' && r.cosmetic.length > 0)
-        || (typeof r.title === 'string' && r.title.length > 0);
+        || (typeof r.title === 'string' && r.title.length > 0)
+        || (Number.isSafeInteger(r.shards) && r.shards > 0);
       expect({ id: a.id, ok }).toEqual({ id: a.id, ok: true });
     }
   });
