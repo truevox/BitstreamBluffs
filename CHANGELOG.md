@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.29.1 — Fun pass, part 1: tricks you can read and feel, a kinder level curve (2026-12-02)
+
+### ✨ Added
+- **Trick HUD.** While airborne, a live rotation counter (BACK 1.5, SPIN 2.0, CORK 1.0) turns lime inside the "stop here" window of a whole turn, and the unbanked combo shows as a framed **AT RISK** pot that pulses harder as it grows. Landings stamp **PERFECT! / CLEAN / SLOPPY** with the trick chain and banked points, sized by how big the landing was, and slide around the sled so they never cover it. The flow meter is now a hot bar that glows at x2, x2.5 and x3, flashes on gain and cracks on FLOW LOST. Reduced motion is respected; verdicts are words, not colour alone.
+- **Juice.** Each trick family has its own synth voice (flip whoosh, heli whirr, corkscrew chirp, air-brake puff, canopy flutter); combo steps climb a pentatonic scale; perfect landings ring a major arpeggio that rises with the banked points, sloppy ones thud flat. The camera breathes out with airtime (up to 12% wider) and punches in on big perfect landings. Perfect landings burst rings and snow spray scaled by points, the sled wears a speed-tier aura (FAST cyan, BLAZING amber, LUDICROUS magenta), and the trail widens and brightens with Flow.
+- **Achievements pay.** 52 achievements now award Data Shards by ladder tier (10, 20, 35, 50, 75), credited once in the same save as the unlock.
+- **Daily Events never run out.** After the last curated event (2026-12-12) each day gets a generated optional goal from an 11-template pool, keyed to that day's real rule and biome mask. Still no rewards or ranking effect.
+
+### 🔧 Changed
+- **Control hints match the layout.** The default Trick Deck no longer teaches Classic keys (it said HOLD A / D FLIP and A+D TUCK; in Trick Deck A is air brake and D is tuck). Hints now come from the active layout and input device.
+- **Level curve.** The 15x wall after level 2 is gone: level 3 at 180 XP and the first new biome (level 4) at 340 XP, then about x1.3 per level to level 10 and x1.255 per level to the unchanged level-30 total of 154,350 XP. Existing profiles keep their XP and may jump several levels on load.
+- Presentation and meta only: no physics, scoring, replay or SIM_REVISION change (SIM12). The attract physics reel verifies unchanged; the title demo is re-captured for the new build ID. [skip netlify]
+
 ## v2.29.0 — Biome slope personalities, longer biomes and bridges, per-biome ground and skies (2026-12-01)
 
 ### ✨ Added
