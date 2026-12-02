@@ -1,5 +1,5 @@
 [
- {"seed":"PHYSICS-WORKER-BASE","tick":420,"crashed":false,"score":76,"checkpoints":[[120,"xxh32x2:a14e9d0fc14b12ee"],[240,"xxh32x2:e4686d23cba3afc0"],[360,"xxh32x2:a44e38b80658f750"]]},
- {"seed":"PHYSICS-WORKER-TRICKS","tick":420,"crashed":false,"score":63,"checkpoints":[[120,"xxh32x2:f22b0d993eab049f"],[240,"xxh32x2:b9bcb24e63676321"],[360,"xxh32x2:7d2c7d7b167c7a43"]]},
- {"seed":"PHYSICS-WORKER-VERTIGO","tick":618,"crashed":true,"score":80,"checkpoints":[[120,"xxh32x2:d8e06c7704289c62"],[240,"xxh32x2:6f6e196426339c8b"],[360,"xxh32x2:b0df3c1539942705"],[480,"xxh32x2:98872ce710021940"],[600,"xxh32x2:aac7beeed0da4a3d"]]}
+ {"seed":"PHYSICS-WORKER-BASE","tick":420,"crashed":false,"score":76,"checkpoints":[[120,"xxh32x2:f394e449bd4dbcc1"],[240,"xxh32x2:6ee8c98280866e67"],[360,"xxh32x2:223990efd5a2e951"]]},
+ {"seed":"PHYSICS-WORKER-TRICKS","tick":420,"crashed":false,"score":63,"checkpoints":[[120,"xxh32x2:55f018f9abdf5ccb"],[240,"xxh32x2:a6d628bc7a70b36c"],[360,"xxh32x2:d4fd17919b92d943"]]},
+ {"seed":"PHYSICS-WORKER-VERTIGO","tick":618,"crashed":true,"score":80,"checkpoints":[[120,"xxh32x2:2519b5a4aaa11d32"],[240,"xxh32x2:301a3e3a573a5c5a"],[360,"xxh32x2:b43feedf0c57c5ba"],[480,"xxh32x2:7373d78f39888d16"],[600,"xxh32x2:1deddf9a0b7c7f05"]]}
 ]
