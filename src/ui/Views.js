@@ -201,6 +201,13 @@ export class SettingsView extends View {
       { kind:'choice',label:'REDUCE MOTION',options:[
         {value:'auto',label:'AUTO'},{value:'on',label:'ON'},{value:'off',label:'OFF'}],
         get:()=>settings().reduceMotion||'auto',set:v=>{updateSetting(game,'reduceMotion',v);refreshPulpHint();} },
+      // Screen effects (CRT tube, threat / speed / crash post layer): presentation only. Reduce Motion caps FULL to REDUCED.
+      { kind:'choice',label:'SCREEN FX',sub:'CRT + THREAT + SPEED',options:[
+        {value:'full',label:'FULL'},{value:'reduced',label:'REDUCED'},{value:'off',label:'OFF'}],
+        get:()=>settings().effects||'full',set:v=>updateSetting(game,'effects',v) },
+      { kind:'choice',label:'FLASHES',sub:'REDUCED = SOFTER',options:[
+        {value:'on',label:'ON'},{value:'reduced',label:'REDUCED'}],
+        get:()=>settings().flashes==='reduced'?'reduced':'on',set:v=>updateSetting(game,'flashes',v) },
       // Pulp is strictly presentation. Reduce Motion ALWAYS wins and the
       // current choice visibly explains its locked override (not a hidden noop).
       { kind:'choice',label:'PULP',get options(){

@@ -6,7 +6,7 @@
  * scrolling rows of hex dump / stop-code text and a big ":(" inside; occasional "data tear" slabs that reach ahead of
  * the edge; and a draw-only static overlay on the terrain just ahead of the wall. Intensity rises as the gap closes.
  *
- * Fidelity tiers (see effectsLevel in CrashFx.js): 'full'; 'reduced' (reduce-motion, or effects 'reduced'): the same
+ * Fidelity tiers (see effectsTier in CrashFx.js): 'full'; 'reduced' (reduce-motion, or effects 'reduced'): the same
  * textured field but frozen (no scroll, no jitter, no slabs, no terrain static); 'off': a clean flat wall with a straight
  * danger edge. The lethal leading edge is always `danger`, never recoloured.
  *
@@ -16,7 +16,7 @@
 import Phaser from 'phaser';
 import { FONT_KEY, FONT_LINE_H } from '../ui/PixelFont.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
-import { effectsLevel } from './CrashFx.js';
+import { effectsTier } from './CrashFx.js';
 
 const DITHER_KEY = 'bb-bsod-dither';
 const DATA_KEY = 'bb-bsod-data';
@@ -134,7 +134,7 @@ export class BsodWall {
    */
   update(dtMs, o) {
     const { view, wallX, palette: p } = o;
-    const level = effectsLevel(this.scene);
+    const level = effectsTier(this.scene);
     const frozen = o.reduced || level === 'reduced';
     const off = level === 'off';
     const gap = Math.max(0, o.sledX - wallX);

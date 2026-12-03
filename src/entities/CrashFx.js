@@ -11,6 +11,7 @@ import { GAME_WIDTH, GAME_HEIGHT, REG } from '../constants.js';
 import { FONT_KEY } from '../ui/PixelFont.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { isReducedMotion } from '../ui/Motion.js';
+import { effectsLevel, allowHardFlash, flashAlphaMul } from '../systems/EffectsLevel.js';
 
 const STAMP_KEY = 'bb-signal-lost';
 const STAMP_SCALE = 4;
@@ -21,29 +22,20 @@ const RING_COUNT = 3;
 const STAMP_IN_MS = 90; // after the existing hit-stop
 const STAMP_SNAP_MS = 330;
 
-/**
- * Local read of the effects preference. The orchestrator swaps this for src/systems/EffectsLevel.js later; until then it
- * reads the setting defensively and folds reduce-motion into 'reduced'.
- * @returns {'full'|'reduced'|'off'}
- */
-export function effectsLevel(scene) {
-  let eff = 'full';
-  try { eff = scene?.settings?.effects ?? scene?.registry?.get?.(REG.SETTINGS)?.effects ?? 'full'; } catch (e) { eff = 'full'; }
-  if (eff === 'off') return 'off';
-  if (eff === 'reduced') return 'reduced';
-  return isReducedMotion(scene) ? 'reduced' : 'full';
-}
-
-/** @returns {'on'|'reduced'} whether full-screen flashes are allowed. */
-export function flashesLevel(scene) {
-  let f = 'on';
-  try { f = scene?.settings?.flashes ?? scene?.registry?.get?.(REG.SETTINGS)?.flashes ?? 'on'; } catch (e) { f = 'on'; }
-  return f === 'reduced' || f === 'off' ? 'reduced' : 'on';
+/** @returns {'full'|'reduced'|'off'} effects tier for this scene (EffectsLevel + reduce motion). */
+export function effectsTier(scene) {
+  let st = null;
+  try { st = scene?.settings ?? scene?.registry?.get?.(REG.SETTINGS) ?? null; } catch (e) { st = null; }
+  return effectsLevel(st, isReducedMotion(scene));
 }
 
 /** Full-screen crash flash as {color, alpha}: palette `text` normally, a soft `danger` wash when flashes are reduced. */
 export function crashFlash(scene, palette) {
-  return flashesLevel(scene) === 'reduced' ? { color: palette.danger, alpha: 0.16 } : { color: palette.text, alpha: 0.55 };
+  let st = null;
+  try { st = scene?.settings ?? scene?.registry?.get?.(REG.SETTINGS) ?? null; } catch (e) { st = null; }
+  const rm = isReducedMotion(scene);
+  // the post shader already owns the hard inversion band, so the flash stays a plain palette wash
+  return allowHardFlash(st, rm) ? { color: palette.text, alpha: 0.55 } : { color: palette.danger, alpha: 0.55 * flashAlphaMul(st, rm) };
 }
 
 const snap = (n, k) => Math.round(n / k) * k;
@@ -92,7 +84,7 @@ export class CrashFx {
    */
   start(x, y, vel, subtitle) {
     const scene = this.scene;
-    this.level = effectsLevel(scene);
+    this.level = effectsTier(scene);
     this.on = true; this.t = 0; this.fxT = 0;
     this.cx = Math.round(x); this.cy = Math.round(y);
     this.vel = vel || { vx: 0, vy: 0 };

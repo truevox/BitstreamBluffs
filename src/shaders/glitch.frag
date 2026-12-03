@@ -17,6 +17,14 @@ uniform float uSeed;      // 0..1, derived from the event id (seed-bound pattern
 uniform float uSafe;      // 1 = reduced effects (no inversion, weaker)
 uniform float uCrt;       // always-on scanline/CRT strength, 0..1
 uniform vec3 uBg;        // clear colour showing through transparent camera pixels
+uniform vec3 uDanger;    // palette danger colour (theme-driven; threat vignette tint)
+uniform float uLevel;    // effects level scale: 1 full, 0.5 reduced, 0 off (EffectsLevel.js)
+uniform float uMotion;   // 1 = animated extras allowed (tears, jitter, pulse); 0 = static (reduced effects / reduce motion)
+uniform float uHard;     // 1 = hard flashes allowed (inversion); 0 = softer
+uniform float uThreat;   // 0..1 BSOD proximity
+uniform float uSpeed;    // 0..1 speed tier / velocity
+uniform float uCrash;    // 0 = none, else 0..1 progress of the crash beat window
+uniform float uCurve;    // CRT barrel strength (0 = flat; menus and off)
 uniform vec2 uResolution; // render size in px (set by Phaser PostFXPipeline)
 
 varying vec2 outTexCoord;
@@ -45,8 +53,28 @@ float kindIs(float n) {
   return step(abs(uKind - n), 0.5);
 }
 
+// Integer-texel offset in uv units (never fractional, so pixels stay crisp).
+vec2 texel(float nx, float ny) {
+  return vec2(nx, ny) / uResolution;
+}
+
+// Snap a uv to the centre of its source texel (nearest sampling, no blur).
+vec2 snapUv(vec2 p) {
+  return (floor(p * uResolution) + 0.5) / uResolution;
+}
+
 void main() {
   vec2 uv = outTexCoord;
+  float inside = 1.0;
+  float crtOn = step(0.001, uLevel);
+  if (uCurve > 0.0 && crtOn > 0.5) {
+    // very subtle barrel (max ~2% at the corners); nearest-sampled so pixels stay hard-edged
+    vec2 c = uv - 0.5;
+    c *= 1.0 + uCurve * dot(c, c);
+    uv = snapUv(c + 0.5);
+    inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  }
+  vec2 baseUv = uv;
   float I = uIntensity * mix(1.0, 0.4, uSafe);
   vec3 col;
 
@@ -113,11 +141,78 @@ void main() {
     col = tex(uv);
   }
 
-  // --- always-on subtle CRT: faint scanlines + vignette
+  // --- post layer driven by gameplay state (all scaled by the effects level; integer texel offsets only)
+  if (uLevel > 0.0) {
+    float full = step(0.99, uLevel) * uMotion;
+    float tick8 = floor(uTime * 8.0);
+    float tick12 = floor(uTime * 12.0);
+    vec2 puv = baseUv;
+
+    // threat: horizontal tear bands + subtle row jitter, integer texels only (animated, full level only)
+    float th = uThreat * uThreat;
+    if (full > 0.5 && uThreat > 0.12) {
+      float band = floor(baseUv.y * 14.0);
+      float tb = hash21(vec2(band, tick8 + 41.0));
+      float tearOn = step(1.0 - th * 0.22, tb);
+      float tearPx = floor(hash21(vec2(band + 3.0, tick8)) * 5.0) + 2.0;
+      float row2 = floor(baseUv.y * uResolution.y);
+      float jit = step(1.0 - th * 0.07, hash21(vec2(row2, tick12 + 7.0)));
+      float dirn = hash21(vec2(row2, tick12)) < 0.5 ? -1.0 : 1.0;
+      puv += texel(tearOn * tearPx * dirn + jit * dirn, 0.0);
+    }
+    // threat: RGB split grows 1 -> 3 whole texels
+    float thSplit = (uLevel > 0.99 && uThreat > 0.35) ? floor(1.0 + clamp((uThreat - 0.35) / 0.65, 0.0, 1.0) * 2.999) : 0.0;
+    // speed: faint chromatic fringe at the screen edges at the top tiers (whole texel, outward)
+    vec2 q0 = outTexCoord - 0.5;
+    float edge = smoothstep(0.62, 0.95, dot(q0, q0) * 2.0);
+    float spFringe = (uLevel > 0.99 && uSpeed > 0.66 && edge > 0.0) ? 1.0 + step(0.9, uSpeed) : 0.0;
+    float rgbPx = max(thSplit, spFringe);
+    // crash: hard frozen split during the hit-stop, easing out over the beat
+    float crashPx = 0.0;
+    if (uCrash > 0.0) crashPx = (uHard > 0.5 ? 5.0 : 2.0) * uLevel * (uCrash < 0.22 ? 1.0 : 1.0 - smoothstep(0.22, 1.0, uCrash));
+    crashPx = floor(crashPx + 0.5);
+    float splitPx = max(rgbPx, crashPx);
+    if (splitPx > 0.0 || puv != baseUv) {
+      float sgn = (outTexCoord.x < 0.5) ? -1.0 : 1.0;
+      float sx = (crashPx > 0.0 || thSplit > 0.0) ? 1.0 : sgn;
+      vec3 split = vec3(tex(puv + texel(splitPx * sx, 0.0)).r, tex(puv).g, tex(puv - texel(splitPx * sx, 0.0)).b);
+      // keep the glitch layer's result where a glitch is running (it already split the channels)
+      col = (uIntensity > 0.003) ? mix(col, split, 0.5) : split;
+    }
+
+    // crash: inversion band sweeping top to bottom (hard flashes only), soft dark band otherwise
+    if (uCrash > 0.0 && uCrash < 0.7) {
+      float cy = uCrash / 0.7 * 1.3 - 0.15;
+      float inBandC = step(abs(outTexCoord.y - cy), 0.09);
+      if (uHard > 0.5) col = mix(col, vec3(1.0) - col, inBandC);
+      else col = mix(col, col * 0.55, inBandC * 0.7);
+    }
+
+    // stepped (quantised) edge darkening: speed (neutral black) and threat (palette danger tint, 2 Hz pulse near max)
+    float d = clamp(dot(q0, q0) * 2.0, 0.0, 1.0);
+    float steps = floor(smoothstep(0.30, 0.95, d) * 4.0) / 4.0; // 4 hard steps, no gradient
+    float pulse = (uThreat > 0.8 && uMotion > 0.5) ? (0.7 + 0.3 * step(0.5, fract(uTime * 2.0))) : 1.0;
+    col *= 1.0 - steps * uSpeed * 0.34 * uLevel;
+    col = mix(col, uDanger, steps * uThreat * 0.38 * uLevel * pulse);
+  }
+
+  // --- always-on subtle CRT: alt-row scanlines, a faint phosphor mask, a gentle vignette, corners fade to the bg colour
+  float crt = uCrt * uLevel;
   float row = floor(outTexCoord.y * uResolution.y);
-  col *= 1.0 - uCrt * 0.045 * mod(row, 2.0);
+  col *= 1.0 - crt * 0.045 * mod(row, 2.0);
+  float m = mod(floor(outTexCoord.x * uResolution.x), 3.0);
+  vec3 mask = vec3(m < 0.5 ? 1.0 : 0.955, abs(m - 1.0) < 0.5 ? 1.0 : 0.955, m > 1.5 ? 1.0 : 0.955);
+  col *= mix(vec3(1.0), mask * 1.015, crt * 0.8);
   vec2 q = outTexCoord - 0.5;
-  col *= 1.0 - uCrt * 0.16 * smoothstep(0.35, 0.85, dot(q, q) * 2.0);
+  col *= 1.0 - crt * 0.16 * smoothstep(0.35, 0.85, dot(q, q) * 2.0);
+  // rounded tube corners (hard-edged, integer pixels)
+  if (uCurve > 0.0 && crtOn > 0.5) {
+    vec2 px = abs(outTexCoord - 0.5) * uResolution;
+    vec2 ext = uResolution * 0.5 - 7.0;
+    vec2 dd = max(px - ext, 0.0);
+    float corner = step(dot(dd, dd), 49.0);
+    col = mix(uBg * 0.2, col, corner * inside);
+  }
 
   gl_FragColor = vec4(col, 1.0);
 }

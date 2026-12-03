@@ -43,8 +43,10 @@ import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { missionListLayout } from '../ui/MissionsLayout.js';
 import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
-import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
+import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease, clamp01 } from '../ui/Motion.js';
+import { fxTier } from '../ui/FxGate.js';
 import { artImage, hasArt, mixColor } from '../ui/MenuArt.js';
 // HowToPlayView before Views: it extends Views' View lazily, so either order works, but keep the natural one.
 import { HowToPlayView } from '../ui/HowToPlayView.js';
@@ -121,6 +123,7 @@ export class TitleScene extends Phaser.Scene {
     this._buildFooter();
     void this._refreshSuspendHint();
     // the rolling band is a menu-only flourish; the power-on plays once per page load (Scanlines.js)
+    GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
     addScanlines(this, 1, { roll: true });
     playCrtPowerOn(this);
 
@@ -170,6 +173,53 @@ export class TitleScene extends Phaser.Scene {
     this.sub = new NeonText(this, theme, GAME_WIDTH / 2, TITLE_BANDS.tagline.y, 'A DOWNHILL NEON TRICK RACE', {
       color: 'cyan', anchor: 'center', outline: 'dark',
     }).setDepth(LOGO_DEPTH);
+    this._initLogoFx();
+  }
+
+  /** #636: logo intro, beat-synced glint and the rare reboot glitch (state only; all drawing is in _updateLogo). */
+  _initLogoFx() {
+    const reduced = isReducedMotion(this);
+    const tier = fxTier(this);
+    this.logoIntro = { on: !reduced && tier === 'full' && !!this.logoWords, startAt: this.time.now + 260, skipped: false };
+    this.lastGlintAt = -1e9;
+    this.beatPrev = 0;
+    this.beatLiveAt = -1e9;
+    this.rebootAt = this.time.now + 14000 + cosmeticRandom('title/fx').next() * 14000; // first reboot no sooner than 14 s
+    this.rebootStart = -1;
+    if (this.logoIntro.on) {
+      const skip = () => { if (this.logoIntro) this.logoIntro.skipped = true; };
+      this.input.keyboard?.once('keydown', skip);
+      this.input.once('pointerdown', skip);
+      this.input.gamepad?.once?.('down', skip);
+      this._logoIntroSkip = skip;
+    }
+  }
+
+  /** Bass-hit detector over the menu music's analyser (read only). null = no music signal, true = a hit just landed. */
+  _logoBeat(t) {
+    try {
+      const a = this.game.registry.get(REG.AUDIO);
+      const d = a && a._stemMusic;
+      if (!a || a._destroyed || a._paused || !a._musicWanted || !d || !d.started || d.transportPaused || !d.mixer) return null;
+      const e = d.mixer.energy();
+      if (!e || !Number.isFinite(e.bass)) return null;
+      this.beatLiveAt = t;
+      const hit = e.bass > 0.55 && this.beatPrev < 0.42 && t - this.lastGlintAt > 2200;
+      this.beatPrev = e.bass;
+      return hit;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /** Intro progress 0..1 (1 = settled), or 1 when there is no intro. Skips on any input. */
+  _logoIntroP(t) {
+    const it = this.logoIntro;
+    if (!it || !it.on) return 1;
+    if (it.skipped) { it.on = false; return 1; }
+    const p = clamp01((t - it.startAt) / 900);
+    if (p >= 1) it.on = false;
+    return p;
   }
 
   /**
@@ -230,6 +280,19 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     if (!this.logoWords) return;
+    const introP = this._logoIntroP(t);
+    const beat = reduced ? null : this._logoBeat(t);
+    const musicLive = t - this.beatLiveAt < 1500;
+    // reboot: every 25-50 s the whole logo collapses to a scan line and pops back (320 ms)
+    let rebootSy = 1;
+    if (!reduced && fxTier(this) === 'full' && introP >= 1) {
+      if (this.rebootStart < 0 && t >= this.rebootAt) { this.rebootStart = t; this.rebootAt = t + 25000 + cosmeticRandom('title/fx').next() * 25000; }
+      if (this.rebootStart >= 0) {
+        const rt = t - this.rebootStart;
+        if (rt >= 320) this.rebootStart = -1;
+        else rebootSy = rt < 110 ? 1 - 0.97 * Ease.inCubic(rt / 110) : rt < 170 ? 0.03 : 0.03 + 0.97 * Ease.outBack((rt - 170) / 150);
+      }
+    }
     // glitch: every 2.6-6 s a 140 ms burst of displaced, tinted slices and a wider RGB split
     let glitching = false;
     if (!reduced) {
@@ -244,22 +307,44 @@ export class TitleScene extends Phaser.Scene {
         }
       }
       glitching = t < this.glitchUntil;
-      if (t >= this.nextGlint) this.nextGlint = t + 4200 + cosmeticRandom('title/fx').next() * 2000;
+      // with music playing the glint rides the beat (a bass hit, at most every 2.2 s); without it the old timer runs
+      if (musicLive) {
+        if (beat) { this.nextGlint = t + 4200; this.lastGlintAt = t; }
+      } else if (t >= this.nextGlint) this.nextGlint = t + 4200 + cosmeticRandom('title/fx').next() * 2000;
     }
     // the glint sweeps for 700 ms after each schedule point (nextGlint - its period)
     for (const w of this.logoWords) {
       const dy = reduced ? 0 : Math.round(Math.sin(t * 0.0022 + w.phase) * 1.5);
       const split = glitching ? 3 : 1;
       const jit = glitching ? (cosmeticRandom('title/fx').next() < 0.5 ? -1 : 1) : 0;
-      w.shadow.setPosition(w.x, w.y + 3 + dy);
-      w.lineM.setPosition(w.x - split, w.y + dy + (glitching ? jit : 0));
-      w.lineC.setPosition(w.x + split, w.y + dy - (glitching ? jit : 0));
-      w.fill.setPosition(w.x, w.y + dy);
+      // intro: the RGB-split copies start far apart and converge, the chrome fades in last
+      const ie = Ease.outCubic(introP);
+      const spread = introP < 1 ? Math.round((1 - ie) * 48) : 0;
+      const sy = rebootSy;
+      const yo = sy < 1 ? Math.round((w.h * (1 - sy)) / 2) : 0;
+      for (const L of w.layers) L.setScale(1, sy);
+      w.shadow.setPosition(w.x, w.y + 3 + dy + yo).setAlpha(introP < 1 ? ie : 1);
+      w.lineM.setPosition(w.x - split - spread, w.y + dy + yo + (glitching ? jit : 0));
+      w.lineC.setPosition(w.x + split + spread, w.y + dy + yo - (glitching ? jit : 0));
+      w.fill.setPosition(w.x, w.y + dy + yo).setAlpha(introP < 1 ? clamp01((introP - 0.45) / 0.5) : 1);
+      if (introP < 1) {
+        // three horizontal bands of the chrome slide in from alternating sides and lock into place
+        const bh = Math.ceil(w.h / 3);
+        w.slices.forEach((sl, i) => {
+          sl.setVisible(true).setCrop(0, i * bh, w.w, bh);
+          sl.setPosition(w.x + (i % 2 ? 1 : -1) * Math.round((1 - ie) * 120), w.y + dy);
+          sl.setAlpha(1 - clamp01((introP - 0.55) / 0.4));
+        });
+        w.glint.setVisible(false);
+        continue;
+      }
       for (const s of w.slices) {
+        s.setAlpha(0.95);
         if (!glitching || !s.glitch) { s.setVisible(false); continue; }
         s.setVisible(true);
         s.setCrop(0, s.glitch.y, w.w, s.glitch.h);
-        s.setPosition(w.x + s.glitch.dx, w.y + dy);
+        s.setPosition(w.x + s.glitch.dx, w.y + dy + yo);
+        s.setScale(1, sy);
       }
       // glint: a 10 px vertical band crossing the word, a little later on the second word
       const since = reduced ? -1 : t - (this.nextGlint - 4200) - w.phase * 90;
@@ -267,7 +352,7 @@ export class TitleScene extends Phaser.Scene {
         const gx = Math.round(-14 + (since / 700) * (w.w + 28));
         w.glint.setVisible(true);
         w.glint.setCrop(Math.max(0, gx), 0, 10, w.h);
-        w.glint.setPosition(w.x, w.y + dy);
+        w.glint.setPosition(w.x, w.y + dy + yo);
       } else w.glint.setVisible(false);
     }
   }
