@@ -80,3 +80,100 @@ describe('Settings compact profile', () => {
     }
   });
 });
+
+// ------------------------------------------------------------------------------------------------ Title + MORE
+const { SCREEN, overlaps } = await import('../../src/ui/MissionsLayout.js');
+const TLm = await import('../../src/ui/TitleLayout.js');
+const MLm = await import('../../src/ui/TitleMoreLayout.js');
+const { measureText } = await import('../../src/ui/PixelFont.js');
+
+describe('Title compact layout', () => {
+  const LABELS = { start: 'START RUN', daily: 'DAILY RUN', lab: 'AI LAB', shop: 'SHOP', more: 'MORE' };
+  for (const lab of [false, true]) for (const save of ['none', 'full', 'split']) {
+    test(`targets >= 32 px, disjoint, on screen, clear of the logo / card / hint (lab=${lab}, save=${save})`, () => {
+      const ids = TLm.titleRowIds({ lab });
+      const L = TLm.compactTitleLayout({ rows: ids.length, save });
+      const targets = TLm.compactTitleTargets(L);
+      expect(targets.length).toBeGreaterThanOrEqual(ids.length + 2);
+      expectTargets(targets, SCREEN);
+      // the menu panel and chips stay clear of everything else that is drawn
+      const panel = { x: L.menu.x, y: L.menu.y, w: L.menu.w, h: L.menu.h };
+      for (const [name, b] of Object.entries({ logo: TLm.TITLE_BAND.logo, tagline: TLm.TITLE_BAND.tagline, player: TLm.TITLE_BAND.player, jukebox: TLm.TITLE_BAND.jukebox, card: TLm.TITLE_BAND.card, hint: TLm.TITLE_BAND.hint })) {
+        expect([name, overlaps(panel, b)]).toEqual([name, false]);
+        for (const c of [L.chips.full, L.chips.left, L.chips.right]) if (c && save !== 'none') expect([name, overlaps(c, b)]).toEqual([name, false]);
+      }
+      if (save !== 'none') {
+        expect(overlaps(L.chips.full, panel)).toBe(false);
+        expect(L.chips.left.y + L.chips.left.h).toBeLessThanOrEqual(panel.y);
+        expect(panel.y - (L.chips.full.y + L.chips.full.h)).toBeLessThanOrEqual(4);
+      }
+    });
+  }
+  test('every row label at scale 2 fits its column cell, clear of the NEW tag', () => {
+    const ids = TLm.titleRowIds({ lab: true });
+    const L = TLm.compactTitleLayout({ rows: ids.length, save: 'none' });
+    expect(L.menu.scale).toBe(2);
+    ids.forEach((id) => {
+      const labelRight = 14 + measureText(LABELS[id]) * 2;
+      expect(labelRight + 8).toBeLessThanOrEqual(L.menu.colW);
+    });
+    expect(14 + measureText('AI LAB') * 2 + 5).toBeLessThanOrEqual(L.menu.colW - 8 - measureText('NEW'));
+  });
+  test('column-major cells: every row in the list has a cell and the grid holds them all', () => {
+    for (const n of [4, 5]) {
+      const L = TLm.compactTitleLayout({ rows: n });
+      expect(L.menu.columns).toBe(2);
+      expect(L.menu.columns * L.menu.rowsPerColumn).toBeGreaterThanOrEqual(n);
+      expect(L.menu.h).toBe(L.menu.inset * 2 + L.menu.rowsPerColumn * L.menu.rowH);
+      expect(L.menu.rowH).toBeGreaterThanOrEqual(32);
+      expect(L.menu.y + L.menu.h).toBeLessThanOrEqual(TLm.TITLE_BAND.hint.y);
+    }
+  });
+  test('the attract overlay has a PLAY DEMO button of >= 32 px, clear of the card and the logo', () => {
+    const L = TLm.compactTitleLayout({ rows: 4 });
+    expect(L.attract.demo.h).toBeGreaterThanOrEqual(32);
+    expect(L.attract.demo.w).toBeGreaterThanOrEqual(32);
+    for (const b of [TLm.TITLE_BAND.card, TLm.TITLE_BAND.logo, TLm.TITLE_BAND.tagline, TLm.TITLE_BAND.player, TLm.TITLE_BAND.hint]) expect(overlaps(L.attract.demo, b)).toBe(false);
+    expect(overlaps(L.attract.demo, L.attract.start)).toBe(false);
+    expect(SCREEN.h).toBeGreaterThan(L.attract.demo.y + L.attract.demo.h);
+  });
+  test('the status line is not a tap target in compact (PROFILE lives in MORE); the card zones are the only extra targets', () => {
+    const names = TLm.compactTitleTargets(TLm.compactTitleLayout({ rows: 4, save: 'none' })).map((t) => t.name);
+    expect(names).not.toContain('player');
+    expect(names).toEqual(expect.arrayContaining(['daily-zone', 'missions-zone']));
+  });
+});
+
+describe('Title MORE compact layout', () => {
+  test('two columns of 32 px rows, a 32 px BACK, all disjoint and on screen', () => {
+    for (const n of [3, 7]) {
+      const g = MLm.moreLayout(n, { compact: true });
+      expect(g.columns).toBe(2);
+      expect(g.rowH).toBeGreaterThanOrEqual(32);
+      expect(g.scale).toBe(2);
+      const colW = g.menu.w / g.columns;
+      const cells = [];
+      for (let i = 0; i < n; i++) cells.push({ name: `row-${i}`, rect: { x: g.menu.x + Math.floor(i / g.rowsPerColumn) * colW, y: g.menu.y + (i % g.rowsPerColumn) * g.rowH, w: colW, h: g.rowH } });
+      cells.push({ name: 'back', rect: g.back });
+      expectTargets(cells, g.panel.w ? { w: g.panel.w, h: g.panel.h } : SCREEN);
+      expect(g.panel.y).toBeGreaterThanOrEqual(0);
+      expect(g.panel.y + g.panel.h).toBeLessThanOrEqual(SCREEN.h);
+      expect(g.panel.x + g.panel.w).toBeLessThanOrEqual(SCREEN.w);
+    }
+  });
+  test('desktop moreLayout ignores the option object', () => {
+    expect(MLm.moreLayout(7)).toEqual(MLm.moreLayout(7, {}));
+    expect(MLm.moreLayout(7).columns).toBeUndefined();
+  });
+  test('sub-labels are fitted: hotkey letters drop, long tags shorten, nothing overruns its cell', () => {
+    const g = MLm.moreLayout(7, { compact: true });
+    const colW = g.menu.w / g.columns;
+    const items = [['ENTER SEED', 'GHOST LINK'], ['LEADERBOARD', undefined], ['PROFILE', undefined], ['POSTCARD', 'O'], ['HOW TO PLAY', 'H'], ['SETTINGS', undefined], ['BAD PHYSICS', 'MUSEUM  NEW TAB']];
+    for (const [label, sub] of items) {
+      const fitted = MLm.fitMoreSub(label, sub, colW);
+      if (sub && sub.length === 1) expect(fitted).toBeUndefined();
+      if (fitted) expect(14 + measureText(label) * g.scale + 8 + measureText(fitted) + 8).toBeLessThanOrEqual(colW);
+    }
+    expect(MLm.fitMoreSub('BAD PHYSICS', 'MUSEUM  NEW TAB', colW)).toBe('NEW TAB');
+  });
+});
