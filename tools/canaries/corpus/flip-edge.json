@@ -1,9 +1,9 @@
 {
   "id": "flip-edge",
-  "description": "Borderline flip at touchdown: ride the generated launch lip at x=18464 and hold one front flip so the release sits right on the land/bail-out boundary.",
+  "description": "Borderline flip at touchdown: ride the generated launch lip at x=19712 and hold one front flip so the release sits right on the land/bail-out boundary.",
   "seed": "CANARY117",
   "biomeMask": 0,
-  "startX": 17600,
+  "startX": 19012,
   "hz": 120,
   "durationMs": 3600,
   "input": {
@@ -14,19 +14,14 @@
         "to": 600
       },
       {
-        "key": "tuck",
-        "from": 1200,
-        "to": 2100
-      },
-      {
         "key": "tilt",
         "value": 1,
-        "from": 2400,
-        "to": 3100
+        "from": 2000,
+        "to": 2700
       }
     ],
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21 as a landing-GRADE boundary (not a crash boundary - both variants still land). Established by sweep, not assertion: releasing the front flip at 3100 ms lands 'good' at tick 382 (impact 24.4 deg, air 958 ms); releasing the same flip one 100 ms step later at 3200 ms lands 'sloppy' at 69 deg. So a small handling change flips this canary's landing grade, which is the sensitivity the gate needs. Do not retune toward a clean landing - the boundary IS the fixture."
+  "notes": "RE-AUTHORED 2026-12-03 for SIM12/SIM13 terrain (the old startX=17600 teleport no longer reached any trick; startX 17600 -> 19012, lip 18464 -> 19712, tilt window 2400-3100 -> 2000-2700, tuck dropped). VERIFIED as a landing-GRADE boundary (not a crash boundary - both variants still land), by sweep of the same tape: the sled crosses the lip at x=19712 (airS 1.02, startTick 230, 833 ms of air), registers a frontflip at tick 311 (count 1, 127 pts, air 683 ms) and, with the flip released at 2700 ms, lands 'good' at tick 330 (x=20026, impact 24.0 deg, air 838 ms), score 501, no crash. Releasing the same flip one 100 ms step later (tilt to 2800 ms) lands 'sloppy' at tick 329 (36.8 deg, air 829 ms), then relands 'good' at tick 351, score 654; 2900 and 3000 ms also land 'sloppy' at 36.8 deg. Earlier releases (2600 ms) land 'good' at 17.6 deg. So a small handling change flips this canary's landing grade, which is the sensitivity the gate needs. Do not retune toward a clean landing - the boundary IS the fixture."
 }

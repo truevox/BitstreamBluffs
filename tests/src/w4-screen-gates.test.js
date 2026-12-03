@@ -5,14 +5,14 @@
  * unit test (a shop that renders twice, a run labelled NEW TOP 10 when it is unranked) unless the geometry
  * and the labels are computed somewhere testable and then asserted. That is what this file pins:
  *
- *   * the Title menu cannot silently gain a seventh row — its height and its clearance from the DAILY PATCH
- *     strip are computed, and the row count that fits is proven rather than assumed;
- *   * a boosted run is judged by the same helper that keeps it off the clean board, so it is never offered
- *     clean-board initials, a seed best, or a clean top-10 headline.
+ *   * the Title menu cannot silently gain another row — its height and its clearance from the DAILY PATCH
+ *     strip are computed, and the row count that fits is proven rather than assumed (seven since the SHOP row,
+ *     2026-12-02; an eighth is refused);
+ *   * a modded run is judged by the same helper that keeps it off the PURE board, so it is never offered
+ *     pure-board initials, a pure seed best, or a PURE top-10 headline: it competes on OPEN.
  */
 import { titleMenuLayout, TITLE_BANDS, SCREEN } from '../../src/ui/MissionsLayout.js';
-import { ranksModded, isRankable, isModdedOnly } from '../../src/systems/Ranking.js';
-import { MODDED_RUNS_RANKED } from '../../src/constants.js';
+import { isRankable, isModdedOnly, competingBoard } from '../../src/systems/Ranking.js';
 
 const overlaps = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
 
@@ -28,12 +28,25 @@ describe('Title menu geometry (defect 3: SETTINGS overflowed into DAILY PATCH)',
     expect(geo.lastRowBottom).toBeLessThanOrEqual(TITLE_BANDS.hint.y);
   });
 
-  test('a seventh row would NOT fit — this is why SHARD SHOP moved to PROFILE', () => {
-    // If a future change makes seven rows fit, this test should be updated rather than deleted; until then
-    // it is the reason the shop entry lives on the Profile screen and the proof that the reason is real.
+  test('a seventh row (SHOP) fits at the tightened pitch, and an eighth does NOT', () => {
+    // Six rows are the roomy 16 px layout; the seventh row tightens the pitch to 15 px inside the band
+    // (borrowing 2 px above and 3 px below), and eight rows cannot fit at any legible 2x pitch. If a future
+    // change makes eight fit, update this test rather than deleting it.
+    const seven = titleMenuLayout(7);
+    expect(seven.fits).toBe(true);
+    expect(seven.rowH).toBeGreaterThanOrEqual(15); // a 2x glyph is 14 px tall: keep a gap between rows
+    expect(seven.lastRowBottom).toBeLessThanOrEqual(TITLE_BANDS.hint.y);
+    const eight = titleMenuLayout(8);
+    expect(eight.fits).toBe(false);
+    expect(eight.lastRowBottom).toBeGreaterThan(TITLE_BANDS.hint.y);
+  });
+
+  test('the seven-row panel never overlaps the DAILY PATCH, the card, the help chip, the hint or the save strip', () => {
     const geo = titleMenuLayout(7);
-    expect(geo.fits).toBe(false);
-    expect(geo.lastRowBottom).toBeGreaterThan(TITLE_BANDS.hint.y);
+    const panel = { x: geo.x, y: geo.y, w: geo.w, h: geo.h };
+    for (const band of [TITLE_BANDS.daily, TITLE_BANDS.card, TITLE_BANDS.help, TITLE_BANDS.hint]) expect(overlaps(panel, band)).toBe(false);
+    expect(overlaps(panel, { x: 8, y: 136, w: 208, h: 16 })).toBe(false); // the RESUME / save-action strip above
+    expect(panel.y + panel.h).toBeLessThanOrEqual(TITLE_BANDS.hint.y);
   });
 
   test('the panel never overlaps the DAILY PATCH, the hint or the screen edge', () => {
@@ -65,34 +78,24 @@ describe('Title menu geometry (defect 3: SETTINGS overflowed into DAILY PATCH)',
   });
 });
 
-describe('a modded run is unranked, and says so (defect 4)', () => {
+describe('a modded run competes on OPEN, and says so (defect 4)', () => {
   const clean = { id: 'a', score: 900, modded: false };
   const boosted = { id: 'b', score: 900, modded: true };
 
-  test('the shipped constant keeps boosted runs off the clean board', () => {
-    expect(MODDED_RUNS_RANKED).toBe(false);
-  });
-
   test('Ranking is the only thing deciding, and it agrees for both boards', () => {
-    // Game Over asks isRankable/ranksModded rather than testing rec.modded itself. These three assertions
-    // are the contract those call sites depend on.
+    // Game Over asks competingBoard/isRankable rather than testing rec.modded itself. These assertions are the
+    // contract those call sites depend on.
     expect(isRankable(boosted)).toBe(false);
     expect(isModdedOnly(boosted)).toBe(true);
+    expect(competingBoard(boosted)).toBe('open');
     expect(isRankable(clean)).toBe(true);
     expect(isModdedOnly(clean)).toBe(false);
-    expect(ranksModded()).toBe(false);
-  });
-
-  test('flipping the constant makes a boosted run rankable and stops it being modded-only', () => {
-    // The spec's W4 gate: flip the constant and prove the exclusion actually follows it, so the exclusion
-    // is not accidental behaviour that happens to match the default.
-    expect(isRankable(boosted, { ranked: true })).toBe(true);
-    expect(isModdedOnly(boosted, { ranked: true })).toBe(false);
+    expect(competingBoard(clean)).toBe('pure');
   });
 
   test('a modded run that earns a score still earns it — the board is separate, not a penalty', () => {
-    // Spec W4 is explicit: boosted runs still earn Resonance, shards and mission progress. Nothing in
-    // Ranking may zero a score; it only decides which board the score appears on.
+    // Boosted runs still earn Resonance, shards and mission progress. Nothing in Ranking may zero a score; it
+    // only decides which boards the score appears on.
     expect(boosted.score).toBe(clean.score);
     expect(isRankable(boosted)).toBe(false);
   });

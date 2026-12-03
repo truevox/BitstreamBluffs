@@ -257,7 +257,7 @@ function installRunSceneStateKit(global) {
     'stabilizeId', 'blindMs', 'blindTotalMs', 'blindVis', 'magnetMs', 'magnetEff', 'magnetId', '_hopped', '_pushed',
     '_lastHopMs', '_despawn', '_biomeId', 'gymAttemptStartTimeMs', 'gymAttemptStartX', 'gymReadyMs',
     'gymBeatWaitMs', 'gymBeatSnapshot', '_manualPausePending', '_manualPauseSeq', '_leaving', '_teleMarks',
-    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost'];
+    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost', 'overclock'];
   // PRESENTATION_READ_BY_SIM: presentation state the tick reads today (issue #155: updateGroundTelegraph reads
   // this._view.right, built from the camera in renderFrame). Required for exact equivalence until #155 lands.
   const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake'];
@@ -267,7 +267,7 @@ function installRunSceneStateKit(global) {
   const SERIALIZED_BY_HOOK = ['teleTracker'];
   // CONFIG: rebuilt deterministically at create() from seed + registry + profile; verified equal, never restored.
   const CONFIG = ['seed', 'biomeMask', 'dailyOfficial', 'dailyRuleId', 'dailyMode', 'dailyMods', 'bsodGym', 'loadout',
-    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
+    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'glitchModId', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
     'gymStartX', 'boostFx', 'modded', 'appliedBoosts', 'opening', 'content', 'settings', 'bestM', 'tuner',
     // #69: one-shot registry guest mode cannot be reconstructed from seed alone.
     // We explicitly REFUSE guest practice capture/restore below; only false is admitted.
@@ -285,6 +285,7 @@ function installRunSceneStateKit(global) {
     'streaks', 'flashRect', 'blindRect', 'bsodEdge', 'windPom', 'startGate', 'bestMarker', 'deathMarker', 'ghostRiders',
     'kodiakRider', 'blackHole', '_worldDanceMotionQuery', '_frameDt', 'heightFn', 'shake',
     '_cameraIntent', // #155 regenerated immutable render-only intent; never serialize as causal state
+    '_airZoomK', '_punchAgeMs', // v2.29.1 juice: airtime pull-out envelope / perfect-landing punch age; cam.zoom only (renderGuard + fingerprint PRESENTATION), re-eased after a resume
     '_suspendStageActive', // #424 ephemeral staging presentation/observer mute; never stored as a normal run field
     // SIM9: bridge look/veil and cached span are visual; marker height reads joined mesh,
     // not speculative terrain. Matches the shipped RunScene fingerprint exclusions.

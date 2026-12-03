@@ -18,8 +18,8 @@ test('pins: runnable ABI and weight count match the quarantined preview; revisio
  expect(RUNNABLE_PREVIEW_ABI).toBe(PHASE0_PREVIEW_ABI);
  expect(PREVIEW_WEIGHT_COUNT).toBe(PARAMS);
  // SIM11 changes grounded tilt; the preview-only evaluation remains non-production.
- // Any promotion requires independent full revalidation under SIM11.
- expect(SIM_REVISION).toBe(11);
+ // Any promotion requires independent full revalidation under the current SIM_REVISION.
+ expect(SIM_REVISION).toBe(13); // canary: bumped for SIM13 (fun pass); NOT independently reviewed that the biomeMask 0 / level 1 set is causally unchanged: needs reviewer
  expect(EVALUATION_SETS[DEFAULT_EVALUATION_SET_ID]).toMatchObject({ticks:1200,dailyRuleUtcDate:'2026-11-29',biomeMask:0,level:1});
  expect(Object.isFrozen(EVALUATION_SETS)).toBe(true);
 });

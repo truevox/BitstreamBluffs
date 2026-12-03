@@ -8,6 +8,7 @@ import { DEFAULT_SOURCES, assembleRuleset, rulesetIdOf } from '../../src/systems
 import { assembleFromDisk, loadContentFromDisk, readEngineVersions, readSourceTexts, repoRoot } from '../../tools/ruleset/lib.mjs';
 import { BOOST_DEFS } from '../../src/systems/Boosts.js';
 import { UPGRADE_CATALOG, UPGRADE_MILESTONES } from '../../src/systems/PermanentUpgrades.js';
+import { GLITCH_MODS } from '../../src/systems/GlitchMods.js';
 import { DailyPatch } from '../../src/systems/DailyPatch.js';
 import { KODIAK_DEFS } from '../../src/systems/Kodiaks.js';
 
@@ -33,6 +34,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     boostDefs: BOOST_DEFS,
     upgradeCatalog: UPGRADE_CATALOG,
     upgradeMilestones: UPGRADE_MILESTONES,
+    glitchMods: GLITCH_MODS,
     kodiakDefs: KODIAK_DEFS,
   };
   test('every scoped non-sim key matches at least one real key in its own scope (none dead)', () => {
@@ -74,6 +76,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     const inv = Object.fromEntries(CONTENT_GROUPS.map((g) => [g, keyPaths(Object.values(doc.content[g]))]));
     expect(inv).toEqual({
       chunks: [
+        '[].biomes[]',
         '[].bridge.bounceBoost',
         '[].bridge.gapPx',
         '[].controlPoints[].x',
@@ -158,6 +161,18 @@ describe('denylist entries are real (none dead) and everything else stays includ
         '[].chunks[]',
         '[].id',
         '[].mod',
+        '[].terrain.amplitude',
+        '[].terrain.hazardSpacingMul',
+        '[].terrain.jump.approachPx',
+        '[].terrain.jump.betaDeg',
+        '[].terrain.jump.lipUpDeg',
+        '[].terrain.jumpChance',
+        '[].terrain.limits.crestDeg',
+        '[].terrain.limits.downDeg',
+        '[].terrain.limits.noiseDownDeg',
+        '[].terrain.texture.ampPx',
+        '[].terrain.texture.kind',
+        '[].terrain.texture.wavelengthPx',
       ],
     });
   });

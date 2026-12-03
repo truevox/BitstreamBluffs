@@ -1,10 +1,9 @@
 /**
- * W4 — Game Over initials-entry save/skip keeps a boosted run on the MODDED board.
+ * Game Over initials-entry save/skip keeps a run on the board it competes on (Ranking.competingBoard).
  *
- * saveEntry() previously queried getLeaderboard(10) and called _showBoard(id) without passing
- * `modded`, so a boosted run that qualified for NEW MODDED TOP 10! flipped the panel to
- * "LEDGER // YOU ARE ON THE BOARD" and queried the clean board as soon as initials were saved.
- * skipEntry() likewise omitted `modded`, flipping the panel title to "LEDGER // TOP 10".
+ * A modded run (upgrades / boosts) competes on OPEN and a pure run on PURE. saveEntry() previously queried
+ * the wrong board and called _showBoard(id) without passing `modded`, so a modded run that qualified flipped
+ * the panel to the pure board's title as soon as initials were saved. skipEntry() likewise omitted `modded`.
  */
 import { jest } from '@jest/globals';
 
@@ -36,36 +35,32 @@ function makeOver(rec, store) {
 }
 
 describe('GameOverScene saveEntry / skipEntry preserve modded board identity', () => {
-  test('saveEntry on a modded run queries the modded board and titles MODDED', async () => {
+  test('saveEntry on a modded run queries the OPEN board and titles OPEN', async () => {
     const store = {
-      getLeaderboard: jest.fn(async () => []),
-      getModdedLeaderboard: jest.fn(async () => [{ id: 'm1', score: 900, modded: true, initials: 'MRV' }]),
+      getLeaderboard: jest.fn(async () => [{ id: 'm1', score: 900, modded: true, initials: 'MRV' }]),
     };
     const { over, getTitle } = makeOver({ id: 'm1', score: 900, modded: true }, store);
     await over.saveEntry('MRV');
-    expect(store.getModdedLeaderboard).toHaveBeenCalledWith(10);
-    expect(store.getLeaderboard).not.toHaveBeenCalled();
-    expect(getTitle()).toBe('MODDED // YOU ARE ON THE BOARD');
+    expect(store.getLeaderboard).toHaveBeenCalledWith(10, { board: 'open' });
+    expect(getTitle()).toBe('OPEN // YOU MADE IT');
     expect(over.modded).toBe(true);
   });
 
-  test('skipEntry on a modded run keeps the MODDED board title', () => {
+  test('skipEntry on a modded run keeps the OPEN board title', () => {
     const { over, getTitle } = makeOver({ id: 'm2', score: 900, modded: true }, {});
     over.skipEntry();
-    expect(getTitle()).toBe('MODDED // TOP 10');
+    expect(getTitle()).toBe('OPEN // TOP 10');
     expect(over.modded).toBe(true);
   });
 
-  test('saveEntry on a clean run still queries the clean board and titles LEDGER', async () => {
+  test('saveEntry on a pure run queries the PURE board (its own ladder) and titles PURE', async () => {
     const store = {
       getLeaderboard: jest.fn(async () => [{ id: 'c1', score: 900, modded: false, initials: 'MRV' }]),
-      getModdedLeaderboard: jest.fn(async () => []),
     };
     const { over, getTitle } = makeOver({ id: 'c1', score: 900, modded: false }, store);
     await over.saveEntry('MRV');
-    expect(store.getLeaderboard).toHaveBeenCalledWith(10);
-    expect(store.getModdedLeaderboard).not.toHaveBeenCalled();
-    expect(getTitle()).toBe('LEDGER // YOU ARE ON THE BOARD');
+    expect(store.getLeaderboard).toHaveBeenCalledWith(10, { board: 'pure' });
+    expect(getTitle()).toBe('PURE // YOU MADE IT');
     expect(over.modded).toBe(false);
   });
 });
@@ -75,7 +70,7 @@ test('a session-only record is not presented as a durable leaderboard save', () 
     getRunPersistence:()=> 'session-only',
   });
   over._showBoard('local',false);
-  expect(getTitle()).toBe('LEDGER // SESSION ONLY');
+  expect(getTitle()).toBe('PURE // SESSION ONLY');
 });
 
 test('pending save status updates to the actual settled result, not a false success', async () => {
@@ -86,8 +81,8 @@ test('pending save status updates to the actual settled result, not a false succ
   });
   over.entry=null;
   over._showBoard('local',false);
-  expect(getTitle()).toBe('LEDGER // SAVING');
+  expect(getTitle()).toBe('PURE // SAVING');
   settle('session-only');
   await Promise.resolve();
-  expect(getTitle()).toBe('LEDGER // SESSION ONLY');
+  expect(getTitle()).toBe('PURE // SESSION ONLY');
 });

@@ -1,0 +1,43 @@
+{
+  "id": "orbit-ramp",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1300,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.4,
+      "y": 30
+    },
+    {
+      "x": 0.6,
+      "y": 50
+    },
+    {
+      "x": 0.68,
+      "y": 40
+    },
+    {
+      "x": 0.8,
+      "y": 160
+    },
+    {
+      "x": 1,
+      "y": 250
+    }
+  ],
+  "tags": [
+    "launch",
+    "big-air"
+  ],
+  "modIds": [
+    "thermalUpdraft"
+  ],
+  "biomes": [
+    "space-mountain"
+  ]
+}

@@ -6,6 +6,18 @@
     "expectedDailyRuleId": "featherweight",
     "courses": [
       {
+        "id": "bsod",
+        "seed": "steam-store-0008",
+        "biomeMask": 8,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 5760,
+        "speedTargetAfterFrame": 5640,
+        "speedTargetPxS": 240,
+        "captureAt": [
+          5700
+        ]
+      },
+      {
         "id": "backflip",
         "seed": "steam-store-0008-mask16",
         "biomeMask": 16,
@@ -21,9 +33,9 @@
         "seed": "steam-store-0008",
         "biomeMask": 64,
         "policy": "hazard-aware-qa-hop",
-        "frames": 3600,
+        "frames": 5880,
         "captureAt": [
-          3240
+          5520
         ]
       },
       {
@@ -31,21 +43,9 @@
         "seed": "steam-store-0008",
         "biomeMask": 128,
         "policy": "hazard-aware-qa-hop",
-        "frames": 3600,
+        "frames": 6060,
         "captureAt": [
-          3300
-        ]
-      },
-      {
-        "id": "bsod",
-        "seed": "steam-store-0008",
-        "biomeMask": 8,
-        "policy": "hazard-aware-qa-hop",
-        "frames": 4500,
-        "speedTargetAfterFrame": 3000,
-        "speedTargetPxS": 180,
-        "captureAt": [
-          4260
+          5700
         ]
       },
       {
@@ -53,9 +53,9 @@
         "seed": "steam-store-0008",
         "biomeMask": 16,
         "policy": "hazard-aware-qa-hop",
-        "frames": 3600,
+        "frames": 6420,
         "captureAt": [
-          3300
+          6060
         ]
       }
     ]

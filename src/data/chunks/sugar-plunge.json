@@ -1,0 +1,30 @@
+{
+  "id": "sugar-plunge",
+  "kind": "spline",
+  "weight": 3,
+  "minDistanceM": 0,
+  "lengthPx": 1500,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.5,
+      "y": 330
+    },
+    {
+      "x": 1,
+      "y": 640
+    }
+  ],
+  "tags": [
+    "fast"
+  ],
+  "modIds": [
+    "highBandwidth"
+  ],
+  "biomes": [
+    "candy-cane-canyon"
+  ]
+}

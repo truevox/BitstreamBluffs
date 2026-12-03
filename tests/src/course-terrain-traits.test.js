@@ -41,8 +41,10 @@ test('actual original source geometry reports measured gap, hazard count/family 
  expect(gap.tags).toContain('#biome:pyramid-peak');
  expect(noGap.evidence.gaps).toBe(0);
  expect(noGap.tags).not.toContain('#gap');
- expect(noGap.tags).toContain('#biome:space-mountain');
- expect(noGap.tags).toContain('#biome:sky-jellyfish-mountain');
+ // package 4b: biomes are 1500 m regions with a 300+ m bridge, so the first 2 km hold the home biome plus ONE other biome
+ // (was space-mountain + sky-jellyfish-mountain across two 500 m sectors); safe-RUN now reaches candy-cane-canyon
+ expect(noGap.tags).toContain('#biome:debutmont');
+ expect(noGap.tags).toContain('#biome:candy-cane-canyon');
  expect(noGap.tags).not.toContain('#biome:pyramid-peak');
  expect(noGap.evidence.hazards).toBeGreaterThanOrEqual(TRAIT_HAZARD_BUSY_COUNT);
  expect(noGap.tags).toContain('#busy');
@@ -71,7 +73,7 @@ test('real computed trait filters preserve original sort order and canonical no-
  expect(searchArchiveCourses(archives,'#gap',{terrainTraits:index}).map(x=>x.seed))
   .toEqual(['GAP-BASE','seed-1','archive-one']);
  expect(searchArchiveCourses(archives,'#biome:pyramid-peak',{terrainTraits:index}).map(x=>x.seed))
-  .toEqual(['GAP-BASE']);
+  .toEqual(['GAP-BASE','sim-05']); // sim-05 now also reaches pyramid-peak inside the 2 km window (region layout, package 4b)
  expect(searchArchiveCourses(archives,'#hazard:packetspike',{terrainTraits:index}).length).toBeGreaterThan(0);
  expect(searchArchiveCourses(archives,'#trick',{terrainTraits:index}).length).toBeGreaterThan(0);
  expect(searchArchiveCourses(archives,'#biggap',{terrainTraits:index})).toEqual([]);

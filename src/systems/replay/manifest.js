@@ -22,6 +22,7 @@ import { digestOf, digestOfBytes } from './canonicalSha256.js';
 import { xxHash32 } from '../Rng.js';
 import { BsodPursuit } from '../BsodPursuit.js';
 import { upgradeEffects } from '../PermanentUpgrades.js';
+import { composeEffects, isGlitchModId } from '../GlitchMods.js';
 import { DailyPatch } from '../DailyPatch.js';
 
 export const MANIFEST_FORMAT = 'bb-replay-manifest';
@@ -187,7 +188,9 @@ function validateCausal(c, isLegacy) {
   nullable(course.dailyRuleId, '/causal/course/dailyRuleId', (v, p) => { needStr(v, p); if (!v) bad(p, 'empty'); });
   needEnum(course.dailyRuleSource, RULE_SOURCES, '/causal/course/dailyRuleSource');
 
-  const lo = strict(c.loadout, '/causal/loadout', ['upgradeRanks', 'boosts', 'magnetsDrop']);
+  const lo = strict(c.loadout, '/causal/loadout', ['upgradeRanks', 'boosts', 'magnetsDrop'], ['glitchMod']);
+  // Run Glitch Mods: present only on a modded-by-draft run; a known mod id or the manifest is refused.
+  if (lo.glitchMod !== undefined && !isGlitchModId(lo.glitchMod)) bad('/causal/loadout/glitchMod', 'unknown glitch mod');
   needObj(lo.upgradeRanks, '/causal/loadout/upgradeRanks');
   for (const [k, v] of Object.entries(lo.upgradeRanks)) needInt(v, `/causal/loadout/upgradeRanks/${esc(k)}`, 1);
   if (!Array.isArray(lo.boosts)) bad('/causal/loadout/boosts', 'expected array');
@@ -311,7 +314,7 @@ function crossChecks(m, rs, outcomes) {
     // Computed through the real constructor so constructor drift is caught. A bit mismatch is `inconclusive`, not a
     // refusal (spec amendment: Math.log1p results may differ across engines).
     const D = rs.constants.bsodDefaults;
-    const eff = upgradeEffects(c.loadout.upgradeRanks);
+    const eff = composeEffects(upgradeEffects(c.loadout.upgradeRanks), c.loadout.glitchMod);
     const p = new BsodPursuit({ sledLeftEdgeX: f64Decode(c.bsod.leftEdgeX), level: c.bsod.syncLevel,
       config: { ...D, accelerationPxS2: D.accelerationPxS2 * eff.bsodAccelerationMul } });
     const expected = { wallX: f64Encode(p.wallX), wallSpeedPxS: f64Encode(p.wallSpeedPxS),
@@ -473,7 +476,8 @@ export function buildManifest(runContext) {
     sim: { rulesetId: ruleset.rulesetId, simRevision: ruleset.simRevision, tickHz: tape.simTickHz, engine: { ...ruleset.engine } },
     course: { ...base.course, dailyRuleId: tape.dailyRuleId, dailyRuleSource: tape.dailyRuleSource },
     loadout: { upgradeRanks: tape.upgradeRanks && typeof tape.upgradeRanks === 'object' ? { ...tape.upgradeRanks } : {},
-      boosts: sortedBoosts(tape), magnetsDrop: tape.magnetsDrop },
+      boosts: sortedBoosts(tape), magnetsDrop: tape.magnetsDrop,
+      ...(isGlitchModId(tape.glitchMod) ? { glitchMod: tape.glitchMod } : {}) },
     ...(kodiak ? { kodiak } : {}),
     bsod: { syncLevel: tape.syncLevel, leftEdgeX: f64Encode(tape.bsod.leftEdgeX),
       initial: { wallX: f64Encode(tape.bsod.initial.wallX), wallSpeedPxS: f64Encode(tape.bsod.initial.wallSpeedPxS),
@@ -528,7 +532,8 @@ export function legacyManifestFromTape(tape) {
       sim: { rulesetId: null, simRevision: null, tickHz: tape.simTickHz, engine: null },
       course: { ...base.course, dailyRuleId, dailyRuleSource: 'recorded' },
       loadout: { upgradeRanks: tape.upgradeRanks && typeof tape.upgradeRanks === 'object' ? { ...tape.upgradeRanks } : {},
-        boosts: sortedBoosts(tape), magnetsDrop },
+        boosts: sortedBoosts(tape), magnetsDrop,
+        ...(isGlitchModId(tape.glitchMod) ? { glitchMod: tape.glitchMod } : {}) },
       ...(kodiak ? { kodiak } : {}),
       bsod: { syncLevel: null, leftEdgeX: null, initial: null },
       start: base.start,
@@ -666,7 +671,7 @@ export function resolveReplaySetup(source, opts = {}) {
     const legacy = Boolean(source.info && source.info.provenance === 'legacy-derived');
     f = { dailyRuleId: c.course.dailyRuleId, syncLevel: c.bsod.syncLevel, magnetsDrop: c.loadout.magnetsDrop,
       kodiak: c.kodiak ? { enabled: c.kodiak.enabled, packMode: c.kodiak.packMode } : null, kodiakAbsentIsDefault: legacy,
-      upgradeRanks: c.loadout.upgradeRanks, boosts: c.loadout.boosts };
+      upgradeRanks: c.loadout.upgradeRanks, boosts: c.loadout.boosts, glitchMod: c.loadout.glitchMod };
   } else {
     // A tape (new header or older): read it directly; replay must keep working for tapes the evidence rules would refuse.
     const t = source;
@@ -677,7 +682,7 @@ export function resolveReplaySetup(source, opts = {}) {
         ? { enabled: t.kodiaksOn, packMode: t.kodiakPackMode === 'mixed' ? 'mixed' : 'same' } : null,
       kodiakAbsentIsDefault: true,
       upgradeRanks: t.upgradeRanks && typeof t.upgradeRanks === 'object' ? t.upgradeRanks : {},
-      boosts: Array.isArray(t.boosts) ? t.boosts : [] };
+      boosts: Array.isArray(t.boosts) ? t.boosts : [], glitchMod: t.glitchMod };
   }
   const defaulted = [];
   if (f.dailyRuleId === null) defaulted.push('dailyRule');
@@ -697,6 +702,7 @@ export function resolveReplaySetup(source, opts = {}) {
     kodiaksOn: f.kodiak ? f.kodiak.enabled === true : false,
     kodiakPackMode: f.kodiak ? f.kodiak.packMode : 'same',
     upgradeRanks: { ...f.upgradeRanks }, boosts: [...f.boosts],
+    glitchMod: isGlitchModId(f.glitchMod) ? f.glitchMod : null,
     bsodGym: false, dailyOfficial: false, dailyMode: 'classic',
     defaulted,
   };

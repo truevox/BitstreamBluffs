@@ -190,19 +190,20 @@ function pressTitle(values, label, over) {
 
 
 const { PIXELS_PER_METER } = await import('../../src/constants.js');
-const { biomeForSector, BASE_BIOME_ID, SECTOR_M } = await import('../../src/systems/TerrainGenerator.js');
+const { biomeForRegion, BASE_BIOME_ID, BIOME_REGION_M } = await import('../../src/systems/TerrainGenerator.js');
 const { ProgressionService } = await import('../../src/systems/ProgressionService.js');
 const { ProfileStore } = await import('../../src/systems/ProfileStore.js');
 const fs = await import('fs');
 const LEVELS = JSON.parse(fs.readFileSync('src/data/progression/levels.json', 'utf8'));
 const DEFS = Object.values(CONTENT.biomes);
-const SECTOR_PX = SECTOR_M * PIXELS_PER_METER;
+// 2026-12-01: biomes are assigned per 1500 m REGION (was per 500 m sector); bridges run 300-660 m into a region.
+const REGION_PX = BIOME_REGION_M * PIXELS_PER_METER;
 
-/** A seed whose 0-based sector 2 is `id` at mask `bit` and sector 3 is the home biome (so sector 2 opens with an arcade bridge). */
+/** A seed whose 0-based region 1 is `id` at mask `bit` and region 2 is the home biome (so region 1 opens with an arcade bridge). */
 function seedFor(id, bit) {
   for (let i = 0; i < 2000; i++) {
     const seed = `d3rs-${i}`;
-    if (biomeForSector(seed, 2, bit, DEFS) === id && biomeForSector(seed, 3, bit, DEFS) === BASE_BIOME_ID) return seed;
+    if (biomeForRegion(seed, 1, bit, DEFS) === id && biomeForRegion(seed, 2, bit, DEFS) === BASE_BIOME_ID) return seed;
   }
   throw new Error('no seed');
 }
@@ -225,40 +226,40 @@ describe('decision 3: RunScene reports the biomes a run actually entered', () =>
   const HOME = BASE_BIOME_ID;
 
   test('a run that crashes inside the biome sector reports it encountered, not completed', () => {
-    const { payload } = rideAndCrash(seed, 16, 2 * SECTOR_PX + SECTOR_PX / 2);
+    const { payload } = rideAndCrash(seed, 16, REGION_PX + 0.75 * REGION_PX);
     expect(payload.biomeVisits).toEqual({ encountered: [HOME, 'crystal-cavern'], completed: [HOME] });
   });
 
   test('a crash still inside the arcade bridge has not entered the biome yet', () => {
-    const { payload } = rideAndCrash(seed, 16, 2 * SECTOR_PX + 200);
+    const { payload } = rideAndCrash(seed, 16, REGION_PX + 200);
     expect(payload.biomeVisits).toEqual({ encountered: [HOME], completed: [HOME] });
   });
 
   test('a run that rides the sector to its end and crashes beyond reports it completed', () => {
-    const { payload } = rideAndCrash(seed, 16, 3 * SECTOR_PX + 200);
+    const { payload } = rideAndCrash(seed, 16, 2 * REGION_PX + 200);
     expect(payload.biomeVisits).toEqual({ encountered: [HOME, 'crystal-cavern'], completed: [HOME, 'crystal-cavern'] });
   });
 
   test('a run that stops before sector 2 reports only the home biome (control)', () => {
-    const { payload } = rideAndCrash(seed, 16, 2 * SECTOR_PX - 400);
+    const { payload } = rideAndCrash(seed, 16, REGION_PX - 400);
     expect(payload.biomeVisits).toEqual({ encountered: [HOME], completed: [HOME] });
   });
 
   test('mask 0 plays pure Debutmont, and the record carries no biome fields', () => {
-    const { payload } = rideAndCrash(seed, 0, 6 * SECTOR_PX);
+    const { payload } = rideAndCrash(seed, 0, 4 * REGION_PX);
     expect(payload.biomeVisits).toEqual({ encountered: [HOME], completed: [HOME] });
     expect(Object.keys(payload.record).filter((k) => /biome(?!Mask)/i.test(k))).toEqual([]);
   });
 
   test('the visits travel beside the record, never inside it (the ledger hash is untouched)', () => {
-    const { payload, values } = rideAndCrash(seed, 16, 3 * SECTOR_PX + 200);
+    const { payload, values } = rideAndCrash(seed, 16, 2 * REGION_PX + 200);
     expect(payload.record).toBe(values.get(REG.LAST_RECORD));
     expect(payload.record.biomeVisits).toBeUndefined();
     expect(payload.record.ledgerHash).toBe(SaveStore.computeLedgerHash(payload.record));
   });
 
   test('end to end: the real ProgressionService credits RUN_END.biomeVisits into the profile', () => {
-    const { payload } = rideAndCrash(seed, 16, 3 * SECTOR_PX + 200);
+    const { payload } = rideAndCrash(seed, 16, 2 * REGION_PX + 200);
     const reg = new Map();
     const game = { registry: { get: (k) => reg.get(k), set: (k, v) => reg.set(k, v) }, events: { on() {}, off() {}, once() {} } };
     const store = new ProfileStore({ storage: null, levels: LEVELS });
@@ -280,7 +281,7 @@ describe('#65: RunScene announces biomes from the generator\'s own answer at the
     s.refreshPalette = jest.fn();
     let owed = 0;
     let prev;
-    for (let x = s.startX; x < 3 * SECTOR_PX; x += 200) {
+    for (let x = s.startX; x < 2 * REGION_PX + 4000; x += 200) {
       s.sled.x = x;
       s.sled.y = s.terrain.heightAt(x);
       s.sled.grounded = true;

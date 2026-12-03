@@ -2,7 +2,7 @@ import { ScoreManager } from '../../src/systems/ScoreManager.js';
 import { TrickTracker } from '../../src/systems/TrickTracker.js';
 
 // Synthetic post-physics frames: this measures the current tracker-to-score
-// contract, not the controls/physics, a recorded run, or future Trick Flow.
+// contract, not the controls/physics, a recorded run, or a balance decision.
 function scoreTwoFlights(maneuvers) {
   const dtMs = 10;
   const tracker = new TrickTracker();
@@ -19,7 +19,7 @@ function scoreTwoFlights(maneuvers) {
     });
   }
   frame({ grounded: true });
-  return maneuvers.map((maneuver, index) => {
+  const flights = maneuvers.map((maneuver, index) => {
     const awards = [];
     const recordTricks = (tricks) => {
       for (const trick of tricks) awards.push({ ...trick, ...score.addTrick(trick) });
@@ -53,9 +53,16 @@ function scoreTwoFlights(maneuvers) {
     const payout = score.onLanding(landing);
     return { awards, provisional, landing, payout, settled: score.getSnapshot() };
   });
+  const advanceGround = (ms) => score.tick(ms, { grounded: true });
+  const justBeforeBank = advanceGround(1499).lineBanked;
+  const beforeBank = score.getSnapshot();
+  const bank = advanceGround(1).lineBanked;
+  const afterBank = score.getSnapshot();
+  const duplicateBank = advanceGround(1500).lineBanked;
+  return { flights, justBeforeBank, beforeBank, bank, afterBank, duplicateBank, afterExtraGround: score.getSnapshot() };
 }
 
-describe('#157 current utility trick score attribution', () => {
+describe('#157 SIM13 utility trick score attribution', () => {
   const utility = (type, airtimeMs, value) => ({
     type, count: 1, airtimeMs, value, rotationDeg: 0, isNew: false, multiplier: 1, speedTier: null,
   });
@@ -81,40 +88,56 @@ describe('#157 current utility trick score attribution', () => {
   ])('two %s flights distinguish registered tricks and the score components', (
     maneuver, expectedTricks, pending, banked, flow, combo,
   ) => {
-    let settledTrickPoints = 0;
-    for (const [i, flight] of scoreTwoFlights([maneuver, maneuver]).entries()) {
+    const run = scoreTwoFlights([maneuver, maneuver]);
+    let linePot = 0;
+    let lineLandings = 0;
+    for (const [i, flight] of run.flights.entries()) {
+      const settledBonus = i * 20;
       const distancePoints = (i + 1) * 10;
       expect(flight.awards).toEqual(expectedTricks[i]);
       expect(flight.landing).toMatchObject({ quality: 'perfect', airtimeMs: 610 });
       expect(flight.provisional).toMatchObject({
         distancePoints, pendingPoints: pending[i], multiplier: combo,
-        trickPoints: settledTrickPoints, total: distancePoints + settledTrickPoints,
+        trickPoints: settledBonus, total: distancePoints + settledBonus, linePot,
       });
       expect(flight.payout).toMatchObject({
         banked: banked[i], bonus: 20, multiplierUsed: combo, flowUsed: flow[i],
         flowChange: { changed: maneuver === 'backflip' },
       });
 
-      settledTrickPoints += banked[i] + 20;
+      linePot += banked[i];
+      if (banked[i] > 0) lineLandings++;
+      // Landing quotes the trick value but only the perfect bonus is credited immediately.
       expect(flight.settled).toMatchObject({
-        distancePoints, trickPoints: settledTrickPoints, bonusPoints: 0, penaltyPoints: 0,
-        total: distancePoints + settledTrickPoints, pendingPoints: 0, multiplier: 1, flow: flow[i],
+        distancePoints, trickPoints: settledBonus + 20, bonusPoints: 0, penaltyPoints: 0,
+        total: distancePoints + settledBonus + 20, pendingPoints: 0, multiplier: 1, flow: flow[i], linePot, lineLandings,
       });
     }
+    expect(run.justBeforeBank).toBeUndefined();
+    expect(run.beforeBank).toMatchObject({ linePot, lineLandings, trickPoints: 40, total: 60 });
+    const lineMul = lineLandings === 2 ? 1.1 : 1;
+    const credited = Math.round(linePot * lineMul);
+    expect(run.bank).toEqual(linePot > 0 ? { points: credited, lineMul, landings: lineLandings } : undefined);
+    expect(run.afterBank).toMatchObject({ linePot: 0, lineLandings: 0, trickPoints: 40 + credited, total: 60 + credited });
+    expect(run.duplicateBank).toBeUndefined();
+    expect(run.afterExtraGround.total).toBe(run.afterBank.total);
   });
 
   test('a utility-only landing uses previously earned flow without increasing it', () => {
-    const [, second] = scoreTwoFlights(['backflip', 'paid+parachute']);
+    const run = scoreTwoFlights(['backflip', 'paid+parachute']);
+    const [, second] = run.flights;
     expect(second.awards).toEqual([utility('airBrake', 450, 47), utility('parachute', 500, 48)]);
     expect(second.provisional).toMatchObject({ pendingPoints: 95, flow: 1.25 });
     expect(second.payout).toMatchObject({
       banked: 119, bonus: 20, multiplierUsed: 1, flowUsed: 1.25,
       flowChange: { changed: false, flow: 1.25 },
     });
-    expect(second.settled).toMatchObject({ flow: 1.25, trickPoints: 334, total: 354 });
+    expect(second.settled).toMatchObject({ flow: 1.25, trickPoints: 40, total: 60, linePot: 294 });
+    expect(run.bank).toEqual({ points: 323, lineMul: 1.1, landings: 2 });
+    expect(run.afterBank).toMatchObject({ trickPoints: 363, total: 383, linePot: 0 });
   });
 
-  test('a held AirBrake with no new pulse settles a prior paid trick on a short landing', () => {
+  test('a held AirBrake with no new pulse credits a prior paid trick once on a short landing', () => {
     const tracker = new TrickTracker();
     const score = new ScoreManager();
     const frame = (timeMs, grounded, airBrakeKicked) => tracker.update({
@@ -132,6 +155,8 @@ describe('#157 current utility trick score attribution', () => {
     expect(score.onLanding(touchdown.landing)).toMatchObject({
       banked: 40, bonus: 0, multiplierUsed: 1, flowUsed: 1, flowChange: { changed: false },
     });
-    expect(score.getSnapshot()).toMatchObject({ pendingPoints: 0, trickPoints: 40, flow: 1 });
+    expect(score.getSnapshot()).toMatchObject({ pendingPoints: 0, trickPoints: 0, linePot: 40, flow: 1 });
+    expect(score.tick(1500, { grounded: true }).lineBanked).toEqual({ points: 40, lineMul: 1, landings: 1 });
+    expect(score.getSnapshot()).toMatchObject({ pendingPoints: 0, trickPoints: 40, linePot: 0, flow: 1 });
   });
 });

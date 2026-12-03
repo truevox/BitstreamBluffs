@@ -22,15 +22,17 @@ function unsupportedReason(run) {
  if(run.guestPractice)return 'GUEST PRACTICE';
  if(run.bsodGym)return 'BSOD GYM';
  if(run.dailyOfficial)return 'OFFICIAL DAILY';
- if(run.upgradeRun?.enabled)return 'UPGRADED RUN';
+ // Permanent-upgrade ranks and a Run Glitch Mod are run constants recorded in the capture's recorder header; Resume rebuilds the
+ // fresh scene from THAT (REG.RESUME_LOADOUT), never from the live profile or registry, so such runs are suspendable.
  // Some high-level profiles enable magnets AND Kodiaks. Show the more
  // specific combination, not an arbitrary generic magnet diagnosis.
  if(run.kodiaksOn)return 'KODIAKS ENABLED';
  if(run.magnetsDrop)return 'MAGNETS ENABLED';
  if(run.appliedBoosts?.length)return 'BOOSTED RUN';
- // `modded` is also true for some specific upgrade/hazard configurations.
- // Report the actionable specific restriction before this broad fallback.
- if(run.modded)return 'MODDED RUN';
+ // `modded` is also set by upgrades and/or a Glitch Mod, which are restorable. Any OTHER modding (boost
+ // effects, a draft Daily) stays refused, after the more specific restrictions above.
+ if(run.boostFx?.modded||run.dailyMode==='draft')return 'MODDED RUN';
+ if(run.modded&&!(run.upgradeRun?.enabled===true||run.glitchModId))return 'MODDED RUN';
  if(!Number.isSafeInteger(run.simClock?.tick)||run.simClock.tick<=0)
   return 'INVALID RUN TICK';
  if(!run.ghostRecorder)return 'NO GHOST RECORDER';

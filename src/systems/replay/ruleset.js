@@ -39,6 +39,8 @@ import * as shardMagnetNs from '../ShardMagnet.js';
 import * as bsodAerodynamicsNs from '../BsodAerodynamics.js';
 import * as rngNs from '../Rng.js';
 import * as scoreManagerNs from '../ScoreManager.js';
+import * as overclockNs from '../Overclock.js';
+import * as glitchModsNs from '../GlitchMods.js';
 import * as terrainContactNs from '../TerrainContact.js';
 import * as pmathNs from '../pmath.js';
 import * as matterPortableNs from '../MatterPortable.js';
@@ -79,7 +81,18 @@ import * as matterPortableNs from '../MatterPortable.js';
 //     Also rev 10 (WP9): Shard Magnet perks at rank 5. FLOW FEED (magnetMagnitude): each shard collected while a magnet runs adds FLOW_FEED_MS (500) to the flow timer while flow > 1, never above the flow timeout (ScoreManager.feedFlow). AFTERGLOW (magnetMeasure): each such shard adds AFTERGLOW_MS (150) to the magnet, never above its full duration. LODESTONE (magnetMyriad): a run starts with a LODESTONE_MS (5000) magnet where magnets drop; applied once at run start, never on savestate restore or Gym/practice retry. Effect keys flowFeedMs / afterglowMs / lodestoneMs are 0 below rank 5.
 // 11: 2026-12-01 owner override: grounded flip/tilt controls no longer exert
 //     rotation torque. Airborne flips retain their current authority.
-export const SIM_REVISION = 11;
+// 12: 2026-12-01 owner request (Marvin): per-biome terrain feel profiles + exclusive signature chunks,
+//     1500 m biome regions, 300-440 m arcade bridges, hazardSpacingMul; mask-0 terrain unchanged.
+// 13: 2026-12-02 fun pass (owner-requested, pre-third-party-launch break): scoring overhaul and run modifiers.
+//     - ScoreManager: THE LINE (consecutive-trick chain pays a growing line multiplier), GRAB (hold-to-grab air bonus),
+//       STYLE MIX (distinct-trick variety bonus), LAST SECOND (late-save landing bonus), perfect-landing streak,
+//       Style Shield (a banked streak absorbs one sloppy landing), and the grounded tuck (SimWorld/Sled input path).
+//     - Overclock.js: Momentum Overclock speed tiers and the Landing Shockwave (new causal module; data in constants.OVERCLOCK).
+//     - GlitchMods.js: Run Glitch Mods (8 seeded run modifiers, pick 1 of 3 before each run, recorded as a mod id).
+//     - Boards: OPEN / PURE run classes; permanent upgrades are on by default in OPEN runs (loadout enters the ruleset).
+//     - Mission reroll and NEXT UNLOCK teaser are presentation/economy only and do not alter tick outcomes.
+//     Older tapes, ghosts and replays do not replay identically (pre-third-party-launch compatibility policy: no migration).
+export const SIM_REVISION = 13;
 
 /**
  * `SIM_REVISION` of the last ruleset RELEASED on main. While the current SIM_REVISION is above
@@ -87,7 +100,7 @@ export const SIM_REVISION = 11;
  * accepts a `behavior-change-unreleased:` attestation. Set this to SIM_REVISION in the PR that releases a ruleset: from
  * then on a behavior change needs a real SIM_REVISION bump. Not part of the ruleset document or the id.
  */
-export const LAST_RELEASED_SIM_REVISION = 11; // v2.28.3 release: owner-approved air-only pitch controls
+export const LAST_RELEASED_SIM_REVISION = 13; // v2.30.0 release (fun pass: scoring overhaul, Overclock, Glitch Mods)
 
 export const RULESET_FORMAT = 'bb-ruleset';
 export const RULESET_FORMAT_VERSION = 1;
@@ -119,6 +132,8 @@ export const DEFAULT_SOURCES = Object.freeze({
   bsodAerodynamics: bsodAerodynamicsNs,
   rng: rngNs,
   scoreManager: scoreManagerNs,
+  overclock: overclockNs,
+  glitchMods: glitchModsNs,
   terrainContact: terrainContactNs,
   pmath: pmathNs,
   matterPortable: matterPortableNs,

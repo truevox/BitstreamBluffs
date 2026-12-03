@@ -111,6 +111,7 @@ export function createRun(RunScene, REG, o = {}) {
   reg.set(REG.PROFILE, profile);
   reg.set(REG.SETTINGS, o.settings || {});
   if (o.biomeMask) reg.set(REG.BIOME_MASK, o.biomeMask);
+  for (const [k, v] of Object.entries(o.registry || {})) reg.set(k, v); // extra one-shot registry keys (e.g. REG.GLITCH_MOD, REG.RESUME_LOADOUT)
   const registry = {
     get: (k) => reg.get(k), set: (k, v) => { reg.set(k, v); return registry; }, remove: (k) => { reg.delete(k); },
   };

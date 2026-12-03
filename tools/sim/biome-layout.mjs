@@ -4,14 +4,14 @@
  *
  *   node tools/sim/biome-layout.mjs [--seeds a,b,c] [--masks 0,2,6,2047] [--upto 6000]
  *
- * One line per run of same-biome chunks: seed, mask, 0-based sector of its start, start m, end m, biome
+ * One line per run of same-biome chunks: seed, mask, 0-based biome region of its start, start m, end m, biome
  * (`ARCADE` is a bridge). Pure and deterministic: the output depends only on seed, mask and --upto, so two
  * runs must be byte-identical.
  */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { TerrainGenerator, SECTOR_M, BASE_BIOME_ID } from '../../src/systems/TerrainGenerator.js';
+import { TerrainGenerator, BIOME_REGION_M, BASE_BIOME_ID } from '../../src/systems/TerrainGenerator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readDir = (sub) => {
@@ -45,17 +45,17 @@ export function layout(seed, mask, uptoM = upto) {
     const biome = c.biome || 'ARCADE';
     const last = runs[runs.length - 1];
     if (last && last.biome === biome) last.endM = c.endX / gen.ppm;
-    else runs.push({ biome, startM, endM: c.endX / gen.ppm, sector: Math.floor(startM / SECTOR_M) });
+    else runs.push({ biome, startM, endM: c.endX / gen.ppm, region: Math.floor(startM / BIOME_REGION_M) });
   }
   return runs;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(`# home biome ${BASE_BIOME_ID}, sector ${SECTOR_M} m, up to ${upto} m`);
+  console.log(`# home biome ${BASE_BIOME_ID}, biome region ${BIOME_REGION_M} m, up to ${upto} m`);
   for (const seed of seeds) {
     for (const mask of masks) {
       for (const r of layout(seed, mask)) {
-        console.log(`${seed}\tmask=${mask}\ts${r.sector}\t${r.startM.toFixed(0)}\t${r.endM.toFixed(0)}\t${r.biome}`);
+        console.log(`${seed}\tmask=${mask}\tr${r.region}\t${r.startM.toFixed(0)}\t${r.endM.toFixed(0)}\t${r.biome}`);
       }
     }
   }

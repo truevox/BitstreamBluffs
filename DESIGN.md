@@ -86,6 +86,13 @@ Current code uses the accents roughly like this. Adopt it for new screens so mea
 **Colour is never the only signal.** Any state shown by colour (rented, locked, stale, error) also
 gets an icon or a word, so it survives the colour-blind palette.
 
+### 3.4 Biome ground styles and skies
+
+- `src/entities/GroundStyles.js` holds a frozen per-biome table drawn by `TerrainMesh._drawChunk`: contour pattern, grid motif and edge decoration. It is draw-only, uses palette keys only, and places decoration with a deterministic x-hash (never RNG). Decoration alpha stays at or below 0.6 and stays under the edge stroke.
+- Arcade bridge chunks keep the original look. Telegraphs (fill, zone tints, edge, markers, gaps, pads) never vary by biome.
+- `SKY_PRESETS` in `src/entities/Background.js` sets, per motif, the band alpha, star count and sun style (`striped`, `none`, `moon` or `glow`). The default is the original sky.
+- New biome art must follow §3.2.
+
 ## 4. Typography
 
 - **Font:** runtime-generated 5×7 bitmap font, no image assets (`src/ui/PixelFont.js`).
@@ -122,6 +129,28 @@ gets an icon or a word, so it survives the colour-blind palette.
 | `Backdrop` / `MenuArt` | `Backdrop.js`, `MenuArt.js` | Sun, layered mountains, logo, rider. Tinted art with procedural fallbacks. |
 | `DomTextBox` | `DomTextBox.js` | Real text input when typing is needed (keeps typed keys away from the input router). |
 
+### 5.1 In-run trick HUD (stamp, AT RISK pot, rotation counter, flow hot-bar)
+
+Goal: mid-air the player always sees what is at stake, and every landing gets a punchy verdict. Source: `src/scenes/UIScene.js`;
+pure logic (words, sizes, pulse, timelines) in `src/ui/TrickHud.js`; rectangles in `src/ui/HudLayout.js` (`RIGHT_COLUMN`, `TRICK_SLOT`).
+All of it is presentation: it reads event payloads (and, read-only, the tracker's rotation accumulators) and never writes to the sim.
+
+| Component | What it shows | Spec |
+|---|---|---|
+| **Rotation counter** | Live count of the current spin while airborne: `BACK 1.5`, `FRONT 0.5`, `SPIN 2.0`, `CORK 1.0`. Hidden below a quarter turn, hidden on landing. | Scale 2, centre, glow, `TRICK_SLOT.air` (y 44, centre stack). Cyan, amber once a full turn is credited, lime plus a tick (`✓`) while inside the 20 degree "stop here" window of a whole turn. Decimals, not fractions (no `½` glyph). Falls back to completed turns from `EVT.TRICK` when the tracker is not readable. |
+| **Landing stamp** | `PERFECT!` (lime), `CLEAN` (cyan, grade good), `SLOPPY` (amber). Under it, when tricks banked: the chain (`BACKFLIP ▶ HELI ▶ CORKSCREW`, from `comboName` with ` + ` swapped for the `▶` glyph) and `+N` (`xM` when the combo multiplier is above 1). A crash gets no stamp; the crash banner owns it. | Centre, `TRICK_SLOT.stamp` (y 44), stacked by `stackY` under BOOST and above the trick popups, so it never covers the sled (which sits in the left third) or the fixed rows. Title scale is an integer 2 to 4 on a log scale of banked points (under 200 small, 2000 and up big; a perfect is never under 3). Chain scale 2 (title 3+) or 1. Every line is at most `POPUP_MAX_W` (440 px), ellipsized if longer. Motion: scale-pop from 0.55 to 1.18 to 1 over 350 ms, detail lines land at about 90 ms, hold to 600 ms, fade out by 900 ms. Reduce motion: no pop, 500 ms hold, gone by 750 ms. |
+| **AT RISK pot** | `AT RISK +N`: pending points x combo multiplier x flow, i.e. what a clean landing would bank. | Top-right, frame `RIGHT_COLUMN.pot` (y 41, 20 px high, right edge 472). Label scale 1, number scale 2. The word `AT RISK` carries the meaning, colour is amber (magenta from about 1,000 points). Intensity is log scale 0 at 100 points to 1 at 10,000: pulse rate 1.1 to 4.3 Hz, deeper alpha swing, 1 px frame becoming 2 px at intensity 0.6, glow rings from 0.35 and 0.7. Hidden when nothing is pending, so it disappears on landing. Reduce motion: steady frame, no pulse. |
+| **LINE pot row** (hook) | `LINE +N xM` with a bank-timer ring (radius 4, drains clockwise, danger colour under 25%). | `RIGHT_COLUMN.line` (y 90), scale 1. Drawn only when a HUD payload carries `linePot` (and optionally `lineMul`, `lineBankFrac`). The row never moves the rows above it. |
+| **OVERCLOCK pips** (hook) | The word `OVERCLOCK` and three 6 px pips, filled up to the tier. | `RIGHT_COLUMN.overclock` (y 103). Drawn only when `overclockTier` is 1 to 3; undefined or 0 hides it. |
+| **Flow hot-bar** | `FLOW x2.00` and a 64 x 5 px framed, quarter-notched gauge draining with the flow timeout. | Top-right, text at y 66, bar at y 78. Colour steps at 1.5 / 2 / 2.5 (cyan, lime, amber, magenta). Glow rings (1 px, pulsing) appear at x2, x2.5 and x3. A gain flashes the bar white for 260 ms. Under 25% timeout the bar blinks danger. FLOW LOST: the bar cracks along a fixed zig-zag, halves slump apart, flickers out over 650 ms in danger colour, next to the existing `FLOW LOST` text. Reduce motion: steady glow, no blink, the crack holds then drops. |
+
+Rules for this group:
+
+- Optional sim fields (`linePot`, `lineMul`, `lineBankFrac`, `overclockTier`) are read from any HUD payload (`COMBO_CHANGED`, `SCORE_CHANGED`, `HUD_SPEED_EVENT`, `LANDING`) by `mergeExtras`. Absent keeps the last value, `null` clears. The HUD never invents them and never derives a line total itself.
+- The right column rows are fixed (a stable column reads faster mid-trick) and listed in `_fixedRects`, so the centre stack routes around them. It is disjoint from the touch thumb pads, which float in the lower half of the screen; the tests assert the column ends above y 135.
+- Respects the existing settings: `reduceMotion` (via `isReducedMotion`) and the palette (colour-blind palette keys; the verdicts are words, never colour alone). There is no HUD scale, minimal-HUD or high-contrast setting in the code today, so none is read.
+- Glyph check: only `▶` and `✓` are used beyond ASCII (both pass `hasGlyph`). `½`, `▸`, `×` and `·` do not exist in the pixel font.
+
 ## 6. Layout
 
 - **Every rectangle comes from a layout module** (`MissionsLayout`, `ProfileLayout`, `ShopLayout`,
@@ -133,7 +162,9 @@ gets an icon or a word, so it survives the colour-blind palette.
 - **Spec at 1x before code.** Every new or redesigned screen gets a native 480x270 layout spec first:
   exact rectangles, text scale per string, maximum character counts and truncation rules, and the
   pixel size of every non-text graphic (sprite, primitive or glyph).
-- **The title menu panel fits 6 rows** at the current 16 px pitch. The title is being reworked to fewer
+- **The title menu panel fits 7 rows** (2026-12-02: SHOP joined PROFILE, LEADERBOARD, SETTINGS, ...). Six rows use the
+  roomy 16 px pitch; the seventh tightens it to 15 px by borrowing 2 px above and 3 px below the band, and an eighth
+  does not fit (`titleMenuLayout(8).fits === false`), so a new row must replace one, not squeeze. The title is being reworked to fewer
   top-level rows (design review, outside-voice round): Resume sits directly beside Start when a save
   exists, Daily appears in exactly one place, Autopilot gets a row once unlocked, and supporting
   features live under MORE.
@@ -288,7 +319,7 @@ Loading, empty, error, success and partial are all designed. Highlights:
   chips into the TODAY card and the rest into a MORE row.
 - **Title hierarchy (1A):** decided, not built. One primary action, one TODAY card, PRESS START only
   in true attract mode, and the `ENTER SEED` / sub-label overlap fixed.
-- **Not yet reviewed:** the HUD and the Game Over screen as they run live.
+- **Not yet reviewed:** the Game Over screen as it runs live. The in-run trick HUD has a spec (section 5.1) but has not had a design review.
 - **Not yet designed:** the Autopilot screen, the age screen and the honor-button panel.
 - **Lab engine vs. Lab UI:** the Lab's engine side is landing (real Web Worker bootstrap #134, local
   checkpoint storage #451, play-aware admission governor #453), but none of the Lab screens in §10
@@ -316,3 +347,35 @@ changes ground-hazard warn/hop cues. The same intent can be projected by a
 future 3D renderer, but this phase does **not** install a 3D engine. Camera
 bounds and look-ahead have conservative playability floors; subtitles, HUD,
 menu and pause panels retain their native 480x270 screen-space alignment.
+
+## Run Glitch Mod draft (`ModDraftScene`, Marvin, 2026-12-02)
+
+A pick-1-of-3 overlay between the menus and the run: Title START RUN / seed runs, Game Over RETRY and NEW SEED. Shown only when
+UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym, a replay / ghost / takeover / guest practice
+(`GlitchMods.glitchDraftEligible`, `ModDraftLayout.startRunOrDraft`); otherwise the menu goes straight to the run, no overlay.
+
+- **Layout (480x270, `ui/ModDraftLayout.js`).** Title `PICK A GLITCH` (magenta, scale 2), one note line, three 146 x 112 cards side by side
+  (8 px gap, top y 52), a 132 x 24 NO MOD button under them, a keycap legend at y 238. Card = colour bar (the mod's palette key), number
+  badge (scale 2), name (scale 2, wrapped to at most 2 lines), description (scale 1, at most 3 lines), `SPACE` on the highlighted card.
+  Highlight = card lifted 6 px with a glow ring and a full-alpha frame; the others sit at 62% alpha. Reduced motion: no lift animation or pulse.
+- **Input.** `1 2 3`; left / right + Space / Enter; pad d-pad / stick + A; tap or click a card (the whole card is the hit area, 146 x 118);
+  Esc / pad B / the NO MOD button = stock sled. A 3 s ring (top right) picks the highlighted card; moving the highlight keeps at least 1.5 s on it.
+  Input is ignored for the first 140 ms so the retry keypress cannot pick a card.
+- **Retry loop.** The cards are a pure function of the seed (`draftCards(seed)`, never a sim RNG stream), so a retry offers the same three and the
+  card picked last time for that seed is pre-highlighted: Game Over Space -> Space -> ride.
+- **In the run / on Game Over.** The active mod is a HUD chip in the power-up row (icon + its name, no timer; `UIScene._showGlitchMod`) and a
+  `GLITCH MOD` row in the Game Over run report. A modded run is OPEN-board only (`Ranking`), hashed by ledger v3 (`record.glitchMod`).
+- Colours are palette keys only (never `danger`); text is ASCII upper case from the pixel font.
+
+## Boards, SHOP and the Game Over nudge (Marvin, 2026-12-02)
+
+- **Two leaderboards, OPEN and PURE.** OPEN = every ordinary run (permanent upgrades, boosts, later Glitch Mods);
+  PURE = stock sled only. A pure run is on both. Tab switch in the Title LEADERBOARD view (the tab button names the
+  board it switches TO, a note line names the board on screen; left = OPEN, right = PURE, N / pad X toggles) and on
+  Game Over (button in the LEDGER title band; left / right keys). Ranking.js decides; views never test `modded`.
+- **UPGRADE MODE is ON by default** and still lives in PROFILE -> SHARD SHOP -> PERMANENT UPGRADES. A bought rank is
+  felt on the next run; the run is then OPEN-only. The official Daily stays pure.
+- **One contextual shop offer on Game Over (single slot).** The footer row carries either the autoprompt
+  popup, or the SHOP hint, or the upgrade nudge (`NEXT: <TRACK> R<n> - <cost> SHARDS`, or `<n> SHARDS TO <TRACK> R<n>`
+  within 50%), never two. The nudge replaces the SHOP hint, compacts the retry footer to the left, is hidden during
+  initials entry and while the shop is open, and is never modal: Space / Enter / A retry is unchanged.

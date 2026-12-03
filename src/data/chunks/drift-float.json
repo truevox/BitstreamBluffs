@@ -1,0 +1,42 @@
+{
+  "id": "drift-float",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1300,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.3,
+      "y": 40
+    },
+    {
+      "x": 0.5,
+      "y": 60
+    },
+    {
+      "x": 0.58,
+      "y": 52
+    },
+    {
+      "x": 0.7,
+      "y": 110
+    },
+    {
+      "x": 1,
+      "y": 140
+    }
+  ],
+  "tags": [
+    "kicker"
+  ],
+  "modIds": [
+    "thermalUpdraft"
+  ],
+  "biomes": [
+    "sky-jellyfish-mountain"
+  ]
+}

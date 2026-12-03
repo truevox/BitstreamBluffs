@@ -6,6 +6,7 @@ import {BsodPursuit} from '../../src/systems/BsodPursuit.js';
 import {BsodBluffTracker} from '../../src/systems/BsodBluffTracker.js';
 import {HintScheduler} from '../../src/systems/HintScheduler.js';
 import {PIXELS_PER_METER} from '../../src/constants.js';
+import {GLITCH_MOD_IDS,composeEffects,scoreOptionsFor} from '../../src/systems/GlitchMods.js';
 import {canonicalBytes,parseCanonical,f64Encode} from '../../src/systems/replay/canonicalJson.js';
 import {encodeSceneSubsystemState,decodeSceneSubsystemState,SCENE_SUBSYSTEM_DESCRIPTOR,SCENE_SUBSYSTEM_FIELDS} from '../../src/systems/savestate/sceneSubsystemState.js';
 const ctx={runId:'1234-scene-fixture',tick:1200,buildId:'sha256:'+'a'.repeat(64),seed:'scene-fixture'};
@@ -23,8 +24,8 @@ function project(o){
  }
  return Object.fromEntries(SCENE_SUBSYSTEM_FIELDS.map(k=>[k,enc(o[k])]));
 }
-function fixture(){
- const score=new ScoreManager({pxPerMeter:PIXELS_PER_METER});
+function fixture(scoreOptions={}){
+ const score=new ScoreManager({pxPerMeter:PIXELS_PER_METER,...scoreOptions});
  score.setDistance(513.125);score.checkMilestones(513.125);
  score.addBonus(15,'shard');score.addTrick({type:'frontflip',count:1,airtimeMs:900});
  score.addTrick({type:'backflip',count:2,airtimeMs:1300});
@@ -107,4 +108,29 @@ test('wrong context and noncanonical bytes refuse',()=>{
  expect(()=>decodeSceneSubsystemState(wire,{...ctx,tick:ctx.tick+1})).toThrow(/identity/);
  expect(()=>decodeSceneSubsystemState(new Uint8Array([...wire,32]),ctx)).toThrow();
  expect(()=>decodeSceneSubsystemState('not bytes',ctx)).toThrow();
+});
+
+// Run Glitch Mods (v2.30.0): ScoreManager gets extra OPTIONAL option keys (LINE LORD bank time / cap, GLASS CANNON trick points x / no
+// Style Shield). They must round-trip for a suspended mod run, stay absent (byte-identical) for a stock run, and remain strictly validated.
+test.each(GLITCH_MOD_IDS)('Glitch Mod %s ScoreManager options round-trip exactly',id=>{
+ const options=scoreOptionsFor(composeEffects({},id));
+ const g=fixture(options),w=encodeSceneSubsystemState(g,ctx),d=decodeSceneSubsystemState(w,ctx);
+ expect(d).toEqual(g);expect(encodeSceneSubsystemState(d,ctx)).toEqual(w);
+ for(const k of Object.keys(options))expect(d.score.__obj.options.__obj).toHaveProperty(k);
+ if(!Object.keys(options).length)expect(w).toEqual(wire); // mods that leave ScoreManager alone keep the stock bytes
+});
+test('optional Glitch Mod score options are absent from a stock run and strictly validated',()=>{
+ expect(Object.keys(parseCanonical(wire).state.score.fields.options.fields)).not.toContain('lineBankMs');
+ const mod=encodeSceneSubsystemState(fixture({lineBankMs:2500,lineMulMax:2.5,trickPointsMul:1.4,noStyleShield:true}),ctx);
+ const alterMod=fn=>{const s=parseCanonical(mod);fn(s.state.score.fields.options.fields);return canonicalBytes(s);};
+ expect(()=>decodeSceneSubsystemState(mod,ctx)).not.toThrow();
+ for(const [,fn] of [
+  ['unknown option key',o=>o.evil=f64Encode(1)],
+  ['bank time zero',o=>o.lineBankMs=f64Encode(0)],
+  ['line cap below 1',o=>o.lineMulMax=f64Encode(0.5)],
+  ['points x not positive',o=>o.trickPointsMul=f64Encode(0)],
+  ['noStyleShield false',o=>o.noStyleShield=false],
+  ['bank time wrong type',o=>o.lineBankMs='2500'],
+  ['required option removed',o=>delete o.flowTimeoutMs],
+ ])expect(()=>decodeSceneSubsystemState(alterMod(fn),ctx)).toThrow();
 });

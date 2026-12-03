@@ -24,23 +24,31 @@ const runRecord = (over = {}) => ({
   cause: 'crash', shards: 40, ...over,
 });
 
+
+// Achievement shard rewards are credited in the same creditRun (spec W4 above), so a fresh profile's first run also
+// banks the shards of the achievements it unlocks. Count them from the awards rather than hard-coding the catalogue.
+const achShards = (res) => (res.awards.achievements || []).reduce((n, a) => n + ((a.reward && a.reward.shards) || 0), 0);
+
 describe('bank: runs pay shards through crediting', () => {
   test('a credited run adds its shards to the bank', () => {
     const p = sanitizeProfile({}, LEVELS);
     expect(p.bank).toBe(0);
     const res = creditRun(p, runRecord(), LEVELS);
-    expect(res.profile.bank).toBe(40);
+    expect(res.profile.bank).toBe(40 + achShards(res));
+    expect(achShards(res)).toBeGreaterThan(0); // a first run unlocks shard-paying achievements in the same credit
   });
 
   test('lifetime shards and the bank are separate numbers', () => {
     // Spending must not reduce what the player has earned, or the lifetime stat lies.
     let p = sanitizeProfile({}, LEVELS);
-    p = creditRun(p, runRecord(), LEVELS).profile;
+    const r1 = creditRun(p, runRecord(), LEVELS);
+    p = r1.profile;
     expect(p.lifetime.shards).toBe(40);
-    expect(p.bank).toBe(40);
-    p = creditRun(p, runRecord({ id: 'run-2', ledgerHash: 'hash-2', shards: 10 }), LEVELS).profile;
-    expect(p.bank).toBe(50);
-    expect(p.lifetime.shards).toBe(50);
+    expect(p.bank).toBe(40 + achShards(r1));
+    const r2 = creditRun(p, runRecord({ id: 'run-2', ledgerHash: 'hash-2', shards: 10 }), LEVELS);
+    p = r2.profile;
+    expect(p.bank).toBe(50 + achShards(r1) + achShards(r2));
+    expect(p.lifetime.shards).toBe(50); // achievement rewards feed the bank, never the lifetime run-shard stat
   });
 
   test('a replayed ledgerHash pays no shards at all', () => {
@@ -56,12 +64,12 @@ describe('bank: runs pay shards through crediting', () => {
   test('an uncredited run (quit) still banks what it earned', () => {
     // Quit runs are credited like crashes; the bank must not depend on `cause`.
     const res = creditRun(sanitizeProfile({}, LEVELS), runRecord({ cause: 'quit' }), LEVELS);
-    expect(res.profile.bank).toBe(40);
+    expect(res.profile.bank).toBe(40 + achShards(res));
   });
 
   test('a run with no shards field banks zero rather than NaN', () => {
     const res = creditRun(sanitizeProfile({}, LEVELS), runRecord({ shards: undefined }), LEVELS);
-    expect(res.profile.bank).toBe(0);
+    expect(res.profile.bank).toBe(achShards(res)); // zero run shards, not NaN
     expect(Number.isFinite(res.profile.bank)).toBe(true);
   });
 });

@@ -437,7 +437,17 @@
       ]
     },
     "kodiakShoveCdMs": 0,
-    "lastBoost": null
+    "lastBoost": null,
+    "overclock": {
+      "__id": 900100,
+      "__c": null,
+      "__obj": {
+        "tier": 0,
+        "idleMs": 0,
+        "prevMask": 0,
+        "decayMul": 1
+      }
+    }
   },
   "camera": {
     "scrollX": 3165,

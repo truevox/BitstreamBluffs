@@ -1,5 +1,47 @@
 # Changelog
 
+## v2.30.0 — Fun pass, part 2: THE LINE, Overclock, Glitch Mods and two boards (2026-12-02)
+
+### ✨ Added
+- **THE LINE.** Clean landings pour their points into an unbanked pot with a line multiplier that grows from x1.0 to x2.0 as you chain landings. Stay on the ground for 1.5 seconds (small bumps under 150 ms of air keep counting) and the pot banks. A sloppy landing banks it at once; a crash loses it. The HUD shows the pot and a bank bar.
+- **GRAB.** Hold tuck while airborne for a grab trick that scores by hold time (350, 700 and 1050 ms for grab 1, 2 and 3) and counts as a combo step. Letting go too late, or still holding at touchdown, drops the landing one grade (never a crash).
+- **STYLE MIX.** Three or more different trick families in one jump (flip, helicopter, corkscrew, grab) add a free combo step. Corkscrew is now a combo step too.
+- **LAST SECOND.** A rotation finished within 150 ms of a clean landing is paid again at half value.
+- **Perfect streak and Style Shield.** Back-to-back perfect landings raise the landing boost (up to x2.0) and add an 80 ms hit-stop from streak 3. Every sixth perfect trick landing grants a Style Shield (one held at a time) that absorbs a hit.
+- **Grounded tuck.** Tucking on the ground now keeps full gravity and sheds drag: about 10 to 14 percent more cruise speed on 10 to 20 degree slopes. Airborne tuck is unchanged.
+- **Momentum Overclock and Landing Shockwave.** A perfect landing with a new trick family raises your Overclock tier (0 to 3): bigger landing boosts and speed caps, and less drag at tier 2 and up. Sloppy landings drop a tier, so do 6 seconds of idling, and a crash resets it. A perfect trick landing at tier 1 or higher fires a ground shockwave (200, 275 or 350 px) that shatters ground hazards ahead of you for 75 points and 2 Data Shards each, plus a capped speed kick. Air hazards, chasms and the BSOD stay lethal.
+- **Run Glitch Mods.** Before each run pick 1 of 3 seeded modifiers (1/2/3, arrows and Space, pad or tap; the last pick is pre-highlighted and confirms after 3 seconds, so Game Over to ride stays two presses): DOUBLE HOP, MOON BOOTS, HEAVY METAL, OVERCLOCKED, LINE LORD, LODESTONE, SLOW WALL and GLASS CANNON. Mods never change shard payouts, are kept on Pause RESTART, and are recorded with the run.
+- **OPEN and PURE boards.** OPEN is every ordinary run (upgrades, boosts, Glitch Mods); PURE is the stock sled only. A pure run appears on both boards; a modded run only on OPEN. The Title leaderboard and Game Over switch boards. Permanent upgrades are now on by default (an explicit choice still persists).
+- **Title SHOP and Game Over nudge.** The Title has a SHOP row for upgrades, and Game Over shows one compact upgrade nudge (what your shards can buy next, or how close you are). The Game Over XP line now names what the next level unlocks (NEXT UNLOCK, for example 340 XP TO GARBAGE DUMP GLACIER).
+- **Mission reroll.** On the Title, X, pad RT or a tap on the missions list opens a reroll view. The first reroll each UTC day is free, then 15 Data Shards. It is deterministic, respects mission tiers and never duplicates a live slot.
+
+### 🔧 Changed
+- **Simulation revision SIM13 (released with this version).** Scoring, Overclock, Glitch Mods and grounded tuck change causal behavior and fingerprinted state. Replays, ghosts and tapes recorded on SIM12 or earlier do not replay identically. Under the pre-third-party-launch compatibility policy there is no migration layer and no old-engine support. The ruleset id, source tripwire, title physics reel and demo, real-physics goldens and Steam store witnesses are re-captured for SIM13. [skip netlify]
+
+## v2.29.1 — Fun pass, part 1: tricks you can read and feel, a kinder level curve (2026-12-02)
+
+### ✨ Added
+- **Trick HUD.** While airborne, a live rotation counter (BACK 1.5, SPIN 2.0, CORK 1.0) turns lime inside the "stop here" window of a whole turn, and the unbanked combo shows as a framed **AT RISK** pot that pulses harder as it grows. Landings stamp **PERFECT! / CLEAN / SLOPPY** with the trick chain and banked points, sized by how big the landing was, and slide around the sled so they never cover it. The flow meter is now a hot bar that glows at x2, x2.5 and x3, flashes on gain and cracks on FLOW LOST. Reduced motion is respected; verdicts are words, not colour alone.
+- **Juice.** Each trick family has its own synth voice (flip whoosh, heli whirr, corkscrew chirp, air-brake puff, canopy flutter); combo steps climb a pentatonic scale; perfect landings ring a major arpeggio that rises with the banked points, sloppy ones thud flat. The camera breathes out with airtime (up to 12% wider) and punches in on big perfect landings. Perfect landings burst rings and snow spray scaled by points, the sled wears a speed-tier aura (FAST cyan, BLAZING amber, LUDICROUS magenta), and the trail widens and brightens with Flow.
+- **Achievements pay.** 52 achievements now award Data Shards by ladder tier (10, 20, 35, 50, 75), credited once in the same save as the unlock.
+- **Daily Events never run out.** After the last curated event (2026-12-12) each day gets a generated optional goal from an 11-template pool, keyed to that day's real rule and biome mask. Still no rewards or ranking effect.
+
+### 🔧 Changed
+- **Control hints match the layout.** The default Trick Deck no longer teaches Classic keys (it said HOLD A / D FLIP and A+D TUCK; in Trick Deck A is air brake and D is tuck). Hints now come from the active layout and input device.
+- **Level curve.** The 15x wall after level 2 is gone: level 3 at 180 XP and the first new biome (level 4) at 340 XP, then about x1.3 per level to level 10 and x1.255 per level to the unchanged level-30 total of 154,350 XP. Existing profiles keep their XP and may jump several levels on load.
+- Presentation and meta only: no physics, scoring, replay or SIM_REVISION change (SIM12). The attract physics reel verifies unchanged; the title demo is re-captured for the new build ID. [skip netlify]
+
+## v2.29.0 — Biome slope personalities, longer biomes and bridges, per-biome ground and skies (2026-12-01)
+
+### ✨ Added
+- Every biome except Debutmont now rides differently. Each has its own terrain feel profile (amplitude, jump frequency and shape, slope limits, surface texture) and two biome-exclusive signature chunk templates. The biomes: washboard Garbage Dump Glacier, terrace-stair Pyramid Peak, rippled floaty Underwater Mountain, faceted hoppy Crystal Cavern, crater and orbit-ramp Space Mountain, steep Candy Cane Canyon chutes, cloud-hop Sky Jellyfish, mechanical Steampunk steps, pebbly Micro Mountain, and cliff-drop Vertigo Vents. A new biome-feel fingerprint test requires every pair of biomes to differ by at least 20% on at least two rider-facing geometry metrics.
+- Debutmont's geometry is unchanged (owner decision). Its mask-0 terrain is byte-identical, so existing Daily and leaderboard courses at mask 0 are unaffected.
+- Biomes are now at least twice as long: 1500 m biome regions replace the 500 m sectors. Arcade bridges between biomes run about 3.5× longer (300–440 m, capped at 660 m). Biome discovery now completes per region, so Debutmont counts as completed at 1500 m instead of 500 m.
+- Each biome draws its own ground: snow cap, junk specks, brick strata, wavy contours and bubbles, crystal spikes, craters, candy stripes, jellyfish scallops, rivets and seams, grass blades, and ember cracks. Hazard and zone telegraphs are unchanged, and colours come from the palette only.
+- Pyramid Peak, Underwater Mountain and Crystal Cavern backdrops gain decor: pyramids and obelisks, kelp and bubbles, and stalactite crystals. Skies vary per biome, with no sun underwater or in the cavern, a moon in space, and an ember glow at the vents. The Steampunk, Micro, Vertigo and Space palettes now sit further from their look-alikes.
+- Flat biomes don't pile up hazards. A terrain-profile knob, `hazardSpacingMul`, widens the minimum gap between ground hazards in one biome without touching its terrain. Steampunk Slopes (2.1) and Underwater Mountain (2.5) sit at about 14 hazards per km, under Debutmont's 15; without it their flat ground carried about 21 and 24. A new test keeps every moderate biome at or below Debutmont.
+- Simulation revision SIM12 (released with this version; the SIM10 Speed & Style rules and SIM11 air-only flips are unchanged). Replays and ghosts recorded at a non-zero biome mask on earlier builds will not replay identically; pre-release policy means no old-tape migration. A new `tools/sim/biome-crash-rates.mjs` measures per-biome crash exposure in the headless sim. [skip netlify]
+
 ## v2.28.3 — Keyboard-inspired controller and touch Trick Deck (#211, 2026-12-01)
 
 - **Owner compatibility rule:** Until the first playable itch.io/other third-party launch, breaking pre-release compatibility is allowed. Marvin's own site does not trigger the gate. Current-build tests, deterministic identity and player-data integrity remain required. The old public-plus-10-player threshold is superseded. See AGENTS.md.

@@ -26,7 +26,8 @@ test.each([
  ['gym',r=>r.bsodGym=true],
  ['daily',r=>r.dailyOfficial=true],
  ['modified',r=>r.modded=true],
- ['upgrade',r=>r.upgradeRun.enabled=true],
+ ['boost effects',r=>{r.modded=true;r.boostFx={modded:true};r.upgradeRun.enabled=true;}],
+ ['draft Daily',r=>{r.modded=true;r.dailyMode='draft';r.glitchModId='moonBoots';}],
  ['boost',r=>r.appliedBoosts=['headStart']],
  ['magnet',r=>r.magnetsDrop=true],
  ['Kodiak',r=>r.kodiaksOn=true],
@@ -64,7 +65,7 @@ test.each([
  ['BSOD GYM',r=>r.bsodGym=true],
  ['OFFICIAL DAILY',r=>r.dailyOfficial=true],
  ['MODDED RUN',r=>r.modded=true],
- ['UPGRADED RUN',r=>r.upgradeRun.enabled=true],
+ ['MODDED RUN',r=>{r.modded=true;r.boostFx={modded:true};r.upgradeRun.enabled=true;}],
  ['MAGNETS ENABLED',r=>r.magnetsDrop=true],
  ['KODIAKS ENABLED',r=>{r.magnetsDrop=true;r.kodiaksOn=true;}],
  ['BOOSTED RUN',r=>r.appliedBoosts=['headStart']],
@@ -88,4 +89,33 @@ test('eligible manual pause has no restriction, and missing run is explained',()
  expect(canCaptureManualPauseCandidate(r)).toBe(true);
  expect(manualSuspendUnavailableReason(null)).toBe('NO ACTIVE RUN');
  expect(canCaptureManualPauseCandidate(null)).toBe(false);
+});
+
+// v2.30.0 / SIM13: upgrades are on by default and every default run carries a Glitch Mod pick, so both (alone or together) must be
+// suspendable; Resume rebuilds them from the saved recorder header (see savestate-resume-loadout.test.js).
+test.each([
+ ['stock',r=>r],
+ ['upgraded',r=>{r.upgradeRun.enabled=true;r.modded=true;}],
+ ['glitch mod',r=>{r.glitchModId='moonBoots';r.modded=true;}],
+ ['upgraded + glitch mod',r=>{r.upgradeRun.enabled=true;r.glitchModId='lineLord';r.modded=true;}],
+ ['mod drafted as NO MOD',r=>{r.glitchModId=null;}],
+])('eligibility matrix: %s run may Suspend',(_,change)=>{
+ const r=eligible();change(r);
+ expect(manualSuspendUnavailableReason(r)).toBeNull();
+ expect(canCaptureManualPauseCandidate(r)).toBe(true);
+});
+
+test.each([
+ ['MAGNETS ENABLED',r=>{r.magnetsDrop=true;}],
+ ['KODIAKS ENABLED',r=>{r.kodiaksOn=true;}],
+ ['BOOSTED RUN',r=>{r.appliedBoosts=['headStart'];}],
+ ['OFFICIAL DAILY',r=>{r.dailyOfficial=true;}],
+ ['REPLAY MODE',r=>{r.tapePlayer={};}],
+ ['BSOD GYM',r=>{r.bsodGym=true;}],
+ ['UNRANKED PRACTICE',r=>{r.unrankedPractice=true;}],
+ ['MODDED RUN',r=>{r.boostFx={modded:true};}],
+])('an upgraded glitch-mod run is still refused for %s',(reason,change)=>{
+ const r=eligible();r.upgradeRun.enabled=true;r.glitchModId='moonBoots';r.modded=true;change(r);
+ expect(manualSuspendUnavailableReason(r)).toBe(reason);
+ expect(canCaptureManualPauseCandidate(r)).toBe(false);
 });

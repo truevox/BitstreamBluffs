@@ -39,8 +39,9 @@ test('scheduled names/variants are immutable and all bound to canonical UTC cour
 });
 
 test('historical dates and unscheduled dates are unchanged ordinary Daily runs',()=>{
+ // 2026-12-31 is after the last curated row, so it now gets a generated goal (daily-generated-events.test.js).
  for(const dateKey of ['2026-11-28','2026-11-29','2026-12-01','2026-12-04',
-  '2000-01-01','2026-12-31']){
+  '2000-01-01']){
   expect(dailyEventForDateKey(dateKey)).toBeNull();
   expect(DailyPatch.infoForDateKey(dateKey)).not.toBeNull();
  }
@@ -154,7 +155,7 @@ test('Trick Trio cannot be cleared by airbrake/parachute utility button farming 
 
 test('no themed event advertises an unreachable combo multiplier or impossible stunt count',()=>{
  const maximum=SCORING.comboStart+SCORING.comboStep*SCORING.comboStepTypes.length;
- expect(maximum).toBe(2);
+ expect(maximum).toBe(2.5); // rev 13: corkscrew + tuckGrab are combo steps
  expect(dailyEventForDateKey('2026-12-12').target).toBe(2);
  const combo=DAILY_EVENT_ROWS.find(x=>x.kind==='best-combo');
  expect(validateDailyEvent({...combo,target:3},combo.dateKey)).toBeNull();

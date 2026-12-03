@@ -13,6 +13,7 @@ import { UIScene } from './scenes/UIScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { TakeoverEndScene } from './scenes/TakeoverEndScene.js';
+import { ModDraftScene } from './scenes/ModDraftScene.js';
 import { GlitchPipeline, GLITCH_PIPELINE_KEY } from './shaders/GlitchPipeline.js';
 
 /** @type {Phaser.Types.Core.GameConfig} */
@@ -37,7 +38,7 @@ export const config = {
     },
   },
   // Order only matters for the first scene; the rest are started by key.
-  scene: [PreloadScene, TitleScene, RunScene, UIScene, PauseScene, GameOverScene, TakeoverEndScene],
+  scene: [PreloadScene, TitleScene, RunScene, UIScene, PauseScene, GameOverScene, TakeoverEndScene, ModDraftScene],
   callbacks: {
     postBoot: (game) => {
       game.renderer.pipelines.addPostPipeline(GLITCH_PIPELINE_KEY, GlitchPipeline);

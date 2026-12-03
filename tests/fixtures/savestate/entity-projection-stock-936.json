@@ -171,6 +171,7 @@
                   "__skip": "presentation-field"
                 },
                 "hit": false,
+                "shattered": false,
                 "destroyed": false,
                 "color": {
                   "__skip": "presentation-field"

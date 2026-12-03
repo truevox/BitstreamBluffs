@@ -9,6 +9,8 @@ import { beesAt, beePrimitives } from '../systems/MicroBees.js';
 import { biomeDanceStyle, sunDanceGeometry } from '../systems/WorldDance.js';
 
 const STAR_COUNT = 70;
+/** The star pool the sky draws from. A preset draws its first `stars` entries, so the default 70 are unchanged. */
+const STAR_POOL = 140;
 const TILE = 960;
 
 /**
@@ -120,6 +122,31 @@ const MOTIF_DEFS = {
     ],
   },
 };
+
+/**
+ * Sky preset per motif: `bands` multiplies the magenta sky-band alpha (0 = no bands), `stars` is how many of the
+ * twinkling stars draw, `sun` is 'striped' | 'none' | 'moon' | 'glow'. A motif with no entry gets
+ * SKY_PRESET_DEFAULT, which is exactly the sky every backdrop drew before presets existed.
+ */
+export const SKY_PRESET_DEFAULT = Object.freeze({ bands: 1, stars: STAR_COUNT, sun: 'striped' });
+export const SKY_PRESETS = Object.freeze({
+  // Underwater: a faint, washed-out sky with no sun; cyan light shafts are drawn instead (see _lightShafts).
+  currents: Object.freeze({ bands: 0.3, stars: 0, sun: 'none' }),
+  // Space: no sky bands, a dense starfield and a moon in place of the sun.
+  stars: Object.freeze({ bands: 0, stars: 140, sun: 'moon' }),
+  // Volcano: a hotter sky with a plain amber glow where the sun would be.
+  vents: Object.freeze({ bands: 1.3, stars: STAR_COUNT, sun: 'glow' }),
+  'candy-stripes': Object.freeze({ bands: 1, stars: 20, sun: 'striped' }),
+  // A cave: there is no open sky to show.
+  facets: Object.freeze({ bands: 1, stars: 0, sun: 'none' }),
+  jellyfish: Object.freeze({ bands: 1, stars: 30, sun: 'striped' }),
+});
+
+/** The sky preset for a motif id. A null, unknown or unlisted motif gets the default (today's sky). */
+export function skyPresetFor(motif) {
+  const id = typeof motif === 'string' && MOTIFS.includes(motif) ? motif : null;
+  return (id !== null && SKY_PRESETS[id]) || SKY_PRESET_DEFAULT;
+}
 
 /** Integer hash of (n, seed) to [0, 1). Pure, platform-stable (Math.imul), used for per-cell variety. */
 function hash01(n, seed) {
@@ -272,10 +299,16 @@ const DECOR_MARGIN = 40;
 // grass: 18px lean + 25 + 100*.48 sway + 12px width + stroke.
 // Keep the wider margin even while neutral, so an accent cannot change
 // which tile copy is selected near the edge. The tile has ample space.
-const DECOR_CULL = Object.freeze({ planet: 60, cane: 64, blade: 112, vent: 60 });
+const DECOR_CULL = Object.freeze({
+  planet: 60, cane: 64, blade: 112, vent: 60,
+  // pyramid: 12 px half-width; obelisk: 2.5 px half-width; kelp: 3 px sway plus stroke; bubble: r <= 3 and 1.5 px wobble;
+  // stalactite: 6 px half-width; floor crystal: 4.5 px half-width.
+  pyramid: 24, obelisk: 12, kelp: 40, bubble: 8, stalactite: 12, crystal: 12,
+});
 /** Per-motif base seed for the decor layout (any fixed odd number; changing one re-lays that motif). */
 const DECOR_SEEDS = {
   stars: 0x5ca7, 'candy-stripes': 0xc4d1, jellyfish: 0x1e11, 'brass-pipes': 0xb4a5, 'dew-drops': 0xde3d, vents: 0x7e57,
+  terraces: 0x7a11, currents: 0x3c0d, facets: 0x6f2b,
 };
 const EMPTY_DECOR = Object.freeze([]);
 
@@ -329,6 +362,21 @@ function decorLayout(motif, seed) {
     lay = { blades: [...items(6, (i) => far(i, 6)), ...items(5, (i) => near(i, 5))] };
   } else if (motif === 'vents') {
     lay = { ph: rnd() * 6.28, wind: span(0.6, 1.2) };
+  } else if (motif === 'terraces') {
+    lay = {
+      pyramids: items(4, (i) => ({ x0: (i + rnd() * 0.6) * (DECOR_TILE / 4), w: span(16, 24), h: span(11, 17) })),
+      obelisks: items(2, (i) => ({ x0: (i + 0.2 + rnd() * 0.5) * (DECOR_TILE / 2), h: span(20, 28), w: span(3, 5), ph: rnd() * 6.28 })),
+    };
+  } else if (motif === 'currents') {
+    lay = {
+      kelp: items(6, (i) => ({ x0: (i + rnd() * 0.6) * (DECOR_TILE / 6), h: span(26, 46), ph: rnd() * 6.28, sway: span(0.8, 1.2) })),
+      bubbles: items(12, () => ({ x0: rnd() * DECOR_TILE, f: span(0.02, 0.08), period: span(3200, 5200), ph: rnd(), r: span(1, 3), wob: rnd() * 6.28 })),
+    };
+  } else if (motif === 'facets') {
+    lay = {
+      stalactites: items(8, (i) => ({ x0: (i + rnd() * 0.7) * (DECOR_TILE / 8), len: span(16, 42), hw: span(3, 6), ph: rnd() * 6.28 })),
+      crystals: items(4, (i) => ({ x0: (i + rnd() * 0.7) * (DECOR_TILE / 4), h: span(8, 15), hw: span(2.5, 4.5) })),
+    };
   } else {
     lay = null;
   }
@@ -352,7 +400,7 @@ function ellipsePts(cx, cy, rx, ry, rot, n) {
 /**
  * Audit T1: the decor a W6 motif draws on top of its silhouette — the things that make the backdrop read
  * as its biome (stars and a ringed planet, candy canes, jellyfish, gears and pipes, dew drops, vent smoke).
- * The five batch-1 motifs and the base backdrop have none, so their draw calls are unchanged.
+ * `ridges`, `drift` and the base backdrop have none, so their draw calls are unchanged (BiomeFx draws those two).
  *
  * Pure function of (motif, scrollX, timeMs, seed): the item layout comes from a seeded mulberry32 and all
  * animation from `timeMs` (scene time), never Math.random or Date.now, so a repaint is repeatable.
@@ -631,6 +679,76 @@ export function motifDecor(motif, scrollX, timeMs = 0, seed = 0, o = {}) {
         }
       }
     });
+  } else if (motif === 'terraces') {
+    // Distant pyramids on the far bench line (outlined, with step lines), then obelisks on the near one. Each
+    // obelisk's apex glint pulses on scene time and brightens with the dance accent.
+    const L0 = def.layers[0];
+    for (const p of lay.pyramids) {
+      const x = tileX(p.x0, sx, L0.factor, DECOR_CULL.pyramid);
+      if (x === null) continue;
+      const yB = layerYAt(def.shape, L0, sx, x, horizonDance) + 2;
+      const hw = p.w / 2;
+      out.push({ kind: 'poly', depth: 0, color: 'amber', fillAlpha: 0.1, lineAlpha: 0.5,
+        pts: [{ x, y: yB - p.h }, { x: x + hw, y: yB }, { x: x - hw, y: yB }] });
+      // Step lines across the face; each sits at a third of the height and is narrower than the one below.
+      for (let k = 1; k <= 2; k++) {
+        const y = yB - p.h * (k / 3);
+        const half = hw * (1 - k / 3);
+        out.push({ kind: 'line', depth: 0, color: 'amber', alpha: 0.4, width: 1, pts: [{ x: x - half, y }, { x: x + half, y }] });
+      }
+    }
+    const L1 = def.layers[1];
+    for (const o of lay.obelisks) {
+      const x = tileX(o.x0, sx, L1.factor, DECOR_CULL.obelisk);
+      if (x === null) continue;
+      const yB = layerYAt(def.shape, L1, sx, x, horizonDance) + 2;
+      const hw = o.w / 2;
+      const top = yB - o.h;
+      out.push({ kind: 'poly', depth: 1, color: 'magenta', fillAlpha: 0.2, lineAlpha: 0.6,
+        pts: [{ x: x - hw, y: yB }, { x: x + hw, y: yB }, { x: x + hw, y: top + o.w }, { x, y: top }, { x: x - hw, y: top + o.w }] });
+      out.push({ kind: 'circle', depth: 1, color: 'text', fillAlpha: 0.3 + 0.3 * Math.sin(t / 600 + o.ph) + 0.3 * dance, lineAlpha: 0, x, y: top, r: 1.5 });
+    }
+  } else if (motif === 'currents') {
+    // Kelp rooted on the seafloor (the near layer) and swaying on scene time, with bubbles rising past every layer.
+    const L2 = def.layers[2];
+    for (const k of lay.kelp) {
+      const x = tileX(k.x0, sx, L2.factor, DECOR_CULL.kelp);
+      if (x === null) continue;
+      const yB = layerYAt(def.shape, L2, sx, x, horizonDance) + 4;
+      // A small ambient sway always runs; the dance accent widens it. The tip moves most, the root not at all.
+      const amp = (2 + 3 * dance) * k.sway;
+      const blade = [];
+      for (let i = 0; i <= 6; i++) {
+        const u = i / 6;
+        blade.push({ x: x + Math.sin(t / 900 + k.ph + u * 2.2) * amp * u, y: yB - k.h * u });
+      }
+      out.push({ kind: 'line', depth: 2, color: 'lime', alpha: 0.55, width: 2, pts: blade });
+    }
+    for (const b of lay.bubbles) {
+      const x = tileX(b.x0, sx, b.f, DECOR_CULL.bubble);
+      if (x === null) continue;
+      // Each bubble climbs over its period and wraps back to the bottom; y stays within the screen.
+      const rise = (((t / b.period + b.ph) % 1) + 1) % 1;
+      const y = H * 0.92 * (1 - rise);
+      out.push({ kind: 'circle', depth: 2, color: 'cyan', fillAlpha: 0.1, lineAlpha: 0.55, x: x + Math.sin(t / 500 + b.wob) * 1.5, y, r: b.r });
+    }
+  } else if (motif === 'facets') {
+    // Stalactites hang from the top edge in the cave ceiling, each with a sparkling tip. Floor crystals stand on the near layer.
+    for (const s of lay.stalactites) {
+      const x = tileX(s.x0, sx, 0.03, DECOR_CULL.stalactite);
+      if (x === null) continue;
+      out.push({ kind: 'poly', depth: -1, color: 'cyan', fillAlpha: 0.12 + 0.3 * dance, lineAlpha: 0.5,
+        pts: [{ x: x - s.hw, y: 0 }, { x: x + s.hw, y: 0 }, { x, y: s.len }] });
+      out.push({ kind: 'circle', depth: -1, color: 'text', fillAlpha: 0.25 + 0.25 * Math.sin(t / 500 + s.ph), lineAlpha: 0, x, y: s.len, r: 1.2 });
+    }
+    const L1 = def.layers[1];
+    for (const c of lay.crystals) {
+      const x = tileX(c.x0, sx, L1.factor, DECOR_CULL.crystal);
+      if (x === null) continue;
+      const yB = layerYAt(def.shape, L1, sx, x, horizonDance) + 2;
+      out.push({ kind: 'poly', depth: 1, color: 'magenta', fillAlpha: 0.25, lineAlpha: 0.6,
+        pts: [{ x: x - c.hw, y: yB }, { x: x + c.hw, y: yB }, { x, y: yB - c.h }] });
+    }
   }
   return out;
 }
@@ -652,7 +770,7 @@ export class Background {
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(-100);
     const rnd = mulberry32(0xb175);
     this.stars = [];
-    for (let i = 0; i < STAR_COUNT; i++) {
+    for (let i = 0; i < STAR_POOL; i++) {
       this.stars.push({ x: rnd() * TILE, y: rnd() * GAME_HEIGHT * 0.8, z: 0.02 + rnd() * 0.1, tw: rnd() * 6.28, s: rnd() < 0.15 ? 2 : 1 });
     }
   }
@@ -769,6 +887,25 @@ export class Background {
     }
   }
 
+  /**
+   * Currents only: faint cyan light shafts slanting down from the surface. Alpha stays at or below 0.08.
+   * @param {Phaser.GameObjects.Graphics} g
+   * @param {Object<string,number>} p palette
+   * @param {number} scrollX
+   * @returns {void}
+   */
+  _lightShafts(g, p, scrollX) {
+    const off = (scrollX * 0.03) % 110;
+    const bottom = GAME_HEIGHT * 0.85;
+    const slant = 70;
+    for (let i = 0; i < 5; i++) {
+      const x = i * 110 + 20 - off;
+      const w = 26 + (i % 2) * 14;
+      g.fillStyle(p.cyan, 0.06);
+      g.fillPoints([{ x, y: 0 }, { x: x + w, y: 0 }, { x: x + w - slant, y: bottom }, { x: x - slant, y: bottom }], true);
+    }
+  }
+
   _ridge(g, scrollX, factor, baseY, amp, seed, color, fillAlpha, lineAlpha) {
     const step = 8;
     const off = scrollX * factor;
@@ -801,21 +938,25 @@ export class Background {
     this.danceStrength = Number.isFinite(danceStrength) ? Math.max(0,Math.min(1,danceStrength)) : 0;
     const dance = biomeDanceStyle(this.motif,this.danceStrength);
     g.clear();
-    // sky gradient (banded)
+    // Per-motif sky (SKY_PRESETS). The default preset reproduces the original sky exactly.
+    const sky = skyPresetFor(this.motif);
+    // sky gradient (banded). Pixel skin hands the bands to BiomeFx; a preset with bands 0 draws none.
     const pixel = this.skin === 'pixel';
-    const bands = pixel ? 0 : 8;
+    const bands = pixel || !(sky.bands > 0) ? 0 : 8;
     // Screen-space graphics inherit camera rotation despite scrollFactor 0.
     // Only the Pulp Drone needs horizontal sky overscan; original rendering
     // remains pixel-identical with no extra draw area.
     const skyPad=Math.abs(this.scene?.cameras?.main?.rotation||0)>1e-7?16:0;
     for (let i = 0; i < bands; i++) {
       const t = i / bands;
-      g.fillStyle(p.magenta, 0.015 + 0.075 * t * t);
+      g.fillStyle(p.magenta, Math.min(1, (0.015 + 0.075 * t * t) * sky.bands));
       g.fillRect(-skyPad, GAME_HEIGHT * (0.1 + 0.6 * t),
         GAME_WIDTH+2*skyPad, (GAME_HEIGHT * 0.6) / bands + 1);
     }
-    // stars
-    for (const s of this.stars) {
+    // stars: the first `sky.stars` of the pool
+    const starN = Math.min(sky.stars, this.stars.length);
+    for (let si = 0; si < starN; si++) {
+      const s = this.stars[si];
       let x = (s.x - scrollX * s.z) % TILE;
       if (x < 0) x += TILE;
       if (x > GAME_WIDTH) continue;
@@ -823,7 +964,7 @@ export class Background {
       g.fillStyle(s.s > 1 ? p.cyan : p.text, a);
       g.fillRect(Math.floor(x), Math.floor(s.y), s.s, s.s);
     }
-    // striped sun
+    // sun: striped (default), a moon, a plain glow, or none
     const sunX = GAME_WIDTH * 0.72 - ((scrollX * 0.02) % 40);
     const sunY = GAME_HEIGHT * 0.27;
     const R = 40;
@@ -831,24 +972,41 @@ export class Background {
     // width/height a few px around the same centre: gentle Popeye-like
     // squish, with no camera motion or strobe. Zero reproduces old drawing.
     const {widthRadius:rx,heightRadius:ry}=sunDanceGeometry(dance.sun,R);
-    for (let i = 0; i < 9; i++) {
-      const y0 = sunY - ry + (i * 2 * ry) / 9;
-      const y1 = y0 + (2 * ry) / 9 - (i * 0.45 + 0.4);
-      const mid = (y0 + y1) / 2;
-      const dy = mid - sunY;
-      if (Math.abs(dy) >= ry) continue;
-      const hw = rx * Math.sqrt(1 - (dy * dy) / (ry * ry));
-      g.fillStyle(i < 4 ? p.amber : p.magenta, 0.2 + i * 0.012);
-      // pixel skin: stripes on whole pixels with stepped edges, and no smooth outline
-      if (pixel) {
-        const sw = Math.round(hw / 4) * 4;
-        g.fillRect(Math.round(sunX) - sw, Math.round(y0), sw * 2, Math.max(1, Math.round(y1 - y0)));
-      } else g.fillRect(sunX - hw, y0, hw * 2, Math.max(1, y1 - y0));
+    if (sky.sun === 'striped') {
+      for (let i = 0; i < 9; i++) {
+        const y0 = sunY - ry + (i * 2 * ry) / 9;
+        const y1 = y0 + (2 * ry) / 9 - (i * 0.45 + 0.4);
+        const mid = (y0 + y1) / 2;
+        const dy = mid - sunY;
+        if (Math.abs(dy) >= ry) continue;
+        const hw = rx * Math.sqrt(1 - (dy * dy) / (ry * ry));
+        g.fillStyle(i < 4 ? p.amber : p.magenta, 0.2 + i * 0.012);
+        // pixel skin: stripes on whole pixels with stepped edges, and no smooth outline
+        if (pixel) {
+          const sw = Math.round(hw / 4) * 4;
+          g.fillRect(Math.round(sunX) - sw, Math.round(y0), sw * 2, Math.max(1, Math.round(y1 - y0)));
+        } else g.fillRect(sunX - hw, y0, hw * 2, Math.max(1, y1 - y0));
+      }
+      g.lineStyle(1, p.amber, 0.35);
+      if (pixel) { /* stepped stripes only */ }
+      else if(dance.sun > 0.001) g.strokeEllipse(sunX, sunY, rx * 2, ry * 2);
+      else g.strokeCircle(sunX, sunY, R);
+    } else if (sky.sun === 'moon') {
+      // A plain disc in the palette's text colour, dimmed, with a few darker craters.
+      g.fillStyle(p.text, 0.45);
+      g.fillCircle(sunX, sunY, R * 0.6);
+      g.fillStyle(p.bg, 0.3);
+      g.fillCircle(sunX - 8, sunY - 6, 5);
+      g.fillCircle(sunX + 7, sunY + 7, 3.5);
+      g.fillCircle(sunX - 2, sunY + 12, 2.5);
+    } else if (sky.sun === 'glow') {
+      // Amber disc without stripes, with a soft outline.
+      g.fillStyle(p.amber, 0.3);
+      g.fillEllipse(sunX, sunY, rx * 2, ry * 2);
+      g.lineStyle(1, p.amber, 0.5);
+      g.strokeEllipse(sunX, sunY, rx * 2, ry * 2);
     }
-    g.lineStyle(1, p.amber, 0.35);
-    if (pixel) { /* stepped stripes only */ }
-    else if(dance.sun > 0.001) g.strokeEllipse(sunX, sunY, rx * 2, ry * 2);
-    else g.strokeCircle(sunX, sunY, R);
+    if (this.motif === 'currents') this._lightShafts(g, p, scrollX);
     // ridges / biome motif
     const geom = motifGeometry(this.motif, scrollX);
     // Audit T1: W6 motifs add decor between/over their layers. The base backdrop and the batch-1 motifs

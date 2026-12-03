@@ -13,6 +13,7 @@ import { REG } from '../constants.js';
 import {
   rollSet, activeTemplates, missionState, missionProgressText, xpForTemplate, shardsForTemplate, satisfies,
 } from './Missions.js';
+import { rerollMissionSlot } from './MissionReroll.js';
 
 /**
  * UI state of a cumulative mission from its banked progress only (no run in flight).
@@ -259,6 +260,31 @@ export class MissionsService {
       shards: roll ? roll.shards : 0,
     };
     this.game.registry.set(REG.MISSIONS, view);
+  }
+
+  /**
+   * Reroll one active slot (MissionReroll.js). The UTC day comes from this service's clock, never from the pure
+   * rule. On success the profile is saved, the registry's profile is replaced, and the published view is refreshed.
+   * A refusal changes nothing.
+   * @param {number} slot index into the active missions
+   * @returns {{ok:boolean, reason:string, profile:Object, free?:boolean, cost?:number, templateId?:string|null}}
+   */
+  rerollSlot(slot) {
+    if (!this.alive || !this.store) return { ok: false, reason: 'unavailable', profile: this.profile };
+    const ms = this.now();
+    if (!Number.isFinite(ms)) return { ok: false, reason: 'bad-clock', profile: this.profile };
+    const todayUtc = new Date(ms).toISOString().slice(0, 10);
+    const tx = this.store.buyMissionReroll((p) => rerollMissionSlot(p, slot, {
+      templates: this.templates,
+      tierUnlock: this.tierUnlock || undefined,
+      biomeDefs: this.biomeDefs,
+      todayUtc,
+    }));
+    if (tx.ok) {
+      this.publish();
+      if (this.game && this.game.registry) this.game.registry.set(REG.PROFILE, this.store.profile);
+    }
+    return tx;
   }
 
   /** Detach. Safe to call twice. */

@@ -53,7 +53,7 @@ const FALLBACK_TABLE = Object.freeze({
   levels: Object.freeze([
     Object.freeze({ level: 1, xpMin: 0, title: 'Signal Virgin', biome: null, cosmetic: null, boost: null }),
     Object.freeze({ level: 2, xpMin: 80, title: 'Bit Runner', biome: null, cosmetic: 'trail-cyan', boost: null }),
-    Object.freeze({ level: 3, xpMin: 1200, title: 'Packet Jockey', biome: null, cosmetic: null, boost: null }),
+    Object.freeze({ level: 3, xpMin: 180, title: 'Packet Jockey', biome: null, cosmetic: null, boost: null }),
   ]),
   biomeOrder: Object.freeze([]),
 });
@@ -204,14 +204,18 @@ export function defaultProfile() {
     // records what the player owns. Additive, default-off, and safe on an old save by omission - which is
     // why it needs no saveVersion bump.
     boosts: { errorCorrection: false, headStart: false },
-    // Permanent ranks persist forever; OFF by default so clean/daily competition stays unchanged.
+    // Permanent ranks persist forever. UPGRADE MODE is ON by default (Marvin, 2026-12-02): bought ranks are felt
+    // without a settings hunt. Runs that apply ranks are MODDED and rank on the OPEN board; the PURE board and the
+    // official Daily never take upgrades. `upgradesChosen` records that the player explicitly set the toggle:
+    // only then is a saved `upgradesEnabled: false` honoured (see ProfileStore.sanitizeProfile).
     upgrades: emptyUpgradeRanks(),
-    upgradesEnabled: false,
+    upgradesEnabled: true,
+    upgradesChosen: false,
     // #56: count distinct retained course libraries, never a sixth ghost on one course.
     courseArchive: {v:1,included:8,purchased:0,migrated:false},
     dailyDraft: {version:DRAFT_RULES_VERSION,ranks:sanitizeDraftRanks({})},
     bsodGym: { discovered: false, owned: false },
-    missions: { counter: 0, active: [], progress: {} },
+    missions: { counter: 0, active: [], progress: {}, rerolls: 0, freeRerollDay: null },
     achievements: {},
     credited: [],
     // Marvin decision 3: biomes actually ENTERED in a run, and biomes ridden through a whole sector without

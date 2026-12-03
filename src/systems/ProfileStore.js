@@ -153,7 +153,12 @@ export function sanitizeProfile(raw, levels) {
   p.bank = nonNeg(raw.bank);
   p.upgrades = sanitizeUpgradeRanks(raw.upgrades);
   p.courseArchive = sanitizeCourseArchive(raw.courseArchive);
-  p.upgradesEnabled = raw.upgradesEnabled === true;
+  // UPGRADE MODE defaults ON (2026-12-02). A saved `false` only counts when `upgradesChosen === true`, i.e. the
+  // player flipped the toggle after this change shipped. Older saves (no marker) wrote `false` purely because it
+  // was the old default and cannot be told apart from a deliberate OFF, so they migrate to ON. The marker is
+  // persisted from then on, so a later explicit OFF survives every reload.
+  p.upgradesChosen = raw.upgradesChosen === true;
+  p.upgradesEnabled = p.upgradesChosen ? raw.upgradesEnabled === true : true;
   // Device-local preset for the separate ranked Daily Draft ruleset. NOT
   // permanently owned upgrades and NEVER a drain on the shard bank.
   const dailyDraft=raw.dailyDraft&&typeof raw.dailyDraft==='object'?raw.dailyDraft:{};
@@ -203,6 +208,10 @@ export function sanitizeProfile(raw, levels) {
     // mission and pay it three times on a single run.
     active: strArr(strArr(m.active).map(migrateMissionId)).slice(0, 3),
     progress: canonicalMissionProgress(m.progress),
+    // Mission reroll (MissionReroll.js). `rerolls` seeds the replacement draw and only ever grows; absent reads as 0.
+    // `freeRerollDay` is the UTC day ('YYYY-MM-DD') of the last free reroll; absent or malformed reads as null.
+    rerolls: nonNeg(m.rerolls),
+    freeRerollDay: typeof m.freeRerollDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.freeRerollDay) ? m.freeRerollDay : null,
   };
   // W5: {id: unlockMs}. Only finite timestamps survive: a NaN or a string would sort unpredictably in the
   // Profile grid, and a junk key would render as a nameless row.
@@ -545,8 +554,11 @@ export function unlockAchievementsFor(profile, run, opts = {}) {
 }
 
 /**
- * Grant an achievement's cosmetic or title reward. Unknown reward types are ignored rather than thrown:
+ * Grant an achievement's cosmetic, title or shard reward. Unknown reward types are ignored rather than thrown:
  * a future reward kind shipping ahead of its grant path must not break a run's credit.
+ * A shard reward ({shards: N}) lands in the spendable bank, the same place a run's Data Shards do. It does NOT
+ * touch lifetime.shards, which counts collected shards only, so a reward can never unlock another shard achievement.
+ * Callers invoke this once per stamped unlock, so the reward is paid exactly when the achievement is stamped.
  * @param {Object} profile mutated in place (already a fresh copy)
  * @param {Object} def
  * @returns {void}
@@ -554,6 +566,7 @@ export function unlockAchievementsFor(profile, run, opts = {}) {
 export function grantAchievementReward(profile, def) {
   const r = def && def.reward;
   if (!r || typeof r !== 'object') return;
+  if (Number.isSafeInteger(r.shards) && r.shards > 0) profile.bank = nonNeg(profile.bank) + r.shards;
   if (typeof r.cosmetic === 'string' && r.cosmetic) {
     const u = profile.unlocked && typeof profile.unlocked === 'object' ? profile.unlocked : { biomes: [], cosmetics: [], boosts: {} };
     const list = Array.isArray(u.cosmetics) ? u.cosmetics : [];
@@ -871,10 +884,14 @@ export class ProfileStore {
   applyMissions(roll) {
     if (!roll || typeof roll !== 'object') return this.profile;
     const p = this.profile;
+    const prevM = p.missions && typeof p.missions === 'object' ? p.missions : {};
     const missions = {
       counter: nonNeg(roll.counter),
       active: strArr(roll.active).slice(0, 3),
       progress: roll.progress && typeof roll.progress === 'object' ? { ...roll.progress } : {},
+      // A roll never touches the reroll state; carry it over so a finished run cannot reset the free-reroll day.
+      rerolls: nonNeg(prevM.rerolls),
+      freeRerollDay: prevM.freeRerollDay ?? null,
     };
     const next = {
       ...p,
@@ -899,6 +916,30 @@ export class ProfileStore {
     this.profile = sanitizeProfile(next, this.levels);
     this.save();
     return this.profile;
+  }
+
+  /**
+   * Atomic mission reroll, with the same contract as buyUpgrade: a refusal leaves memory and storage untouched.
+   * `reroll` is the pure rule `rerollMissionSlot(profile)` from MissionReroll.js, passed in because that module
+   * imports Missions.js, which imports this file. It must return `{ok, reason, profile, free, cost, templateId}`.
+   * @param {function(Object):Object} reroll
+   * @returns {{ok:boolean, reason:string, profile:Object, free?:boolean, cost?:number, templateId?:string|null}}
+   */
+  buyMissionReroll(reroll) {
+    const tx = typeof reroll === 'function' ? reroll(this.profile) : null;
+    if (!tx || !tx.ok || !tx.profile || tx.profile === this.profile) {
+      return { ok: false, reason: (tx && tx.reason) || 'refused', profile: this.profile };
+    }
+    if (!this.storage) return { ok: false, reason: 'storage-unavailable', profile: this.profile };
+    const clean = sanitizeProfile(tx.profile, this.levels);
+    try {
+      this.storage.setItem(PROFILE_KEY, JSON.stringify(clean));
+    } catch {
+      return { ok: false, reason: 'storage-unavailable', profile: this.profile };
+    }
+    this.profile = clean;
+    this.backend = 'localStorage';
+    return { ok: true, reason: 'rerolled', profile: this.profile, free: tx.free, cost: tx.cost, templateId: tx.templateId };
   }
 
   /**

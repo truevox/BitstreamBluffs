@@ -39,23 +39,40 @@ where live `hitStopMs<0`; `lateN` = last sampled tick <= terminal-N.
     node tools/pwa/build-pages-site.mjs / dist-parity-qa
     export CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome   # local only
     node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
-    # custom: --scenarios='seed:mask:air420,air900;seed2:3:air700,neg900,late150' [--no-control]
+    # custom: --scenarios='seed:mask:air420,air850;seed2:3:air700,neg900,late150' [--no-control]
+    # upgraded + Glitch Mod run through the REAL draft overlay (see below):
+    node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa --modded
 
 Workflow: `.github/workflows/compiled-resume-whole-run-parity-qa.yml` (path filtered, no deploy).
 
-## Observed (local Chromium 1243, build index sha256 3f108c21..., ~167 s, after the validator fix)
+## Observed (SIM13 / v2.30.0, local Chromium 1243, build index sha256 4e7c0c15..., ~176 s)
 
 | seed | mask | reference terminal | resumed K (airborne?) | suffix | result |
 |---|---|---|---|---|---|
-| whole-run-parity-424 | 1 | 1256 (score/dist 219, crash) | 485 (yes), 1151 (yes) | 771, 105 | tape/record/evidence digests identical |
-| whole-run-parity-b | 3 | 1231 (score 256, crash) | 701 (air), 901 (grounded, hitStop -5.000000000000009), 1081 (grounded, hitStop -5.000000000000009) | 530, 330, 150 | identical |
+| whole-run-parity-424 | 1 | 1217 (score 209 / dist 134, crash) | 483 (yes), 877 (yes) | 734, 340 | tape/record/evidence digests identical |
+| whole-run-parity-b | 3 | 1253 (score 299 / dist 229, crash) | 701 (air, hitStop -5.000000000000009), 901 (grounded, hitStop -5.000000000000009), 1102 (grounded, hitStop -5.000000000000009) | 552, 352, 151 | identical |
 
-Reference tape digests (causal, 12 hex): 424/1 `f40df68954bb`, b/3 `2f4e29845af2`; record digests `7152109a82ad`, `c3c15eb9b358`;
-10 checkpoints each. Negative control (K=485, tilt perturbed from tick 575 for 40 ticks): tapeDigest
-`80766a6b...` differs; endTick 1255 vs 1256, score 220 vs 219, differing fields tapeDigest, recordDigest,
-evidenceCoreDigest, endTick, score, distanceM, inputRows. Zero page errors, no non-GET outbound requests
-(GET of the remote audio catalog is blocked by the route and only logged).
+Reference tape digests (causal, 12 hex): 424/1 `02029e3e76ea`, b/3 `b6c03449e58c`; record digests `d01009477742`, `08bec4540410`; 10 checkpoints each.
+Negative control (first scenario, K=483, tilt perturbed for 40 ticks from tick 573): differs in tapeDigest, evidenceCoreDigest, inputRows.
 K values vary by a tick between executions because airborne samples are frame-aligned; each run re-derives K from its own reference.
+
+### SIM13 re-pin of the deep airborne pick (was `air900`)
+
+K tokens are derived from an observed reference run (above). Under SIM13 (v2.29.x terrain / level curve) the mask-1 reference now ends at tick 1217
+(SIM12: 1256) and its airborne spans are 0-7, 242-328, 482-551, 634-653, 702-804, 877-884 and 1150-1215. The only airborne span at tick >= 900 is the
+final crash flight, which cannot satisfy the harness' `t + 100 < terminal` suffix rule, so `air900` resolved to nothing ("no sampled tick for air900"). It
+is the documented token semantics reacting to a real sim change (an earlier terminal), not a regression: the pick moved to `air850` (first airborne
+sample 877, suffix 340) and no assertion was loosened. mask 3 (terminal 1253) resolves all of air700 / neg900 / late150 unchanged.
+
+## Upgraded + Glitch Mod runs (`--modded`, v2.30.0)
+
+Same three arms on a run with purchased ranks (speed 1, hop 2) AND a mod chosen through the real draft overlay (START RUN -> ModDraftScene -> key `1`). The
+seed fixes card 1, so each scenario covers one mod: LODESTONE (`modded-parity-e`, mask 1, K 478 airborne / 1309 grounded), MOON BOOTS (`-b`, mask 3,
+K 701), LINE LORD (`-line-1`, mask 3, K 701), OVERCLOCKED (`-h`, mask 1, K 700); references end at ticks 1459 / 1240 / 1139 / 1253. (Seeds whose card 1 is
+GLASS CANNON end at tick ~322 on this tape, too short for a deep save.) Before the physical Resume the profile is changed (UPGRADE MODE off, other ranks,
+new bank): the resumed run must still equal the uninterrupted one because its ranks and mod come from the SAVE. Asserted: tape (header ranks and
+`glitchMod`, input rows, every trace pose, every 13-channel causal checkpoint fingerprint), the complete RunRecord (`modded`, `glitchMod`, hash version,
+ranks) and the evidence core. Local PASS in ~186 s; the negative control diverges.
 
 ## Finding (FIXED in this branch): Suspend refused after any spent hit-stop
 

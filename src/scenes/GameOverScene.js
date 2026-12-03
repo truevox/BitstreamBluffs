@@ -27,7 +27,8 @@ import {
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
-import { boardsModded, rankableOnly, isOfficialDaily } from '../systems/Ranking.js';
+import { boardsModded, competingBoard, sameBoardAs, isOfficialDaily, BOARD_OPEN, BOARD_PURE } from '../systems/Ranking.js';
+import { upgradeNudge } from '../systems/UpgradeNudge.js';
 import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
 import { MenuInput } from '../ui/MenuInput.js';
@@ -40,7 +41,9 @@ import { LeaderboardTable, ruleLabel } from '../ui/LeaderboardTable.js';
 import { copyText } from '../ui/Clipboard.js';
 import { fmtInt, fmtClock, fmtMult, fmtSec, randomSeed, INITIALS_LENGTH, shareableSeed } from '../ui/Format.js';
 import { toastLayout } from '../ui/AchievementsLayout.js';
-import { enabledBiomeMask } from '../systems/ProfileStore.js';
+import { enabledBiomeMask, shopItem } from '../systems/ProfileStore.js';
+import { nextUnlockLine, nextLevelRow } from '../systems/NextUnlock.js';
+import { BOOST_DEFS } from '../systems/Boosts.js';
 import { canAffordAnything, shopState } from '../systems/ShopPrompt.js';
 import { ShopView } from '../ui/Views.js';
 import { GhostFavoritesView } from '../ui/GhostFavoritesView.js';
@@ -51,6 +54,8 @@ import { CemeteryMontageView } from '../ui/CemeteryMontageView.js';
 import { sanitizeMontageStyle } from '../systems/ghost/montageSettings.js';
 import { ATTEMPT_HISTORY_KEY } from '../systems/ghost/attemptHistoryService.js';
 import { uiSfx } from '../ui/Sound.js';
+import { startRunOrDraft } from '../ui/ModDraftLayout.js';
+import { glitchMod } from '../systems/GlitchMods.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { gameOverLine } from '../systems/CrashReport.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
@@ -86,6 +91,9 @@ const SHOP_HINT = 'SHOP: B / LB';
  * armed from its first frame, so a deliberate buyer never waits for this.
  */
 export const SHOP_ARM_MS = 500;
+/** The retry footer, and its compact form while the upgrade nudge shares the footer row (left-aligned, nudge right). */
+export const RETRY_FOOTER = 'SPACE / ENTER / A / TAP = RETRY SAME SEED';
+export const RETRY_FOOTER_COMPACT = 'SPACE / ENTER / A / TAP = RETRY';
 /** The footer while an armed shop is open; replaces the retry line, which is no longer true for Enter. */
 export const SHOP_FOOTER = 'ENTER / A = BUY   SPACE / RB = RETRY   ESC / B = BACK';
 
@@ -172,6 +180,12 @@ export class GameOverScene extends Phaser.Scene {
       x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
       rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,
     });
+    // OPEN / PURE switch for the ledger (hidden for Daily Draft, which has its own board and no tabs). Keys: left =
+    // OPEN, right = PURE (pad d-pad too), as in the Title LEADERBOARD view; tapping the button toggles.
+    this.boardBtn = new Button(this, theme, { x: 154, y: 1, w: 58, h: 12, label: 'PURE', color: 'amber', onClick: () => this._toggleBoardView() });
+    this.boardBtn.setVisible(false);
+    this.right.add(this.boardBtn);
+    this.viewBoard = competingBoard(rec);
     // Must come after this.right exists: the mission block lives in the LEDGER panel, and calling it
     // from _buildStats() drew nothing at all because the panel was not constructed yet.
     this._buildMissions();
@@ -180,7 +194,7 @@ export class GameOverScene extends Phaser.Scene {
     this._buildLocalRankingsButton();
     this._buildProgression();
     this._buildAchievementToast();
-    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, 'SPACE / ENTER / A / TAP = RETRY SAME SEED', {
+    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, RETRY_FOOTER, {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.footer.setAlpha(0.7);
@@ -256,6 +270,10 @@ export class GameOverScene extends Phaser.Scene {
       }
       this.shopOpen = false;
       this.shopHint = null;
+      this.nudgeText = null;
+      this.nudgeZone = null;
+      this.nudge = null;
+      this.nudgeSuppressed = false;
       if (this.ghostView || this.ghostDim) this._closeGhosts();
       if (this.unbindBar) { this.unbindBar(); this.unbindBar = null; }
       if (this.pulse) { this.pulse.remove(); this.pulse = null; }
@@ -327,6 +345,8 @@ export class GameOverScene extends Phaser.Scene {
     const cand = [
       { pri: 0, row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
       { pri: 1, row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
+      // Run Glitch Mods: the mod this run rode (a modded run is OPEN-board only); kept ahead of the lower-priority rows.
+      glitchMod(rec.glitchMod) && { pri: 1.5, row: ['GLITCH MOD', glitchMod(rec.glitchMod).name, ''] },
       bonus > 0 && { pri: 2, row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
       penalty > 0 && { pri: 3, row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
       { pri: 4, row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
@@ -487,9 +507,10 @@ export class GameOverScene extends Phaser.Scene {
     const out = { seedLine: '', seedKey: 'amber', streak: 0 };
     const store = this.registry.get(REG.SAVE_STORE);
     if (!store || !rec || !rec.id || rec.id === 'none' || !rec.seed) return out;
-    // An unranked boosted run has no seed best, no daily best and no streak to announce: none of those
-    // tables will contain it. Saying nothing is the honest answer; the panel says MODDED - UNRANKED.
-    if (boardsModded(rec)) { out.unranked = true; return out; }
+    // A modded run (upgrades / boosts) competes on the OPEN board, a pure run on PURE (Ranking.competingBoard):
+    // its seed best is judged against that board only. Daily best and the streak stay pure-only by construction
+    // (an official Daily never takes upgrades), so a modded run simply never reaches the daily branch below.
+    const board = competingBoard(rec) || undefined;
     const score = Number(rec.score) || 0;
     const line = (label, prev) => {
       if (!prev || score > prev.bestScore) return { text: `NEW ${label} BEST`, key: 'lime' };
@@ -498,7 +519,7 @@ export class GameOverScene extends Phaser.Scene {
     try {
       // D6: seed-best compares only within the same biome mask. Without the scope, a mask-31 run
       // would be judged against mask-0 runs and report a "NEW SEED BEST" it never set.
-      const prev = store.getSeedStats(rec.seed, { excludeRunId: rec.id, biomeMask: Number(rec.biomeMask) || 0 });
+      const prev = store.getSeedStats(rec.seed, { excludeRunId: rec.id, biomeMask: Number(rec.biomeMask) || 0, board });
       const l = line('SEED', prev);
       out.seedLine = l.text;
       out.seedKey = l.key;
@@ -522,13 +543,6 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   _buildChaseLines(panel, chase) {
-    if (chase.unranked) {
-      // Occupy the same slot the seed-best line would, so the player is told why there is no best here
-      // rather than being left to infer it from a missing line.
-      const u = new NeonText(this, this.theme, 218, 22, 'MODDED - UNRANKED', { color: 'amber', anchor: 'right', outline: 'none' });
-      panel.add(u);
-      return;
-    }
     if (!chase.seedLine) return;
     const t = new NeonText(this, this.theme, 218, 22, chase.seedLine, { color: chase.seedKey, anchor: 'right', outline: 'none' });
     panel.add(t);
@@ -640,8 +654,27 @@ export class GameOverScene extends Phaser.Scene {
       if (bits.length) return ellipsize(bits.join(' / '), 280);
     }
     const toNext = awards.progress ? awards.progress.xpToNext : 0;
-    if (toNext > 0) return `${fmtInt(toNext)} XP TO NEXT`;
+    if (toNext > 0) return this._nextUnlockLine(awards.progress, toNext);
     return 'MAX SYNC';
+  }
+
+  /**
+   * NEXT UNLOCK teaser: "<N> XP TO <biome | LVL n: cosmetic | boost | title>" (NextUnlock.js decides which, and cuts).
+   * Names come from the same sources the rest of the game uses: biome labels, the shop catalogue, BOOST_DEFS.
+   */
+  _nextUnlockLine(progress, toNext) {
+    try {
+      const levels = ((this.registry.get(REG.CONTENT) || {}).progression || {}).levels;
+      const next = nextLevelRow(progress && progress.level, levels);
+      const names = {
+        biome: (id) => biomeLabel(id, this.registry),
+        cosmetic: (id) => { const item = shopItem(id); return item && item.name ? item.name : String(id || '').replace(/-/g, ' '); },
+        boost: (id) => { const def = BOOST_DEFS[id]; return def && def.name ? def.name : String(id || ''); },
+      };
+      const line = nextUnlockLine({ xpToNext: toNext, next, names, maxPx: 280, measure: measureText, ellipsize });
+      if (line) return line;
+    } catch (e) { /* fall through to the plain line */ }
+    return `${fmtInt(toNext)} XP TO NEXT`;
   }
 
   _buildButtons() {
@@ -673,18 +706,17 @@ export class GameOverScene extends Phaser.Scene {
       }
     };
     this._loadBest(store, rec, safe);
-    // A boosted run is NOT rankable while MODDED_RUNS_RANKED is false, so it must be judged against the
-    // MODDED board and must never be offered clean-board initials or a seed best (CC Friday's W4 defect 4:
-    // a boosted run was shown NEW TOP 10! and NEW SEED BEST, neither of which the clean board would keep).
-    // The decision comes from Ranking.js, not from a flag test here.
+    // A run is judged on the board it COMPETES on (Ranking.competingBoard): a modded run (upgrades / boosts) on
+    // OPEN, a pure run on PURE (its result is also listed on OPEN). Initials entry, the top-10 and the shown
+    // board all use that one board. The decision comes from Ranking.js, not from a flag test here.
     const draft=rec.dailyMode==='draft';
     const modded = boardsModded(rec);
     const when=new Date(rec.startedAt||Date.now());
     Promise.all([
       safe(() => draft ? store.qualifiesForDailyDraftTop10(rec.score,when)
-        : (modded ? store.qualifiesForModdedTop10(rec.score) : store.qualifiesForTop10(rec.score)), false),
+        : store.qualifiesForTop10(rec.score, rec), false),
       safe(() => draft ? store.getDailyDraftLeaderboard(10,when)
-        : (modded ? store.getModdedLeaderboard(10) : store.getLeaderboard(10)), []),
+        : store.getLeaderboard(10, { board: competingBoard(rec) || undefined }), []),
     ]).then(([qualifies, rows]) => {
       if (!this.alive || this.leaving) return;
       this._reportBoardPending=false;
@@ -700,23 +732,17 @@ export class GameOverScene extends Phaser.Scene {
   /**
    * Compare this run with the device best (all stored runs except this one). Cosmetic, async, never blocks.
    *
-   * A boosted run is compared against the MODDED board's histories, not against clean runs: telling a
-   * boosted player they set a "DISTANCE BEST" the clean board will never show them is exactly the false
-   * promise CC Friday caught.
-   *
-   * The reverse holds too: a clean run is compared only with runs a clean board may hold (Ranking.js
-   * `rankableOnly`). Comparing it with every stored run told a clean player they were "8,400 M SHORT OF"
-   * a Head Start run's distance (audit F-LEAD-2).
+   * Each run is compared only with runs on the board it competes on (Ranking.js `sameBoardAs`): a modded run
+   * with the OPEN board, a pure run with PURE. A pure player is never told they were "8,400 M SHORT OF" an
+   * upgraded or Head Start run's distance (audit F-LEAD-2); the purist's personal ladder stays pure.
    */
   _loadBest(store, rec, safe) {
     const draft=rec.dailyMode==='draft';
     const modded = boardsModded(rec);
     safe(() => draft ? store.getDailyDraftLeaderboard(1000,new Date(rec.startedAt||Date.now()))
-      : (modded ? store.getModdedLeaderboard(1000) : store.getRecentRuns(1000)), []).then((all) => {
-      const runs = draft||modded||!Array.isArray(all) ? all : rankableOnly(all);
+      : store.getRecentRuns(1000), []).then((all) => {
+      const runs = draft||!Array.isArray(all) ? all : all.filter(sameBoardAs(rec));
       if (!this.alive || !Array.isArray(runs) || rec.cause === 'quit' && !(rec.score > 0)) return;
-      // The modded board only holds runs WITH initials, so the player's own just-finished run may not be in
-      // it yet. Comparing against that board is still right: it is the list this run will actually appear on.
       const others = runs.filter((r) => r && r.id !== rec.id);
       if (!others.length) return;
       const bestM = Math.max(...others.map((r) => r.distanceM || 0));
@@ -753,8 +779,9 @@ export class GameOverScene extends Phaser.Scene {
   _showEntry() {
     const theme = this.theme;
     this.board.setVisible(false);
+    this.boardBtn?.setVisible(false);
     // A boosted run only ever qualifies for the MODDED board (see _resolveBoard), so say so.
-    this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW MODDED TOP 10!' : 'NEW TOP 10!');
+    this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW OPEN TOP 10!' : 'NEW PURE TOP 10!');
     const last = (this.registry.get(REG.SETTINGS) || {}).lastInitials || '';
     // Every y here comes from MissionsLayout.entryLayout(), where SAVE and the hint rects are asserted
     // disjoint. Hand-tuning these numbers is what put the SAVE button on top of both hint lines: the
@@ -779,6 +806,7 @@ export class GameOverScene extends Phaser.Scene {
     // While typing, keyboard B is a letter, not the shop key, so the hint would be a lie (audit UI-A).
     // _leaveEntry() puts it back once the entry is saved or skipped.
     this._hideShopHint();
+    if (typeof this._hideNudge === 'function') this._hideNudge();
     this.footer.setText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY');
     this._retryHint('SPACE = SAVE + RETRY');
     uiSfx(this, 'combo');
@@ -815,9 +843,10 @@ export class GameOverScene extends Phaser.Scene {
     for (const t of this.entryGroup || []) t.destroy();
     this.entryGroup = [];
     this.input_.rawKeyHandler = null;
-    this.footer.setText('SPACE / ENTER / A / TAP = RETRY SAME SEED');
+    this.footer.setText(RETRY_FOOTER);
     this._retryHint('SPACE / ENTER / A');
     if (this._anythingAffordable()) this._buildShopHint();
+    if (typeof this._syncNudge === 'function') this._syncNudge();
   }
 
   _retryHint(text) {
@@ -858,7 +887,7 @@ export class GameOverScene extends Phaser.Scene {
     const modded = boardsModded(this.rec);
     const draft=this.rec.dailyMode==='draft';
     this._leaveEntry();
-    this.right.setColorKey('cyan').setTitle(draft?'DAILY DRAFT':modded ? 'MODDED' : 'LEDGER');
+    this.right.setColorKey('cyan').setTitle(draft?'DAILY DRAFT':modded ? 'OPEN' : 'PURE');
     const ok = await this._persist(initials);
     if (!this.alive || this.leaving) return;
     let rows = this.rows;
@@ -866,7 +895,7 @@ export class GameOverScene extends Phaser.Scene {
       try {
         const store = this.registry.get(REG.SAVE_STORE);
         rows = (await (draft?store.getDailyDraftLeaderboard(10,new Date(this.rec.startedAt||Date.now()))
-          :modded ? store.getModdedLeaderboard(10) : store.getLeaderboard(10))) || [];
+          :store.getLeaderboard(10, { board: competingBoard(this.rec) || undefined }))) || [];
       } catch (e) {
         rows = this.rows;
       }
@@ -885,21 +914,27 @@ export class GameOverScene extends Phaser.Scene {
 
   /**
    * @param {string} [highlightId] this run's record id, if it is on the board being shown
-   * @param {boolean} [modded] the run is boosted and therefore unranked on the clean board
+   * @param {boolean} [modded] the run is modded, so the rows are the OPEN board (otherwise PURE)
    */
   _showBoard(highlightId, modded) {
     this.board.setVisible(true);
     this.board.setEntries(this.rows, highlightId);
+    const draftRun = this.rec?.dailyMode === 'draft';
+    this.viewBoard = draftRun ? null : (modded ? BOARD_OPEN : BOARD_PURE);
+    if (this.boardBtn) {
+      this.boardBtn.setVisible(!draftRun);
+      this.boardBtn.setLabel(modded ? 'PURE' : 'OPEN'); // names the board it switches to
+    }
     // Label the board the rows actually came from. A boosted run reading "TOP 10" over the MODDED board
     // would be a lie about which list the player is looking at.
     const title = this.rec?.dailyMode==='draft'
       ? (highlightId?'DAILY DRAFT // YOU MADE IT':'DAILY DRAFT // TOP 10')
       : modded
-        ? (highlightId ? 'MODDED // YOU ARE ON THE BOARD' : 'MODDED // TOP 10')
-        : (highlightId ? 'LEDGER // YOU ARE ON THE BOARD' : 'LEDGER // TOP 10');
+        ? (highlightId ? 'OPEN // YOU MADE IT' : 'OPEN // TOP 10')
+        : (highlightId ? 'PURE // YOU MADE IT' : 'PURE // TOP 10');
     const store = this.registry?.get(REG.SAVE_STORE);
     const runId = this.rec?.id;
-    const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'MODDED' : 'LEDGER';
+    const prefix = this.rec?.dailyMode === 'draft' ? 'DAILY DRAFT' : modded ? 'OPEN' : 'PURE';
     const persistence = store?.getRunPersistence?.(runId);
     const display = status => status === 'session-only' ? prefix + ' // SESSION ONLY'
       : status === 'pending' ? prefix + ' // SAVING' : title;
@@ -914,6 +949,25 @@ export class GameOverScene extends Phaser.Scene {
       });
     } else this._boardPersistenceToken = null;
     this.modded = modded === true;
+  }
+
+  /**
+   * Show the other ledger board (OPEN <-> PURE) without touching the run's own record or its initials entry.
+   * @param {string} [board] 'open' | 'pure'; omitted = toggle
+   * @returns {void}
+   */
+  _toggleBoardView(board) {
+    if (this.entry || this.shopOpen || this.leaving || !this.alive || this.rec?.dailyMode === 'draft') return;
+    const want = board === BOARD_OPEN || board === BOARD_PURE ? board : (this.viewBoard === BOARD_OPEN ? BOARD_PURE : BOARD_OPEN);
+    if (want === this.viewBoard) return;
+    const store = this.registry.get(REG.SAVE_STORE);
+    const token = (this._boardViewToken = (this._boardViewToken || 0) + 1);
+    uiSfx(this, 'uiSelect');
+    Promise.resolve().then(() => store.getLeaderboard(10, { board: want })).catch(() => []).then((rows) => {
+      if (!this.alive || this.leaving || this.entry || token !== this._boardViewToken) return;
+      this.rows = Array.isArray(rows) ? rows : [];
+      this._showBoard(this.rows.some((r) => r.id === this.rec.id) ? this.rec.id : undefined, want === BOARD_OPEN);
+    });
   }
 
   // ------------------------------------------------------------ W4.1 shop autoprompt
@@ -940,6 +994,10 @@ export class GameOverScene extends Phaser.Scene {
     // The popup decision was made by ProgressionService at credit time (it is the only place both the
     // before and after states are known), and published on the awards view.
     const awards = this.registry.get(REG.LAST_AWARDS) || null;
+    // One contextual shop offer per screen (DESIGN.md): when the popup fires it IS the offer, so the quiet
+    // upgrade nudge never shows alongside it (nor after it closes).
+    this.nudgeSuppressed = Boolean(awards && awards.shopAutoprompt);
+    if (typeof this._syncNudge === 'function') this._syncNudge();
     if (!awards || !awards.shopAutoprompt) return;
 
     // A tapped/clicked screen or any keypress before the timer fires cancels it: the player is already
@@ -985,6 +1043,50 @@ export class GameOverScene extends Phaser.Scene {
     this.shopHint.setAlpha(0.75);
   }
 
+  /**
+   * The Game Over upgrade nudge (UpgradeNudge.js): ONE line on the footer row, right-aligned where the
+   * SHOP hint sits, which it replaces while shown. It is not modal and never touches retry: the footer's
+   * retry text just shrinks to its compact form on the left, Space / Enter / A are unchanged, and a click on
+   * the line (or B / LB, as for the hint) opens the shop. Hidden during initials entry and while the shop is
+   * open, and never shown when the autoprompt popup fires (`nudgeSuppressed`).
+   * @returns {void}
+   */
+  _syncNudge() {
+    this._hideNudge();
+    if (this.nudgeSuppressed || this.entry || this.shopOpen || !this.alive || this.leaving || !this.footer) return;
+    let nudge = null;
+    try { nudge = upgradeNudge(this.registry.get(REG.PROFILE)); } catch (e) { nudge = null; }
+    if (!nudge) return;
+    const footerW = measureText(RETRY_FOOTER_COMPACT);
+    const room = GAME_WIDTH - 4 - (4 + footerW + 12);
+    const text = ellipsize(nudge.text, room);
+    this._hideShopHint(); // the nudge is the shop offer now; B / LB still opens it
+    this.footer.setText(RETRY_FOOTER_COMPACT);
+    if (this.footer.setX) this.footer.setX(4 + Math.round(footerW / 2));
+    this.nudgeText = new NeonText(this, this.theme, GAME_WIDTH - 4, GAME_HEIGHT - 5, text, {
+      color: nudge.kind === 'next' ? 'lime' : 'amber', anchor: 'right', vAnchor: 0.5, outline: 'none',
+    });
+    this.nudgeZone = this.add.zone(GAME_WIDTH - 2, GAME_HEIGHT - 5, measureText(text) + 8, 12).setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true });
+    this.nudgeZone.on('pointerdown', () => { if (this.alive && !this.leaving && !this.entry) this._openShop({ requested: true }); });
+    this.nudge = nudge;
+  }
+
+  /** @returns {void} */
+  _hideNudge() {
+    if (!this.nudgeText && !this.nudgeZone) return;
+    for (const o of [this.nudgeText, this.nudgeZone]) {
+      try { if (o) o.destroy(); } catch (e) { /* already gone */ }
+    }
+    this.nudgeText = null;
+    this.nudgeZone = null;
+    this.nudge = null;
+    if (this.footer && this.footer.main && this.footer.main.text === RETRY_FOOTER_COMPACT) {
+      this.footer.setText(RETRY_FOOTER);
+      if (this.footer.setX) this.footer.setX(GAME_WIDTH / 2);
+    }
+  }
+
   /** @returns {void} */
   _hideShopHint() {
     if (!this.shopHint) return;
@@ -1012,6 +1114,7 @@ export class GameOverScene extends Phaser.Scene {
     this.shopArmed = false;
     // "SHOP: B / LB" reads as "open the shop" while it is open; _closeShop re-measures and puts it back.
     this._hideShopHint();
+    if (typeof this._hideNudge === 'function') this._hideNudge();
     // An interactive full-screen dim under the panel (depth 400 < the panel's 500), as Title and Pause do:
     // without it a click on empty panel space fell through to RETRY / NEW SEED / TITLE (audit U4b). It is
     // inert on purpose; Esc / pad B / the shop's BACK close the shop.
@@ -1207,6 +1310,7 @@ export class GameOverScene extends Phaser.Scene {
     // newly right (a stockpile player who bought the cheap item).
     this._hideShopHint();
     if (this._anythingAffordable()) this._buildShopHint();
+    if (typeof this._syncNudge === 'function') this._syncNudge();
   }
 
   /**
@@ -1565,12 +1669,13 @@ export class GameOverScene extends Phaser.Scene {
     if (action === 'shop') {
       // The footer advertises this key, so it must open the shop even when the popup did not fire — a
       // stockpile player is told about the shop but not interrupted by it.
-      if (this._anythingAffordable()) this._openShop({ requested: true });
+      if (this._anythingAffordable() || this.nudge) this._openShop({ requested: true });
       return;
     }
     if (action === 'confirm') this.retry();
     else if (action === 'alt') this.newSeed();
     else if (action === 'cancel') this.toTitle();
+    else if (action === 'left' || action === 'right') this._toggleBoardView(action === 'right' ? BOARD_PURE : BOARD_OPEN);
   }
 
   _commitPending() {
@@ -1598,7 +1703,7 @@ export class GameOverScene extends Phaser.Scene {
     // previous value survive in the registry, which was correct only by accident.
     this.registry.set(REG.BIOME_MASK, Number(this.rec.biomeMask) || 0);
     uiSfx(this, 'uiSelect', { pitch: 1.3 });
-    this.scene.start(SCENES.RUN);
+    startRunOrDraft(this); // Run Glitch Mods: same seed -> same 3 cards, last pick pre-highlighted
   }
 
   /** @returns {void} */
@@ -1618,7 +1723,7 @@ export class GameOverScene extends Phaser.Scene {
       Object.values((this.registry.get(REG.CONTENT) || {}).biomes || {}),
     ));
     uiSfx(this, 'uiSelect');
-    this.scene.start(SCENES.RUN);
+    startRunOrDraft(this);
   }
 
   /** @returns {void} */

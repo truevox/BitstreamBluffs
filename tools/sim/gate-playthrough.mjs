@@ -59,7 +59,7 @@ const WITH_BOOSTS = process.argv.includes('--with-boosts');
 const EXPECTED_WITH_BOOSTS = 77; // B4 Sky Jellyfish bounce: +2 (the bouncySpring rebound is felt on the real sled - same pose, three arms: plain ground, spring zone, spring + Rails - and it does not pogo); B4: +5 (meteor crash + killer named, meteor air-telegraphed + dodged hands-off, gust impulse on the real sled and never the killer, each stabilizer saves a real landing; Rails damp the bouncySpring); Readable Chaos 3: +4 (real crash named / slowed / on Game Over, late hop verdict, absorbed hit is no crash, DIED HERE on retry); B3 tuning: +2 (each rolling hazard never catches a moving sled and overtakes a stopped one slowly, in view); Micro glow-up: +6 (bees on Micro, none on mask 0, drone locked in the shop, granted + toast, equip, drawn next run); Readable Chaos: +3 (ground telegraph off-screen, camera at 1200 px/s, B3 predicted arrival / gate verdict); B3: +6 (each moving hazard moves and crashes, each glide on the real sled, Treads vs the conveyor); B2: +4 (blind per Sight hazard, Goggles ward, Heat Shield); B1: +8 (hazard and power-up per Wards biome); decisions 1/2/4/6: +4; T2: +1 (the real sled rides the Micro dew swell); decision 3: +2
 const EXPECTED_WITHOUT_BOOSTS = 65; // B4 Sky Jellyfish bounce: +2; B4: +5; Readable Chaos 3: +4; B3 tuning: +2; Micro glow-up: +6; Readable Chaos: +3; B3: +6; B2: +4; B1: +8; decisions 1/2/6: +3 (Head Start needs --with-boosts); T2: +1; decision 3: +2
 
-// xpMin 42975 is level 15: it has unlocked all five W3 biomes (10 underwater, 13 crystal; the #65 ladder is one slot lower)
+// xpMin 5100 is level 15 (v2.29.1 level curve; it was 42975 before): it has unlocked all five W3 biomes (10 underwater, 13 crystal; the #65 ladder is one slot lower)
 // and Error Correction (15), but not Space Mountain (16), so the fixture's mask 31 is reachable and no sixth biome sneaks in. Set XP, not `level`: ProfileStore derives level from XP on every
 // load, and derives `pendingBiomes` from the level table on top of that, so a hand-set level or mask
 // alone is silently discarded.
@@ -68,13 +68,18 @@ const EXPECTED_WITHOUT_BOOSTS = 65; // B4 Sky Jellyfish bounce: +2; B4: +5; Read
 // biome and is never in a mask (#65).
 const PROFILE_RUN_MASK = 2 | 4 | 8 | 16;
 const PROFILE = {
-  v: 1, xp: 42975, level: 15, bank: 0, biomeOff: 0, // unlocked biomes default ON (#65); the legacy `biomeMask` is ignored by the game
+  v: 1, xp: 5100, level: 15, bank: 0, biomeOff: 0, // unlocked biomes default ON (#65); the legacy `biomeMask` is ignored by the game
   pendingBiomes: ['debutmont', 'garbage-dump-glacier', 'pyramid-peak', 'underwater-mountain', 'crystal-cavern'],
   // Level 15 has crossed both boost unlock levels (Head Start 8, Error Correction 15). A real profile
   // gets these from grantLevelRewards when the level is crossed; a fixture that sets XP directly must
   // carry them, or the boost checks would be testing a locked boost (which correctly does nothing).
   unlocked: { biomes: [], cosmetics: [], boosts: { headStart: 8, errorCorrection: 15 } },
   boosts: { errorCorrection: false, headStart: false },
+  // v2.30.0: UPGRADE MODE defaults ON, which offers the Run Glitch Mod draft before every START RUN and makes a
+  // stock-profile run "modded" (OPEN board). This fixture is the PURE (stock sled) player these checks were written
+  // for, so it makes the explicit choice (`upgradesChosen`) to leave upgrades off; the draft/OPEN paths are covered by
+  // tests/src/mod-draft*.test.js, tests/src/ranking*.test.js and the built-game probes below that name them.
+  upgradesChosen: true, upgradesEnabled: false,
   missions: { counter: 0, active: [], progress: {} }, achievements: {}, credited: [],
   lifetime: { runs: 0, distanceM: 0, playMs: 0, score: 0, tricks: {}, shards: 0, nearMisses: 0,
     bestScore: 0, bestDistanceM: 0, bestCombo: 1, maxAirtimeMs: 0 },
@@ -85,6 +90,9 @@ const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8
 const defsIn = (dir) => Object.fromEntries(fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.json')).map((f) => { const d = readJson(path.join(dir, f)); return [d.id, d]; }));
 const HAZ_DEFS = defsIn('src/data/hazards');
 const PU_DEFS = defsIn('src/data/powerups');
+// v2.29.1 made achievements pay Data Shards (level / first-run rungs trip on a fixture profile's first evaluation). A bank-sensitive
+// probe (broke player, buying, the crossing run) must start from the bank it states, so it carries every achievement as already earned.
+const ALL_ACHIEVEMENTS_EARNED = Object.fromEntries(readJson('src/data/achievements/achievements.json').achievements.map((x) => [x.id, 1]));
 
 const results = [];
 const fail = (name, detail) => { results.push({ name, ok: false, detail }); };
@@ -142,9 +150,17 @@ async function probeLook(browser, port, profile) {
       const t = g.scene.getScene('TitleScene');
       t.starting = false;
       t.startRun('look-gate', 0);
-      await wait(1600);
-      const run = g.scene.getScene('RunScene');
-      if (!run) return { fatal: 'RunScene did not start' };
+      // #241 pattern: wait for a LIVE sled instead of a fixed 1600ms sleep. A slow runner can still be inside
+      // RunScene.create() at 1600ms (no sled yet), which made this read throw on main after #634.
+      let run = null;
+      const startedDeadline = Date.now() + 12000;
+      while (Date.now() < startedDeadline) {
+        const r = g.scene.getScene('RunScene');
+        if (r && r.scene && r.scene.isActive() && r.sled &&
+            !r.sled.destroyed && r.sled.inWorld && !r.crashed) { run = r; break; }
+        await wait(50);
+      }
+      if (!run) return { fatal: 'RunScene did not start a live sled within 12s' };
       // Read the values the DRAW call will use, resolved through the entity's own helper.
       const pal = run.palette;
       return {
@@ -490,7 +506,10 @@ async function main() {
               if (over.shopView && over.shopView.panel) walk(over.shopView.panel.list);
               return out;
             };
-            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t));
+            // v2.30.0: the Game Over upgrade nudge replaces the quiet SHOP: B / LB hint while shown; both open the shop. "NEXT: <TRACK> R<n> - <cost> SHARDS" is the
+            // affordable form (the same offer as the hint). The not-yet-affordable "<n> SHARDS TO ..." form is NOT an offer to buy, so it is not counted
+            // (a broke player's run now also banks achievement shards, so bank > 0 and they may legitimately be "close").
+            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
             if (pressRetry) {
               // Press retry BEFORE the popup would fire: the run must restart and no shop may appear.
               over.retry();
@@ -517,13 +536,13 @@ async function main() {
       // even though the hint must show. This is the case that separates "affordable" from "newly affordable".
       const rich = await probeShop(SHOP_RICH);
       if (rich.fatal) fail('shop autoprompt: rich profile reaches Game Over', rich.fatal);
-      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had no SHOP: B (bank ${rich.bankAtOver})`);
+      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither SHOP: B nor the upgrade nudge (bank ${rich.bankAtOver})`);
       else if (rich.openAfterDelay) fail('stockpile player is not interrupted', `flag=${rich.flag}`);
       else if (!rich.retried) fail('retry works from a stockpile Game Over', 'RunScene did not start');
       else pass('stockpile: hint shown, no unrequested popup, retry works', `bank=${rich.bankAtOver}`);
 
       // Broke: nothing affordable at all -> no hint, no popup.
-      const poor = { ...JSON.parse(JSON.stringify(PROFILE)), bank: 0 };
+      const poor = { ...JSON.parse(JSON.stringify(PROFILE)), bank: 0, achievements: { ...ALL_ACHIEVEMENTS_EARNED } };
       // A run that PAYS shards cannot leave the player broke, so the broke case must also earn nothing.
       const broke = await probeShop(poor, { shards: 0 });
       if (broke.fatal) fail('shop autoprompt: broke profile reaches Game Over', broke.fatal);
@@ -750,7 +769,7 @@ async function main() {
             if (!over1.revealDone) return { fatal: 'Game Over reveal never finished (modded board)' };
             const boardOnly = inspectScene(over1);
 
-            // Also exercise a qualifying modded run (score >= 200) -> NEW MODDED TOP 10! -> saveEntry('MRV') -> MODDED // YOU ARE ON THE BOARD.
+            // Also exercise a qualifying modded run (score >= 200) -> NEW OPEN TOP 10 -> saveEntry('MRV') -> OPEN // YOU ARE ON THE BOARD.
             const store = g.registry.get('saveStore');
             const qualRec = {
               id: 'gate-mod-qual', seed: 'gate-seed', biomeMask: 0, score: 1500, distanceM: 320,
@@ -772,7 +791,17 @@ async function main() {
             const hadEntry = Boolean(over2.entry);
             if (over2.entry) {
               await over2.saveEntry('MRV');
-              await wait(500);
+              // Closing initials entry re-arms the W4.1 shop autoprompt (GameOverScene._resumeShopAutoprompt,
+              // SHOP_AFTER_ENTRY_MS = 500). A fixed 500ms wait raced that timer: when the shop won, this check
+              // measured the shop's modal footer against Game Over's own rows. This check is about Game Over's
+              // layout after save (the shop's layout has its own check), so settle the autoprompt
+              // deterministically: wait until it has fired or is no longer pending, then close the shop through
+              // the scene's own close path before measuring.
+              const settleDeadline = Date.now() + 4000;
+              await wait(50);
+              while (Date.now() < settleDeadline && !over2.shopOpen && (over2.shopTimer || over2.shopPending)) await wait(50);
+              if (over2.shopOpen) over2._closeShop();
+              await wait(100);
             }
             const afterSave = inspectScene(over2);
             return { boardOnly, entryState, hadEntry, afterSave };
@@ -781,11 +810,14 @@ async function main() {
           else {
             const checkState = (label, st) => {
               const all = st.texts.join(' | ') + ' | ' + st.title;
-              const claimsClean = /\bNEW TOP 10\b/.test(all) || /NEW SEED BEST/.test(all) || /TODAY'S BEST/.test(all);
-              if (claimsClean) return `claims clean-board honour: ${all.slice(0, 160)}`;
+              // Two boards (v2.30.0): a modded run competes on the OPEN board, so NEW TOP 10 / NEW SEED BEST are honest
+              // claims about OPEN (the title below must say so); it must never claim a Daily honour, and its title must be OPEN, never PURE.
+              const claimsClean = /TODAY'S BEST/.test(all);
+              if (claimsClean) return `claims a Daily honour: ${all.slice(0, 160)}`;
               if (!st.title) return `missing ledger title ${JSON.stringify(st.diag)}`;
-              if (!/MODDED/i.test(st.title)) return `title missing MODDED: "${st.title}"`;
-              if (!/MODDED/i.test(all)) return `screen missing MODDED: ${all.slice(0, 160)}`;
+              if (!/\bOPEN\b/i.test(st.title)) return `title missing OPEN: "${st.title}"`;
+              if (/\bPURE\b/i.test(st.title)) return `modded run titled as the PURE board: "${st.title}"`;
+              if (!/\bOPEN\b/i.test(all)) return `screen missing OPEN: ${all.slice(0, 160)}`;
               if (st.count < 25) return `too few glyphs (${st.count})`;
               if (st.minInkH < 7.9) return `clipped glyph height minInkH=${st.minInkH}`;
               if (st.clipped.length) return `out-of-bounds/clipped: ${st.clipped.slice(0, 3).join(' | ')}`;
@@ -797,8 +829,8 @@ async function main() {
             const err3 = checkState('afterSave', seen.afterSave);
             if (err1) fail('modded Game Over (board) is honest and non-overlapping', err1);
             else if (err2) fail('modded Game Over (initials entry) is honest and non-overlapping', err2);
-            else if (err3) fail('modded Game Over (after saveEntry) stays MODDED and non-overlapping', err3);
-            else pass('modded Game Over labels the run modded, keeps MODDED across saveEntry, and has zero glyph overlaps', `board="${seen.boardOnly.title}", saved="${seen.afterSave.title}", glyphs=${seen.entryState.count}`);
+            else if (err3) fail('modded Game Over (after saveEntry) stays OPEN and non-overlapping', err3);
+            else pass('modded Game Over labels the run OPEN-board, keeps OPEN across saveEntry, and has zero glyph overlaps', `board="${seen.boardOnly.title}", saved="${seen.afterSave.title}", glyphs=${seen.entryState.count}`);
           }
         }
       } finally { await page.close(); }
@@ -1074,7 +1106,8 @@ async function main() {
     if (WITH_BOOSTS) {
       const buyProfile = JSON.parse(JSON.stringify(PROFILE));
       buyProfile.bank = 275;
-      buyProfile.xp = 48400;
+      buyProfile.achievements = { ...ALL_ACHIEVEMENTS_EARNED };
+      buyProfile.xp = 6425; // level 16 under the v2.29.1 level curve (was 48400)
       buyProfile.unlocked.cosmetics = [];
       buyProfile.equipped = { trail: 'default', glow: 'default', rider: 'default', theme: 'default', title: 'default' };
       const { page, errors } = await bootWithProfile(browser, port, buyProfile);
@@ -1148,9 +1181,9 @@ async function main() {
             return bad;
           };
 
-          // SHARD SHOP now lives in PROFILE, because six 2x rows is all the Title band holds.
+          // SHARD SHOP is reachable from PROFILE; since v2.30.0 it also has its own top-level Title row (seven rows at a 15 px pitch).
           const titles = ((t.menu && t.menu.items) || []).map((i) => String(i.label || ''));
-          if (titles.some((x) => /SHOP/i.test(x))) return { fatal: `shop still on Title menu: ${JSON.stringify(titles)}` };
+          if (titles.filter((x) => /^SHOP$/i.test(x)).length !== 1) return { fatal: `Title menu should carry exactly one SHOP row: ${JSON.stringify(titles)}` };
           const profileItem = (t.menu.items || []).find((i) => /PROFILE/i.test(String(i.label || '')));
           if (!profileItem) return { fatal: `no PROFILE entry: ${JSON.stringify(titles)}` };
           profileItem.onSelect();
@@ -1278,10 +1311,16 @@ async function main() {
           }
           const rects = [...byPos.values()];
           const bad = [];
+          // v2.30.0: the seventh Title row (SHOP) tightens the 2x row pitch to 15 px (MissionsLayout.titleMenuLayout, DESIGN.md).
+          // The font is 7 ink rows + 1 descender row + 1 gap (PixelFont.FONT_LINE_H = 9); the 8/9 `inkH` above counts the
+          // descender row, which uppercase text with no g/j/p/q/y never inks. For the OVERLAP test only, text with no
+          // descender is measured at its real 7/9 ink height, so 14 px of 2x ink in a 15 px pitch is the designed 1 px gap.
+          // minInkH / clipping below keep the conservative 8/9.
+          const overlapInk = (r) => (/[gjpqy,;]/.test(r.text) ? r.inkH : r.h * (7 / 9));
           for (let i = 0; i < rects.length; i++) {
             for (let j = i + 1; j < rects.length; j++) {
               const a = rects[i]; const b = rects[j];
-              if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.inkH && b.y < a.y + a.inkH) {
+              if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + overlapInk(b) && b.y < a.y + overlapInk(a)) {
                 bad.push(`${a.text} <-> ${b.text}`);
               }
             }
@@ -1310,14 +1349,14 @@ async function main() {
         if (out.fatal) fail('title: menu renders', out.fatal);
         else if (errors.length) fail('title: no page errors', errors.join(' | '));
         else if (out.count < 30) fail('title: the probe actually measured the screen', `only ${out.count} glyphs read`);
-        else if (out.menuRows !== 6) fail('title: the menu has six rows', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
+        else if (out.menuRows !== 7) fail('title: the menu has seven rows (START RUN .. SETTINGS incl. SHOP)', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
         else if (out.bad.length) fail('title: no two glyphs overlap', out.bad.slice(0, 4).join(' | '));
         else if (out.minInkH < 7.9) fail('title: every glyph keeps a full ink height', `minInkH=${out.minInkH}`);
         else if (out.dailyTop !== null && out.lastRowBottom !== null && out.lastRowBottom > out.dailyTop) {
           fail('title: the last menu row clears the DAILY PATCH strip', `row bottom ${out.lastRowBottom.toFixed(1)} > strip top ${out.dailyTop}`);
         } else if (out.dailyTop !== null && out.panelBottom !== null && out.panelBottom > out.dailyTop) {
           fail('title: the menu panel clears the DAILY PATCH strip', `panel bottom ${out.panelBottom} > strip top ${out.dailyTop}`);
-        } else pass('title: six rows, no overlapping glyphs, and the menu clears the DAILY PATCH strip', `${out.count} glyphs, last row bottom ${out.lastRowBottom && out.lastRowBottom.toFixed(1)} vs strip ${out.dailyTop}`);
+        } else pass('title: seven rows, no overlapping glyphs, and the menu clears the DAILY PATCH strip', `${out.count} glyphs, last row bottom ${out.lastRowBottom && out.lastRowBottom.toFixed(1)} vs strip ${out.dailyTop}`);
       } finally { await page.close(); }
     }
 
@@ -1401,7 +1440,7 @@ async function main() {
       } finally { await page.close(); }
     }
 
-    // ---- 8. the leaderboard has a modded tab, and it opens
+    // ---- 8. the leaderboard has an OPEN / PURE tab, and it opens (v2.30.0 two boards: opens on OPEN, the tab names the board it switches to)
     if (WITH_BOOSTS) {
       const { page, errors } = await bootWithProfile(browser, port, JSON.parse(JSON.stringify(PROFILE)));
       try {
@@ -1421,11 +1460,11 @@ async function main() {
           return { ok: true };
         }).catch((e) => ({ fatal: String(e) }));
         // Switch boards with REAL keys (audit U3: this used to call view._toggleBoard(), which passed
-        // while no key could switch the board). Right shows MODDED, Left shows CLEAN.
+        // while no key could switch the board). Right shows PURE, Left shows OPEN.
         const readTab = () => page.evaluate(() => {
           const view = window.__bbGame.scene.getScene('TitleScene').view;
           const lbl = view && view.tabBtn && view.tabBtn.label && view.tabBtn.label.main ? view.tabBtn.label.main.text : null;
-          return { label: lbl, modded: Boolean(view && view.showingModded) };
+          return { label: lbl, pure: Boolean(view && view.showingPure) };
         });
         if (!out.fatal) {
           const before = await readTab();
@@ -1433,15 +1472,15 @@ async function main() {
           const right = await readTab();
           await page.keyboard.press('ArrowLeft'); await new Promise((r) => setTimeout(r, 700));
           const left = await readTab();
-          out.cleanLabel = before.label; out.moddedLabel = right.label; out.toggled = right.modded; out.back = !left.modded;
+          out.cleanLabel = before.label; out.moddedLabel = right.label; out.toggled = right.pure; out.back = !left.pure;
         }
         if (out.fatal) fail('leaderboard: opens with a board tab', out.fatal);
         else if (errors.length) fail('leaderboard: no page errors', errors.join(' | '));
-        else if (out.cleanLabel !== 'MODDED') fail('leaderboard: clean board offers the modded tab', `tab read ${out.cleanLabel}`);
-        else if (!out.toggled) fail('leaderboard: tab switches to the modded board', 'showingModded stayed false');
-        else if (out.moddedLabel !== 'CLEAN') fail('leaderboard: modded board offers the way back', `tab read ${out.moddedLabel}`);
-        else if (!out.back) fail('leaderboard: ArrowLeft returns to the clean board', 'still modded');
-        else pass('leaderboard: clean/modded tab both ways by keyboard', 'ArrowRight -> MODDED, ArrowLeft -> CLEAN');
+        else if (out.cleanLabel !== 'PURE') fail('leaderboard: the OPEN board offers the PURE tab', `tab read ${out.cleanLabel}`);
+        else if (!out.toggled) fail('leaderboard: tab switches to the PURE board', 'showingPure stayed false');
+        else if (out.moddedLabel !== 'OPEN') fail('leaderboard: the PURE board offers the way back', `tab read ${out.moddedLabel}`);
+        else if (!out.back) fail('leaderboard: ArrowLeft returns to the OPEN board', 'still PURE');
+        else pass('leaderboard: OPEN/PURE tab both ways by keyboard', 'ArrowRight -> PURE, ArrowLeft -> OPEN');
       } finally { await page.close(); }
     }
 
@@ -1519,9 +1558,17 @@ async function main() {
           const t = g.scene.getScene('TitleScene');
           t.starting = false;
           t.startRun('earn-gate', 0);
-          await wait(1600);
-          const run = g.scene.getScene('RunScene');
-          if (!run) return { fatal: 'run did not start' };
+          // #241 pattern: wait for a LIVE sled instead of a fixed 1600ms sleep. A slow runner can still be inside
+          // RunScene.create() at 1600ms (no sled yet), which made this read throw on main after #634.
+          let run = null;
+          const startedDeadline = Date.now() + 12000;
+          while (Date.now() < startedDeadline) {
+            const r = g.scene.getScene('RunScene');
+            if (r && r.scene && r.scene.isActive() && r.sled &&
+                !r.sled.destroyed && r.sled.inWorld && !r.crashed) { run = r; break; }
+            await wait(50);
+          }
+          if (!run) return { fatal: 'run did not start a live sled within 12s' };
           run.runTimeMs = 6000;
           run.shardCount = 12;
           run.pendingCrash = { cause: 'chasm' };
@@ -2865,15 +2912,16 @@ async function main() {
     }
 
     // ---- Decision 3 (#65 model): Debutmont is the base biome, so every run starts in it and it is encountered from
-    // sector 0. A real seed@2 run that rides into a Garbage Dump Glacier sector (sector 2, from 1000 m; d3gate0 is chosen
-    // so sector 2 is Garbage Dump Glacier behind an arcade bridge (about 1122-1193 m) and sector 3 is Debutmont again)
+    // sector 0. A real seed@2 run that rides into a Garbage Dump Glacier sector (biome region 1, from 1500 m; d3gate2 is chosen
+    // so region 1 is Garbage Dump Glacier behind an arcade bridge (1507-1869 m) and region 2 is Debutmont again: the 1500 m
+    // regions of #632 moved the Glacier of the old d3gate0, whose first Glacier now starts in region 2 at 3000 m)
     // records Garbage Dump Glacier ENCOUNTERED through the real RUN_END -> ProgressionService path, alongside the home
     // biome. The fixture has already encountered Pyramid Peak, so the run ends with 3 biomes seen (home + Pyramid +
     // Glacier): Explorer (biomes-2) and its reward trail-hue-aurora unlock; then the real Profile view and Achievements
-    // grid show SEEN. Lead hand-play: seed d3gate0@2, ride past 1200 m.
+    // grid show SEEN. Lead hand-play: seed d3gate2@2, ride past 1900 m.
     {
       const name = {
-        enc: 'decision 3: a d3gate0@2 run that enters a Garbage Dump Glacier sector records it encountered with the home biome, and Profile labels it GARBAGE DUMP GLACIER SEEN',
+        enc: 'decision 3: a d3gate2@2 run that enters a Garbage Dump Glacier sector records it encountered with the home biome, and Profile labels it GARBAGE DUMP GLACIER SEEN',
         ach: 'decision 3: the second encountered biome unlocks Explorer (biomes-2) with trail-hue-aurora, and the grid shows 2/2',
       };
       const profile = { ...JSON.parse(JSON.stringify(PROFILE)), biomeProgress: { encountered: ['pyramid-peak'], completed: [] } };
@@ -2887,7 +2935,7 @@ async function main() {
           await wait(900);
           const t = g.scene.getScene('TitleScene');
           t.starting = false;
-          t.startRun('d3gate0@2');
+          t.startRun('d3gate2@2');
           let run = null;
           const t0 = Date.now();
           while (Date.now() - t0 < 15000) {
@@ -2903,9 +2951,9 @@ async function main() {
           let visits = null;
           const onEnd = (p) => { visits = p && p.biomeVisits; };
           g.events.on('bb:runEnd', onEnd);
-          // Put the real sled 100 m past the arcade bridge into sector 2 and let the live loop ride it (BIOME_ENTER, furthest distance).
+          // Put the real sled 100 m past the arcade bridge (it ends at 1869 m) into region 1 and let the live loop ride it (BIOME_ENTER, furthest distance).
           const s = run.sled;
-          const sx = 1300 * 20;
+          const sx = 1970 * 20;
           run.streamTerrain(sx);
           const ang = run.slopeAt(sx);
           s.setPose(sx, run.terrain.heightAt(sx) - 18, ang, Math.cos((ang * Math.PI) / 180) * 400, Math.sin((ang * Math.PI) / 180) * 400);
@@ -3208,7 +3256,7 @@ async function main() {
       }
     }
 
-    // Seeds re-found for #65 (b3pyramid5 here, b3pyramid6 for the tuning block, b3steam3, b3micro1): the terrain a seed builds changed (Debutmont base, arcade bridges), so
+    // Seeds re-found for #65 (b3pyramid5 here, b3pyramid53 for the tuning block (re-found for #632's 1500 m regions: b3pyramid6 no longer spawns a rollingBoulder), b3steam3, b3micro1): the terrain a seed builds changed (Debutmont base, arcade bridges), so
     // the old seeds' first hazard instances no longer suited these probes.
     // ---- B3 (biome full treatment, "Motion"): per biome, a real seed@<bit> run of the built game. The moving hazard's real
     // entity is driven by the live frame loop (run.update -> renderFrame -> Hazard.update -> HazardMotion) with the real
@@ -3556,7 +3604,7 @@ async function main() {
     {
       const { ROLL_ACTIVATE_PX, rollParams } = await import(path.join(ROOT, 'src/systems/HazardMotion.js'));
       const ROLLERS = [
-        { name: 'Pyramid Peak', seed: 'b3pyramid6', mask: 4, hazard: 'rollingBoulder' },
+        { name: 'Pyramid Peak', seed: 'b3pyramid53', mask: 4, hazard: 'rollingBoulder' },
         { name: 'Micro Mountain', seed: 'b3micro1', mask: 512, hazard: 'dewDrop' },
       ];
       for (const R of ROLLERS) {
@@ -3652,7 +3700,8 @@ async function main() {
                 hits.length = 0;
                 let offScreen = 0;
                 let maxV = 0;
-                let lastX = h.cx;
+                let lastX = h.gfx.x;
+                let lastTick = run.simClock.tick;
                 let behindPx = null;
                 let hitT = null;
                 for (let i = 0; i < 600; i++) {
@@ -3662,8 +3711,14 @@ async function main() {
                   const v = run._view;
                   if (behindPx === null) behindPx = Math.round(xs - v.left);
                   if (!(h.cx > v.left && h.cx < v.right)) offScreen++;
-                  maxV = Math.max(maxV, (h.cx - lastX) / 0.016);
-                  lastX = h.cx;
+                  // run.update(clock, 16) is a render frame: the fixed 120 Hz SimClock advances 1 or 2 ticks per call, so divide
+                  // by the EXACT elapsed ticks (not 16 ms). The roll's speed (rollTargetSpeed / ROLL_MAX_SPEED_PX_S) is the x speed
+                  // of the roll's ground point h.gfx.x; h.cx is the drawn box centre, which also swings by sin(rot) * h / 2 as the
+                  // slope changes under it (a drawing offset, not the roll's speed).
+                  const elapsedTicks = run.simClock.tick - lastTick;
+                  if (elapsedTicks > 0) maxV = Math.max(maxV, (h.gfx.x - lastX) * 1000 / (elapsedTicks * run.simClock.tickMs));
+                  lastX = h.gfx.x;
+                  lastTick = run.simClock.tick;
                   if (hits.length) { hitT = run.runTimeMs - tStart; break; }
                 }
                 res.stopped = { started: startedB, hits: hits.map((p) => `${p.hazardId}:${p.effect}`), hitMs: hitT, offScreen, maxV: +maxV.toFixed(1), behindPx, startGap: Math.round(xs - h.x0) };
@@ -3690,20 +3745,20 @@ async function main() {
         else pass(name, `${run}: at ${o.m} m; moving sled (200 px/s): never caught, closest ${moving.gapMin} px ahead; stopped sled ${stopped.startGap} px ahead of the start: reached after ${stopped.hitMs} ms at <= ${stopped.maxV} px/s, on screen the whole approach (${stopped.behindPx} px of ground on screen behind the sled), ${stopped.hits}`);
       }
     }
-    // ---- Micro Mountain glow-up. (1) HUGE bees: a real beegate0@512 run (sector 2, 1000-1500 m, is Micro Mountain after an arcade bridge, 1086-1585 m,
-    // sector 3 is base terrain) rides the live loop into Micro; the backdrop draws bees (Background.beeCount, sampled
+    // ---- Micro Mountain glow-up. (1) HUGE bees: a real beegate9@512 run (biome region 1, 1500-3000 m, is Micro Mountain after an arcade bridge, 1518-1892 m,
+    // region 2 is base terrain again after another bridge, 3110-3454 m; #632's 1500 m regions moved the Micro of the old beegate9, whose first Micro is region 4) rides the live loop into Micro; the backdrop draws bees (Background.beeCount, sampled
     // over 3 s since a bee drifts on and off screen), and the backdrop Graphics is below the terrain, hazard,
     // pickup and sled depths. A mask-0 run draws none. (2) The Neon Sled Drone: the real Shard Shop lists it locked
     // (COMPLETE MICRO MOUNTAIN, disabled, selecting it changes nothing); the same seed ridden through the whole Micro
-    // sector and crashed in sector 3 completes it, the credit grants rider-drone and Game Over toasts it; the shop
+    // sector and crashed in region 2 completes it, the credit grants rider-drone and Game Over toasts it; the shop
     // then reads EQUIP, equipping writes equipped.rider = drone; and the next run's real Sled draws the drone.
-    // Lead hand-play: seed beegate0@512, ride past 1500 m, crash; Profile -> SHARD SHOP -> RIDER page.
+    // Lead hand-play: seed beegate9@512, ride past 3000 m, crash; Profile -> SHARD SHOP -> RIDER page.
     {
       const name = {
-        bees: 'Micro glow: a beegate0@512 run in its Micro sector draws HUGE bees in the backdrop, behind the terrain, hazards, pickups and sled',
+        bees: 'Micro glow: a beegate9@512 run in its Micro sector draws HUGE bees in the backdrop, behind the terrain, hazards, pickups and sled',
         noBees: 'Micro glow: a mask-0 run draws no bees',
         locked: 'Micro glow: the Shard Shop rider page lists NEON SLED DRONE locked as COMPLETE MICRO MOUNTAIN, and selecting it does nothing',
-        grant: 'Micro glow: a beegate0@512 run that completes the Micro sector grants rider-drone, and Game Over toasts UNLOCKED NEON SLED DRONE',
+        grant: 'Micro glow: a beegate9@512 run that completes the Micro sector grants rider-drone, and Game Over toasts UNLOCKED NEON SLED DRONE',
         equip: 'Micro glow: the shop then shows NEON SLED DRONE as EQUIP, and equipping it writes equipped.rider = drone',
         draws: 'Micro glow: the next run\'s real Sled draws the drone (riderShape drone, rotors and blinking lights)',
       };
@@ -3747,10 +3802,10 @@ async function main() {
               }
               return { most, frames, motif };
             };
-            let run = await startAt(g, 'beegate0@512');
+            let run = await startAt(g, 'beegate9@512');
             if (!run) return { fatal: 'RunScene never produced a live sled (micro)' };
             const s = run.sled;
-            const sx = 1300 * 20; // inside the Micro stretch (1086-1585 m): sector 2 opens with an arcade bridge (#65)
+            const sx = 2000 * 20; // inside the Micro stretch (1892-3110 m): region 1 opens with an arcade bridge (#65)
             run.streamTerrain(sx);
             const ang = run.slopeAt(sx);
             s.setPose(sx, run.terrain.heightAt(sx) - 18, ang, Math.cos((ang * Math.PI) / 180) * 300, Math.sin((ang * Math.PI) / 180) * 300);
@@ -3762,11 +3817,11 @@ async function main() {
               hazards: [...run.hazards.values()].flat().map((h) => h.gfx && h.gfx.depth).filter((d) => Number.isFinite(d)),
               powerups: [...run.powerups.values()].flat().map((p) => p.gfx && p.gfx.depth).filter((d) => Number.isFinite(d)),
             };
-            run = await startAt(g, 'beegate0', 0);
+            run = await startAt(g, 'beegate9', 0);
             if (!run) return { fatal: 'RunScene never produced a live sled (mask 0)' };
             const baseMask = run.biomeMask;
-            run.streamTerrain(1060 * 20);
-            run.sled.setPose(1060 * 20, run.terrain.heightAt(1060 * 20) - 18, run.slopeAt(1060 * 20), 300, 0);
+            run.streamTerrain(2000 * 20); // the same spot the Micro arm sampled
+            run.sled.setPose(2000 * 20, run.terrain.heightAt(2000 * 20) - 18, run.slopeAt(2000 * 20), 300, 0);
             const base = await sample(run, 2000);
             run.sled.invulnerableMs = 0;
             return { micro, depths, base: { ...base, mask: baseMask } };
@@ -3784,7 +3839,7 @@ async function main() {
           else pass(name.bees, `motif dew-drops, up to ${out.micro.most} bee(s) over ${out.micro.frames} samples; backdrop depth ${d.bg} < terrain ${d.terrain}, sled ${d.sled}, hazards ${[...new Set(d.hazards)]}, pickups ${[...new Set(d.powerups)]}`);
           if (out.base.mask !== 0) fail(name.noBees, `the control run is at mask ${out.base.mask}, not 0`);
           else if (out.base.most !== 0) fail(name.noBees, `mask-0 run drew ${out.base.most} bee(s) (motif ${out.base.motif})`);
-          else pass(name.noBees, `run mask 0 at 1060 m: beeCount 0 over ${out.base.frames} samples, motif ${out.base.motif}`);
+          else pass(name.noBees, `run mask 0 at 2000 m: beeCount 0 over ${out.base.frames} samples, motif ${out.base.motif}`);
         }
       }
       // (2) the skin, end to end
@@ -3828,8 +3883,8 @@ async function main() {
             await wait(100);
             const afterLockedTry = { rider: (prof().equipped || {}).rider, owned: ((prof().unlocked || {}).cosmetics || []).includes('rider-drone') };
             shop.close();
-            // complete the Micro sector (sector 2) and crash in sector 3
-            const run = await startAt(g, 'beegate0@512');
+            // complete the Micro region (region 1) and crash in region 2
+            const run = await startAt(g, 'beegate9@512');
             if (!run) return { fatal: 'RunScene never produced a live sled' };
             const entered = [];
             const onEnter = (p) => { if (p && p.id) entered.push(p.id); };
@@ -3846,8 +3901,8 @@ async function main() {
               const t0 = Date.now();
               while (Date.now() - t0 < untilMs && !(stop && stop())) { s.invulnerableMs = 600000; await wait(50); }
             };
-            await ride(1060, 1500, () => entered.includes('micro-mountain'));
-            await ride(1520, 600);
+            await ride(1880, 1500, () => entered.includes('micro-mountain')); // the bridge ends at 1892 m
+            await ride(3020, 600); // past the 3000 m region boundary: Micro is completed, the crash is in region 2
             s.invulnerableMs = 0;
             run.pendingCrash = { cause: 'chasm' };
             let over = null;
@@ -3875,7 +3930,7 @@ async function main() {
             const equipped = (prof().equipped || {}).rider;
             shop.close();
             // the next run draws it
-            const next = await startAt(g, 'beegate0', 0);
+            const next = await startAt(g, 'beegate9', 0);
             if (!next) return { fatal: 'the next run never produced a live sled' };
             await wait(600);
             const lights0 = next.sled.drone ? next.sled.drone.lights.map((l) => l.on) : null;
@@ -4309,18 +4364,19 @@ async function main() {
           g.events.on('bb:landing', onLand);
           try {
             // the run's own bouncySpring zone and its own Stabilizer Rails
-            // The FIRST spring (chunk 11) has a genuine Packet Spike 880px
-            // downstream; its bounce reaches it during the 120-frame sample.
-            // For a controlled A/B/C comparison use the SAME seeded world's
-            // spring at pinned chunk 29: it has a naturally clear 1600px
+            // b4jelly54@128 only reaches Sky Jellyfish Mountain in biome region 6 (9000 m+, since #632's 1500 m
+            // regions), so its springs start at chunk 86 and the first one (chunk 86) has a genuine Glitch Chasm
+            // downstream. For a controlled A/B/C comparison use the SAME seeded world's
+            // spring at pinned chunk 132 (14405 m; chunks 88, 91 and 137 are hazard-clear too but the plain control
+            // bounces or the spring pogoes there): it has a naturally clear 1600px
             // runout and gives an actual >= 120px/s, non-pogo rebound. This is not a
             // replacement simulator or a hazard mask: the actual terrain,
             // colliders and hazards remain live during all three arms.
-            const SPRING_FIXTURE_CHUNK = 29;
+            const SPRING_FIXTURE_CHUNK = 132;
             const springChunk = T.getChunk(SPRING_FIXTURE_CHUNK);
             const realZone = springChunk.zones.find((q) => q.modId === 'bouncySpring');
             const zone = realZone ? { ...realZone, chunk: SPRING_FIXTURE_CHUNK } : null;
-            if (!zone) return { fatal: 'the real bouncySpring zone moved from pinned safe-runout chunk 29' };
+            if (!zone) return { fatal: 'the real bouncySpring zone moved from pinned safe-runout chunk 132' };
             let rails = null;
             for (let i = 0; i < 200 && !rails; i++) { const ch = T.getChunk(i); const s = ch.powerups.find((q) => q.defId === 'stabilizerRails'); if (s) rails = { ch, sp: s }; }
             // the colliders of the zone have to exist before the sled is dropped into it

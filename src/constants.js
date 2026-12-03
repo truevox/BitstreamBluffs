@@ -27,6 +27,8 @@ export const SCENES = Object.freeze({
   GAME_OVER: 'GameOverScene',
   /** #72: where a Replay Takeover ends (retry from the same tick, or back). Never GAME_OVER. */
   TAKEOVER_END: 'TakeoverEndScene',
+  /** Run Glitch Mods: the pre-run pick-1-of-3 overlay (presentation; the choice reaches RunScene via REG.GLITCH_MOD). */
+  MOD_DRAFT: 'ModDraftScene',
 });
 
 /** Keys used with `game.registry` (shared across scenes). See ARCHITECTURE.md section 4. */
@@ -84,6 +86,19 @@ export const REG = Object.freeze({
    * also requires the seed to be today's daily seed. Additive: absent means a practice/ordinary run.
    */
   DAILY_OFFICIAL: 'dailyOfficial',
+  /**
+   * One-shot Run Glitch Mod chosen in the pre-run draft (ModDraftScene): a mod id, or 'none' for NO MOD. RunScene reads and CLEARS
+   * it in create() and freezes it into the run (like the upgrade loadout). Absent = no draft ran = stock. Additive.
+   */
+  GLITCH_MOD: 'glitchMod',
+  /** `{seed, id}` of the last draft pick (a mod id or 'none'): pre-highlights the same card on a retry of that seed. Presentation only. */
+  GLITCH_MOD_MEMORY: 'glitchModMemory',
+  /**
+   * One-shot loadout of a SUSPENDED run being resumed (#424): `{upgradeRanks: ranks|null, glitchMod: id|null}` copied from the saved
+   * recorder header by manualSuspendController. RunScene reads and CLEARS it in create() and builds its upgrade loadout and Glitch Mod
+   * from it, never from the live profile or REG.GLITCH_MOD (mirrors a replay's tape header). Absent = an ordinary start.
+   */
+  RESUME_LOADOUT: 'resumeLoadout',
   /** Contest lane is CLASSIC unless explicitly selected as an official Draft Daily. */
   DAILY_MODE: 'dailyMode',
   /** Frozen independent editable Draft preset for the next launch. */
@@ -142,7 +157,36 @@ export const SCORING = Object.freeze({
    * Only these trick types add a comboStep when first performed in a jump. Air brake / parachute keep their base
    * points but do not step the multiplier, so flips and helicopter spins are the stars.
    */
-  comboStepTypes: Object.freeze(['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW']),
+  comboStepTypes: Object.freeze(['backflip', 'frontflip', 'helicopterCCW', 'helicopterCW', 'corkscrew', 'tuckGrab']),
+  /**
+   * SIM_REVISION 13 style layer.
+   * GRAB: holding tuck continuously while airborne registers a grab at tuckGrabStepMs; count 1/2/3 at 1x/2x/3x that hold
+   * (cap tuckGrabMaxCount). Still holding tuck at touchdown, or released < tuckGrabReleaseGraceMs before it, drops the
+   * landing one grade (perfect->good, good->sloppy; sloppy stays sloppy, never a crash).
+   * STYLE MIX: a jump whose combo spans >= styleMixFamilies distinct trick families gets one extra comboStep.
+   * LAST SECOND: a rotation completed within lastSecondMs of a clean landing is paid again x lastSecondFrac.
+   */
+  tuckGrabStepMs: 350,
+  tuckGrabMaxCount: 3,
+  tuckGrabReleaseGraceMs: 150,
+  styleMixFamilies: 3,
+  lastSecondMs: 150,
+  lastSecondFrac: 0.5,
+  /**
+   * THE LINE: clean landings pour their points into a pot instead of banking; the pot banks (x lineMul) after lineBankMs
+   * continuously grounded. lineMul = min(lineMulMax, 1 + lineMulStep x (landings - 1)). A crash loses the pot.
+   */
+  lineBankMs: 1500,
+  // Bumps and washboard terrain throw the sled up for a few ms; only air longer than this restarts the bank timer.
+  lineAirGraceMs: 150,
+  lineMulStep: 0.1,
+  lineMulMax: 2.0,
+  /** Perfect-with-trick streak: each extra link adds this to the landing boost's perfect multiplier (capped). */
+  perfectStreakBoostStep: 0.1,
+  perfectStreakBoostMax: 2.0,
+  perfectStreakHitStopMin: 3,
+  /** STYLE SHIELD: every Nth perfect-with-trick landing in a run grants one shield charge (source 'styleShield', max 1 held). */
+  styleShieldEvery: 6,
   /**
    * Flow streak: run-level multiplier that survives landings (applied to banked trick points on top of the combo
    * multiplier; distance and flat bonuses are never multiplied).
@@ -179,9 +223,40 @@ export const SCORING = Object.freeze({
     helicopterCCW: 80,
     helicopterCW: 80,
     corkscrew: 135, // composite pitch+yaw: harder than a helicopter
+    tuckGrab: 60, // hold-tuck grab: linear hold factor (1/2/3) instead of rotationFactor
     airBrake: 40,
     parachute: 40,
   }),
+});
+
+/**
+ * MOMENTUM OVERCLOCK + LANDING SHOCKWAVE (rev 13; owner issue #232 Part 1, scoped down). Tier 0..maxTier, run-clock only.
+ * A PERFECT landing whose jump held a trick FAMILY (flip / heli / cork / grab; never air brake or parachute) that the previous
+ * family landing did not, adds a tier. Boost and drag scale with the tier; a PERFECT family landing at tier >= 1 fires a forward
+ * ground wave (reachPx[tier]) that shatters whitelisted ground hazards.
+ */
+export const OVERCLOCK = Object.freeze({
+  maxTier: 3,
+  /** Run-clock ms without a refreshing landing before the tier bleeds one step (the timer then restarts). */
+  decayMs: 6000,
+  /** Landing boost amount x (1 + boostAmountPerTier x tier); boost cap x (1 + boostCapPerTier x tier). */
+  boostAmountPerTier: 0.12,
+  boostCapPerTier: 0.15,
+  /** From this tier on, drag x (1 - dragReliefPerTier x (tier - dragReliefFromTier + 1)). No gravity change. */
+  dragReliefFromTier: 2,
+  dragReliefPerTier: 0.06,
+  /** Shockwave reach in px ahead of the landing x, by tier after the landing update (index = tier). */
+  reachPx: Object.freeze([0, 200, 275, 350]),
+  /** Per shattered hazard: bonus points ('shatter' bonus kind), shards credited like pickups, forward speed kick (capped per wave). */
+  shatterPoints: 75,
+  shatterShards: 2,
+  shatterKickPxS: 30,
+  shatterKickMaxPxS: 90,
+  /** Hazard def ids a shockwave may shatter. Ground placement only; glitchChasm, air hazards, gustFront and the BSOD wall never. */
+  shatterWhitelist: Object.freeze([
+    'packetSpike', 'rollingBoulder', 'dewDrop', 'gearGate', 'overflowFirewall', 'garbageDataVent', 'groomerCat',
+    'seaweedTangle', 'chocolateRiver', 'shatterWall',
+  ]),
 });
 
 /** Trick type identifiers (see TrickEvent in events.js). */
@@ -191,6 +266,7 @@ export const TRICK_TYPES = Object.freeze([
   'helicopterCCW',
   'helicopterCW',
   'corkscrew',
+  'tuckGrab',
   'airBrake',
   'parachute',
 ]);
@@ -231,12 +307,8 @@ export const TIMING = Object.freeze({
   maxBootToPlayMs: 3000,
 });
 
-/**
- * Whether a run carrying a boost may rank (W4). Spec W4 ships this false: a boosted run is a different
- * game, so it stays off the clean top-10, seed best, daily best and streak, and gets its own board.
- * Every decision routes through src/systems/Ranking.js — do not test this constant anywhere else.
- */
-export const MODDED_RUNS_RANKED = false;
+// Board membership (OPEN vs PURE) is decided only in src/systems/Ranking.js; the old
+// MODDED_RUNS_RANKED constant was removed on 2026-12-02 (two boards: modded runs rank on OPEN).
 
 /** Persistence names. */
 export const STORAGE = Object.freeze({

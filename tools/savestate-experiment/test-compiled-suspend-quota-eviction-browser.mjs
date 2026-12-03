@@ -79,6 +79,8 @@ try{
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const newContext=async()=>{
   const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+ // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft. These probes are about a STOCK run (no draft, no mod), so a fresh profile explicitly chooses upgrades off (set only when absent, so persistence checks are untouched).
+  await ctx.addInitScript(()=>{try{if(!localStorage.getItem('bb.profile'))localStorage.setItem('bb.profile',JSON.stringify({v:1,upgradesChosen:true,upgradesEnabled:false}));}catch{}});
   await ctx.route('**/*',route=>{
    if(route.request().url().startsWith(origin+'/'))return route.continue();
    outbound.push(route.request().method()+':'+route.request().url());

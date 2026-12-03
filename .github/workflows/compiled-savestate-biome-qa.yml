@@ -117,10 +117,18 @@ jobs:
           # After both old tabs close, B activates, offline Resume must still
           # work at the original tick and consume the slot exactly once.
           node tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs dist-biome-qa
-      - name: Real upgraded, magnet and Kodiak run cannot silently Suspend or overwrite a slot
+      - name: Real upgraded run (with and without a drafted Glitch Mod) Suspends and Resumes exactly; magnet and Kodiak runs cannot silently Suspend
         run: |
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
-          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --deny=upgrade
+          # Owner rule (v2.30.0): an UPGRADED run and a Glitch Mod run ARE suspendable. START RUN opens the real draft (card key / Esc);
+          # the profile is then changed before the offline Resume, which must still restore the SAVED ranks and mod.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=nomod
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=mod
+          # All eight Glitch Mods (the seed fixes the draft's card 1: OVERCLOCKED, GLASS CANNON, MOON BOOTS, LODESTONE, HEAVY METAL,
+          # LINE LORD, SLOW WALL, DOUBLE HOP), each resumed with its run constants and mutable mod state exactly as saved.
+          for n in 0:1 1:1 2:3 3:3 4:1 6:3 7:1 11:3; do
+            node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=mod "--seed=mod-seed-${n%%:*}" "--mask=${n##*:}"
+          done
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --deny=magnet
           node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --deny=kodiak
       - name: Existing READY is byte-exact through nonstock denial and occupied-slot conflict
@@ -128,7 +136,7 @@ jobs:
           export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
           # Begin with a REAL player-created READY slot. Subsequent unsupported
           # run restrictions must not erase its exact original saved bytes.
-          for mode in upgrade magnet kodiak; do
+          for mode in magnet kodiak; do
             node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --preexisting-ready "--deny=$mode"
           done
           # A second otherwise-valid stock pause is a stronger collision:

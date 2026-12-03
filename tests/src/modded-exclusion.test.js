@@ -1,17 +1,13 @@
 /**
- * W4 — a boosted run is invisible to every clean ranking surface, and still gets paid.
+ * A modded run (upgrades / boosts) is off every PURE surface, on the OPEN board, and still gets paid.
  *
- * Spec W4 gates: "tests proving a modded run cannot enter the clean top-10, seed-best, daily-best or
- * streak; a test that flips the constant and proves they then do."
+ * Marvin 2026-12-02: two boards. The PURE surfaces (pure top-10, pure seed best, daily best, streak) still
+ * exclude a modded run; the OPEN board includes it. Each surface is tested SEPARATELY because they are
+ * different code paths that all have to respect one rule, and because the tempting shortcut - filter inside
+ * `_board()` only - fixes the top-10 while leaving seed best, daily best and the streak still counting it.
  *
- * Each surface is tested SEPARATELY because they are four different code paths that all have to respect
- * one rule, and because the tempting shortcut — filter inside `_board()` only — fixes the top-10 while
- * leaving seed best, daily best and the streak still counting the boosted run. A player would then see
- * "NEW BEST" for a run that is not on the board at all.
- *
- * The last block is the mirror requirement: the exclusion must be about RANKING only. Shards, Resonance
- * and mission progress are earned by boosted runs too, so suppressing those would be a second, wrong
- * change hiding behind the first.
+ * The last block is the mirror requirement: the exclusion is about RANKING only. Shards, Resonance and mission
+ * progress are earned by modded runs too.
  */
 import { DailyPatch } from '../../src/systems/DailyPatch.js';
 import { SaveStore, sanitizeRun } from '../../src/systems/SaveStore.js';
@@ -54,7 +50,7 @@ const DAILY_RUNS = [
 
 const load = (store, runs) => { store.runs = runs.map((r) => sanitizeRun(r)).filter(Boolean); return store; };
 
-describe('module 0: a boosted run is off every clean surface', () => {
+describe('module 0: a modded run is off every PURE surface', () => {
   test('top-10', async () => {
     const store = load(makeStore(), RUNS);
     const board = await store.getLeaderboard(10);
@@ -74,11 +70,13 @@ describe('module 0: a boosted run is off every clean surface', () => {
     expect(store.getDailyStats(DAY).bestScore).toBe(900);
   });
 
-  test('the top-10 qualification prompt does not fire for a boosted run', async () => {
-    const store = load(makeStore(), RUNS);
-    // 9999 clears a board whose real 10th place is 900; only the modded gate can refuse it.
-    expect(await store.qualifiesForTop10(9999, { modded: true })).toBe(false);
-    expect(await store.qualifiesForTop10(9999, { modded: false })).toBe(true);
+  test('the pure top-10 prompt never counts a modded run toward a full board', async () => {
+    const full = [];
+    for (let i = 0; i < 10; i++) full.push({ ...RUNS[1], id: `mod-${i}`, score: 9000 + i, endedAt: 4000 + i });
+    const store = load(makeStore(), full);
+    // Ten modded runs fill OPEN but not PURE: a pure 500 still has a PURE slot, a modded 500 does not make OPEN.
+    expect(await store.qualifiesForTop10(500, { modded: false })).toBe(true);
+    expect(await store.qualifiesForTop10(500, { modded: true })).toBe(false);
   });
 
   test('a boosted run does not extend a streak', () => {
@@ -91,23 +89,23 @@ describe('module 0: a boosted run is off every clean surface', () => {
   });
 });
 
-describe('module 1: flipping the constant puts them back', () => {
-  test('top-10 includes the boosted run when ranking is enabled', async () => {
+describe('module 1: the OPEN board has them', () => {
+  test('OPEN top-10 includes the modded run, ranked by score', async () => {
     const store = load(makeStore(), RUNS);
-    const board = await store.getLeaderboard(10, { ranked: true });
+    const board = await store.getLeaderboard(10, { board: 'open' });
     expect(board.map((r) => r.id)).toEqual(['mod-1', 'clean-1']);
   });
 
-  test('seed best includes it too', () => {
+  test('OPEN seed best includes it too', () => {
     const store = load(makeStore(), RUNS);
-    expect(store.getSeedStats('alpha', { ranked: true }).bestScore).toBe(9999);
+    expect(store.getSeedStats('alpha', { board: 'open' }).bestScore).toBe(9999);
   });
 
-  test('the helper is what flipped, not the data', () => {
-    // Proves the two runs differ only in the `modded` flag, so the flip above is attributable.
-    expect(isRankable(RUNS[0], { ranked: true })).toBe(true);
-    expect(isRankable(RUNS[1], { ranked: false })).toBe(false);
-    expect(rankableOnly(RUNS, { ranked: false }).map((r) => r.id)).toEqual(['clean-1']);
+  test('the flag is what separates them, not the data', () => {
+    // Proves the two runs differ only in the `modded` flag, so the split above is attributable.
+    expect(isRankable(RUNS[0])).toBe(true);
+    expect(isRankable(RUNS[1])).toBe(false);
+    expect(rankableOnly(RUNS).map((r) => r.id)).toEqual(['clean-1']);
   });
 });
 

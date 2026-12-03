@@ -155,7 +155,7 @@ describe('fingerprintState', () => {
   });
 
   test('every schema declares a positive integer schemaVersion (bumped only by a reviewed layout change)', () => {
-    const expected = { sled: 3, matter: 2, kodiak: 2 }; // v3 SIM9: AirBrake one-shot and paid-lift ownership; historical v2 immutable
+    const expected = { sled: 3, matter: 2, kodiak: 2, score: 3, tricks: 2, hazards: 2, effects: 2 }; // v3 SIM9: AirBrake one-shot and paid-lift ownership; historical v2 immutable; score/tricks v2 = SIM13 THE LINE + GRAB; score v3 + hazards v2 + effects v2 = SIM13 Overclock / shatter
     for (const n of FP_SUBSYSTEMS) expect([n, FP_SCHEMAS[n].version]).toEqual([n, expected[n] || 1]);
   });
 });
@@ -232,6 +232,14 @@ describe('historical SIM6 schema lock stays immutable', () => {
     delete oldState.sled.flags.airBrakeLiftProtected;
     delete oldState.sled.flags.airBrakeKickPulse;
     delete oldState.sled.ctl.protectedHopExtraVyPxS;
+    // rev 13 score/tricks v2 fields did not exist in the historical layouts
+    for (const k of ['linePot', 'lineLandings', 'lineGroundMs', 'lineAirMs', 'lastRotAtMs', 'lastRotValue', 'perfectStreak', 'perfectTrickLandings']) delete oldState.score.mgr[k];
+    for (const k of ['tuckMs', 'tuckRelMs', 'grabDone']) delete oldState.tricks.tracker[k];
+    // rev 13 Overclock: hazards.shattered, the 'shatter' bonus kind and effects.overclock did not exist either
+    for (const ch of oldState.hazards.chunks) for (const it of ch.items) delete it.shattered;
+    delete oldState.score.mgr.bonusCounts.shatter;
+    delete oldState.score.mgr.bonusByKind.shatter;
+    delete oldState.effects.overclock;
     const old = {};
     for (const name of lock.order) old[name] = fingerprintOf(encodeSubsystemWith(lock.schemas[name], oldState[name]));
     expect(old).toEqual(lock.reference.subsystems);

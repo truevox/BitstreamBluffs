@@ -36,6 +36,8 @@ export class Hazard {
     this.spawn = spawn;
     this.palette = palette;
     this.hit = false;
+    /** Rev 13: broken by a Landing Shockwave (RunScene.fireShockwave; also sets `hit`, so every consumer skips it). Drawing only hides it. */
+    this.shattered = false;
     this.destroyed = false;
     // BiomeEffects.hazardColorKey: a biome crash hazard is always `danger` (spec §4); base defs keep their colorKey
     this.color = hazardColor(def, palette);
@@ -95,6 +97,7 @@ export class Hazard {
    */
   update(timeMs, camLeft, camRight) {
     if (this.destroyed) return;
+    if (this.shattered) { if (this.gfx) this.gfx.setVisible(false); return; } // the burst is RunScene's Fx; nothing is left to draw
     // RunScene advances motion in its fixed simulation tick (simStepped); stand-alone callers still step here.
     if (this.motion && !this.simStepped) this.stepMotion(timeMs);
     const vis = this.cx > camLeft - 80 && this.cx < camRight + 80;

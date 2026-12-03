@@ -27,7 +27,8 @@ import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
-import { rankableOnly } from '../systems/Ranking.js';
+import { onBoard, competingBoard } from '../systems/Ranking.js';
+import { upgradeLoadoutForRun } from '../systems/PermanentUpgrades.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
@@ -38,6 +39,9 @@ import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
 import { buildTitleMissionList } from '../ui/MissionsUi.js';
+import { MissionRerollView } from '../ui/MissionRerollView.js';
+import { rerollQuote } from '../systems/MissionReroll.js';
+import { missionListLayout } from '../ui/MissionsLayout.js';
 import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
@@ -48,6 +52,7 @@ import { LeaderboardView, SettingsView, SeedView, ProfileView, ShopView, DailyMo
 import { titleBadgeLayout } from '../ui/ProfileLayout.js';
 import { randomSeed, idToLabel, fmtInt } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
+import { startRunOrDraft } from '../ui/ModDraftLayout.js';
 import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
@@ -272,9 +277,9 @@ export class TitleScene extends Phaser.Scene {
   _buildMenu() {
     const theme = this.theme;
     // Panel height is DERIVED from the row count (MissionsLayout.titleMenuLayout), not hard-coded, so a future
-    // row cannot be silently clipped. Six rows fill the band on the grid floor exactly; a seventh would run
-    // through the control hint. ACHIEVEMENTS and the SHARD SHOP therefore live in PROFILE, and the controls
-    // reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
+    // row cannot be silently clipped. Six rows fill the band on the grid floor at a 16 px pitch; the seventh
+    // (SHOP) tightens the pitch to 14 px, and an eighth would not fit. ACHIEVEMENTS stays in PROFILE (as does
+    // PROFILE -> SHOP), and the controls reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
     const items = [
       { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
       { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
@@ -295,6 +300,8 @@ export class TitleScene extends Phaser.Scene {
           openProfile();
         },
       },
+      // Top-level SHOP (2026-12-02): the same ShopView as PROFILE -> SHOP, closing straight back to this menu.
+      { kind: 'action', label: 'SHOP', color: 'amber', onSelect: () => this._openView(new ShopView(this, theme, { onClose: () => this._closeView() })) },
       { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: () => this._openView(new LeaderboardView(this, theme, { onClose: () => this._closeView() })) },
       { kind: 'action', label: 'SETTINGS', color: 'cyan', onSelect: () => this._openView(new SettingsView(this, theme, { onClose: () => this._closeView() })) },
     ];
@@ -420,9 +427,11 @@ export class TitleScene extends Phaser.Scene {
     try {
       const store = this.registry.get(REG.SAVE_STORE);
       Promise.resolve(store.getRecentRuns(1000)).then((all) => {
-        // Clean runs only (Ranking.rankableOnly): a Head Start run is a different game and must not set
-        // the device BEST shown on the Title, any more than it can set a clean leaderboard entry.
-        const runs = rankableOnly(all);
+        // The device BEST is on the board the NEXT run competes on (Ranking): OPEN while permanent upgrades will
+        // apply (the default once any are bought), PURE otherwise, so the number is never one the run could not
+        // chase. Boost selection is made later on the pre-run screen and is not predicted here.
+        const upgraded = upgradeLoadoutForRun(this.registry.get(REG.PROFILE)).enabled;
+        const runs = (Array.isArray(all) ? all : []).filter((r) => onBoard(r, competingBoard({ modded: upgraded })));
         if (!runs.length || !this.bestText.scene) return;
         const m = Math.max(...runs.map((r) => r.distanceM || 0));
         const sc = Math.max(...runs.map((r) => r.score || 0));
@@ -442,9 +451,18 @@ export class TitleScene extends Phaser.Scene {
         const done = rows.filter((r) => r && r.done).length;
         card.add(new NeonText(this, this.theme, TITLE_CARD.pad, S.missionsHead, 'MISSIONS', { color: 'cyan', outline: 'none' }));
         if (rows.length) {
-          card.add(new NeonText(this, this.theme, TITLE_CARD.w - TITLE_CARD.pad, S.missionsHead, `${done}/${Math.min(3, rows.length)}`, {
+          const doneText = `${done}/${Math.min(3, rows.length)}`;
+          card.add(new NeonText(this, this.theme, TITLE_CARD.w - TITLE_CARD.pad, S.missionsHead, doneText, {
             color: done ? 'lime' : 'text', anchor: 'right', outline: 'none', alpha: 0.8,
           }));
+          // Reroll hint (X), shown only when it fits beside the MISSIONS label and the done count.
+          const hint = 'X REROLL';
+          const hintRight = TITLE_CARD.w - TITLE_CARD.pad - measureText(doneText) - 8;
+          if (measureText('MISSIONS') + 8 + measureText(hint) <= hintRight - TITLE_CARD.pad) {
+            card.add(new NeonText(this, this.theme, hintRight, S.missionsHead, hint, {
+              color: 'cyan', anchor: 'right', outline: 'none', alpha: 0.7,
+            }));
+          }
         }
       }
       if (!rows.length) {
@@ -457,8 +475,67 @@ export class TitleScene extends Phaser.Scene {
       if (this.missionsPanel && card) {
         this.missionsPanel.setPosition(this.missionsPanel.x - card.x, this.missionsPanel.y - card.y);
         card.add(this.missionsPanel);
+        this._addMissionTapZone(rows.length);
       }
     } catch (e) { /* cosmetic: a missing mission service must never block the Title screen */ }
+  }
+
+  /** A tap anywhere on the mission list opens the reroll view (touch and mouse; keyboard X and pad RT too). */
+  _addMissionTapZone(count) {
+    const card = this.cardPanel;
+    if (!card) return;
+    const L = missionListLayout(count);
+    const zone = this.add.zone(L.panel.x - card.x, L.panel.y - card.y, L.panel.w, L.panel.h).setOrigin(0, 0).setInteractive();
+    zone.on('pointerup', () => this._openReroll());
+    card.add(zone);
+    this.missionsZone = zone;
+  }
+
+  /** Rebuild only the mission rows (after a reroll); the card's header stays as it was. */
+  _refreshMissionList() {
+    try {
+      const card = this.cardPanel;
+      if (this.missionsZone) { this.missionsZone.destroy(); this.missionsZone = null; }
+      if (this.missionsPanel) { this.missionsPanel.destroy(); this.missionsPanel = null; }
+      const rows = ((this.registry.get(REG.MISSIONS) || {}).active) || [];
+      if (!card || !rows.length) return;
+      this.missionsPanel = buildTitleMissionList(this, this.theme, rows);
+      if (this.missionsPanel) {
+        this.missionsPanel.setPosition(this.missionsPanel.x - card.x, this.missionsPanel.y - card.y);
+        card.add(this.missionsPanel);
+        this._addMissionTapZone(rows.length);
+      }
+    } catch (e) { /* cosmetic */ }
+  }
+
+  /** Open the mission reroll view (MissionRerollView). Nothing opens while another view or a start is in progress. */
+  _openReroll() {
+    if (this.starting || this.view) return;
+    const rows = ((this.registry.get(REG.MISSIONS) || {}).active) || [];
+    if (!rows.length) return;
+    uiSfx(this, 'uiSelect');
+    this._openView(new MissionRerollView(this, this.theme, {
+      onClose: () => { this._closeView(); this._refreshMissionList(); },
+      read: () => this._rerollRead(),
+      onReroll: (slot) => this._rerollMission(slot),
+    }));
+  }
+
+  /** What the reroll view draws: the active rows, the price of the next reroll, and the shard balance. */
+  _rerollRead() {
+    const svc = this.registry.get(REG.MISSIONS_SERVICE);
+    const view = this.registry.get(REG.MISSIONS) || {};
+    const profile = this.registry.get(REG.PROFILE) || {};
+    const ms = svc && typeof svc.now === 'function' ? svc.now() : Date.now();
+    const todayUtc = new Date(ms).toISOString().slice(0, 10);
+    return { rows: view.active || [], quote: rerollQuote(profile, todayUtc), shards: profile.bank || 0 };
+  }
+
+  /** Reroll one slot through the service (which saves, publishes and sets REG.PROFILE). */
+  _rerollMission(slot) {
+    const svc = this.registry.get(REG.MISSIONS_SERVICE);
+    if (!svc || typeof svc.rerollSlot !== 'function') return { ok: false, reason: 'unavailable' };
+    return svc.rerollSlot(slot);
   }
 
   _buildDailyCard(txt) {
@@ -788,6 +865,7 @@ export class TitleScene extends Phaser.Scene {
       if (e && (e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting) this._openMuseum();
       if (e && (e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting) void this._resumeSavedRun();
       if (e && (e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && this._suspendStatus==='incompatible') void this._handleSuspendBackup();
+      if (e && (e.key === 'x' || e.key === 'X') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting) this._openReroll();
       if (e && (e.key === 'd' || e.key === 'D') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.view && !this.starting && ['corrupt','incompatible'].includes(this._suspendStatus)) void this._handleSuspendChip();
     };
     this._onPointerDown = (pointer) => {
@@ -819,12 +897,19 @@ export class TitleScene extends Phaser.Scene {
   /** Pad SELECT (button 8) opens HOW TO PLAY; MenuInput does not map it. */
   _pollPadSelect() {
     let down = false;
+    let rt = false;
     try {
       const pads = (navigator.getGamepads && navigator.getGamepads()) || [];
-      for (const p of pads) if (p && p.connected && p.buttons[8] && p.buttons[8].pressed) down = true;
+      for (const p of pads) {
+        if (p && p.connected && p.buttons[8] && p.buttons[8].pressed) down = true;
+        if (p && p.connected && p.buttons[7] && p.buttons[7].pressed) rt = true;
+      }
     } catch (e) { /* no gamepad API */ }
     if (down && !this.padSelectPrev && !this._wakeGate() && !this.view && !this.starting) this._openHelp();
+    // Pad RT opens the mission reroll (RB is the router's hop, X/Y/SELECT are HOW TO PLAY; RT is unbound here).
+    if (rt && !this.padRtPrev && !this._wakeGate() && !this.view && !this.starting) this._openReroll();
     this.padSelectPrev = down;
+    this.padRtPrev = rt;
   }
 
   /** The things attract mode dims. */
@@ -1064,7 +1149,7 @@ export class TitleScene extends Phaser.Scene {
  * @returns {void}
  */
 function launchRun(scene) {
-  const go = () => scene.scene.start(SCENES.RUN);
+  const go = () => startRunOrDraft(scene); // Run Glitch Mods: the pick-1-of-3 draft when eligible, else straight to the run
   const bd = scene.backdrop;
   const warpMs = bd && typeof bd.warp === 'function' ? bd.warp({ duration: 700 }) : 0;
   const accent = bd && scene.theme && scene.theme.pal ? scene.theme.pal.cyan : undefined;

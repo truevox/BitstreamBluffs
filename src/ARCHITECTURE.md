@@ -561,6 +561,14 @@ All additive; no public signature changed.
    when it would touch them, the seed lines or the buttons. Touch boxes come from the overlay's `.bb-cl` and `.bb-thumb` zones mapped through the canvas
    rectangle. Screenshots: `node tools/sim/shots.mjs hud <outDir>` (scenarios in `tools/sim/shots-hud.js`, with an overlap probe).
 
+9. **Trick HUD** (`ui/TrickHud.js`, pure, listed in `NON_CAUSAL_MODULES`; rectangles in `ui/HudLayout.js` `RIGHT_COLUMN` / `TRICK_SLOT`): the landing grade stamp
+   (PERFECT! / CLEAN / SLOPPY, replaces the old PERFECT flash and bank line; chain name and `+N` underneath, log-scaled size, 350 ms pop, gone by 900 ms),
+   the mid-air rotation counter (reads `RunScene.tricks._air / _tiltNet / _heliNet / _corkscrewNet` read-only, falls back to `EVT.TRICK` counts), the AT RISK
+   pot (the old pending line, framed, pulse scales with pot size), and the flow hot-bar (glow rings at x2 / x2.5 / x3, gain flash, FLOW LOST crack). The stamp and counter
+   stack in the centre slot and slide sideways around the sled's screen box (`UIScene._sledRect`, camera view and `sled.x/y` only). Optional LINE pot
+   (`linePot`, `lineMul`, `lineBankFrac`) and OVERCLOCK tier (`overclockTier`) fields are rendered when any HUD payload carries them; nothing is derived or invented.
+   Spec and numbers: `DESIGN.md` section 5.1. Tests: `tests/src/trick-hud.test.js`.
+
 ## Gameplay addenda (gameplay engineer; all additive)
 
 * **Matter 0.20 units**: `Body.setVelocity/getVelocity/AngularVelocity` are normalised to a 1000/60 ms base step, NOT the
@@ -737,6 +745,53 @@ Owner: core-logic engineer. All additive except the two rule changes marked RULE
   multiplied by the `SCORING.speedStyle` tier (`speedTier(speedPxS)`: FAST x1.15 / BLAZING x1.3 / LUDICROUS x1.5; none below the first
   tier or when `speedPxS` is absent / non-finite). `addTrick` returns an additive `speedTier` label (or null) and `TrickPayload.speedTier`
   carries it. Stateless: nothing new is saved, the cumulative pay-only-the-increase model is unchanged.
+* **SIM_REVISION 13 (v2.30.0, 2026-12-02)** is the fun pass: the scoring/style layer, Momentum Overclock + Landing Shockwave, Run Glitch Mods and grounded tuck below. Ruleset `sha256:776e76e2...`; SIM12 and older tapes/ghosts do not replay identically (pre-third-party-launch policy: no migration). Re-pinned with it: attract reel + demo, `qa-real-physics-golden.json`, the simworld-continuous-longest checkpoint chain, the Steam store witnesses. Mission reroll and NEXT UNLOCK are meta/presentation only.
+* **SIM_REVISION 13 scoring/style layer** (ScoreManager + TrickTracker; constants in `SCORING`, `TUNING.hitStopStreakMs`, `TUNING.tuckGround*`):
+  * `comboStepTypes` now also holds `corkscrew` and the new `tuckGrab` (GRAB: tuck held continuously while airborne, count 1/2/3 at
+    350/700/1050 ms, worth = `trickBase.tuckGrab` x linear `grabFactor(count)` x airtime x speed tier, pay-only-the-increase). TrickTracker
+    reads `input.tuck` (Sled.getFrameState). A grab still held at touchdown, or released < 150 ms before it, drops the landing one grade
+    (perfect->good, good->sloppy; never a crash; `landing.grabDowngrade`).
+  * STYLE MIX: >= 3 distinct families (flip / heli / cork / grab) in one jump = +1 comboStep (inside `getMultiplier`, landing `styleMix`).
+    LAST SECOND: `addTrick({timeMs})` + `onLanding(l, {timeMs})`; a rotation increment <= 150 ms before a clean landing is re-paid x0.5
+    (landing `lastSecond`).
+  * THE LINE: a clean landing's `banked` goes to `linePot` (not `trickPoints`); `lineMul = min(2, 1 + 0.1 x (landings-1))`; `tick(dt,
+    {grounded})` banks it after 1500 ms continuously grounded; sloppy banks it at once; crash / wreck respawn / Shift reset lose it
+    (`flowChange.lineLost`); a shield-absorbed mid-air hit and `bankLine()` (non-crash run end) bank it (`flowChange.lineBanked`). RunScene
+    emits `EVT.LINE_BANKED` / `EVT.LINE_LOST` and sends `linePot` / `lineMul` / `lineBankFrac` on COMBO_CHANGED, SCORE_CHANGED and the
+    HUD speed event. `getTotal()` never includes the pot.
+  * Perfect streak (`perfectStreak`) feeds `applyLandingBoost` (`min(2, boostPerfectMul + 0.1 x (streak-1))`) and an 80 ms hit-stop from
+    streak 3. STYLE SHIELD: every 6th perfect-with-trick landing (`styleShield` on the landing result) grants one `'styleShield'` shield source
+    (max 1 held; `EVT.STYLE_SHIELD` + the normal shield chip).
+  * Grounded tuck keeps full gravity and trims drag / runner resistance / quad drag (`PhysicsTuner`, `steadyCruiseSpeed`); airborne tuck is unchanged.
+  * New saved/fingerprinted state: ScoreManager `linePot lineLandings lineGroundMs lastRotAtMs lastRotValue perfectStreak perfectTrickLandings`,
+    TrickTracker `_tuckMs _tuckRelMs _grabDone` (fingerprint `score` / `tricks` schemas v2).
+  * MOMENTUM OVERCLOCK + LANDING SHOCKWAVE (`systems/Overclock.js`, constants `OVERCLOCK`; causal, in the ruleset tripwire). Tier 0..3 in
+    `RunScene.overclock = {tier, idleMs, prevMask, decayMul}` (fingerprint `effects.overclock`, savestate root `overclock`). Families: flip, heli,
+    cork, grab (air brake / parachute never). PERFECT landing with a family absent from the previous family landing: tier +1 (cap 3);
+    PERFECT/GOOD with any family: timer refresh; SLOPPY: -1; 6000 ms (x `decayMul`) idle: -1 and restart; crash / shield-absorbed wreck /
+    opening-grace and Shift respawn / bad landing under grace / Gym retry: 0. Graded at physical touchdown in `applyLandingPhysics`
+    (`applyOverclockLanding`), so the boost uses the tier after the landing: boost amount x(1 + 0.12 t), cap x(1 + 0.15 t); tier >= 2 drag
+    relief via `ctx.overclockDragMul` (linear drag only). A PERFECT family landing at tier >= 1 calls `fireShockwave`: whitelisted
+    ground hazards (`OVERCLOCK.shatterWhitelist`, `Overclock.selectShatterTargets`) within [x, x + reach(tier)] get `shattered = true` and
+    `hit = true` (no Matter body touched; every consumer already skips `hit`), pay 75 ('shatter' bonus kind), +2 `shardCount` and a capped
+    kick (30 each, 90 per wave). Events: `OVERCLOCK_CHANGED {tier, previousTier, reason, overclockTier}`, `SHOCKWAVE {x, y, reach, tier,
+    shattered, points, shards, kickPxS}`; `overclockTier` also rides `lineHudFields` / COMBO_CHANGED. Presentation: `Fx.wave`, SFX
+    `shockwave` / `overclockUp`. Fingerprint schemas: `effects` v2 (+overclock), `hazards` v2 (+shattered), `score` v3 (+'shatter' bonus kind).
+  * RUN GLITCH MODS (`systems/GlitchMods.js`, causal, in the ruleset tripwire and `tables.glitchMods`; draft UI `scenes/ModDraftScene.js` + `ui/ModDraftLayout.js`
+    are non-causal). 8 mods (DOUBLE HOP, MOON BOOTS, HEAVY METAL, OVERCLOCKED, LINE LORD, LODESTONE, SLOW WALL, GLASS CANNON), each an `effects` object.
+    The pick is a one-shot registry value `REG.GLITCH_MOD` (mod id or `'none'`) written by ModDraftScene; `RunScene.create` reads and CLEARS it, keeps it only
+    for an eligible run (upgrades on; not official Daily / Daily Draft / Gym / replay / guest), freezes it as `this.glitchModId` (fingerprint RUN_CONSTANT) and
+    folds it into the permanent-upgrade effects with `composeEffects(upgradeRun.effects, id)` (multiplicative keys multiply, booleans OR) so the existing
+    `upgradeFx` plumbing carries it: PhysicsTuner (`gravityMul`, `airGravityMul`, `groundDragMul`, `hopMul`, `doubleHop`), landing boost, BsodPursuit acceleration,
+    ScoreManager options (`trickPointsMul`, `lineBankMs`, `lineMulMax`, `noStyleShield`; absent for a stock run), `createOverclock({startTier, decayMul})`,
+    `noOpeningGrace` (resolveCrash) and the all-run magnet (`lodestoneAllRun`: never ticks down, granted without the magnet-drop gate). Replays take the mod from the
+    tape header / manifest `loadout.glitchMod` (`resolveReplaySetup().glitchMod`), never the live registry or profile. A modded run sets `modded` (OPEN board only), writes
+    `record.glitchMod` (ledger hash v3 covers it; absent = v3 bytes unchanged) and `glitchMod` on the tape header (only when set). A run with a mod (and an UPGRADED run) IS
+    suspendable (#424): the saved recorder header carries `upgradeRanks` and the optional `glitchMod`; Resume copies them into the one-shot
+    `REG.RESUME_LOADOUT` (manualSuspendController `resumeLoadoutFromCandidate`), which RunScene.create reads and clears INSTEAD of the live profile /
+    `REG.GLITCH_MOD` (ranks go through `upgradeLoadoutForRun` for identical key order, the CONFIG digest hashes JSON text), so a profile change between
+    Suspend and Resume cannot alter the resumed run. ScoreManager's mod options (`lineBankMs`, `lineMulMax`, `trickPointsMul`, `noStyleShield`) are optional
+    keys of the `score.options` subsystem schema. Still refused: magnets, Kodiaks, boosts, official Daily / Draft Daily, Gym, practice, replay. Cards: `draftCards(seed)` = partial Fisher-Yates over the mod ids seeded by FNV-1a of `seed|glitchmods|v1`.
 * **RULE: combo step**: only `SCORING.comboStepTypes` (backflip, frontflip, helicopterCCW, helicopterCW) add `comboStep`. Air brake and
   parachute keep base points and still appear in `comboTricks`, but `addTrick().isNew` and `TrickPayload.isNew` are false for them.
 * **Incomplete helicopter**: `classifyLanding(angleDiffDeg, impactSpeedPxS, midSpin?)`; `midSpin` is `true` or a helicopter phase in
@@ -898,6 +953,8 @@ shared by terrain and profile, defined in `data/biomeAliases.js`): sectors 0-1, 
 the base-weight draw (2.2:1) all answer Debutmont, never `null`. The home biome is left out of the eligible
 pool, so its mask bit is a no-op and it is never double-weighted. The draw count and order are unchanged,
 so every non-home pick for a seed and mask is what it was.
+
+**Regions and bridge length (v2.29, SIM12).** Biome assignment is per 1500 m region (`BIOME_REGION_M`); breathers and difficulty stay per 500 m `SECTOR_M`. Arcade bridges run 300–440 m (×1.5 cap, 660 m). The sector-length figures in the next paragraph are the pre-v2.29 values. Each biome's `terrain` feel profile and the chunk `biomes` exclusivity are simulation content and part of the rulesetId. Past the first sector the base hazard count is set by `HAZARD_MIN_SPACING_PX`, not the density, so a flat biome fills nearly every slot; the profile's `hazardSpacingMul` (1–2.5) widens that gap in its biome only (Steampunk 2.1, Underwater 2.5), and `tests/src/biome-hazard-density.test.js` keeps every moderate biome at or below Debutmont's hazards per km.
 
 **Arcade is the bridge between biomes (#65).** `biomeAtPosition(seed, xM, mask, defs)` is the biome at a position:
 the sector's biome, except the first `arcadeBridgeLengthM(sectorStart)` metres of a sector whose biome differs
@@ -1281,6 +1338,18 @@ sets `this.dailyOfficial = flag && seed is TODAY's daily seed`, writes `dailyOff
 typed `daily-YYYY-MM-DD` with no suffix gets that date's mask in `TitleScene.startRun` (precedence: override, suffix,
 typed daily date, profile mask); RunScene plays that date's rule for any daily seed.
 
+**Two boards (Marvin, 2026-12-02; replaces `MODDED_RUNS_RANKED`).** `systems/Ranking.js` still owns every board decision.
+OPEN = every ordinary run (upgrades, boosts, later run Glitch Mods); PURE = stock sled only. A pure run is on both
+boards, a modded run (`record.modded`, still the replay/ledger input snapshot) only on OPEN; no migration is needed
+for saved entries (absent/false `modded` = pure = both boards; `modded: true` = OPEN). `competingBoard(record)` is
+the board a run chases and is shown on: a pure run chases PURE (the purist's ladder; its result is also listed on
+OPEN), a modded run chases OPEN. `onBoard`, `boardsFor`, `sameBoardAs` (in-run BEST marker), `isRankable` (= PURE,
+and so daily best / streak) and `isModdedOnly` (= OPEN-only) are the API; `SaveStore.getLeaderboard(limit,
+{board})`, `qualifiesForTop10(score, record)` and `getSeedStats(seed, {board})` take the board (default PURE).
+Daily Draft is on neither. The Title LEADERBOARD view and Game Over switch boards (left = OPEN, right = PURE, N / pad
+X in the view). Game Over also shows one upgrade nudge (`systems/UpgradeNudge.js`, pure) on the footer row, never
+alongside the shop popup; the Title menu has a SHOP row (seven rows at a 15 px pitch, see `titleMenuLayout`).
+
 **Ranking (decisions 1/2).** In `systems/Ranking.js`, additive:
 * `isOfficialDaily(record)`: daily seed, the date's mask (absent = 0) and rule (`DailyPatch.infoForDateKey`). A v2 record
   (`hashV >= 2`) must also have `dailyOfficial === true`. A legacy record (no `hashV`) needs only the mask and rule. The v2
@@ -1356,7 +1425,7 @@ Decision 3: "Biome discovery means actually encountering the biome; track unlock
 - **Completed:** the sled rode one of that biome's sectors from its start to its end (`SECTOR_M`, 500 m), and the run's crash is not inside that sector. Only the run-ending crash counts. A crash absorbed by a Hashed Backup, or an opening-grace recovery, does not void completion, because the run went on. Completed implies encountered.
 
 **Detection** is the pure `BiomeDiscovery.detectBiomeVisits({biomeAt, furthestX, crashX, pxPerMeter})` (`biomeAt` is the run's `terrain.biomeAtX`; each sector 0..furthest is probed once), which returns `{encountered, completed}` in canonical `BIOME_IDS` order.
-- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `sectorOfX(furthestX)` was entered. Sector `s` was crossed to its end if and only if the furthest sector is past `s`.
+- The sled moves forward through sectors and a respawn never skips one, so every sector from 0 to `regionOfX(furthestX)` was entered (package 4b: biome regions of BIOME_REGION_M metres replaced 500 m sectors here). Region `s` was crossed to its end if and only if the furthest sector is past `s`.
 - `BIOME_IDS` is a static list, pinned by a test to `src/data/biomes` and to `levels.json` `biomeOrder`. The sanitizer must not depend on the level table it is handed: the fallback table's empty `biomeOrder` would erase every encounter on the next save.
 
 **Data flow.**
@@ -1665,7 +1734,7 @@ bees are ordinary bees, so next to the micro rider they are HUGE.
 
 **Tests and gate.** `tests/src/micro-bees.test.js`, `tests/src/micro-drone-skin.test.js` and
 `tests/src/micro-drone-draw.test.js`. `cosmetics-complete`'s `own()` helper earns a biome grant through a credited
-completing run. The built-game gate adds 6 checks on `beegate0@512` (sector 2 is Micro, sector 3 base):
+completing run. The built-game gate adds 6 checks on `beegate9@512` (since #632's 1500 m biome regions: an arcade bridge at 1518-1892 m, then Micro Mountain at 1892-3110 m, then another bridge and base terrain; originally pinned on `beegate0@512`):
 * bees drawn on Micro, behind the terrain, hazards, pickups and sled;
 * none on a mask-0 run;
 * the drone locked in the real shop;
@@ -1779,7 +1848,7 @@ gust never the killer), `tests/src/biome-b4-presence.test.js` (presence, `flight
 Changed pins: `data.test.js` lists the 11 + 11 biome defs; `biome-b3-content.test.js` counts only the B1-B3 biomes' defs;
 `hazard-telegraph-biomes.test.js` classifies both new air hazards (null: AirTelegraph); `micro-swell-isolation.test.js`
 leaves B4-tagged defs out of its digest. The built-game gate has 5 B4 checks at the end, on real `b4space15@32` and
-`b4jelly54@128` runs (expected counts 70 -> 75 with boosts, 58 -> 63): meteor crash named METEOR; meteor STAY LOW mark
+`b4jelly54@128` runs (expected counts 70 -> 75 with boosts, 58 -> 63; since #632 that seed reaches Sky Jellyfish Mountain only in biome region 6, 9000 m+, and the Stabilizer Rails A/B/C check pins its spring at chunk 132, 14405 m): meteor crash named METEOR; meteor STAY LOW mark
 before the lip plus a hands-off ride under it; gust impulse on the real body, never the killer; each stabilizer saves a
 real landing (same seed, pose, tilt input and frames: about 81 deg crashes without, sloppy with); Rails cut the
 bouncySpring touchdown restitution.
@@ -1907,7 +1976,7 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
 
 - Open **PROFILE → SHARD SHOP → PERMANENT UPGRADES**. The single-panel shop
   changes to a seven-row permanent catalog, with bank, rank/next-price and
-  UPGRADE MODE ON/OFF. No extra Title row or independently overlaid text layer.
+  UPGRADE MODE ON/OFF. (2026-12-02: the Title menu now has a top-level SHOP row that opens the same shop.)
   Upgrades are purchased using existing credited Data Shards in the bank.
 - `PermanentUpgrades.js` is the pure source for prices, validation, ranks,
   opt-in loadouts and physical benefit curves. An unlimited sequence of ranks
@@ -1916,7 +1985,9 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
   Ranks, funds and toggle are persisted in the existing `bb.profile`
   object, without discarding old profile fields or changing W1 crediting.
   ProfileStore.buyUpgrade performs an atomic charge/persist transaction,
-  failing without a debit when storage cannot commit. Default mode is OFF.
+  failing without a debit when storage cannot commit. Default mode is ON (2026-12-02): `upgradesEnabled` defaults
+  true and `upgradesChosen` (written by the shop toggle) marks an explicit choice; `sanitizeProfile` honours a saved
+  `false` only when `upgradesChosen === true`, so legacy saves (old default OFF, no marker) migrate to ON.
 - First-playtest seven tracks: Race Speed (max +30% speed multiplier),
   Hop Height (+22% initial normal impulse), Flip Control (+33% target speed
   and acceleration), Parachute Fuel (+70% reservoir), Airbrake Lift (+55%
@@ -1926,8 +1997,8 @@ catalogue IDs for playtesting; these are not permanently frozen owner decisions.
   stops accelerating.
 - RunScene snapshots enabled ranks *once* at run start. In official Daily,
   all purchased upgrades are ignored regardless of toggle. In ordinary
-  runs, if mode is ON and any rank exists, the run is MODDED (clean rankings
-  excluded through the preexisting Ranking.js contract). Run records with
+  runs, if mode is ON and any rank exists, the run is MODDED (OPEN board only, see
+  "Two boards" below; the PURE board stays stock-sled). Run records with
   upgrades carry `hashV:3` and a canonical `upgradeRanks` snapshot; the
   digest includes prior v2 gameplay/result fields AND all equipped ranks.
   Unupgraded runs remain v2, and the extra fields never appear on those.

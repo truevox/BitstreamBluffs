@@ -10,7 +10,12 @@ const eligible=()=>({
 });
 test('SUSPEND action requires a real eligible paused source and original GhostTape',()=>{
  expect(canCaptureManualPauseCandidate(eligible())).toBe(true);
- for(const mutation of [r=>r.upgradeRun.enabled=true,r=>r._manualPausePending=false,
+ // v2.30.0 owner rule: an UPGRADED run (alone or with a Glitch Mod) is suspendable; its ranks / mod are restored from the save.
+ const upgraded=eligible();upgraded.upgradeRun.enabled=true;upgraded.modded=true;
+ expect(canCaptureManualPauseCandidate(upgraded)).toBe(true);
+ upgraded.glitchModId='moonBoots';
+ expect(canCaptureManualPauseCandidate(upgraded)).toBe(true);
+ for(const mutation of [r=>r._manualPausePending=false,
   r=>r.ghostRecorder=null,r=>r.scene.isPaused=()=>false,r=>r.dailyOfficial=true,
   r=>r.modded=true,r=>r.crashed=true,r=>r.tapePlayer={}]){
   const run=eligible();mutation(run);expect(canCaptureManualPauseCandidate(run)).toBe(false);
