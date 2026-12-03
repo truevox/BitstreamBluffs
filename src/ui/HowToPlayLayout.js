@@ -13,6 +13,7 @@
  */
 import { measureText } from './PixelFont.js';
 import { normalizeControlLayout } from '../systems/ControlLayouts.js';
+import { hasOverrides, layoutActions, actionKeyLabel, ACTION_LABELS } from '../systems/KeyBindings.js';
 import { touchClustersFor } from '../systems/TouchOverlay.js';
 
 /** Panel size and screen y. 452 x 236 leaves 14 px either side of the 480 px screen and ends at y 253. */
@@ -27,8 +28,15 @@ export const LAYOUT_NAMES = Object.freeze({ tricksRight: 'TRICKS RIGHT', tricksL
  * @param {string} layout settings.controlLayout
  * @returns {{keys:string[], join?:string, label:string}[]}
  */
-export function keyboardRows(layout) {
+export function keyboardRows(layout, keyBindings) {
   const l = normalizeControlLayout(layout);
+  if (hasOverrides(keyBindings, l)) {
+    // The player remapped keys (Settings > KEYBOARD REMAP): one row per action, showing the keys they set.
+    return [
+      ...layoutActions(l).map((a) => ({ keys: [actionKeyLabel(l, keyBindings, a)], label: ACTION_LABELS[a] })),
+      { keys: ['ESC'], label: 'PAUSE' },
+    ];
+  }
   const common = [
     { keys: ['SPACE'], label: 'HOP' },
   ];
@@ -188,9 +196,9 @@ function layoutRows(rows, x, y, colW, perCol, glyphsOf, widthOf) {
  * Every rect HOW TO PLAY draws, panel-local.
  * @param {string} layout settings.controlLayout
  */
-export function howToPlayLayout(layout) {
+export function howToPlayLayout(layout, keyBindings) {
   const P = HOW_TO_PLAY;
-  const kRows = keyboardRows(layout);
+  const kRows = keyboardRows(layout, keyBindings);
   const kPerCol = Math.ceil(kRows.length / 2);
   const keyboard = {
     header: r(10, 22, 214, GLYPH_H),

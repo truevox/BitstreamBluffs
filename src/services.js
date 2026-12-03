@@ -7,6 +7,7 @@ import { EVT } from './events.js';
 import { loadContent } from './data/index.js';
 import { isDevMode } from './systems/DevMode.js';
 import { SaveStore, deriveSettings } from './systems/SaveStore.js';
+import { applyScaleMode } from './ui/DisplayMode.js';
 import { createWebPlatform } from './platform/adapter.js';
 import { GhostLibrary } from './systems/ghost/GhostLibrary.js';
 import { AttemptHistory } from './systems/ghost/AttemptHistory.js';
@@ -59,6 +60,7 @@ export async function createServices(game) {
   if (!game.registry.get(REG.SEED)) game.registry.set(REG.SEED, String(Date.now()));
   game.registry.get(REG.INPUT).applySettings(settings);
   game.registry.get(REG.AUDIO).applySettings(settings);
+  if (settings.scaleMode === 'integer') applyScaleMode(game, 'integer'); // SCALING: PIXEL-PERFECT survives a reload
   // W1: progression service (profile load + one-time backfill + RUN_END listener). Additive.
   const progression = await createProgressionService(game, { levels: game.registry.get(REG.CONTENT).progression });
   game.registry.set(REG.PROGRESSION, progression);

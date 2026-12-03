@@ -121,6 +121,8 @@ export class InputRouter {
     /** @type {import('./SaveStore.js').Settings|null} */
     this.settings = null;
     this.runActive = false;
+    /** @type {null|function(KeyboardEvent):void} while set, key presses go ONLY here (Settings > KEYBOARD REMAP capture). */
+    this.keyCapture = null;
     /** @type {Set<string>} KeyboardEvent.code currently held. */
     this.keysDown = new Set();
     this._activeKeyBindings = new Map();
@@ -218,6 +220,7 @@ export class InputRouter {
     if (this._destroyed) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; // keep browser shortcuts working
     if (isEditable(e.target)) return;
+    if (this.keyCapture) { e.preventDefault(); if (!e.repeat) this.keyCapture(e); return; }
     const code = e.code;
     const b = this._binding(code);
     if (PREVENT.has(code)) e.preventDefault();
@@ -254,6 +257,12 @@ export class InputRouter {
     }
     if (b.confirm) this.pad.setButton('confirm', false, 'keyboard', t);
     for (const a of b.actions) this._emit(a, false, 'keyboard');
+  }
+
+  /** Route every key press to `fn` (or back to the game with null); used by the remap capture. */
+  setKeyCapture(fn) {
+    this.keyCapture = typeof fn === 'function' ? fn : null;
+    if (this.keyCapture) this._releaseKeyboard();
   }
 
   _releaseKeyboard() {

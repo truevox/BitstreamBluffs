@@ -994,7 +994,7 @@ export class UIScene extends Phaser.Scene {
     const mode = (ov && ov.isVisible && ov.isVisible()) || src === 'touch' ? 'touch' : src === 'gamepad' ? 'gamepad' : 'keyboard';
     // Label wording per control layout lives in ui/HintText.js (valley push hints never teach the BSOD escape).
     const layout = this.registry.get(REG.SETTINGS)?.controlLayout || 'tricksRight';
-    const label = hintLabel(p.id, mode, layout);
+    const label = hintLabel(p.id, mode, layout, this.registry.get(REG.SETTINGS)?.keyBindings);
     if (!label) return;
     this.hintId = p.id;
     this.hintX = 0; // _layout picks the free spot on the next frame
