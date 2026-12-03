@@ -1,8 +1,10 @@
 /**
  * OWNER: UI engineer.
  * Started by RunScene (`scene.start(SCENES.GAME_OVER)`) after RUN_END. Reads the RunRecord from registry REG.LAST_RECORD
- * (RunScene already called saveStore.saveRun). Shows the score breakdown, ledger hash, share-seed (copyable) and the
- * daily rule. If the run qualifies for the Top-10 (and scored > 0) an initials entry (INITIALS_LENGTH slots, configurable)
+ * (RunScene already called saveStore.saveRun). Layout (#495, every rectangle in ui/GameOverLayout.js, spec in
+ * docs/ui/issue-495-gameover-hierarchy.md): headline + promoted crash cause; RUN REPORT with a SUMMARY tab (score + 5 key
+ * stats) and a DETAILS tab (full stats, RUN ID, share seed + COPY, R REPORT); LEDGER (5 rows + missions); the MORE strip of
+ * secondary tools; a dominant RETRY; ONE offer slot; the XP / Sync band; ONE control-hint line. If the run qualifies for the Top-10 (and scored > 0) an initials entry (INITIALS_LENGTH slots, configurable)
  * saves via saveStore.setInitials + updateSetting('lastInitials'); then the leaderboard is shown with the new entry
  * highlighted.
  *
@@ -60,6 +62,9 @@ import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 
 /** Key stats on the default RUN REPORT tab (the rest, with RUN ID and the share seed, are one tab deeper). */
 const SUMMARY_ROWS = GL.REPORT.maxRows;
+const SUMMARY_ORDER = ['DISTANCE', 'TRICKS', 'GLITCH MOD', 'BEST COMBO', 'SHARDS', 'BEST AIR', 'RUN TIME'];
+const DETAILS_ORDER = ['DISTANCE', 'TRICKS', 'BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'BEST AIR',
+  'RUN TIME', 'NEAR MISSES', 'STYLE DIVIDEND', 'DAILY STREAK'];
 /**
  * W4.1: how long Game Over waits before deciding to open the shop by itself.
  *
@@ -346,7 +351,7 @@ export class GameOverScene extends Phaser.Scene {
   /**
    * RUN REPORT (left panel), two tabs (#495):
    *   SUMMARY (default)  the score, the chase line and 5 key stats.
-   *   DETAILS            every other stat, RUN ID, the share seed + COPY, and R REPORT (local evidence export).
+   *   DETAILS            the full stat list, RUN ID, the share seed + COPY, and R REPORT (local evidence export).
    * Up / Down (or the toggle button) switch; every hotkey works on both tabs.
    */
   _buildStats() {
@@ -379,28 +384,27 @@ export class GameOverScene extends Phaser.Scene {
     const chase = this._chase(rec);
     this.chase = chase;
     const mod = glitchMod(rec.glitchMod);
-    // Key stats in display order (the first SUMMARY_ROWS go on the SUMMARY tab) ...
-    const key = [
-      { row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
-      { row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
+    // Every stat of the run, keyed by name. The SUMMARY tab shows the first SUMMARY_ROWS of SUMMARY_ORDER; the DETAILS tab
+    // lists them ALL in DETAILS_ORDER (the point rows first: they add up to the score), packed two per line when short.
+    const all = {
+      'DISTANCE': { row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
+      'TRICKS': { row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
       // Run Glitch Mods: the mod this run rode (a modded run is OPEN-board only).
-      mod && { row: ['GLITCH MOD', mod.name, ''] },
-      { row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
-      shards > 0 && { row: ['SHARDS', fmtInt(shards), ''] },
-      { row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
-      { row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
-    ].filter(Boolean);
-    // ... and the rest on DETAILS, in priority order.
-    const rest = [
-      bonus > 0 && { row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
-      penalty > 0 && { row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
-      { row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
-      chase.streak > 0 && { row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
-      dividend > 0 && { row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
-      near > 0 && { row: ['NEAR MISSES', fmtInt(near), ''] },
-    ].filter(Boolean);
-    const summary = key.slice(0, SUMMARY_ROWS);
-    const detail = key.slice(SUMMARY_ROWS).concat(rest);
+      'GLITCH MOD': mod && { row: ['GLITCH MOD', mod.name, ''] },
+      'BONUSES': bonus > 0 && { row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
+      'RESET PENALTY': penalty > 0 && { row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
+      'BEST COMBO': { row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
+      'BEST FLOW': { row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
+      'DAILY STREAK': chase.streak > 0 && { row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
+      'SHARDS': shards > 0 && { row: ['SHARDS', fmtInt(shards), ''] },
+      'STYLE DIVIDEND': dividend > 0 && { row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
+      'NEAR MISSES': near > 0 && { row: ['NEAR MISSES', fmtInt(near), ''] },
+      'BEST AIR': { row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
+      'RUN TIME': { row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
+    };
+    const pick = (order) => order.map((k) => all[k]).filter(Boolean);
+    const summary = pick(SUMMARY_ORDER).slice(0, SUMMARY_ROWS);
+    const detail = pick(DETAILS_ORDER);
     this.tallies = [];
     this.statRows = [];
     const geom = GL.summaryRows(summary.length);

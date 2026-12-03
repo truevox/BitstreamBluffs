@@ -138,14 +138,15 @@ export function summaryRows(count) {
 /** DETAILS tab. */
 export const DETAILS = Object.freeze({
   linesY: 20,
-  lineH: 9,
-  maxLines: 6,
-  cellW: 103,
-  idY: 79,
-  seedY: 96,
+  lineH: 10,
+  maxLines: 5,
+  /** A half cell: two share a line with a 14 px gutter between them (8..106 and 120..218). */
+  cellW: 98,
+  idY: 76,
+  seedY: 94,
   /** R REPORT (local evidence export) sits on the RUN ID row, right aligned. */
-  evidence: rect(155, 77, 63, 12),
-  copy: rect(182, 93, 36, 14),
+  evidence: rect(155, 74, 63, 12),
+  copy: rect(182, 91, 36, 14),
 });
 
 /**
