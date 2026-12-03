@@ -56,11 +56,12 @@ try{
   const s=window.__bbGame.scene.getScene('TitleScene');
   return {date:s.daily.dateKey,seed:s.daily.seed,rule:s.daily.rule.id,
    headline:s.dailyHeadText.main.text,desc:s.dailyDesc,
-   subtitle:s.menu.rows[1]?.sub?.main?.text};
+   // #494: the DAILY RUN row has no sub-label; the event name is the big line of the TODAY card.
+   eventName:s.dailyRuleText?.main?.text};
  });
  assert.deepEqual(title,{date:'2026-11-30',seed:'daily-2026-11-30',
   rule:'slickLines',headline:'DAILY EVENT',desc:'PERFORM 3 DISTINCT STUNTS',
-  subtitle:'TRICK TRIO'});
+  eventName:'TRICK TRIO'});
  console.log('REAL_TITLE_EVENT_GOAL_AND_EXISTING_RULE_PASS',title);
  await page.keyboard.press('ArrowDown');
  await page.keyboard.press('Enter');
@@ -109,7 +110,10 @@ try{
  assert.ok(record.ledgerHash&&record.ledgerHash.length===8);
  // Scene wipe, game-over construction and final leaderboard all need
  // actual frame progression after GameLoop.stop() (same as Draft CI smoke).
- for(let i=0;i<32;i++)await page.evaluate(i=>window.__bbGame.headlessStep(9000+i*50,50),i);
+ // The run-to-Game-Over hand-off is now a scene wipe (P3): step until GameOver is really active (bounded), not a fixed 32 frames.
+ for(let i=0;i<400;i++){
+  if(await page.evaluate(i=>{const g=window.__bbGame;g.headlessStep(9000+i*50,50);return !!g.scene.getScene('GameOverScene')?.sys?.isActive();},i))break;
+ }
  console.log('POST_FATAL_SCENE_STATE',await page.evaluate(()=>({
   active:window.__bbGame.scene.getScenes(true).map(s=>s.scene.key),
   cause:window.__bbGame.registry.get('lastRecord')?.cause,
@@ -118,7 +122,8 @@ try{
  const over=await page.evaluate(()=>{
   const s=window.__bbGame.scene.getScene('GameOverScene');
   return {seed:s.rec.seed,rule:s.rec.dailyRuleId,
-   ledger:s.right.list.map(x=>x?.main?.text||'').filter(Boolean),
+   // #495: the event outcome rides the header context line (`s.rule`); the LEDGER panel keeps the rest of the report.
+   ledger:[s.rule?.main?.text,...s.right.list.map(x=>x?.main?.text)].filter(Boolean),
    rawTricks:s.rec.tricks};
  });
  assert.equal(over.seed,'daily-2026-11-30');
@@ -134,7 +139,7 @@ try{
   return {date:s.daily.dateKey,headline:s.dailyHeadText.main.text,
    desc:s.dailyDesc,rule:s.daily.rule.description};
  });
- assert.equal(fallback.headline,'DAILY PATCH');
+ assert.equal(fallback.headline,'TODAY'); // #494: the non-event card header is TODAY (was DAILY PATCH)
  assert.equal(fallback.desc,fallback.rule);
  console.log('REAL_OLD_DATE_FALLS_BACK_TO_UNCHANGED_DAILY_PASS',fallback);
  await normal.ctx.close();
