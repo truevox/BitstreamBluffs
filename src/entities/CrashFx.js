@@ -71,14 +71,17 @@ export class CrashFx {
     this.subText = '';
   }
 
+  /** One DynamicTexture per horizontal slice (crop on a render-target frame is unreliable), built once per run. */
   _buildStampTexture() {
     const scene = this.scene;
-    if (scene.textures.exists(STAMP_KEY)) return;
-    const w = STAMP_TEXT.length * 6 * STAMP_SCALE + 8, h = 7 * STAMP_SCALE + 6;
-    const dt = scene.textures.addDynamicTexture(STAMP_KEY, w, h);
+    if (scene.textures.exists(STAMP_KEY + '0')) return;
+    const w = STAMP_TEXT.length * 6 * STAMP_SCALE + 8, h = 7 * STAMP_SCALE + 6, sh = Math.ceil(h / SLICES);
     const t = scene.make.bitmapText({ x: 0, y: 0, font: FONT_KEY, text: STAMP_TEXT }, false);
     t.setScale(STAMP_SCALE);
-    dt.draw(t, 2, 2);
+    for (let i = 0; i < SLICES; i++) {
+      const dt = scene.textures.addDynamicTexture(STAMP_KEY + i, w, sh);
+      dt.draw(t, 2, 2 - i * sh);
+    }
     t.destroy();
   }
 
@@ -128,7 +131,7 @@ export class CrashFx {
     const scene = this.scene;
     const pal = scene.palette;
     const tw = STAMP_TEXT.length * 6 * STAMP_SCALE + 8, th = 7 * STAMP_SCALE + 6;
-    const cx = GAME_WIDTH / 2, cy = 92;
+    const cx = GAME_WIDTH / 2, cy = 46;
     const c = scene.add.container(0, 0).setScrollFactor(0).setDepth(101);
     this.band = scene.add.graphics();
     c.add(this.band);
@@ -138,7 +141,7 @@ export class CrashFx {
       const slices = [];
       for (let i = 0; i < SLICES; i++) {
         const sh = Math.ceil(th / SLICES), sy = i * sh;
-        const im = scene.add.image(cx - tw / 2, cy - th / 2 + sy, STAMP_KEY).setOrigin(0, 0).setCrop(0, sy, tw, sh);
+        const im = scene.add.image(cx - tw / 2, cy - th / 2 + sy, STAMP_KEY + i).setOrigin(0, 0);
         im.setTint(d.col).setAlpha(0);
         c.add(im);
         slices.push(im);
@@ -262,6 +265,8 @@ export class CrashFx {
     this._destroyStamp();
     try { this.gfx.destroy(); } catch (e) { /* gone */ }
     this.gfx = null;
-    if (this.scene?.textures?.exists?.(STAMP_KEY)) { try { this.scene.textures.remove(STAMP_KEY); } catch (e) { /* ignore */ } }
+    for (let i = 0; i < SLICES; i++) {
+      try { if (this.scene?.textures?.exists?.(STAMP_KEY + i)) this.scene.textures.remove(STAMP_KEY + i); } catch (e) { /* ignore */ }
+    }
   }
 }

@@ -57,11 +57,11 @@ export function installCrashBackdrop(scene, rec) {
     const bg = tc('bg', 0x05060f), bgAlt = tc('bgAlt', 0x0c1024), magenta = tc('magenta', 0xff2bd6);
     const reduced = isReducedMotion(scene);
     const objs = [];
-    const img = scene.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, KEY).setDepth(-8).setScale(1.05).setAlpha(0.62);
+    const img = scene.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, KEY).setDepth(-8).setScale(1.05).setAlpha(0.9);
     objs.push(img);
     // slightly desaturate toward the palette background, then dim
-    const wash = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, bgAlt, 0.42).setOrigin(0, 0).setDepth(-7.9);
-    const dim = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, bg, 0.38).setOrigin(0, 0).setDepth(-7.89);
+    const wash = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, bgAlt, 0.3).setOrigin(0, 0).setDepth(-7.9);
+    const dim = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, bg, 0.22).setOrigin(0, 0).setDepth(-7.89);
     const tint = scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, magenta, 0.05).setOrigin(0, 0).setDepth(-7.88);
     const lines = scene.add.graphics().setDepth(-7.87);
     lines.fillStyle(bg, 0.32);

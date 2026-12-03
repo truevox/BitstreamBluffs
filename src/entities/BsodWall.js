@@ -22,7 +22,8 @@ const DITHER_KEY = 'bb-bsod-dither';
 const DATA_KEY = 'bb-bsod-data';
 const SAD_KEY = 'bb-bsod-sad';
 const DITHER_W = 96; // px of density ramp behind the edge
-const DATA_W = 144;
+const DITHER_H = 256; // tall so a stack of plain Images tiles it (TileSprite cannot sample a DynamicTexture)
+const DATA_W = 64;
 const DATA_H = FONT_LINE_H * 28;
 const CELL = 4; // block unit of the corruption look
 const EDGE_ROW = 6; // vertical step of the jagged edge
@@ -42,11 +43,7 @@ function hash(a, b, c) {
 const HEX = '0123456789ABCDEF';
 function hexByte(rng) { return HEX[rng.int(0, 15)] + HEX[rng.int(0, 15)]; }
 
-const STOP_LINES = [
-  ':(', 'STOP CODE', 'SIGNAL_LOST', 'BITSTREAM_FAULT', 'KERNEL_DATA_INPAGE', 'RUN.SYS FAILED', 'DO NOT LOOK BACK',
-  'PAGE_FAULT_IN_NONPAGED', 'CRITICAL_PROCESS_DIED', 'SYSTEM_THREAD_EXCEPTION', '0x000000BB', 'DUMPING MEMORY',
-  'COLLECTING DATA', 'IRQL_NOT_LESS_OR_EQUAL', 'UNEXPECTED_STORE_EXCEPTION', 'ERASE ERASE ERASE',
-];
+const STOP_LINES = [':(', 'STOP', 'FAULT', 'E_LOST', '0xBB', 'DUMP', 'ERASE', 'NO RUN', 'PAGE_FLT', 'IRQL', 'HALT'];
 
 function ensureTexture(scene, key, w, h) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -72,16 +69,15 @@ export class BsodWall {
 
     this.gfx = scene.add.graphics().setDepth(16);
     // dither ramps and data columns sit between the base fill and the edge strokes
-    this.dithA = scene.add.tileSprite(0, 0, DITHER_W, 8, DITHER_KEY).setOrigin(0, 0).setDepth(16.02);
-    this.dithB = scene.add.tileSprite(0, 0, DITHER_W * 0.6, 8, DITHER_KEY).setOrigin(0, 0).setDepth(16.03);
+    this.dithA = this._strip(DITHER_KEY, DITHER_H, 16.02);
+    this.dithB = this._strip(DITHER_KEY, DITHER_H, 16.03);
     this.cols = [];
-    for (let i = 0; i < 3; i++) {
-      this.cols.push(scene.add.tileSprite(0, 0, DATA_W, 8, DATA_KEY).setOrigin(0, 0).setDepth(16.01));
-    }
+    for (let i = 0; i < 3; i++) this.cols.push(this._strip(DATA_KEY, DATA_H, 16.01));
     this.sad = scene.add.image(0, 0, SAD_KEY).setOrigin(0, 0).setDepth(16.04);
     this.edge = scene.add.graphics().setDepth(16.1);
     this.corrupt = scene.add.graphics().setDepth(17);
     this.parts = [this.gfx, this.dithA, this.dithB, ...this.cols, this.sad, this.edge, this.corrupt];
+    this.strips = [this.dithA, this.dithB, ...this.cols];
     this.hide();
   }
 
@@ -89,12 +85,12 @@ export class BsodWall {
     const scene = this.scene;
     // 1) 2px-cell Bayer ramp: density 0 at the left to 1 at the right (the leading edge side)
     if (!scene.textures.exists(DITHER_KEY)) {
-      const dt = scene.textures.addDynamicTexture(DITHER_KEY, DITHER_W, 8);
+      const dt = scene.textures.addDynamicTexture(DITHER_KEY, DITHER_W, DITHER_H);
       const g = scene.make.graphics({ x: 0, y: 0 }, false);
       g.fillStyle(0xffffff, 1);
       for (let cx = 0; cx < DITHER_W / 2; cx++) {
         const d = Math.pow((cx + 0.5) / (DITHER_W / 2), 1.6);
-        for (let cy = 0; cy < 4; cy++) {
+        for (let cy = 0; cy < DITHER_H / 2; cy++) {
           if ((BAYER[(cy & 3) * 4 + (cx & 3)] + 0.5) / 16 < d) g.fillRect(cx * 2, cy * 2, 2, 2);
         }
       }
@@ -109,30 +105,24 @@ export class BsodWall {
     for (let r = 0; r < rows; r++) {
       let str;
       const k = rng.int(0, 9);
-      if (k < 5) {
-        str = hexByte(rng) + hexByte(rng) + ' ' + hexByte(rng) + ' ' + hexByte(rng) + hexByte(rng) + ' ' + hexByte(rng) + ' ' + hexByte(rng) + hexByte(rng) + ' ' + hexByte(rng);
-      } else if (k < 8) {
-        str = '0x' + hexByte(rng) + hexByte(rng) + hexByte(rng) + ' ' + hexByte(rng) + hexByte(rng) + ' ' + hexByte(rng);
-      } else {
-        str = STOP_LINES[rng.int(1, STOP_LINES.length - 1)];
-      }
+      if (k < 5) str = hexByte(rng) + ' ' + hexByte(rng) + ' ' + hexByte(rng) + ' ' + hexByte(rng);
+      else if (k < 8) str = '0x' + hexByte(rng) + hexByte(rng) + hexByte(rng);
+      else str = STOP_LINES[rng.int(0, STOP_LINES.length - 1)];
       const t = makeText(scene, str, 1);
-      data.draw(t, rng.int(0, 2) * 2, r * FONT_LINE_H, 0.35 + rng.next() * 0.65);
+      data.draw(t, rng.int(0, 1) * 2, r * FONT_LINE_H, 0.35 + rng.next() * 0.65);
       t.destroy();
     }
     // 3) the big face and stop code, baked once
-    const sad = ensureTexture(scene, SAD_KEY, 176, 92);
+    const sad = ensureTexture(scene, SAD_KEY, 76, 46);
     this.ownedTextures.push(SAD_KEY);
-    const face = makeText(scene, ':(', 8);
-    sad.draw(face, 0, 0, 1);
+    const face = makeText(scene, ':(', 6);
+    sad.draw(face, 2, 2, 1);
     face.destroy();
-    const lines = ['YOUR RUN RAN INTO A PROBLEM', 'AND NEEDS TO BE ERASED.', '', 'STOP CODE: BITSTREAM_FAULT'];
-    for (let i = 0; i < lines.length; i++) {
-      if (!lines[i]) continue;
-      const t = makeText(scene, lines[i], 1);
-      sad.draw(t, 2, 56 + i * FONT_LINE_H, i === 3 ? 1 : 0.8);
-      t.destroy();
-    }
+  }
+
+  /** A vertical stack of plain Images that tiles one texture; sized on demand, pooled afterwards. */
+  _strip(key, th, depth) {
+    return { key, th, depth, imgs: [], visible: false, setVisible(v) { this.visible = v; if (!v) for (const i of this.imgs) i.setVisible(false); }, destroy() { for (const i of this.imgs) i.destroy(); this.imgs = []; } };
   }
 
   hide() { for (const p of this.parts) p.setVisible(false); this.gfx.clear(); this.edge.clear(); this.corrupt.clear(); }
@@ -170,7 +160,7 @@ export class BsodWall {
     }
 
     // ---- body: deep dark field + stepped magenta bands thickening toward the edge
-    g.setVisible(true); e.setVisible(true);
+    g.setVisible(true); e.setVisible(true); c.setVisible(true);
     g.fillStyle(p.bg, 0.46 + 0.2 * power);
     g.fillRect(left, top, ex - left, h);
     g.fillStyle(p.bgAlt, 0.5);
@@ -189,30 +179,24 @@ export class BsodWall {
     }
 
     // ---- dither ramps
-    const dh = Math.ceil(h / 8) * 8;
-    this._place(this.dithA, ex - DITHER_W, top, DITHER_W, dh, p.magenta, 0.95 * power, left, ex);
-    this.dithA.tilePositionY = 0;
-    this._place(this.dithB, ex - DITHER_W * 0.6 - 2, top, DITHER_W * 0.6, dh, p.cyan, 0.5 * power, left, ex);
-    this.dithB.tilePositionX = 2; this.dithB.tilePositionY = 2;
+    this._place(this.dithA, ex - DITHER_W, top, DITHER_W, h, 0, p.magenta, 0.75 * power, left, ex);
+    this._place(this.dithB, ex - DITHER_W * 0.6 - 2, top, DITHER_W * 0.6, h, 2, p.cyan, 0.5 * power, left, ex);
 
     // ---- data columns (stepped row scroll), the closer column brighter
     const colDefs = [
-      { off: 30, tint: p.text, a: 0.5, v: 34, dir: -1 },
-      { off: 190, tint: p.cyan, a: 0.34, v: 20, dir: 1 },
-      { off: 350, tint: p.magenta, a: 0.26, v: 12, dir: -1 },
+      { off: 4, tint: p.text, a: 0.55, v: 34, dir: -1 },
+      { off: 70, tint: p.cyan, a: 0.38, v: 20, dir: 1 },
+      { off: 136, tint: p.magenta, a: 0.3, v: 12, dir: -1 },
     ];
     for (let i = 0; i < 3; i++) {
-      const d = colDefs[i], tile = this.cols[i];
-      const x0 = ex - d.off - DATA_W;
-      const sy = Math.floor(((t * d.v) / 1000) / FONT_LINE_H) * FONT_LINE_H * d.dir;
-      this._place(tile, x0, top, DATA_W, Math.ceil(h / FONT_LINE_H) * FONT_LINE_H, d.tint, d.a * power, left, ex - 24);
-      tile.tilePositionX = 0;
-      tile.tilePositionY = sy + i * 3 * FONT_LINE_H;
+      const d = colDefs[i];
+      const sy = Math.floor(((t * d.v) / 1000) / FONT_LINE_H) * FONT_LINE_H * d.dir + i * 3 * FONT_LINE_H;
+      this._place(this.cols[i], ex - d.off - DATA_W, top, DATA_W, h, sy, d.tint, d.a * power, left, ex - 8);
     }
     // big sad face, vertically centred in the view
-    const sx = ex - 120 - 176;
-    this.sad.setVisible(sx + 176 > left && near > 0.05);
-    this.sad.setPosition(sx, Math.round((view.top + view.bottom) / 2 - 46));
+    const sx = ex - 22 - 76;
+    this.sad.setVisible(sx + 76 > left && near > 0.05);
+    this.sad.setPosition(sx, Math.round((view.top + view.bottom) / 2 - 90));
     this.sad.setTint(p.text).setAlpha(0.18 + 0.4 * near);
 
     // ---- jagged leading edge: block displacement, stepped
@@ -284,16 +268,27 @@ export class BsodWall {
     }
   }
 
-  _place(tile, x, y, w, h, tint, alpha, minX, maxX) {
-    // clip to [minX, maxX] on the left/right so a tile never spills past the world edge of the wall
-    let x0 = Math.round(x), w0 = w;
-    if (x0 < minX) { w0 -= minX - x0; x0 = minX; }
-    if (x0 + w0 > maxX) w0 = maxX - x0;
-    if (w0 <= 0) { tile.setVisible(false); return; }
-    tile.setVisible(true);
-    tile.setPosition(x0, Math.round(y)).setSize(Math.round(w0), h);
-    tile.setTint(tint).setAlpha(alpha);
-    tile.tilePositionX = x0 - Math.round(x); // keep the pattern anchored while clipped
+  _place(strip, x, y, w, h, scrollY, tint, alpha, minX, maxX) {
+    let x0 = Math.round(x), w0 = w, cropX = 0;
+    if (x0 < minX) { cropX = minX - x0; w0 -= cropX; }
+    if (x0 + cropX + w0 > maxX) w0 = maxX - (x0 + cropX);
+    if (w0 <= 0) { strip.setVisible(false); return; }
+    strip.visible = true;
+    const th = strip.th;
+    const n = Math.ceil(h / th) + 1;
+    const off = ((scrollY % th) + th) % th;
+    while (strip.imgs.length < n) {
+      const im = this.scene.add.image(0, 0, strip.key).setOrigin(0, 0).setDepth(strip.depth);
+      strip.imgs.push(im);
+    }
+    for (let i = 0; i < strip.imgs.length; i++) {
+      const im = strip.imgs[i];
+      if (i >= n) { im.setVisible(false); continue; }
+      im.setVisible(true);
+      im.setPosition(x0, Math.round(y) - off + i * th);
+      im.setCrop(cropX, 0, w0, th);
+      im.setTint(tint).setAlpha(alpha);
+    }
   }
 
   destroy() {

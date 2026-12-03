@@ -576,8 +576,9 @@ export class RunScene extends Phaser.Scene {
     this.bsodCaught = false;
     this.bsodBluffs = new BsodBluffTracker();
     this.bsodEdge = this.add.graphics().setDepth(16);
-    this.bsodWall = new BsodWall(this); // presentation only: the pursuer wall look (entities/BsodWall.js)
-    this.crashFx = new CrashFx(this); // presentation only: the crash moment (entities/CrashFx.js)
+    // presentation only (entities/BsodWall.js, entities/CrashFx.js); a failure to build them must never stop a run
+    try { this.bsodWall = new BsodWall(this); } catch (e) { this.bsodWall = null; }
+    try { this.crashFx = new CrashFx(this); } catch (e) { this.crashFx = null; }
     this._crashSnapWanted = false;
     clearCrashSnapshot(this.game);
     this.windPom = this.add.graphics().setDepth(22);
@@ -909,8 +910,8 @@ export class RunScene extends Phaser.Scene {
     if (this.bsodWall) {
       const live = this.bsod && (this.bsod.active || this.bsodCaught);
       if (live) {
-        this.bsodWall.update(this.game.loop.delta, {
-          view, wallX: this.bsod.wallX, sledX: sledLeftCollisionEdge(s), tMs: this.time.now, caught: !!this.bsodCaught,
+        this.bsodWall.update(0, {
+          view, wallX: this.bsod.wallX, sledX: sledLeftCollisionEdge(s), tMs: this.time?.now ?? 0, caught: !!this.bsodCaught,
           reduced: isReducedMotion(this), palette: this.palette, heightFn: this.heightFn,
         });
       } else this.bsodWall.hide();
@@ -3120,7 +3121,7 @@ export class RunScene extends Phaser.Scene {
     this.flashRect.setFillStyle(cf.color, 1).setAlpha(cf.alpha);
     if(!this.unrankedPractice)this.reportCrash(c, fs);
     this._crashSnapWanted = !this.unrankedPractice && !this.tapePlayer && !this.takeover && !this.guestPractice;
-    this.crashFx?.start(fs.x, fs.y, fs, this.registry.get(REG.LAST_CRASH)?.name || '');
+    this.crashFx?.start(fs.x, fs.y, fs, ''); // the UI banner already names the killer
 
     // Untrusted guest practice and a takeover (#72) NEVER create a RunRecord, GhostLibrary tape, award, score submission,
     // evidence capture or RUN_END. A guest ends with RUN_ABORT->Title; a takeover keeps its tape in memory only
