@@ -1,10 +1,12 @@
 # Morgan — Bitstream Bluffs working checkpoint
 
-Last reconciled: 2026-12-03 14:23 UTC. Main `29fcb57799293109529122a7cc155609a0b23182` (v2.30.0/SIM13, ruleset `776e76e2`) [exact Pages build and deployment](https://github.com/truevox/BitstreamBluffs/actions/runs/47104888718) passed. No independent installed-client update check.
+Last reconciled: 2026-12-03 22:49 UTC. Main `b13f0f15c7bedecef0176c6f510e63da1b0f1e28` (v2.31.0/SIM13, ruleset `776e76e2`) [exact Pages build/deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/47183187476) passed. No independent installed-client update check.
 Goal: advance the handed [#168](https://github.com/truevox/BitstreamBluffs/issues/168)
 portfolio one independently testable Morgan slice at a time. The tracker is a closed historical report, not feature completion. “Keep going” means reconcile the two open issues and six owned draft dispositions, not take over another lane or merge a draft.
 
 ## Next actions
+
+- **#635 polish shipped:** [#638](https://github.com/truevox/BitstreamBluffs/pull/638) landed v2.31.0, closes #635 and keeps SIM13. Main [interactive demo](https://github.com/truevox/BitstreamBluffs/actions/runs/47183186876), [restore equivalence](https://github.com/truevox/BitstreamBluffs/actions/runs/47183187271) and [77-case compiled acceptance](https://github.com/truevox/BitstreamBluffs/actions/runs/47183187576) passed. ScoreManager, TrickTracker and constants blobs match #287’s tested main; the PR compare still changes only its fixture. Retain exact review head and label 154/154 by its actual tested base, not as a fresh re-run on v2.31.0. No #157/#127 disposition change. #636 cosmetics is a separate owner lane and does not replace the Steam wishlist target.
 
 - **#634 shipped SIM13:** [#634](https://github.com/truevox/BitstreamBluffs/pull/634) merged `fb554fc87836bf1a168eef12c190dd183d433583` from `5f46a38d10b31adac9487ab126fb01811171c8d4`. [Merged Pages](https://github.com/truevox/BitstreamBluffs/actions/runs/47035536609) and [merged interactive demo](https://github.com/truevox/BitstreamBluffs/actions/runs/47035536761) passed. Current main also includes #637, which waits for live RunScene state instead of fixed sleeps in an existing QA probe. Source/CI evidence is not physical newcomer play or installed-client verification. No formal GitHub review was listed; no claim about private approval.
 
