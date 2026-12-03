@@ -57,7 +57,8 @@ export default defineConfig({
     },
   },
   server: {
-    open: '/index.html', // Opens the main HTML on dev server start
+    // Opens the game when YOU start the dev server in a terminal; scripted / agent / CI runs (no TTY) never pop a browser tab.
+    open: process.stdout.isTTY ? '/index.html' : false,
     port: 5173,
   },
   resolve: {
