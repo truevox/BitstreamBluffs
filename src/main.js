@@ -15,6 +15,8 @@ import { GameOverScene } from './scenes/GameOverScene.js';
 import { TakeoverEndScene } from './scenes/TakeoverEndScene.js';
 import { ModDraftScene } from './scenes/ModDraftScene.js';
 import { GlitchPipeline, GLITCH_PIPELINE_KEY } from './shaders/GlitchPipeline.js';
+import { createCrashGuard, showScreen, watchContextLoss } from './platform/crashGuard.js';
+import { detectWebGL, WEBGL_FIX_TIPS } from './platform/webglSupport.js';
 
 /** @type {Phaser.Types.Core.GameConfig} */
 export const config = {
@@ -46,9 +48,41 @@ export const config = {
   },
 };
 
-export const game = new Phaser.Game(config);
-if (typeof window !== 'undefined') window.__bbGame = game; // handy for headless tests / debugging
+const hasWindow = typeof window !== 'undefined';
+/** Installed before the game exists so boot failures are caught too (src/platform/crashGuard.js). */
+export const crashGuard = hasWindow ? createCrashGuard({ version: packageInfo.version }) : null;
 
-if (typeof window !== 'undefined') {
+/** @type {Phaser.Game|null} null when WebGL is unavailable (a styled screen explains it) or boot threw. */
+export let game = null;
+const webgl = hasWindow ? detectWebGL(document) : { ok: true };
+if (!webgl.ok) {
+  showScreen({
+    title: 'WEBGL UNAVAILABLE',
+    message: 'BITSTREAM BLUFFS NEEDS WEBGL TO DRAW THE GAME, BUT YOUR BROWSER IS NOT OFFERING IT. TRY THESE:',
+    tips: WEBGL_FIX_TIPS,
+    detail: webgl.reason,
+    accent: 'amber',
+    reloadLabel: 'TRY AGAIN',
+    report: crashGuard.report(new Error(`WEBGL UNAVAILABLE: ${webgl.reason}`), 'webgl'),
+  });
+} else {
+  try {
+    game = new Phaser.Game(config);
+  } catch (err) {
+    if (crashGuard) crashGuard.fatal(err, { title: 'BOOT FAILED', kind: 'boot' });
+    else throw err;
+  }
+}
+if (hasWindow && game) {
+  window.__bbGame = game; // handy for headless tests / debugging
+  crashGuard.attachGame(game);
+  // The inline splash in index.html stays until the first Phaser frame has been drawn.
+  game.events.once(Phaser.Core.Events.POST_RENDER, () => { const el = document.getElementById('bb-splash'); if (el) el.remove(); });
+  game.events.once(Phaser.Core.Events.READY, () => {
+    if (game.canvas) watchContextLoss(game.canvas, { game, report: (e) => crashGuard.report(e, 'webgl-context') });
+  });
+}
+
+if (hasWindow && game) {
   try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }
 }

@@ -29,15 +29,15 @@ export async function createServices(game) {
   // explicitly reviewed, never guessed from the host or URL.
   game.registry.set(REG.PLATFORM,createWebPlatform());
   const saveStore = new SaveStore();
-  await saveStore.init();
   // Issue #56: local ghost tapes per course (IndexedDB, memory fallback; never rejects).
   const ghosts = new GhostLibrary();
-  await ghosts.init();
-  game.registry.set(REG.GHOSTS, ghosts);
-  const settings = saveStore.loadSettings();
   // Issue #68: separate, local-only past-attempt traces for the Cemetery Montage. Never touches the ghost library.
   const history = new AttemptHistory();
-  await history.init();
+  // The three stores are independent databases and each open can take its full timeout when IndexedDB is
+  // blocked, so open them concurrently (worst case ~2.5 s instead of ~7.5 s). Each init() never rejects.
+  await Promise.all([saveStore.init(), ghosts.init(), history.init()]);
+  game.registry.set(REG.GHOSTS, ghosts);
+  const settings = saveStore.loadSettings();
   game.registry.set(ATTEMPT_HISTORY_KEY, history);
   installAttemptHistory(game, history);
   game.registry.set(REG.SAVE_STORE, saveStore);
