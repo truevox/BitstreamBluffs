@@ -30,7 +30,7 @@ import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
 import { pauseLayout, compactPauseLayout, confirmLayout } from '../ui/PauseLayout.js';
-import { pauseConfirmCopy, PAUSE_HINT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
+import { pauseConfirmCopy, PAUSE_HINT, PAUSE_HINT_COMPACT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
 import { SettingsDialog } from '../ui/SettingsDialog.js';
 import { useTouchLayout, useCompactLayout } from '../ui/TouchProfile.js';
 import {suspendUnavailableText,suspendFailureText} from '../systems/savestate/suspendText.js';
@@ -176,7 +176,7 @@ export class PauseScene extends Phaser.Scene {
       'ROLLBACK FORFEITS RANK', {color:'amber',outline:'none'}):null;
     if(this.rollbackStatus)panel.add(this.rollbackStatus);
 
-    this.hint = new NeonText(this, theme, L.hint.cx, L.hint.y, PAUSE_HINT, {
+    this.hint = new NeonText(this, theme, L.hint.cx, L.hint.y, this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT, {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.hint.setAlpha(0.7);
@@ -317,7 +317,7 @@ export class PauseScene extends Phaser.Scene {
         { label: copy.confirmLabel, color: copy.confirmColor, onPress: () => { this._dropConfirm(); go(); } },
         { label: copy.cancelLabel, color: 'cyan', onPress: () => this.dialog?.close() },
       ],
-      onClose: () => { this.dialog = null; this.hint?.setText(PAUSE_HINT); uiSfx(this, 'uiBack'); },
+      onClose: () => { this.dialog = null; this.hint?.setText(this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT); uiSfx(this, 'uiBack'); },
     });
     this.hint.setText(PAUSE_CONFIRM_HINT);
   }
@@ -326,7 +326,7 @@ export class PauseScene extends Phaser.Scene {
   _dropConfirm() {
     if (this.dialog) this.dialog.destroy();
     this.dialog = null;
-    this.hint?.setText(PAUSE_HINT);
+    this.hint?.setText(this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT);
   }
 
   /** Menu entry for RESTART: confirm first. @returns {void} */

@@ -1,7 +1,7 @@
 // P3 (#635): copy for the Pause RESTART / QUIT confirm. Strings obey the player-language rules (pixel-font glyphs only,
 // ALL CAPS, no em dash / bullet / ellipsis), fit their boxes, and the Official Daily wording is stronger.
 import { describe, expect, test } from '@jest/globals';
-import { pauseConfirmCopy, PAUSE_CONFIRM_HINT, PAUSE_HINT } from '../../src/ui/PauseConfirm.js';
+import { pauseConfirmCopy, PAUSE_CONFIRM_HINT, PAUSE_HINT, PAUSE_HINT_COMPACT } from '../../src/ui/PauseConfirm.js';
 import { pauseLayout, compactPauseLayout, confirmLayout } from '../../src/ui/PauseLayout.js';
 import { hintRow } from '../../src/ui/HintGrammar.js';
 import { hasGlyph, measureText, wrapText } from '../../src/ui/PixelFont.js';
@@ -65,7 +65,8 @@ describe('hints', () => {
   test('use the KEY / PAD ACTION grammar and only drawable glyphs', () => {
     expect(PAUSE_CONFIRM_HINT).toBe(hintRow([{ keys: ['ESC', 'B'], label: 'CANCEL' }, { keys: ['←→'], label: 'CHOOSE' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]));
     expect(PAUSE_HINT).toMatch(/^ESC \/ B RESUME/);
-    for (const h of [PAUSE_CONFIRM_HINT, PAUSE_HINT]) for (const ch of h) expect(hasGlyph(ch)).toBe(true);
+    expect(PAUSE_HINT_COMPACT).toMatch(/←→ SELECT/);
+    for (const h of [PAUSE_CONFIRM_HINT, PAUSE_HINT, PAUSE_HINT_COMPACT]) for (const ch of h) expect(hasGlyph(ch)).toBe(true);
     expect(measureText(PAUSE_CONFIRM_HINT)).toBeLessThanOrEqual(420);
   });
 });
