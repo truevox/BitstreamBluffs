@@ -18,7 +18,7 @@ import { Button } from './Button.js';
 import { NeonText, strokeRectPx } from './Neon.js';
 import { paintRule, paintFocusRing } from './ViewChrome.js';
 import { uiSfx } from './Sound.js';
-import { settingsLayout, settingsTabs } from './SettingsLayout.js';
+import { fitRowSub, settingsLayout, settingsTabs } from './SettingsLayout.js';
 import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
 import { SettingsDialog, HOLD_MS } from './SettingsDialog.js';
 import { RemapView } from './RemapView.js';
@@ -194,6 +194,8 @@ export class SettingsView extends View {
     const items = this._itemsFor(id);
     const L = this.L;
     if (items.length > L.capacity) throw new Error(`Settings tab ${id} has ${items.length} rows; capacity is ${L.capacity}`);
+    // Compact: a sub-label that cannot share its 216 px column cell with the label is dropped, never overlapped.
+    if (L.columns) for (const it of items) if (it.sub) it.sub = fitRowSub(it.label, it.sub, L.list.w / L.columns);
     this.items = items;
     this.menu = new MenuList(this.scene, this.theme, { x: L.list.x, y: L.list.y, w: L.list.w, rowH: L.rowH, items, color: 'amber', parent: this.panel,
       ...(L.columns ? { columns: L.columns, rowsPerColumn: L.rowsPerColumn } : {}) });

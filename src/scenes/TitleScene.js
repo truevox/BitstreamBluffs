@@ -984,7 +984,9 @@ export class TitleScene extends Phaser.Scene {
     const reduced = isReducedMotion(this);
     const targets = this._attractTargets();
     this.attractBase = targets.map((o) => o.alpha);
-    this._fadeTargets(targets, this.attractBase.map((a) => a * 0.22), reduced ? 0 : 600);
+    // Compact (#496): the menu and save chips share the centre with PRESS START / PLAY DEMO, so they vanish (alpha 0, restored on exit).
+    const hide = new Set(this.compact ? [this.menuPanel, this.suspendButton, this.suspendBackupButton] : []);
+    this._fadeTargets(targets, this.attractBase.map((a, i) => (hide.has(targets[i]) ? 0 : a * 0.22)), reduced ? 0 : 600);
     // A full-screen catcher above the menu and jukebox: taps outside PLAY DEMO only wake the cabinet;
     // the explicit demo target is layered above it and can never activate a menu row underneath.
     this.attractCatcher = this.add.zone(0, 0, GAME_WIDTH, GAME_HEIGHT).setOrigin(0, 0).setDepth(450).setInteractive();

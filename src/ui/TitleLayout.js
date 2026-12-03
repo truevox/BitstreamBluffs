@@ -82,7 +82,8 @@ export function compactTitleLayout({ rows = 4, save = 'none' } = {}) {
   const A = TITLE_BAND.attract;
   return {
     menu, chips,
-    attract: { start: rect(A.x, A.y, A.w, 16), demo: rect(A.x, A.y + 20, A.w, 32) },
+    // In compact attract mode the menu and the save chips are hidden (they would sit under PRESS START / PLAY DEMO).
+    attract: { start: rect(A.x, A.y, A.w, 16), demo: rect(A.x, A.y + 20, A.w, 32), hides: ['menu', 'chips'] },
   };
 }
 

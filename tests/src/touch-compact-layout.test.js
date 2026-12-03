@@ -6,7 +6,7 @@
  */
 import fs from 'fs';
 import { desktopLayoutSnapshot } from '../../tools/dump-layout-baseline.mjs';
-import { settingsLayout, settingsTabs, dialogLayout, remapLayout, aboutLayout, privacyLayout, settingsCompactTargets, rectsOverlap } from '../../src/ui/SettingsLayout.js';
+import { fitRowSub, settingsLayout, settingsTabs, dialogLayout, remapLayout, aboutLayout, privacyLayout, settingsCompactTargets, rectsOverlap } from '../../src/ui/SettingsLayout.js';
 import { GAME_HEIGHT } from '../../src/constants.js';
 
 export const MIN_TARGET = 32;
@@ -50,6 +50,17 @@ describe('Settings compact profile', () => {
     expect(L.rowsPerColumn * L.rowH).toBe(L.list.h);
     expect(L.rowH).toBeGreaterThanOrEqual(MIN_TARGET);
     expect(L.list.y + L.list.h).toBeLessThanOrEqual(L.rule.y);
+  });
+  test('a row sub-label that cannot share the 216 px column with its label is dropped, never overlapped', async () => {
+    const { measureText } = await import('../../src/ui/PixelFont.js');
+    const colW = settingsLayout({ compact: true }).list.w / 2;
+    expect(fitRowSub('HOW TO PLAY', 'CONTROLS / GAMEPAD / TOUCH', colW)).toBeUndefined();
+    expect(fitRowSub('ABOUT / CREDITS', 'v2.30.0', colW)).toBe('v2.30.0');
+    expect(fitRowSub('X', undefined, colW)).toBeUndefined();
+    for (const [l, sub] of [['RESET SETTINGS', 'KEEPS YOUR PROGRESS'], ['MANAGE MUSIC', 'SONGS / VOCALS'], ['KEYBOARD REMAP', 'DEFAULT']]) {
+      const f = fitRowSub(l, sub, colW);
+      if (f) expect(14 + measureText(l) + 6 + measureText(f) + 8).toBeLessThanOrEqual(colW);
+    }
   });
   test('the bands stay pairwise disjoint', () => {
     const L = settingsLayout({ compact: true, tabs: settingsTabs(true) });
@@ -136,6 +147,17 @@ describe('Title compact layout', () => {
     for (const b of [TLm.TITLE_BAND.card, TLm.TITLE_BAND.logo, TLm.TITLE_BAND.tagline, TLm.TITLE_BAND.player, TLm.TITLE_BAND.hint]) expect(overlaps(L.attract.demo, b)).toBe(false);
     expect(overlaps(L.attract.demo, L.attract.start)).toBe(false);
     expect(SCREEN.h).toBeGreaterThan(L.attract.demo.y + L.attract.demo.h);
+  });
+  test('attract overlay vs the compact menu and save chips: every overlap is covered by the hides list (they vanish in attract)', () => {
+    for (const rows of [4, 5]) for (const save of ['none', 'full', 'split']) {
+      const L = TLm.compactTitleLayout({ rows, save });
+      const panel = { x: L.menu.x, y: L.menu.y, w: L.menu.w, h: L.menu.h };
+      for (const part of [L.attract.start, L.attract.demo]) {
+        if (overlaps(part, panel)) expect(L.attract.hides).toContain('menu');
+        if (save !== 'none' && overlaps(part, L.chips.full)) expect(L.attract.hides).toContain('chips');
+      }
+    }
+    expect(TLm.compactTitleLayout({ rows: 5, save: 'full' }).attract.hides).toEqual(['menu', 'chips']);
   });
   test('the status line is not a tap target in compact (PROFILE lives in MORE); the card zones are the only extra targets', () => {
     const names = TLm.compactTitleTargets(TLm.compactTitleLayout({ rows: 4, save: 'none' })).map((t) => t.name);

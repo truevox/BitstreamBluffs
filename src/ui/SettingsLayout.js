@@ -181,6 +181,16 @@ export function privacyLayout({ touch = false, compact = false } = {}) {
   return { panel: { w, h, y: Math.max(2, Math.round((GAME_HEIGHT - h) / 2)) }, body, bodyLines: Math.floor(body.h / 10), back, bands: [body, back] };
 }
 
+/**
+ * Compact two-column list: a row's right-hand `sub` text is kept only when it fits beside the label inside the column
+ * (14 px chevron inset, 8 px right pad, 6 px gap); otherwise it is dropped (the description strip carries the meaning).
+ * @param {string} label @param {string|undefined} sub @param {number} colW @returns {string|undefined}
+ */
+export function fitRowSub(label, sub, colW) {
+  if (!sub) return sub;
+  return 14 + measureText(label) + 6 + measureText(sub) + 8 <= colW ? sub : undefined;
+}
+
 /** @returns {boolean} true when two rects overlap (touching edges do not). */
 export function rectsOverlap(a, b) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

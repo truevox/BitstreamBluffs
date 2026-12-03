@@ -241,7 +241,7 @@ export class GameOverScene extends Phaser.Scene {
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
       // belongs to the shop's own rows, not to retry.
-      if (this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView) return;
+      if (this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView || this.toolsOpen) return;
       // Capture the rendered REPORT hit BEFORE skipReveal changes alpha and
       // geometry. A partially revealed visible control must never become a
       // destructive background retry even while still non-activatable.
