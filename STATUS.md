@@ -9,7 +9,7 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 - Issue B, cosmetic: truevox/BitstreamBluffs#636. Branch `cc-friday/cosmetic-viral-pass`. Planned version v2.32.0.
 - Both branches start from PR #634's head `9f8da606`. #634 is the v2.30.0 / SIM13 fun pass, owned by session `session_015knpxihY7sUiDaHnVC7zaM`.
   - That session squash-merges #634 itself and messages the old head and merge SHAs.
-  - Then rebase each pass branch: `git rebase --onto origin/main 9f8da606 <branch>`.
+  - **DONE 2026-12-03:** #634 squash-merged to main as fb554fc8 (v2.30.0). main was MERGED (not rebased) into both pass branches, because they contain wip merge commits: polish 34317b44, cosmetic 02c350e2. Both pass ruleset --check/--check-identity and build. Running wip agents were told to merge their pass branch.
   - Neither pass merges before #634.
 - Marvin authorized the orchestrator to merge both PRs once green.
   - PR titles must start with `[skip netlify]`.
@@ -93,3 +93,4 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - Integration review TODO: at max threat the RGB split on the sled is very heavy; consider capping it at 2 texels. Also check that the "CLEAN" popup overlaps the SIGNAL LOST stamp.
   - Heavy renderless replay tests (renderless-aggregate-300s, parity-matrix, simworld-render-readonly, renderGuard) OOM on this shared machine. Re-run them alone, with nothing else running, before the PR.
 - Main is untouched (17d39a2). #634 is still open (head 5f46a38d).
+- #634 merged to main (fb554fc8). main merged into polish (34317b44) and cosmetic (02c350e2); conflicts were only #634 files we had edited (took ours) plus gate-playthrough.mjs, whose shop-hint regex now accepts both `B / LB SHOP` and `SHOP: B`. Builds green.
