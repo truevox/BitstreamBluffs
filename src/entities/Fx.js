@@ -241,7 +241,7 @@ export class Fx {
     const col = this.palette.lime;
     const zoom = this.scene.cameras?.main?.zoom > 0 ? this.scene.cameras.main.zoom : 1;
     const k = Math.max(1, 1 / zoom); // the run camera zooms out: widths and dashes are scaled so they stay about 1 screen px
-    const lw = Math.max(1, Math.round(k));
+    const lw = Math.max(2, Math.round(k * 1.5));
     const period = Math.round(14 * k);
     const dash = Math.round(6 * k);
     const r2 = radius * radius;
@@ -261,8 +261,8 @@ export class Fx {
         const uy = dy / d;
         // dashes: 6 px long every 14 px, marching toward the hole
         const march = still ? 0 : ((nowMs * 0.06 * k) % period);
-        const span = Math.min(d, 70); // only the first 70 px from the shard, so a big magnet stays readable
-        g.lineStyle(lw, col, 0.35 + 0.5 * near);
+        const span = d; // the whole way in: the dashes march along it
+        g.lineStyle(lw, col, 0.5 + 0.4 * near);
         for (let q = -period + march; q < span; q += period) {
           const a = Math.max(0, q);
           const b = Math.min(span, q + dash);
