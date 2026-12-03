@@ -56,7 +56,7 @@ jobs:
         run: npm test -- --runInBand tests/src/museum-of-bad-physics.test.js tests/src/museum-historical-archive.test.js tests/src/downhill-run-strip.test.js tests/src/ghost-tapes.test.js tests/src/title-howtoplay.test.js
       - name: Compile actual production game and Museum HTML
         run: |
-          npm run build
+          BB_INCLUDE_TOOLS=1 npm run build
           test -s dist/tools/museum-of-bad-physics.html
       - name: Install real Chromium
         run: |

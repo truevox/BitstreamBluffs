@@ -4,6 +4,7 @@
  */
 import Phaser from 'phaser';
 import packageInfo from '../package.json';
+import { qaHookAllowed } from './systems/DevMode.js';
 import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
@@ -74,7 +75,8 @@ if (!webgl.ok) {
   }
 }
 if (hasWindow && game) {
-  window.__bbGame = game; // handy for headless tests / debugging
+  // Test/debug hook. Shipping builds (BB_HIDE_QA_HOOK=1) expose it only for ?qa=1 or dev mode; every other build keeps it.
+  if (qaHookAllowed()) window.__bbGame = game;
   crashGuard.attachGame(game);
   // The inline splash in index.html stays until the first Phaser frame has been drawn.
   game.events.once(Phaser.Core.Events.POST_RENDER, () => { const el = document.getElementById('bb-splash'); if (el) el.remove(); });

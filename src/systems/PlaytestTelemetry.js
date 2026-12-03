@@ -1,6 +1,6 @@
 // Temporary production playtest recorder. No account IDs or device fingerprints.
 import { EVT } from '../events.js';
-import { SCENES } from '../constants.js';
+import { SCENES, STORAGE } from '../constants.js';
 import { createPlaytestUpload, QUEUE_KEY, PLAYER_KEY } from './PlaytestUpload.js';
 
 // One-time cleanup of an obsolete third-party IP-geolocation cache.
@@ -104,6 +104,24 @@ export function createPlaytestRecorder({version, now = () => performance.now(), 
 
 const storageKey = 'bb.playtest.telemetry.v1';
 const optOutKey = 'bb.playtest.disabled.v1';
+
+/** The saved `telemetry` setting ('unset'|'on'|'off'); anything unreadable is 'unset'. Used before services exist. */
+export function readTelemetrySetting(win = window) {
+  try {
+    const t = JSON.parse(win.localStorage.getItem(STORAGE.settingsKey) || 'null')?.telemetry;
+    return t === 'on' || t === 'off' ? t : 'unset';
+  } catch { return 'unset'; }
+}
+
+/** True when the first-run notice applies on this host/URL: telemetry would actually be collecting and the player has not chosen. */
+export function telemetryNoticeApplies(win = window) {
+  try {
+    const mode = new URLSearchParams(win.location.search).get('playtest');
+    if (mode === '0' || readTelemetrySetting(win) !== 'unset') return false;
+    if (win.localStorage.getItem(optOutKey) === '1') return false;
+    return mode === '1' || win.location.hostname === DEFAULT_PLAYTEST_HOST;
+  } catch { return false; }
+}
 // Temporary owner-authorized pre-alpha collection. Remove before public launch.
 const DEFAULT_PLAYTEST_HOST = 'simulate.sledhead.ing';
 
@@ -124,6 +142,8 @@ export function installPlaytestTelemetry(game, version, win = window) {
   }
   let disabled = false;
   try { disabled = win.localStorage.getItem(optOutKey) === '1'; } catch {}
+  // Settings > DATA 'off' wins over everything (it is the player's explicit choice).
+  if (readTelemetrySetting(win) === 'off') { try { win.localStorage.setItem(optOutKey, '1'); } catch {} disabled = true; }
   if (disabled) { erasePending(); return; }
   if (mode !== '1' && mode !== 'export' && win.location.hostname !== DEFAULT_PLAYTEST_HOST) return;
   const doc = win.document;
@@ -154,6 +174,13 @@ export function installPlaytestTelemetry(game, version, win = window) {
     try { win.localStorage.setItem(optOutKey, '1'); } catch {}
     erasePending();
   };
+  // Live toggle from Settings > DATA: off stops now; on lifts the opt-out for the next load.
+  const onSetting = ({ key, value } = {}) => {
+    if (key !== 'telemetry') return;
+    if (value === 'off') stop();
+    else if (value === 'on') { try { win.localStorage.removeItem(optOutKey); } catch {} }
+  };
+  game.events?.on?.(EVT.SETTINGS_CHANGED, onSetting);
   const onStorage = e => { if (e.key === optOutKey && e.newValue === '1') stop(); };
   win.addEventListener('storage', onStorage);
   // Developer access from the console, not an in-game control.
@@ -193,6 +220,7 @@ export function installPlaytestTelemetry(game, version, win = window) {
     win.removeEventListener('pagehide', onHide); doc.removeEventListener('visibilitychange', onVisibility);
     win.removeEventListener('error', onError); win.removeEventListener('unhandledrejection', onError);
     win.removeEventListener('storage', onStorage);
+    game.events?.off?.(EVT.SETTINGS_CHANGED, onSetting);
     delete win.__bbPlaytest;
   });
 }

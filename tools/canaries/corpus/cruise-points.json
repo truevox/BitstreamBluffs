@@ -33,5 +33,5 @@
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21 (re-verified after re-baseline). Accrues real trick points without crashing: airBrake@tick 318 and frontflip@tick 427 both register from the tape's own input. One long airborne episode crosses the lip at x=1024 (startTick 281, durationMs 2158.3, lands x=1873 at tick 540); the other two airborne episodes are the 208 ms start drop (ticks 1-26) and a 108 ms hop at tick 672, so only ONE episode is the lip jump. A highBandwidth zone runs x=2639..3229 (tick 708). Score rises 0 -> 481; no crash, distance 205 m, endTick 1080."
+  "notes": "VERIFIED 2026-12-03 (numbers refreshed against the SIM12/SIM13 record; fixture unchanged). Accrues real trick points without crashing: airBrake@tick 289, tuckGrab@tick 323 and frontflip@tick 417 (1142 ms air) all register from the tape's own input. One long airborne episode crosses the lip at x=1024 (startTick 281, durationMs 1566.7, lands x=1381 at tick 469); the only other episode is the 208 ms start drop (ticks 1-26), so ONE episode is the lip jump (airborneTotalMs 1775). A groomerCat slow hazard is hit at tick 683 (x=2670) and a highBandwidth zone runs x=3299..3889 (tick 872). Score rises to 668; no crash, distance 199 m, endTick 1080."
 }
