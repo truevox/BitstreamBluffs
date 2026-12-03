@@ -35,8 +35,21 @@ try {
   const scope=await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;return reg.scope;});
   assert.equal(new URL(scope).pathname,base,'service worker scope matches game base');
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
-    !!navigator.serviceWorker.controller,null,{timeout:30000});
+  try{
+   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
+     !!navigator.serviceWorker.controller,null,{timeout:30000});
+  }catch(e){
+   // Say which half never arrived (the game, the Title or the service worker) before failing.
+   const state=await page.evaluate(()=>{try{const g=window.__bbGame,pre=g?.scene?.getScene?.('PreloadScene'),L=pre?.load;
+     return {hook:!!g,active:g?.scene?.getScenes?.(true)?.map(s=>s.sys.settings.key)||null,
+     controller:!!navigator.serviceWorker.controller,url:location.href,body:document.body?.innerText?.slice(0,300)||'',
+     loader:L?{loading:L.isLoading?.(),state:L.state,toLoad:L.totalToLoad,done:L.totalComplete,failed:L.totalFailed,
+       inflight:(L.inflight?.entries||[]).map(f=>f.src||f.url||f.key).slice(0,12),queued:L.list?.size}:null,
+     services:!!g?.registry?.get?.('saveStore'),regKeys:Object.keys(g?.registry?.list||{}).slice(0,40),
+     resources:performance.getEntriesByType('resource').filter(r=>!r.responseEnd).map(r=>r.name).slice(0,12)};}catch(err){return {inPageError:String(err)};}}).catch(x=>({evalError:String(x)}));
+   console.error('MUSEUM_OFFLINE_RELOAD_STATE',JSON.stringify({state,errors}));
+   throw e;
+  }
   await context.setOffline(true);
   pass('offline service worker controls game before entering Museum',{base});
  }

@@ -80,11 +80,15 @@ import { BiomeFx } from '../entities/BiomeFx.js';
 import { bridgeLook, bridgeProgress } from '../systems/BiomeTransition.js';
 import { WorldDanceEnvelope, worldDanceMotionAllowed, readWorldDanceAudio } from '../systems/WorldDance.js';
 import { SongBillboard } from '../entities/SongBillboard.js';
+import { SledEchoes } from '../entities/SledEchoes.js';
 import { Fx } from '../entities/Fx.js';
 import { ShardField } from '../entities/Shard.js';
 import { BestMarker } from '../entities/BestMarker.js';
 import { LastDeathMarker } from '../entities/LastDeathMarker.js';
 import { crashReport, crashBeat, deathMarkerX } from '../systems/CrashReport.js';
+import { BsodWall } from '../entities/BsodWall.js';
+import { CrashFx, crashFlash } from '../entities/CrashFx.js';
+import { captureCrashSnapshot, clearCrashSnapshot } from '../ui/CrashSnapshot.js';
 import { layoutMarkerLabels, joinedMarkerHeight } from '../systems/MarkerLayout.js';
 import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
@@ -491,6 +495,7 @@ export class RunScene extends Phaser.Scene {
     this.markerHeightFn = (x) => joinedMarkerHeight(x, this.mesh.chunks);
     this.fx = new Fx(this, this.palette);
     this.trail = new TrailParticles(this, this.palette, this.look && this.look.trail);
+    this.echoes = new SledEchoes(this, this.palette); // #636 presentation: fading pose afterimages during flips
     this.shardField = new ShardField(this, this.palette);
     this.airTelegraph = new AirTelegraph(this, this.palette);
     this.groundTelegraph = new GroundTelegraph(this, this.palette);
@@ -574,6 +579,11 @@ export class RunScene extends Phaser.Scene {
     this.bsodCaught = false;
     this.bsodBluffs = new BsodBluffTracker();
     this.bsodEdge = this.add.graphics().setDepth(16);
+    // presentation only (entities/BsodWall.js, entities/CrashFx.js); a failure to build them must never stop a run
+    try { this.bsodWall = new BsodWall(this); } catch (e) { this.bsodWall = null; }
+    try { this.crashFx = new CrashFx(this); } catch (e) { this.crashFx = null; }
+    this._crashSnapWanted = false;
+    clearCrashSnapshot(this.game);
     this.windPom = this.add.graphics().setDepth(22);
     this.startGate = this.add.graphics().setDepth(6);
     this.drawStartGate(this.startGate, start.x + 14, this.terrain.heightAt(start.x + 14));
@@ -825,6 +835,7 @@ export class RunScene extends Phaser.Scene {
     safe(this.sled);
     safe(this.mesh);
     safe(this.trail);
+    safe(this.echoes);
     safe(this.fx);
     safe(this.bg);
     safe(this.biomeFx);
@@ -851,12 +862,15 @@ export class RunScene extends Phaser.Scene {
     this.groundTelegraph = null;
     safe(this.streaks);
     safe(this.bsodEdge);
+    safe(this.bsodWall);
+    safe(this.crashFx);
+    this.bsodWall = this.crashFx = null;
     safe(this.windPom);
     this.deactivateBsod();
     this.bsod = null;
     this.bsodEdge = this.windPom = null;
     this.shardField = this.bestMarker = this.streaks = this.airTelegraph = null;
-    this.sled = this.mesh = this.trail = this.fx = this.bg = null;
+    this.sled = this.mesh = this.trail = this.echoes = this.fx = this.bg = null;
     this.terrain = null;
     this.tricks = null;
     this.glitch = null;
@@ -900,17 +914,15 @@ export class RunScene extends Phaser.Scene {
     const s = this.sled, view = this._view, state = this.bsodState;
     const wall = this.bsodEdge, pom = this.windPom;
     if (!s || !view) return;
-    if (wall && wall.clear) {
-      wall.clear();
-      if (this.bsod && (this.bsod.active || this.bsodCaught) && this.bsod.wallX > view.left) {
-        const edge = Math.min(view.right, this.bsod.wallX);
-        const width = Math.max(0, edge - (view.left - 12));
-        const y = view.top - 15, height = view.bottom - view.top + 30;
-        wall.fillStyle(this.palette.magenta, 0.23);
-        wall.fillRect(view.left - 12, y, width, height);
-        wall.lineStyle(3, this.palette.magenta, 0.95);
-        wall.lineBetween(this.bsod.wallX, y, this.bsod.wallX, y + height);
-      }
+    if (wall && wall.clear) wall.clear();
+    if (this.bsodWall) {
+      const live = this.bsod && (this.bsod.active || this.bsodCaught);
+      if (live) {
+        this.bsodWall.update(0, {
+          view, wallX: this.bsod.wallX, sledX: sledLeftCollisionEdge(s), tMs: this.time?.now ?? 0, caught: !!this.bsodCaught,
+          reduced: isReducedMotion(this), palette: this.palette, heightFn: this.heightFn,
+        });
+      } else this.bsodWall.hide();
     }
     if (pom && pom.clear) {
       pom.clear();
@@ -1905,7 +1917,11 @@ export class RunScene extends Phaser.Scene {
       const s = pmath.sin(a);
       this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed, this.score ? this.score.flow : 1, dt);
       this.fx.aura?.(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
-    } else if (this.fx.auraGfx) this.fx.auraGfx.clear();
+      this.echoes?.update(sled, dt);
+    } else {
+      if (this.fx.auraGfx) this.fx.auraGfx.clear();
+      this.echoes?.reset();
+    }
     // the crash beat (CrashReport.crashBeat): hit-stop, then 400 ms of FX at 0.25x; visual only, the run clock is stopped
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
     this.updateCamera(dt);
@@ -1916,6 +1932,8 @@ export class RunScene extends Phaser.Scene {
     for (const list of this.hazards.values()) for (const h of list) h.update(t, left, right);
     for (const list of this.powerups.values()) for (const p of list) p.update(t, left, right);
     this.fx.update(fxDt, this.heightFn);
+    this.crashFx?.update(dt, fxDt);
+    this.fx.shimmer?.(this.hazards, t, left, right); // #636 presentation: scanline sweep overlay on hazards
     if (this.shardField) this.shardField.update(t, left, right);
     if (this.kodiaks?.length || this.kodiakRider) {
       if (!this.kodiakRider) this.kodiakRider = new KodiakRider(this, this.palette);
@@ -1924,7 +1942,8 @@ export class RunScene extends Phaser.Scene {
     if (this.magnetMs > 0 && !this.crashed) {
       if (!this.blackHole) this.blackHole = new BlackHole(this, this.palette);
       this.blackHole.update(t, magnetHolePos(sled.x, sled.y), magnetStrength(this.magnetEff, this.upgradeFx?.magnetMul), this.magnetMs, isReducedMotion(this));
-    } else this.blackHole?.update(t, null, null, 0);
+      this.fx.suction?.(this.shardField, magnetHolePos(sled.x, sled.y), magnetStrength(this.magnetEff, this.upgradeFx?.magnetMul).radius, t, isReducedMotion(this));
+    } else { this.blackHole?.update(t, null, null, 0); this.fx.suction?.(null); }
     if (this.bestMarker) this.bestMarker.update(t, sled.x, this.markerHeightFn);
     if (this.deathMarker) this.deathMarker.update(t, sled.x, this.markerHeightFn);
     if (this.bestMarker && this.deathMarker) {
@@ -2640,8 +2659,7 @@ export class RunScene extends Phaser.Scene {
         this.shardTotal += points;
         this.shardCount = (this.shardCount || 0) + 1;
         this.emitIf(EVT.SHARD_COLLECTED, { chain: this.shardChain, points, total: this.shardTotal, count: this.shardCount, x: sh.x, y: sh.y });
-        this.fx.ring(sh.x, sh.y, this.palette.lime, 16 + Math.min(14, this.shardChain * 2), 260);
-        this.fx.sparks(sh.x, sh.y, this.palette.lime, 6 + Math.min(8, this.shardChain), 150);
+        this.fx.shardPop(sh.x, sh.y, this.shardChain); // #636: colour ladder + stepped diamond burst (classic ring/sparks when effects are off)
         if (this.magnetMs > 0) this.onMagnetShardCollected();
       }
     }
@@ -3112,8 +3130,11 @@ export class RunScene extends Phaser.Scene {
     this.fx.sparks(fs.x, fs.y, p.text, 24, 320);
     this.sled.vanish();
     this.shake(TUNING.shakeCrash);
-    this.flashRect.setFillStyle(0xffffff, 1).setAlpha(0.55);
+    const cf = crashFlash(this, p); // palette `text` flash (soft danger wash when flashes are reduced)
+    this.flashRect.setFillStyle(cf.color, 1).setAlpha(cf.alpha);
     if(!this.unrankedPractice)this.reportCrash(c, fs);
+    this._crashSnapWanted = !this.unrankedPractice && !this.tapePlayer && !this.takeover && !this.guestPractice;
+    this.crashFx?.start(fs.x, fs.y, fs, ''); // the UI banner already names the killer
 
     // Untrusted guest practice and a takeover (#72) NEVER create a RunRecord, GhostLibrary tape, award, score submission,
     // evidence capture or RUN_END. A guest ends with RUN_ABORT->Title; a takeover keeps its tape in memory only
@@ -3420,6 +3441,7 @@ export class RunScene extends Phaser.Scene {
   updateCrashed(dt) {
     this.crashTimerMs += dt;
     this.renderFrame(dt);
+    if (this._crashSnapWanted && this.crashTimerMs >= 540) { this._crashSnapWanted = false; captureCrashSnapshot(this, this.runId); }
     if (this.crashTimerMs >= CRASH_TO_GAMEOVER_MS && !this._leaving) {
       this._leaving = true;
       if (this.takeover) { this._leaveTakeover(this.takeover.cause || 'crash'); return; }
@@ -3517,6 +3539,7 @@ export class RunScene extends Phaser.Scene {
       this.biomeFx.setLook(biomeDef ? biomeDef.id : null);
     }
     this.fx.palette = this.palette;
+    if (this.echoes) this.echoes.setPalette(this.palette);
     if (this.airTelegraph) this.airTelegraph.setPalette(this.palette);
     if (this.groundTelegraph) this.groundTelegraph.setPalette(this.palette);
     this.mesh.setPalette(this.palette);
@@ -3565,6 +3588,7 @@ export class RunScene extends Phaser.Scene {
     if (this.biomeFx) this.biomeFx.applyZoomCompensation(k, px, py);
     if (this.flashRect) this.flashRect.setScale(k).setPosition(px, py);
     if (this.blindRect) this.blindRect.setScale(k).setPosition(px, py);
+    if (this.crashFx) this.crashFx.applyZoomCompensation(k, px, py);
   }
 
   /** #155: uniform screen effects must never expose rotated viewport corners. */

@@ -171,6 +171,7 @@ describe('Game Over row', () => {
     class Obj { constructor() { return chain(this); } add() { return this; } }
     jest.unstable_mockModule('phaser', () => ({ default: { Scene: class {}, GameObjects: new Proxy({}, { get: () => Obj }) } }));
     jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
     jest.unstable_mockModule('../../src/ui/Neon.js', () => ({
       NeonText: class { constructor(sc, th, x, y, text) { texts.push(String(text)); return chain(this); } },
       neonText: () => chain({}), glowRectPx() {}, strokeRectPx() {}, cornerTicks() {}, FONT_LINE_H: 8, measureText: () => 0,

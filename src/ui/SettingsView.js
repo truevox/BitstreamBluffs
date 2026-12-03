@@ -248,8 +248,7 @@ export class SettingsView extends View {
           { kind: 'choice', label: 'SCALING', options: [{ value: 'fit', label: 'FIT WINDOW' }, { value: 'integer', label: 'PIXEL-PERFECT' }],
             desc: 'PIXEL-PERFECT USES WHOLE-NUMBER ZOOM SO EVERY PIXEL IS THE SAME SIZE, WITH BLACK BARS. FIT FILLS THE WINDOW.',
             get: () => st().scaleMode || 'fit', set: (v) => { this._set('scaleMode', v); applyScaleMode(g, v); } },
-          // SLOT: the cosmetic pass adds EFFECTS (FULL / REDUCED / OFF) and FLASHES (ON / REDUCED) rows here or in ACCESSIBILITY.
-          // Their keys (`effects`, `flashes`) already exist in SaveStore; this tab and the layout have room for them.
+          // #636 screen effects: presentation only (EffectsLevel.js). Reduce Motion caps FULL to REDUCED.
           ...this._cosmeticSlot(),
         ];
       }
@@ -290,8 +289,18 @@ export class SettingsView extends View {
     }
   }
 
-  /** Rows the cosmetic pass (effects / flashes) will fill. Intentionally empty here. */
-  _cosmeticSlot() { return []; }
+  /** #636: SCREEN FX and FLASHES (VIDEO tab). Both only change how the game looks, never how it plays. */
+  _cosmeticSlot() {
+    const st = () => this._settings();
+    return [
+      { kind: 'choice', label: 'SCREEN FX', options: [{ value: 'full', label: 'FULL' }, { value: 'reduced', label: 'REDUCED' }, { value: 'off', label: 'OFF' }],
+        desc: 'THE OLD-TV GLOW, DANGER AND SPEED EFFECTS. REDUCE MOTION LIMITS THIS TO REDUCED.',
+        get: () => st().effects || 'full', set: (v) => this._set('effects', v) },
+      { kind: 'choice', label: 'FLASHES', options: [{ value: 'on', label: 'ON' }, { value: 'reduced', label: 'REDUCED' }],
+        desc: 'FULL-SCREEN FLASHES ON CRASHES AND BIG MOMENTS. REDUCED MAKES THEM SOFTER.',
+        get: () => (st().flashes === 'reduced' ? 'reduced' : 'on'), set: (v) => this._set('flashes', v) },
+    ];
+  }
 
   _dataItems() {
     const st = () => this._settings();

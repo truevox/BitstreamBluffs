@@ -41,8 +41,8 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {number} shakeIntensity     SHAKE INTENSITY 0..100 in steps of 25 (accessibility). Old saves: screenShake:false -> 0.
  * @property {boolean} screenShake       DERIVED (shakeIntensity > 0); false disables shake. Existing readers keep using it.
  * @property {number} shakeScale         DERIVED (shakeIntensity / 100): presentation-side camera shake multiplier.
- * @property {'full'|'reduced'|'off'} effects   EFFECTS level (read by the cosmetic pass; stored here so the key is stable).
- * @property {'on'|'reduced'} flashes    FLASHES level (same).
+ * @property {'full'|'reduced'|'off'} effects  post-process / screen-effect level (EffectsLevel.js); Reduce Motion caps it at 'reduced'.
+ * @property {'on'|'reduced'} flashes  full-screen flash strength (EffectsLevel.js flashAlphaMul).
  * @property {boolean} pauseOnBlur       pause a live run when the window loses focus (default on).
  * @property {'fit'|'integer'} scaleMode  FIT fills the window; integer = whole-number pixel-perfect scaling.
  * @property {Object<string,Object<string,string|null>>} keyBindings  keyboard remaps by control layout: {layout:{action:KeyboardEvent.code|null}}.
@@ -105,6 +105,8 @@ export function defaultSettings() {
     dynamicOrchestra: false,
     pulp: 'original',
     reduceMotion: 'auto',
+    effects: 'full',
+    flashes: 'on',
     worldDance: true,
     musicVocals: false,
     vocalGain: 1,
@@ -185,6 +187,8 @@ export function sanitizeSettings(raw) {
     dynamicOrchestra: false,
     pulp: ['less','original','drone'].includes(raw.pulp) ? raw.pulp : d.pulp,
     reduceMotion: ['auto', 'on', 'off'].includes(raw.reduceMotion) ? raw.reduceMotion : d.reduceMotion,
+    effects: ['full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
+    flashes: ['on', 'reduced'].includes(raw.flashes) ? raw.flashes : d.flashes,
     worldDance: typeof raw.worldDance === 'boolean' ? raw.worldDance : d.worldDance,
     musicVocals: raw.musicVocals === true,
     vocalGain: num(raw.vocalGain, d.vocalGain, 0, 1),

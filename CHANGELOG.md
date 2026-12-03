@@ -1,5 +1,27 @@
 # Changelog
 
+## v2.32.0 — Cosmetic pass: the neon CRT game it was always pretending to be (#636, 2026-12-03)
+
+### ✨ Added
+- **The BSOD is a real blue screen.** A dithered wall of scrolling stop codes and hex rows with a jagged, corrupting leading edge in the `danger` colour chases you; terrain near it tears.
+- **Threat you can feel.** As the BSOD closes in, the picture gets an RGB split (capped at 2 texels), tear bands and a stepped danger vignette pulse.
+- **A crash moment.** SIGNAL LOST freezes the frame with sliced colour bands and an inversion band during hit-stop, plus danger rings and shard ghost trails. The raw white flash is now a palette colour.
+- **Game Over backdrop.** The frozen crash frame sits dimmed and scanlined behind the Game Over panel: the screenshot people share.
+- **Biome arrival.** Each biome seam plays a CRT channel change into a big NOW ENTERING card with the biome glyph (it replaces the plain biome strip).
+- **Sky and speed.** A striped sun with scrolling slice gaps, a perspective grid floor, a horizon glow and a beat-synced palette pulse, tuned per biome. At the top speed tiers, radial speed streaks and a stepped edge vignette.
+- **Atmosphere.** Per-biome ambient particles (snow, junk flakes, sand, bubbles, crystal glints, stars, sugar, spores, steam, pollen, embers), seeded and capped per frame.
+- **Crisp bloom and afterimages.** Pixel-crisp additive glow on the trail, sparks and rings; three-pose sled echoes during flips; a pitch-coloured shard ladder, bolder magnet suction lines and a hazard idle shimmer.
+- **The Title moment.** The logo builds on with a chromatic convergence, glints on the music's beat and now and then "reboots".
+- **SCREEN FX and FLASHES** in Settings → VIDEO. SCREEN FX is FULL, REDUCED or OFF (Reduce Motion limits it to REDUCED); FLASHES REDUCED softens full-screen flashes. Every new effect reads them.
+
+### 🔧 Changed
+- **One CRT tube everywhere.** A subtle curved tube with a phosphor mask now covers the Title and Game Over too, and the duplicate in-run scanline overlay is gone.
+
+### 🐛 Fixed
+- Random glitch bursts and HUD jitter no longer ignore Reduce Motion.
+- A crash right after a landing no longer leaves the landing stamp inside SIGNAL LOST.
+- Presentation only: no physics, scoring, replay or SIM_REVISION change (SIM13, ruleset 776e76e2 unchanged; 12-seed sim outcomes byte-identical to v2.31.0). The title demo tape is re-pinned for the new build ID. [skip netlify]
+
 ## v2.31.0 — Release polish: robust, consistent, finished (#635, 2026-12-03)
 
 ### ✨ Added

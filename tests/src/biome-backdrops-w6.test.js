@@ -153,7 +153,7 @@ describe('audit T1: the renderer draws the W6 backdrops', () => {
 
   test('the base backdrop draws the same calls as ridges and uses no decor primitives', () => {
     expect(drawLog('ridges', 2500, 1000)).toEqual(baseCalls);
-    expect(baseCalls.some((c) => c[0] === 'fillCircle')).toBe(false);
+    expect(motifDecor(null, 2500, 1000)).toEqual([]); // no decor primitives (the sun halo is not decor)
   });
 
   test.each(DECORATED)('%s: the frame differs from the base frame and includes its decor', (id) => {

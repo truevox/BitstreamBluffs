@@ -9,6 +9,7 @@ import { jest } from '@jest/globals';
 
 jest.unstable_mockModule('phaser', () => ({ default: { Scene: class {}, GameObjects: new Proxy({}, { get: () => class {} }) } }));
 jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
 const { GameOverScene } = await import('../../src/scenes/GameOverScene.js');
 const { REG } = await import('../../src/constants.js');
 

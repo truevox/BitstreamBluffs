@@ -14,6 +14,7 @@ const FakePhaser = {
 };
 jest.unstable_mockModule('phaser', () => ({ default: FakePhaser }));
 jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
 // The screens themselves are out of scope here: a stub records that the opener got past its guard.
 const opened = [];
 jest.unstable_mockModule('../../src/ui/HowToPlayView.js', () => ({ HowToPlayView: class { constructor() { opened.push('help'); } } }));

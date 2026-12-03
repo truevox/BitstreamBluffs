@@ -451,6 +451,8 @@ export const NON_CAUSAL = Object.freeze({
     _leaving: PRESENTATION + ' (scene exit latch)',
     _ghostToken: PRESENTATION, ghostRecorder: 'the recorder itself', tapePlayer: 'replay input source (inputs are the tape)',
     _replayTape: RUN_CONSTANT, _manualPauseSeq: PRESENTATION, _manualPausePending: PRESENTATION,
+    // #636 cosmetic pass: draw-only objects / flags (BSOD wall, crash moment, sled echoes, Game Over crash snapshot request)
+    bsodWall: PRESENTATION, crashFx: PRESENTATION, echoes: PRESENTATION, _crashSnapWanted: PRESENTATION,
     _unbindAutoPause: PRESENTATION + ' (auto-pause listener teardown, #635 P3)',
     // #69 / #72 unranked-practice policy: selects which STORES a run may write; no simulation path reads it
     guestPractice: 'untrusted guest-only practice discriminator; explicitly excluded from verified replay, rewards and durable run evidence',
