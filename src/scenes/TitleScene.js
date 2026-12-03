@@ -758,9 +758,14 @@ export class TitleScene extends Phaser.Scene {
     void this._refreshSuspendHint();
   }
 
+  /** An open view blocks the H/O/M openers, except MORE itself when one of its rows is the caller. */
+  _viewBlocks() { return !!this.view && this._pendingFromMore !== true; }
+
   /** #85: leave Title for the local-file-only Museum page, never mid-run. */
   _openMuseum(fromButton = false) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
+    // No screen opens here to consume the MORE origin, so drop it rather than leak it into the next view.
+    this._pendingFromMore = false;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
     // A public page in its own tab, so the game (and any open save) is left untouched.
@@ -785,7 +790,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** #67/#74: never start gameplay merely because a link was received. */
   _openPostcard(fromButton, incoming = null) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
     if (!fromButton && !incoming) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
     this._openView(new PostcardOpenView(this, this.theme, {
@@ -806,7 +811,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** @param {boolean} [fromButton] the chip already played its own click */
   _openHelp(fromButton) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
     this._openView(new HowToPlayView(this, this.theme, { onClose: () => this._backFromView() }));
