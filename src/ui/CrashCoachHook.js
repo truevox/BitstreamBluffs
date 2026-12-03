@@ -4,8 +4,6 @@
  * takeover picker). Closing (Esc / BACK) cancels the search, stops the hidden RunScene and gives Game Over its input back:
  * nothing about the finished run is read for writing, so the screen is as it was.
  */
-import { GAME_HEIGHT } from '../constants.js';
-import { NeonText } from './Neon.js';
 
 /** C is allowed exactly when T is: never during initials entry, in the shop, the ghost view or another coach/takeover screen. */
 export function coachKeyAllowed(scene) {
@@ -19,11 +17,7 @@ export function coachHintVisible(scene) {
 /** @returns {{open:function, close:function}|null} */
 export function installCrashCoachHook(scene, theme) {
   if (!scene.input || !scene.input.keyboard) return null;
-  const hint = new NeonText(scene, theme, 260, GAME_HEIGHT - 14, 'C = CRASH COACH', { color: 'amber', vAnchor: 0.5, outline: 'none' });
-  hint.setAlpha(0.7);
-  const syncHint = () => { try { if (hint.scene) hint.setVisible(coachHintVisible(scene)); } catch (e) { /* cosmetic */ } };
-  syncHint();
-  scene.events.on('update', syncHint);
+  // #495: the C key and the action live here; Game Over's MORE strip draws the C CRASH COACH button.
 
   let impl = null, loading = false, gone = false;
   const open = () => {
@@ -45,9 +39,7 @@ export function installCrashCoachHook(scene, theme) {
   scene.events.once('shutdown', () => {
     gone = true;
     scene.input.keyboard?.off('keydown-C', onKey);
-    scene.events.off('update', syncHint);
     closeAll();
-    try { hint.destroy(); } catch (e) { /* already gone */ }
   });
   return { open, close: closeAll };
 }

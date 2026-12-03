@@ -359,7 +359,7 @@ Loading, empty, error, success and partial are all designed. Highlights:
   chips into the TODAY card and the rest into a MORE row.
 - **Title hierarchy (1A):** decided, not built. One primary action, one TODAY card, PRESS START only
   in true attract mode, and the `ENTER SEED` / sub-label overlap fixed.
-- **Not yet reviewed:** the Game Over screen as it runs live. The in-run trick HUD has a spec (section 5.1) but has not had a design review.
+- **Game Over:** reviewed and rebuilt in #495 (see "Game Over hierarchy" below). The in-run trick HUD has a spec (section 5.1) but has not had a design review.
 - **Not yet designed:** the Autopilot screen, the age screen and the honor-button panel.
 - **Lab engine vs. Lab UI:** the Lab's engine side is landing (real Web Worker bootstrap #134, local
   checkpoint storage #451, play-aware admission governor #453), but none of the Lab screens in §10
@@ -415,7 +415,42 @@ UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym,
   Game Over (button in the LEDGER title band; left / right keys). Ranking.js decides; views never test `modded`.
 - **UPGRADE MODE is ON by default** and still lives in PROFILE -> SHARD SHOP -> PERMANENT UPGRADES. A bought rank is
   felt on the next run; the run is then OPEN-only. The official Daily stays pure.
-- **One contextual shop offer on Game Over (single slot).** The footer row carries either the autoprompt
-  popup, or the SHOP hint, or the upgrade nudge (`NEXT: <TRACK> R<n> - <cost> SHARDS`, or `<n> SHARDS TO <TRACK> R<n>`
-  within 50%), never two. The nudge replaces the SHOP hint, compacts the retry footer to the left, is hidden during
-  initials entry and while the shop is open, and is never modal: Space / Enter / A retry is unchanged.
+- **One contextual shop offer on Game Over (single slot).** The reserved offer slot (`GameOverLayout.OFFER`, the strip
+  between RETRY and the XP band) carries either the autoprompt popup (which hides the slot), or the SHOP hint, or the
+  upgrade nudge (`NEXT: <TRACK> R<n> - <cost> SHARDS`, or `<n> SHARDS TO <TRACK> R<n>` within 50%), never two, and
+  always with its key (`B / LB SHOP`). The nudge replaces the SHOP hint, is hidden during initials entry and while the
+  shop is open, and is never modal: Space / Enter / A retry is unchanged. The control-hint line is not compacted.
+
+## Game Over hierarchy (#495, owner decisions 2026-11-27, built in the release polish pass)
+
+Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (score + 5 key stats), WHAT TO DO (RETRY). The
+1x spec with every rectangle is `docs/ui/issue-495-gameover-hierarchy.md`; `src/ui/GameOverLayout.js` owns the numbers and
+`tests/src/gameover-layout.test.js` asserts them pairwise disjoint in every state.
+
+- **RETRY is the dominant action.** 232 x 28, scale-2 label, the bright primary face; NEW SEED and TITLE are 106 px, scale 1.
+  Space / Enter / pad A / tap retry from EVERY state: initials entry (Space saves, then retries; the button reads
+  SAVE + RETRY), the offer slot, the DETAILS tab, every modal and the open shop (pad RB / Space). Nothing waits on an animation.
+- **The crash cause is promoted.** Directly under the headline at scale 2 ("ERASED BY THE BSOD AT 63 M"). Only a cause too
+  long for 452 px drops to scale 1. The headline is scale 3; the daily rule / event line is one quiet line under the cause.
+- **One control-hint line.** `SPACE / ENTER / A / TAP RETRY  N / X NEW SEED  ESC TITLE` at the bottom (the entry has its own
+  version). No per-button key hints, no corner hints. Secondary tools carry their key in their own label.
+- **RUN REPORT has two tabs.** SUMMARY (default): the score, the seed-best line and 5 key stats (DISTANCE, TRICKS, BEST COMBO,
+  SHARDS or BEST AIR, RUN TIME; GLITCH MOD takes a slot when a mod was ridden). DETAILS (button in the title band, Up / Down):
+  the full stat list, RUN ID, SHARE SEED + COPY, and R REPORT (local evidence export). RUN ID and the share seed never sit on
+  the default view. Every hotkey works from either tab.
+- **MORE strip.** Postcard, montage, ghosts, local ranks, crash coach and takeover are ONE row of "KEY NAME" buttons (H, M, G, L,
+  C, T) between the panels and RETRY. A button exists only when its tool does. The strip hides while typing initials, where those
+  keys are letters.
+- **One contextual offer slot.** Exactly one offer ever shows (see the shop-offer rule above); a future Teach-it or double-Shards
+  offer takes the same slot and the same precedence rules, never a second one. NEXT UNLOCK ("73 XP TO LVL 2: CYAN TRAIL") is
+  progression, not an offer: it lives in the XP / Sync band, right aligned.
+- **XP / Sync band.** One text row (+XP, SYNC LEVEL, rewards or next unlock) and a full-width 2 px bar; nothing else shares it.
+- **Missions are ALL CAPS and consistent.** Title left (never ellipsized: the widest real title is 138 px, the cell is 138), one
+  right cell that is the progress bar while active and the payout ("+60 XP +4") once complete.
+- **LEDGER shows five rows**, the top of the board or, for a run that ranks lower, the window around it with its true ranks.
+  The full top 10 stays on the Title LEADERBOARD view and in L LOCAL RANKS.
+- **Jukebox mini player stays top right.** A title wider than the strip scrolls by character (static ".." under reduced motion);
+  the mode prefix is counted so nothing runs past the edge.
+- **Backdrop-ready.** Both panels are dark-glass `Panel`s (fill alpha .9, nothing opaque behind them), so a full-screen crash
+  snapshot behind the screen shows around them.
+- **Never:** two offers, a hint repeated in three places, stats and identifiers (RUN ID, seed) competing with the score.
