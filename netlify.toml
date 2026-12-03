@@ -5,6 +5,7 @@
 [build.environment]
   NODE_VERSION = "22"
   PUPPETEER_SKIP_DOWNLOAD = "1"
+  BB_HIDE_QA_HOOK = "1"
 
 [[plugins]]
   package = "netlify-plugin-cache"

@@ -4,6 +4,7 @@
  */
 import Phaser from 'phaser';
 import packageInfo from '../package.json';
+import { qaHookAllowed } from './systems/DevMode.js';
 import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
@@ -47,7 +48,8 @@ export const config = {
 };
 
 export const game = new Phaser.Game(config);
-if (typeof window !== 'undefined') window.__bbGame = game; // handy for headless tests / debugging
+// Test/debug hook. Shipping builds (BB_HIDE_QA_HOOK=1) expose it only for ?qa=1 or dev mode; every other build keeps it.
+if (typeof window !== 'undefined' && qaHookAllowed()) window.__bbGame = game;
 
 if (typeof window !== 'undefined') {
   try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }

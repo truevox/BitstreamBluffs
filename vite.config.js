@@ -2,9 +2,36 @@ import { fileURLToPath, URL } from 'node:url';
 // Vite configuration for Bitstream Bluffs Phaser project
 // See common-issues.md and llm-notes.md for any Vite/Phaser integration gotchas.
 import { defineConfig } from 'vite';
+import { rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+// Developer/QA surfaces (BSOD QA page, Museum, run-strip, the 5 MB music-review tree and release-qa.json) are NOT part of
+// the default production build. Marvin keeps them on the dev server; CI jobs that load them from dist build with
+// BB_INCLUDE_TOOLS=1. BB_HIDE_QA_HOOK=1 (set by the shipping surfaces: Netlify, Pages, itch) hides window.__bbGame unless ?qa=1.
+const INCLUDE_TOOLS = process.env.BB_INCLUDE_TOOLS === '1';
+const HIDE_QA_HOOK = process.env.BB_HIDE_QA_HOOK === '1';
+const rel = (p) => fileURLToPath(new URL(p, import.meta.url));
+const TOOL_INPUTS = INCLUDE_TOOLS
+  ? { bsodQa: rel('./bsod-qa.html'), museum: rel('./tools/museum-of-bad-physics.html'), runStrip: rel('./tools/downhill-run-strip.html') }
+  : {};
+/** public/ is copied wholesale; drop the dev-only review assets from a default production dist. */
+const pruneDevPublicAssets = () => {
+  let outDir = resolve('dist');
+  return {
+    name: 'bb-prune-dev-public-assets',
+    apply: 'build',
+    configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+    async closeBundle() {
+      if (INCLUDE_TOOLS) return;
+      for (const f of ['music-review', 'music/release-qa.json']) await rm(resolve(outDir, f), { recursive: true, force: true });
+    },
+  };
+};
 
 export default defineConfig({
   root: '.',
+  plugins: [pruneDevPublicAssets()],
+  define: { __BB_HIDE_QA_HOOK__: JSON.stringify(HIDE_QA_HOOK) },
   publicDir: 'public', // Use 'public' for static assets
   // The exact-build savestate schema uses semantic JS class identities.
   // Esbuild's default production renaming turns PowerUp into e.g. Gm and
@@ -12,13 +39,18 @@ export default defineConfig({
   // Preserve constructor.name for both capture and isolated fresh restore.
   esbuild: {keepNames:true},
   build: {
-    chunkSizeWarningLimit: 2000,
+    // Honest budget: the Phaser engine ships as its own vendor chunk (it changes far less often than game code, so it stays
+    // cached across deploys); the app chunk plus lazy chunks are what we police. See P11 numbers in the release notes.
+    chunkSizeWarningLimit: 1600,
     outDir: 'dist',
     emptyOutDir: true,
     // Production source maps embed the original source text; never publish them.
     sourcemap: false,
     rollupOptions: {
-      input: { game: fileURLToPath(new URL('./index.html', import.meta.url)), bsodQa: fileURLToPath(new URL('./bsod-qa.html', import.meta.url)), museum: fileURLToPath(new URL('./tools/museum-of-bad-physics.html', import.meta.url)), runStrip: fileURLToPath(new URL('./tools/downhill-run-strip.html', import.meta.url)) }, // Main HTML moved to public/
+      output: {
+        manualChunks(id) { if (id.includes('/node_modules/phaser/')) return 'phaser'; },
+      },
+      input: { game: rel('./index.html'), ...TOOL_INPUTS },
     },
   },
   server: {

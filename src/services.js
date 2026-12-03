@@ -5,6 +5,7 @@
 import { REG } from './constants.js';
 import { EVT } from './events.js';
 import { loadContent } from './data/index.js';
+import { isDevMode } from './systems/DevMode.js';
 import { SaveStore } from './systems/SaveStore.js';
 import { createWebPlatform } from './platform/adapter.js';
 import { GhostLibrary } from './systems/ghost/GhostLibrary.js';
@@ -35,6 +36,8 @@ export async function createServices(game) {
   await ghosts.init();
   game.registry.set(REG.GHOSTS, ghosts);
   const settings = saveStore.loadSettings();
+  // KODIAK PACKS is a developer playtest switch: a non-dev player always gets the default (stored value is left to the dev).
+  if (!isDevMode()) settings.kodiakPacks = 'same';
   // Issue #68: separate, local-only past-attempt traces for the Cemetery Montage. Never touches the ghost library.
   const history = new AttemptHistory();
   await history.init();
