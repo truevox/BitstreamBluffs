@@ -420,6 +420,7 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/NextUnlock.js', reason: 'meta UI text: Game Over NEXT UNLOCK teaser line selection and cut; reads level data, writes nothing' },
   { file: 'src/ui/MissionRerollView.js', reason: 'UI: Title mission reroll view; draw and input only, delegates the rule and save to MissionReroll and ProfileStore' },
   { file: 'src/entities/Background.js', reason: 'background motifs: draw-only' },
+  { file: 'src/entities/Atmosphere.js', reason: '#636 sky poster, speed tunnel and ambient motes: draw-only, visual RNG fork only' },
   { file: 'src/entities/BillboardArt.js', reason: 'billboard artwork catalogue/URLs: draw-only' },
   { file: 'src/entities/GhostRider.js', reason: 'ghost sprite alpha/depth: draw-only' },
   { file: 'src/entities/GroundStyles.js', reason: 'per-biome ground contour/decoration styles for TerrainMesh._drawChunk: draw-only, colliders and generator untouched' },

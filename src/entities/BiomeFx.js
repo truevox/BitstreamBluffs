@@ -107,6 +107,8 @@ export class BiomeFx {
       this.arcSky, this.arcSun, this.arcSkyline, ...this.arcTowers, this.gridG, this.crt];
     this.root.add(kids.filter(Boolean));
     this.root.setVisible(false);
+    // #636 near ambient motes: own Graphics above the ground (5), below hazards (8) and the sled (20)
+    this.nearG = scene.add.graphics().setScrollFactor(0).setDepth(7);
 
     this._buildPools();
     this.setPalettes(palette, arcadePalette);
@@ -239,6 +241,7 @@ export class BiomeFx {
   /** Counter-scale for camera zoom (screen-space layer), the same transform Background gets. */
   applyZoomCompensation(k, px, py) {
     if (this.root) this.root.setScale(k).setPosition(px, py);
+    if (this.nearG) this.nearG.setScale(k).setPosition(px, py);
   }
 
   _applyVisibility(veil) {
@@ -275,6 +278,7 @@ export class BiomeFx {
    */
   update(scrollX, timeMs, veil, reduced, skylineBands = null) {
     this.veil = veil;
+    this._drawNearAmbient(scrollX, timeMs, veil, reduced);
     this._applyVisibility(veil);
     if (!this.root.visible) return;
     const t = reduced ? 0 : timeMs;
@@ -283,6 +287,16 @@ export class BiomeFx {
     if (this.gdg && veil < 1 && !reduced) this._drawDebris(scrollX, t, dance);
     else if (this.gdg) { this.debrisG.clear(); this.debrisAdd.clear(); }
     if (veil > 0) this._drawArcade(scrollX, veil, dance, reduced ? null : skylineBands);
+  }
+
+  /** #636: the near ambient layer (snow-like motes of the other biomes), above the ground and below hazards and the sled. */
+  _drawNearAmbient(scrollX, timeMs, veil, reduced) {
+    const g = this.nearG;
+    const at = this.bg && this.bg.atmo;
+    if (!g || !at) return;
+    g.clear();
+    if (veil >= 0.5 || !at.tab) return;
+    at.drawAmbient(g, 1, this.palette, scrollX, timeMs, reduced);
   }
 
   // ------------------------------------------------------------------ Debutmont
@@ -500,6 +514,8 @@ export class BiomeFx {
   destroy() {
     if (this.root) this.root.destroy(true);
     this.root = null;
+    if (this.nearG) this.nearG.destroy();
+    this.nearG = null;
     if (this.bg && typeof this.bg.setSkin === 'function') this.bg.setSkin(null);
     this.bg = null;
   }
