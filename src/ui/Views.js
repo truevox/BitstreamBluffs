@@ -823,8 +823,11 @@ export class ProfileView extends View {
    */
   _openShop() {
     const go = this._onShop;
-    this.close();
-    if (go) go();
+    // A hop, not a close: the host opens the shop in this view's place (TitleScene._openView destroys it) and keeps where
+    // the profile was opened from. close() would run onClose first, back out to MORE, and lose that origin (#494).
+    if (!go) { this.close(); return; }
+    uiSfx(this.scene, 'uiSelect');
+    go();
   }
 
   /**
