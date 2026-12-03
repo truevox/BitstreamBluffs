@@ -1031,7 +1031,7 @@ export class Background {
       if (decor.length) this._decor(g, decor, i, p);
     }
     // speed tunnel: tiered radial lines from the vanishing point (behind the terrain, so it frames the sky)
-    at.drawTunnel(g, p, speedPxS, timeMs, reduced, sunX, HORIZON_Y);
+    at.drawTunnel(g, p, speedPxS, timeMs, reduced, GAME_WIDTH * 0.5, GAME_HEIGHT * 0.5);
   }
 
   /** @returns {void} */

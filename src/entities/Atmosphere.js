@@ -93,9 +93,9 @@ export function tunnelTier(speedPxS) {
 
 /** How many tunnel lines, how long and how bright, per tier. Pure and stepped. */
 export const TUNNEL_TIERS = Object.freeze([
-  Object.freeze({ lines: 10, inner: 0.62, len: 0.12, alpha: 0.22 }),
-  Object.freeze({ lines: 18, inner: 0.52, len: 0.2, alpha: 0.32 }),
-  Object.freeze({ lines: 30, inner: 0.42, len: 0.3, alpha: 0.45 }),
+  Object.freeze({ lines: 10, inner: 0.62, len: 0.12, alpha: 0.32 }),
+  Object.freeze({ lines: 18, inner: 0.52, len: 0.2, alpha: 0.45 }),
+  Object.freeze({ lines: 30, inner: 0.42, len: 0.3, alpha: 0.62 }),
 ]);
 
 export class Atmosphere {
