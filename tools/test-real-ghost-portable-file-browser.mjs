@@ -10,6 +10,9 @@ import {createGhostLink,parseGhostFile,createGhostFile,GHOST_LINK_MAX_URL} from 
 
 const base=process.env.BSB_LINK_BASE||'/';
 const mobile=process.env.BSB_LINK_MOBILE==='1';
+// #496: a phone held upright now shows the DOM rotate screen over the whole page (nothing underneath is hittable), so the phone
+// variant runs in landscape, the only orientation the game is played in (touch + 2x DPR, compact layouts).
+const PHONE={viewport:{width:915,height:412},deviceScaleFactor:2,isMobile:true,hasTouch:true};
 let server,browser;
 try{
  const dist=process.env.BSB_LINK_DIST;
@@ -18,7 +21,7 @@ try{
  const origin='http://127.0.0.1:'+server.httpServer.address().port+base;
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({acceptDownloads:true,...(mobile?
-  {viewport:{width:412,height:915},deviceScaleFactor:2,isMobile:true,hasTouch:true}:
+  PHONE:
   {viewport:{width:1000,height:540}})});
  const page=await context.newPage(),errors=[],remoteReads=[],remoteWrites=[],downloads=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -282,7 +285,7 @@ try{
  if(normalHints.practice||!JSON.parse(normalHints.tutorial||'[]').includes('push')||
   !(Number(normalHints.tuck)>0))throw Error('Normal-play tutorial persistence regressed '+JSON.stringify(normalHints));
  console.log('PASS_NORMAL_PLAY_HINTS_STILL_PERSIST',JSON.stringify(normalHints));
- console.log('PASS_REAL_GHOST_FILE',JSON.stringify({mode:mobile?'412x915-mobile':'desktop',
+ console.log('PASS_REAL_GHOST_FILE',JSON.stringify({mode:mobile?'915x412-phone-landscape':'desktop',
   bytes:actualBytes.length,sourcePoints:1200,first,canceled,visible,rejected,run,
   zeroSavedMutation:true,blockedExternalGets:remoteReads.length,externalWrites:remoteWrites.length,pageErrors:errors.length}));
  await context.close();
