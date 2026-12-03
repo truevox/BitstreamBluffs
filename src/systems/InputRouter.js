@@ -25,6 +25,7 @@ import { getPaletteCss } from '../ui/Palette.js';
 import { layoutButton } from './ControlLayouts.js';
 import { hasOverrides, resolveRunBinding } from './KeyBindings.js';
 import { eventTimeOnClock, perfNow } from './PadDerive.js';
+import { isPortraitTouch, coarsePointer } from '../ui/TouchProfile.js';
 
 /** Keyboard bindings by KeyboardEvent.code: pad button name and INPUT_ACTION names. */
 const KEYMAP = {
@@ -155,6 +156,9 @@ export class InputRouter {
       this._on(window, 'pointerdown', (e) => this._onPointerDown(e), { capture: true });
       this._on(window, 'gamepadconnected', () => { this.gpConnected = true; });
       this._on(window, 'gamepaddisconnected', () => this._onGamepadGone());
+      // A phone turned upright raises the rotate-your-device screen (ui/RotateScreen) with no blur or visibilitychange.
+      this._portrait = this._isPortrait();
+      for (const type of ['resize', 'orientationchange']) this._on(window, type, () => this._onOrientation());
       if (typeof document !== 'undefined') {
         this._on(document, 'visibilitychange', () => { if (document.hidden) { this._releaseKeyboard(); this._interrupt('hidden'); } });
       }
@@ -197,7 +201,7 @@ export class InputRouter {
 
   /**
    * Subscribe to the things that should be able to interrupt a live run: the window losing focus ('blur'), the tab
-   * being hidden ('hidden') and the pad being driven disappearing ('gamepad'). The router only reports; whether a
+   * being hidden ('hidden') and the pad being driven disappearing ('gamepad') and a phone turned upright ('rotate'). The router only reports; whether a
    * run pauses is decided by systems/AutoPause (settings, run state). A throwing subscriber never breaks input.
    * @param {function(string):void} fn
    * @returns {function():void} unsubscribe
@@ -357,6 +361,18 @@ export class InputRouter {
     } catch (err) {
       return null;
     }
+  }
+
+  _isPortrait() {
+    return isPortraitTouch({ coarse: coarsePointer(window), w: window.innerWidth, h: window.innerHeight });
+  }
+
+  /** Edge-triggered: only the move INTO portrait interrupts (the rotation fires resize and orientationchange both). */
+  _onOrientation() {
+    const now = this._isPortrait();
+    const was = this._portrait === true;
+    this._portrait = now;
+    if (now && !was) this._interrupt('rotate');
   }
 
   _onGamepadGone() {

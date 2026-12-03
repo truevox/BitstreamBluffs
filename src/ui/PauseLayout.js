@@ -49,17 +49,57 @@ export function pauseLayout({ gym = false, canSuspend = false, canRollback = fal
   };
 }
 
+const CELL = 32; // compact: every tappable cell is at least 32 native px (about 44 CSS px on a 667x375 phone)
+
+/**
+ * Compact phone profile (#496): the SAME menu in two column-major columns of 32 px cells (up to 9 rows -> 5 + 4), the run-info
+ * column hidden (it cannot share the width with 32 px targets; run time and seed stay on the HUD). RESUME is first (top-left);
+ * RESTART and QUIT TO TITLE are cells of their own. Status text runs along the foot of the panel. Desktop `pauseLayout` is untouched.
+ * @param {{gym?:boolean, canSuspend?:boolean, canRollback?:boolean}} [o]
+ */
+export function compactPauseLayout({ gym = false, canSuspend = false, canRollback = false } = {}) {
+  const count = pauseMenuCount({ gym, canSuspend, canRollback });
+  const columns = 2;
+  const rowsPerColumn = Math.ceil(count / columns);
+  const w = 440;
+  const menu = { x: 6, y: 20, w: w - 12, h: rowsPerColumn * CELL, rowH: CELL, count };
+  const colW = menu.w / columns;
+  const cells = Array.from({ length: count }, (_, i) => ({
+    x: menu.x + Math.floor(i / rowsPerColumn) * colW, y: menu.y + (i % rowsPerColumn) * CELL, w: colW, h: CELL,
+  }));
+  const line1 = menu.y + menu.h + 4;
+  const notice = { x: 10, y: line1, w: 208, h: LINE_H };
+  const suspendStatus = canSuspend ? { x: 222, y: line1, w: 208, h: LINE_H } : null;
+  const rollbackStatus = canRollback ? { x: 10, y: line1 + 11, w: w - 20, h: LINE_H } : null;
+  const bottom = (rollbackStatus || notice).y + LINE_H;
+  const h = bottom + 6 + HAIRLINE;
+  const py = 30;
+  const bands = [...cells, notice, ...(suspendStatus ? [suspendStatus] : []), ...(rollbackStatus ? [rollbackStatus] : [])];
+  return {
+    compact: true, columns, rowsPerColumn,
+    panel: { x: Math.round((GAME_WIDTH - w) / 2), y: py, w, h },
+    menu, cells, info: null, notice, suspendStatus, rollbackStatus,
+    hint: { cx: GAME_WIDTH / 2, y: py + h + 4 },
+    bands,
+  };
+}
+
+/** The tappable rects of a compact Pause, in SCREEN coordinates (for the 32 px / disjoint / on-screen tests). */
+export function compactPauseTargets(L) {
+  return L.cells.map((c, i) => ({ name: `menu${i}`, rect: { x: c.x + L.panel.x, y: c.y + L.panel.y, w: c.w, h: c.h } }));
+}
+
 /**
  * The RESTART / QUIT confirm, centred in the Pause panel. Same shape as SettingsLayout.dialogLayout (so SettingsDialog
- * can draw it): title, wrapped body, two buttons (touch: 26 px tall for a finger).
- * @param {{panelW:number, panelH:number, touch?:boolean, buttons?:number}} o
+ * can draw it): title, wrapped body, two buttons (touch: 26 px tall for a finger; compact phone: 32 px).
+ * @param {{panelW:number, panelH:number, touch?:boolean, compact?:boolean, buttons?:number}} o
  */
-export function confirmLayout({ panelW, panelH, touch = false, buttons = 2 }) {
-  const w = 316;
-  const h = touch ? 108 : 92; // title, up to 4 body lines (5 touch), buttons
+export function confirmLayout({ panelW, panelH, touch = false, compact = false, buttons = 2 }) {
+  const w = compact ? 360 : 316;
+  const h = compact ? 104 : touch ? 108 : 92; // title, up to 4 body lines (5 roomy touch), buttons
   const x = Math.round((panelW - w) / 2);
   const y = Math.max(22, Math.round((panelH - HAIRLINE - h) / 2));
-  const bh = touch ? 26 : 18;
+  const bh = compact ? 32 : touch ? 26 : 18;
   const gap = 6;
   const bw = Math.floor((w - 16 - gap * (buttons - 1)) / buttons);
   const by = y + h - 8 - bh;

@@ -2,7 +2,7 @@
 // ALL CAPS, no em dash / bullet / ellipsis), fit their boxes, and the Official Daily wording is stronger.
 import { describe, expect, test } from '@jest/globals';
 import { pauseConfirmCopy, PAUSE_CONFIRM_HINT, PAUSE_HINT } from '../../src/ui/PauseConfirm.js';
-import { pauseLayout, confirmLayout } from '../../src/ui/PauseLayout.js';
+import { pauseLayout, compactPauseLayout, confirmLayout } from '../../src/ui/PauseLayout.js';
 import { hintRow } from '../../src/ui/HintGrammar.js';
 import { hasGlyph, measureText, wrapText } from '../../src/ui/PixelFont.js';
 
@@ -26,6 +26,14 @@ describe('pauseConfirmCopy', () => {
     expect(measureText(t.title)).toBeLessThanOrEqual(D.title.w);
     expect(wrapText(t.body, D.body.w, D.bodyLines).split('\n').length).toBeLessThanOrEqual(D.bodyLines);
     // wrapText ellipsizes silently when it runs out of lines: nothing may be cut
+    expect(wrapText(t.body, D.body.w, D.bodyLines).replace(/\n/g, ' ')).toBe(t.body);
+    for (const [i, label] of [t.confirmLabel, t.cancelLabel].entries()) expect(measureText(label)).toBeLessThanOrEqual(D.buttons[i].w - 8);
+  });
+  test.each(cases)('fits the compact (phone) dialog boxes %j', (c) => {
+    const P = compactPauseLayout({});
+    const D = confirmLayout({ panelW: P.panel.w, panelH: P.panel.h, compact: true });
+    const t = copyOf(c);
+    expect(measureText(t.title)).toBeLessThanOrEqual(D.title.w);
     expect(wrapText(t.body, D.body.w, D.bodyLines).replace(/\n/g, ' ')).toBe(t.body);
     for (const [i, label] of [t.confirmLabel, t.cancelLabel].entries()) expect(measureText(label)).toBeLessThanOrEqual(D.buttons[i].w - 8);
   });
