@@ -1,0 +1,56 @@
+# BsB cosmetic + release-polish passes: live status / handoff
+
+Orchestrator session: https://claude.ai/code/session_015knpxj1TcwoNZiLPLzF1vb
+This orphan branch (`cc-friday/passes-handoff`) is working context only. **Never merge it.**
+Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation agent follows), then this file.
+
+## Tracking
+- Issue A, release polish: truevox/BitstreamBluffs#635. Branch `cc-friday/release-polish-pass`. Planned version v2.31.0.
+- Issue B, cosmetic: truevox/BitstreamBluffs#636. Branch `cc-friday/cosmetic-viral-pass`. Planned version v2.32.0.
+- Both branches start from PR #634's head `9f8da606`. #634 is the v2.30.0 / SIM13 fun pass, owned by session `session_015knpxihY7sUiDaHnVC7zaM`.
+  - That session squash-merges #634 itself and messages the old head and merge SHAs.
+  - Then rebase each pass branch: `git rebase --onto origin/main 9f8da606 <branch>`.
+  - Neither pass merges before #634.
+- Marvin authorized the orchestrator to merge both PRs once green.
+  - PR titles must start with `[skip netlify]`.
+  - Each PR carries its own version bump, its own CHANGELOG entry and a re-pinned `src/data/attractDemoTape.json`.
+
+## Work-package branches (each is pushed; agents commit and push as they go)
+| Branch | Pass | WPs | Owns (files) |
+|---|---|---|---|
+| wip/gallery | both | before/after gallery tool | tools/qa/gallery*.mjs |
+| wip/p-safety | A | P1+P2 safety net and boot | index.html, main.js (error handling), PreloadScene, services.js, ProfileStore, SaveStore backend flag, PwaUpdater, new crash/boot screens |
+| wip/p-strings | A | P8 language, glyphs, hint grammar, lint test | string literals across ui/scenes, pausedCandidate.js, Neon.js normalizer, tests/src/ui-strings-lint.test.js |
+| wip/p-perf | A | P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
+| wip/c-shader | B | C0 EFFECTS/FLASHES settings + EffectsLevel.js, C2 threat shader, C4 speed vignette, C5 crash shader kind, C9 CRT everywhere | glitch.frag, GlitchPipeline, GlitchDirector, Scanlines, SaveStore (2 keys), Views (2 rows) |
+| wip/c-bsod | B | C1 blue-screen BSOD wall, C5 crash FX, C12 crash snapshot Game Over backdrop | new BsodWall.js, CrashFx.js, CrashSnapshot.js, RunScene/GameOver hooks |
+| wip/c-sky | B | C3 sky/sun/grid, C4 radial speed lines, C7 per-biome atmosphere | Background.js, BiomeFx.js, GroundStyles decor, new Atmosphere.js |
+| wip/c-fx | B | C8 bloom + sled echoes, C11 shards/magnet/hazard shimmer, C6 biome arrival card, C10 title logo intro | Fx.js, TrailParticles, SledEchoes.js, BiomeCard.js, TitleScene logo fns, Backdrop |
+
+## Waves
+- **Polish wave 1:** p-safety, p-strings, p-perf. RUNNING.
+- **Polish wave 2:** P4 Title (#494), P5 Game Over (#495), P6 Settings overhaul plus P7 Developer section plus P10 About. NOT STARTED.
+- **Polish wave 3:** P3 auto-pause, confirms and transitions, and P9 phone layout plus rotate screen (#496). Then gates, then the PR. NOT STARTED.
+- **Cosmetic wave 1:** c-shader, c-bsod, c-sky, c-fx. RUNNING.
+- **After cosmetic wave 1:**
+  - Swap each agent's local "effects" helper over to `src/systems/EffectsLevel.js`.
+  - Integrate, then capture the after gallery and run the perf probe and gates. Then the PR.
+
+## Integration procedure (per pass)
+1. Merge wip branches into the pass branch: `git merge --no-ff wip/x`. Resolve conflicts, which are mostly small hooks in RunScene, UIScene, Views and SaveStore.
+2. If any tripwire file changed, run `node tools/ruleset/build-ruleset.mjs --attest "no-behavior-change: ..."`.
+3. Run the gates:
+   - `node tools/ruleset/build-ruleset.mjs --check`
+   - `node tools/ruleset/build-ruleset.mjs --check-identity` (rulesetId must stay `776e76e2…`)
+   - full `npm test`
+   - `npm run build`
+   - the sim baseline compare (script in the scratchpad; to be copied here)
+   - the gallery after-capture
+4. Release:
+   - Bump package.json and package-lock.json.
+   - Add the CHANGELOG entry.
+   - Re-pin the attract tape: `npm run build && node tools/attract/capture-compiled-production.mjs --write`.
+5. Open the PR with `gh api repos/truevox/BitstreamBluffs/pulls -f title='[skip netlify] ...' -f head=... -f base=main`. The body includes `<!-- friday-issue: N -->`.
+
+## Log
+- 2026-12-03 02:20Z: Issues #635 and #636 filed. Worktrees, branches and agents launched. Coordination with the #634 session agreed.
