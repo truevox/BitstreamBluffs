@@ -28,6 +28,7 @@ const DATA_H = FONT_LINE_H * 28;
 const CELL = 4; // block unit of the corruption look
 const EDGE_ROW = 6; // vertical step of the jagged edge
 const STEP_MS = 110; // the corruption "ticks" at ~9 fps on purpose: stepped, not smooth
+const MAX_STRIP_IMAGES = 24; // hard cap on a pooled strip: a 270 px view needs 3, so this only matters for a degenerate view
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const clamp01 = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
@@ -142,6 +143,8 @@ export class BsodWall {
     const power = 0.3 + 0.7 * near; // overall intensity
     const g = this.gfx, e = this.edge, c = this.corrupt;
     g.clear(); e.clear(); c.clear();
+    // A degenerate view (zoom 0 camera, headless stub: +-Infinity or NaN) draws nothing; it must never reach the loops below.
+    if (!view || !Number.isFinite(view.left) || !Number.isFinite(view.right) || !Number.isFinite(view.top) || !Number.isFinite(view.bottom)) { this.hide(); return; }
     if (!(wallX > view.left - 8)) { this.hide(); return; }
     const top = Math.floor(view.top) - 16, bottom = Math.ceil(view.bottom) + 16, h = bottom - top;
     const left = Math.floor(view.left) - 16;
@@ -275,7 +278,8 @@ export class BsodWall {
     if (w0 <= 0) { strip.setVisible(false); return; }
     strip.visible = true;
     const th = strip.th;
-    const n = Math.ceil(h / th) + 1;
+    const rawN = Math.ceil(h / th) + 1;
+    const n = Number.isFinite(rawN) ? Math.max(0, Math.min(rawN, MAX_STRIP_IMAGES)) : 0; // never an unbounded pool, whatever h is
     const off = ((scrollY % th) + th) % th;
     while (strip.imgs.length < n) {
       const im = this.scene.add.image(0, 0, strip.key).setOrigin(0, 0).setDepth(strip.depth);
