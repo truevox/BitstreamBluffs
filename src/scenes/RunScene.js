@@ -44,6 +44,7 @@ import { resolveCosmetics } from '../systems/Cosmetics.js';
 import { PhysicsTuner, stepWorld, TUNING, BASE_STEP_MS, pxPerSecToStep } from '../systems/PhysicsTuner.js';
 import { runRandomStreams } from '../systems/RunRandom.js';
 import { SimClock } from '../systems/SimClock.js';
+import { bindAutoPause } from '../systems/AutoPause.js';
 import { GhostRecorder, TapePlayer, quantizeTilt, TRACE_EVERY } from '../systems/ghost/GhostTape.js';
 import { runRandomState } from '../systems/RunRandom.js';
 import { GhostRider } from '../entities/GhostRider.js';
@@ -629,6 +630,9 @@ export class RunScene extends Phaser.Scene {
     this.game.events.on(EVT.SETTINGS_CHANGED, this._onSettings);
     this.game.events.on(EVT.GAME_RESUME, this._onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
+    // #635 P3: tab hidden / window blur / pad disconnect open the normal Pause (presentation only; AutoPause decides).
+    if (this._unbindAutoPause) this._unbindAutoPause();
+    this._unbindAutoPause = bindAutoPause(this);
 
     // post-FX + HUD + go
     GlitchPipeline.install(this);
@@ -799,6 +803,7 @@ export class RunScene extends Phaser.Scene {
 
   /** Remove every listener / pooled object / body (runs on scene shutdown). @returns {void} */
   teardown() {
+    if (this._unbindAutoPause) { this._unbindAutoPause(); this._unbindAutoPause = null; }
     this.gymBeatSnapshot = null;
     this.gymBeatWaitMs = 0;
     try {
