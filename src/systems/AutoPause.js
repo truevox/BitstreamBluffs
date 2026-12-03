@@ -1,7 +1,7 @@
 /**
  * OWNER: input engineer.
- * Auto-pause (#635 P3): a live run opens the normal PauseScene when the tab is hidden, the window loses focus or the pad the
- * player is driving disconnects. It is a PRESENTATION pause: it calls RunScene.pauseRun() exactly as the Pause key does, so
+ * Auto-pause (#635 P3): a live run opens the normal PauseScene when the tab is hidden, the window loses focus, the pad the
+ * player is driving disconnects or a phone is turned upright (the rotate screen covers the game). It is a PRESENTATION pause: it calls RunScene.pauseRun() exactly as the Pause key does, so
  * no tick, input tape, score or record changes. InputRouter only reports the interruption (onInterrupt); this module
  * decides (setting, run state) and RunScene binds it once per run with one line.
  *
@@ -11,12 +11,13 @@
 import { REG } from '../constants.js';
 
 /**
- * @param {string} reason 'blur' | 'hidden' | 'gamepad'
+ * @param {string} reason 'blur' | 'hidden' | 'gamepad' | 'rotate'
  * @param {{pauseOnBlur?:boolean}|null|undefined} settings
  * @returns {boolean}
  */
 export function autoPauseWanted(reason, settings) {
-  if (reason === 'gamepad') return true; // the pad in your hands vanished: pause whatever the setting says
+  // The pad in your hands vanished / the rotate screen now covers the game: unplayable, so pause whatever the setting says.
+  if (reason === 'gamepad' || reason === 'rotate') return true;
   if (reason === 'blur' || reason === 'hidden') return !settings || settings.pauseOnBlur !== false;
   return false;
 }

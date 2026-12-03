@@ -21,6 +21,10 @@ describe('autoPauseWanted', () => {
       expect(autoPauseWanted(reason, { pauseOnBlur: false })).toBe(false);
     }
   });
+  test('rotating to portrait (the rotate screen covers the game) pauses regardless of the setting', () => {
+    expect(autoPauseWanted('rotate', { pauseOnBlur: false })).toBe(true);
+    expect(autoPauseWanted('rotate', {})).toBe(true);
+  });
   test('gamepad disconnect pauses regardless of the setting', () => {
     expect(autoPauseWanted('gamepad', { pauseOnBlur: false })).toBe(true);
     expect(autoPauseWanted('gamepad', {})).toBe(true);
@@ -114,6 +118,44 @@ describe('InputRouter interrupts', () => {
     router.destroy();
   });
 
+  describe('rotate screen', () => {
+    const setSize = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    const coarse = (v) => { window.matchMedia = (q) => ({ matches: v && /pointer:\s*coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {} }); };
+    afterEach(() => { delete window.matchMedia; setSize(1024, 768); });
+
+    test('a coarse phone turning from landscape to portrait reports once; staying portrait does not repeat', () => {
+      coarse(true); setSize(667, 375);
+      const { router, seen } = setup();
+      window.dispatchEvent(new Event('resize')); // still landscape
+      setSize(375, 667);
+      window.dispatchEvent(new Event('orientationchange'));
+      window.dispatchEvent(new Event('resize')); // the same rotation also resizes
+      expect(seen).toEqual(['rotate']);
+      setSize(667, 375);
+      window.dispatchEvent(new Event('resize')); // back to landscape: nothing
+      setSize(375, 667);
+      window.dispatchEvent(new Event('resize'));
+      expect(seen).toEqual(['rotate', 'rotate']);
+      router.destroy();
+    });
+    test('a mouse desktop window dragged narrow never reports', () => {
+      coarse(false); setSize(1000, 700);
+      const { router, seen } = setup();
+      setSize(375, 667);
+      window.dispatchEvent(new Event('resize'));
+      expect(seen).toEqual([]);
+      router.destroy();
+    });
+    test('a large tablet in portrait never reports (no rotate screen there)', () => {
+      coarse(true); setSize(1024, 768);
+      const { router, seen } = setup();
+      setSize(768, 1024);
+      window.dispatchEvent(new Event('orientationchange'));
+      expect(seen).toEqual([]);
+      router.destroy();
+    });
+  });
+
   test('off() unsubscribes and destroy() removes the window listeners', () => {
     const { router, seen, off } = setup();
     off();
@@ -142,6 +184,16 @@ describe('bindAutoPause', () => {
     bindAutoPause(run);
     for (const r of ['blur', 'hidden', 'gamepad']) fire(r);
     expect(run.pauseRun).toHaveBeenCalledTimes(3);
+  });
+  test('rotate pauses a live run even with pauseOnBlur off, and never a non-live one', () => {
+    const a = fakeRun({ pauseOnBlur: false });
+    bindAutoPause(a.run);
+    a.fire('rotate');
+    expect(a.run.pauseRun).toHaveBeenCalledTimes(1);
+    const b = fakeRun({}, { takeover: { phase: 'seeking' } });
+    bindAutoPause(b.run);
+    b.fire('rotate');
+    expect(b.run.pauseRun).not.toHaveBeenCalled();
   });
   test('pauseOnBlur off: blur and hidden ignored, gamepad still pauses', () => {
     const { run, fire } = fakeRun({ pauseOnBlur: false });

@@ -29,10 +29,10 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
-import { pauseLayout, confirmLayout } from '../ui/PauseLayout.js';
+import { pauseLayout, compactPauseLayout, confirmLayout } from '../ui/PauseLayout.js';
 import { pauseConfirmCopy, PAUSE_HINT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
 import { SettingsDialog } from '../ui/SettingsDialog.js';
-import { useTouchLayout } from '../ui/TouchProfile.js';
+import { useTouchLayout, useCompactLayout } from '../ui/TouchProfile.js';
 import {suspendUnavailableText,suspendFailureText} from '../systems/savestate/suspendText.js';
 // Savestate tooling is lazy (kept out of the boot chunk). Warmed when this module loads so it is ready long before a run can be paused.
 let pausedCandidateModule=null;
@@ -81,7 +81,9 @@ export class PauseScene extends Phaser.Scene {
     this.suspendUnavailableReason=pausedCandidateModule?pausedCandidateModule.manualSuspendUnavailableReason(run):'tools-loading';
     this.canSuspend=this.suspendUnavailableReason===null;
     // All Pause geometry comes from PauseLayout (disjoint-band tested for every Gym / Suspend / Rollback variant).
-    const L = (this.layout = pauseLayout({ gym: this.gymPractice, canSuspend: this.canSuspend, canRollback: this.canRollback }));
+    // Phone landscape (#496): two columns of 32 px cells and no run-info column; everything else is the same menu.
+    const compact = (this.compact = useCompactLayout(this));
+    const L = (this.layout = (compact ? compactPauseLayout : pauseLayout)({ gym: this.gymPractice, canSuspend: this.canSuspend, canRollback: this.canRollback }));
     const panelH = L.panel.h;
     const panel = (this.panel = new Panel(this, theme, { x: L.panel.x, y: L.panel.y, w: L.panel.w, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "RUN MENU", fillAlpha: 0.96 }));
 
@@ -98,10 +100,12 @@ export class PauseScene extends Phaser.Scene {
       ...(this.canRollback?[{kind:'action',label:'ROLLBACK PATCH',color:'amber',onSelect:()=>this.rollbackPatch()}]:[]),
       { kind: 'action', label: 'QUIT TO TITLE', color: 'magenta', onSelect: () => this.askQuit() },
     ];
-    this.menu = new MenuList(this, theme, { x: L.menu.x, y: L.menu.y, w: L.menu.w, rowH: L.menu.rowH, items, scale: 2, parent: panel });
+    this.menu = new MenuList(this, theme, { x: L.menu.x, y: L.menu.y, w: L.menu.w, rowH: L.menu.rowH, items, scale: 2, parent: panel,
+      ...(compact ? { columns: L.columns, rowsPerColumn: L.rowsPerColumn } : {}) });
     this.rollbackIndex = items.findIndex(i => i.label === 'ROLLBACK PATCH');
 
-    // run info column
+    // run info column (hidden in the compact phone profile: it cannot share the width with 32 px targets)
+    if (!compact) {
     const info = DailyPatch.getDailyInfo();
     const rule = info.rule || { name: '-', description: '' };
     const seed = String(this.registry.get(REG.SEED) || '-').toUpperCase();
@@ -152,6 +156,7 @@ export class PauseScene extends Phaser.Scene {
         }
         panel.add(g);
       });
+    }
     }
     // Under the menu column, clear of the panel's inner border hairline (panel floor 180, hairline at 176).
     // If a run cannot Suspend, hiding the action without a reason is
@@ -301,11 +306,12 @@ export class PauseScene extends Phaser.Scene {
     const run = this.scene.get(SCENES.RUN);
     const official = !this.gymPractice && run?.dailyOfficial === true;
     const copy = pauseConfirmCopy({ kind, official, practice: this.gymPractice });
-    const touch = useTouchLayout(this);
+    const compact = this.compact === true;
+    const touch = useTouchLayout(this) || compact;
     const panel = this.panel;
-    const layout = confirmLayout({ panelW: panel.frameWidth, panelH: panel.h, touch });
+    const layout = confirmLayout({ panelW: panel.frameWidth, panelH: panel.h, touch, compact });
     this.dialog = new SettingsDialog(this, this.theme, panel, {
-      layout, touch, title: copy.title, body: copy.body, color: copy.color, focus: 1,
+      layout, touch, compact, title: copy.title, body: copy.body, color: copy.color, focus: 1,
       dim: { w: panel.frameWidth, h: panel.h },
       buttons: [
         { label: copy.confirmLabel, color: copy.confirmColor, onPress: () => { this._dropConfirm(); go(); } },
