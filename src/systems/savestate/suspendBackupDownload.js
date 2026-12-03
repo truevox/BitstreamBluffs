@@ -6,17 +6,18 @@ export function requestSuspendBackupDownload(bytes,{
  documentRef=globalThis.document,urlRef=globalThis.URL,BlobCtor=globalThis.Blob,
  delayRevoke=cb=>globalThis.setTimeout(cb,60000),
  now=()=>new Date(),
+ filename=null,mime='application/octet-stream',
 }={}){
  if(!(bytes instanceof Uint8Array)||bytes.length===0||
     !documentRef?.body||typeof urlRef?.createObjectURL!=='function'||
     typeof BlobCtor!=='function')return {ok:false,code:'download-unavailable'};
  let href=null,link=null;
  try{
-  const blob=new BlobCtor([Uint8Array.from(bytes)],{type:'application/octet-stream'});
+  const blob=new BlobCtor([Uint8Array.from(bytes)],{type:mime});
   href=urlRef.createObjectURL(blob);
   link=documentRef.createElement('a');
   link.href=href;
-  link.download='bitstream-bluffs-old-save-'+now().toISOString().replace(/[.:]/g,'-')+'.bbsave';
+  link.download=filename||('bitstream-bluffs-old-save-'+now().toISOString().replace(/[.:]/g,'-')+'.bbsave');
   link.style.display='none';
   documentRef.body.appendChild(link);
   link.click();

@@ -6,7 +6,9 @@ import { REG } from './constants.js';
 import { EVT } from './events.js';
 import { loadContent } from './data/index.js';
 import { isDevMode } from './systems/DevMode.js';
-import { SaveStore } from './systems/SaveStore.js';
+import { SaveStore, deriveSettings } from './systems/SaveStore.js';
+import { runPendingWipe } from './systems/DataReset.js';
+import { applyScaleMode } from './ui/DisplayMode.js';
 import { createWebPlatform } from './platform/adapter.js';
 import { GhostLibrary } from './systems/ghost/GhostLibrary.js';
 import { AttemptHistory } from './systems/ghost/AttemptHistory.js';
@@ -26,6 +28,7 @@ import { RULESET_KEY, BUILD_ID_KEY } from './systems/replay/evidenceCapture.js';
  */
 export async function createServices(game) {
   if (game.registry.get(REG.SAVE_STORE)) return;
+  await runPendingWipe(); // DELETE ALL DATA leaves databases it could not drop while open; finish before any store opens
   // Own-site production is always the ad-free web adapter; SDK ports must be
   // explicitly reviewed, never guessed from the host or URL.
   game.registry.set(REG.PLATFORM,createWebPlatform());
@@ -59,6 +62,7 @@ export async function createServices(game) {
   if (!game.registry.get(REG.SEED)) game.registry.set(REG.SEED, String(Date.now()));
   game.registry.get(REG.INPUT).applySettings(settings);
   game.registry.get(REG.AUDIO).applySettings(settings);
+  if (settings.scaleMode === 'integer') applyScaleMode(game, 'integer'); // SCALING: PIXEL-PERFECT survives a reload
   // W1: progression service (profile load + one-time backfill + RUN_END listener). Additive.
   const progression = await createProgressionService(game, { levels: game.registry.get(REG.CONTENT).progression });
   game.registry.set(REG.PROGRESSION, progression);
@@ -103,6 +107,10 @@ export function updateSetting(game, key, value) {
   // #68: saving an unrelated preference must never rewrite another tab's newer PAST ATTEMPTS TO KEEP / montage style.
   protectOwnedSettings(settings, key);
   settings[key] = value;
+  // Legacy boolean writers: map them onto the merged sources so derive keeps them true.
+  if (key === 'screenShake') settings.shakeIntensity = value === false ? 0 : (settings.shakeIntensity > 0 ? settings.shakeIntensity : 100);
+  if (key === 'windEnabled') settings.windVolume = value === false ? 0 : (settings.windVolume > 0 ? settings.windVolume : 1);
+  deriveSettings(settings); // screenShake / shakeScale / windEnabled follow their source values
   game.registry.get(REG.SAVE_STORE).saveSettings(settings);
   game.events.emit(EVT.SETTINGS_CHANGED, { key, value, settings });
 }

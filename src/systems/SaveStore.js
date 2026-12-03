@@ -18,6 +18,7 @@ import { DailyPatch } from './DailyPatch.js';
 import { activeUpgradeRanks } from './PermanentUpgrades.js';
 import { isGlitchModId } from './GlitchMods.js';
 import { DEFAULT_CONTROL_LAYOUT, normalizeControlLayout } from './ControlLayouts.js';
+import { sanitizeKeyBindings } from './KeyBindings.js';
 import { DEFAULT_ATTEMPT_KEEP, DEFAULT_MONTAGE_STYLE, sanitizeAttemptKeep, sanitizeMontageStyle } from './ghost/montageSettings.js';
 import { BOARDS, BOARD_PURE, onBoard, competingBoard, countsForDailyBest,countsForDraftDailyBest, countsForStreak } from './Ranking.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './DailyDraft.js';
@@ -28,8 +29,8 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {number} masterVolume       0..1
  * @property {number} musicVolume        0..1
  * @property {number} sfxVolume
- * @property {number} windVolume   0..1
- * @property {boolean} windEnabled  false mutes wind audio but not wind forces.
+ * @property {number} windVolume   0..1 (SLED WIND slider; 0 = off). Old saves with windEnabled:false migrate to 0.
+ * @property {boolean} windEnabled  DERIVED (windVolume > 0); false mutes wind audio but not wind forces.
  * @property {'tricksRight'|'tricksLeft'|'classic'} controlLayout
  * @property {Object<string,boolean>} musicEnabledSongs   Per-song switches. All false = silence.
  * @property {'high'|'space-saver'|'no-music'} offlineMusicQuality  Desired offline tier; never download consent.
@@ -37,7 +38,14 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} musicCrossfade  Default ON; false preserves exact-boundary song handoffs.
  * @property {boolean} musicDuringPause  Default OFF; opt in to uninterrupted music during manual gameplay pause.
  * @property {boolean} dynamicOrchestra  Retired gameplay setting; always false.
- * @property {boolean} screenShake       false disables shake (accessibility).
+ * @property {number} shakeIntensity     SHAKE INTENSITY 0..100 in steps of 25 (accessibility). Old saves: screenShake:false -> 0.
+ * @property {boolean} screenShake       DERIVED (shakeIntensity > 0); false disables shake. Existing readers keep using it.
+ * @property {number} shakeScale         DERIVED (shakeIntensity / 100): presentation-side camera shake multiplier.
+ * @property {'full'|'reduced'|'off'} effects   EFFECTS level (read by the cosmetic pass; stored here so the key is stable).
+ * @property {'on'|'reduced'} flashes    FLASHES level (same).
+ * @property {boolean} pauseOnBlur       pause a live run when the window loses focus (default on).
+ * @property {'fit'|'integer'} scaleMode  FIT fills the window; integer = whole-number pixel-perfect scaling.
+ * @property {Object<string,Object<string,string|null>>} keyBindings  keyboard remaps by control layout: {layout:{action:KeyboardEvent.code|null}}.
  * @property {'less'|'original'|'drone'} pulp  Presentation-only camera style; Reduce Motion overrides to less.
  * @property {boolean} ghostBest         show the Best ghost on its course (issue #56).
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
@@ -84,7 +92,8 @@ const IDB_TIMEOUT_MS = 2500;
 /** @returns {Settings} defaults. */
 export function defaultSettings() {
   return {
-    version: STORAGE.saveVersion, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.9, windVolume: 1, windEnabled: true, screenShake: true,
+    version: STORAGE.saveVersion, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.9, windVolume: 1, windEnabled: true, screenShake: true, shakeIntensity: 100, shakeScale: 1,
+    effects: 'full', flashes: 'on', pauseOnBlur: true, scaleMode: 'fit', keyBindings: {},
     ghostBest: true, ghostLatest: true, kodiakPacks: 'same', telemetry: 'unset',
     attemptHistoryKeep: DEFAULT_ATTEMPT_KEEP, cemeteryMontage: DEFAULT_MONTAGE_STYLE,
     palette: 'default', controlLayout: DEFAULT_CONTROL_LAYOUT, touchOverlay: 'auto', touchRotate90: false, lastInitials: '',
@@ -109,6 +118,25 @@ const num = (v, def, lo = -Infinity, hi = Infinity) => {
 };
 const str = (v, def = '') => (typeof v === 'string' ? v : def);
 
+/** SHAKE INTENSITY snaps to 0, 25, 50, 75 or 100. */
+export const SHAKE_STEPS = Object.freeze([0, 25, 50, 75, 100]);
+const snapShake = (n) => SHAKE_STEPS.reduce((best, v) => (Math.abs(v - n) < Math.abs(best - n) ? v : best), 100);
+
+/**
+ * Refresh the DERIVED settings (screenShake, shakeScale, windEnabled) from their source values, in place.
+ * services.updateSetting calls this after every change so legacy readers of `screenShake` / `windEnabled` stay right.
+ * @param {Settings} s
+ * @returns {Settings} the same object
+ */
+export function deriveSettings(s) {
+  s.shakeIntensity = snapShake(num(s.shakeIntensity, 100, 0, 100));
+  s.screenShake = s.shakeIntensity > 0;
+  s.shakeScale = s.shakeIntensity / 100;
+  s.windVolume = num(s.windVolume, 1, 0, 1);
+  s.windEnabled = s.windVolume > 0;
+  return s;
+}
+
 /**
  * Merge arbitrary parsed data over defaults, keeping only known keys with valid types.
  * @param {any} raw
@@ -117,14 +145,27 @@ const str = (v, def = '') => (typeof v === 'string' ? v : def);
 export function sanitizeSettings(raw) {
   const d = defaultSettings();
   if (!raw || typeof raw !== 'object') return d;
+  // Migrations: SLED WIND and WIND merged (wind off = 0); SCREEN SHAKE on/off became SHAKE INTENSITY.
+  const windVolume = raw.windEnabled === false ? 0 : num(raw.windVolume, d.windVolume, 0, 1);
+  // services.updateSetting keeps the derived booleans in step, so a `false` that disagrees with a non-zero source
+  // can only come from an older writer: the legacy switch wins.
+  const shakeIntensity = raw.screenShake === false ? 0
+    : typeof raw.shakeIntensity === 'number' && Number.isFinite(raw.shakeIntensity) ? snapShake(num(raw.shakeIntensity, 100, 0, 100)) : 100;
   return {
     version: STORAGE.saveVersion,
     masterVolume: num(raw.masterVolume, d.masterVolume, 0, 1),
     musicVolume: num(raw.musicVolume, d.musicVolume, 0, 1),
     sfxVolume: num(raw.sfxVolume, d.sfxVolume, 0, 1),
-    windVolume: num(raw.windVolume, d.windVolume, 0, 1),
-    windEnabled: typeof raw.windEnabled === 'boolean' ? raw.windEnabled : d.windEnabled,
-    screenShake: typeof raw.screenShake === 'boolean' ? raw.screenShake : d.screenShake,
+    windVolume,
+    windEnabled: windVolume > 0,
+    screenShake: shakeIntensity > 0,
+    shakeIntensity,
+    shakeScale: shakeIntensity / 100,
+    effects: ['full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
+    flashes: raw.flashes === 'reduced' || raw.flashes === 'on' ? raw.flashes : d.flashes,
+    pauseOnBlur: typeof raw.pauseOnBlur === 'boolean' ? raw.pauseOnBlur : d.pauseOnBlur,
+    scaleMode: raw.scaleMode === 'integer' || raw.scaleMode === 'fit' ? raw.scaleMode : d.scaleMode,
+    keyBindings: sanitizeKeyBindings(raw.keyBindings),
     ghostBest: typeof raw.ghostBest === 'boolean' ? raw.ghostBest : d.ghostBest,
     ghostLatest: typeof raw.ghostLatest === 'boolean' ? raw.ghostLatest : d.ghostLatest,
     kodiakPacks: raw.kodiakPacks === 'mixed' ? 'mixed' : d.kodiakPacks,
