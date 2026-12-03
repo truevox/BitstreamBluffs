@@ -95,3 +95,30 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 - Main is untouched (17d39a2). #634 is still open (head 5f46a38d).
 - #634 merged to main (fb554fc8). main merged into polish (34317b44) and cosmetic (02c350e2); conflicts were only #634 files we had edited (took ours) plus gate-playthrough.mjs, whose shop-hint regex now accepts both `B / LB SHOP` and `SHOP: B`. Builds green.
 - Wave 2 merged into polish (p-title, p-gameover, p-settings), plus a modded-ranking test fix: 88e08ef4. c-sky merged into cosmetic: 33dd670a. Orchestrator out of budget; see HANDOFF.md.
+
+## 2026-12-03 ~09:10 local: CC Friday (NixVox session) took over. State at usage-limit cutoff
+- **#637 gate flake fix MERGED** to main (29fcb577), Marvin approved. main merged into both pass branches.
+- **Follow-up gate flake branch** `cc-friday/gate-77-poll-followup` (3692a76b): polls the shop autoprompt + W5 grid pages (they flaked under load). Not PR'd. **Ask Marvin before opening.**
+- **POLISH PR OPEN: truevox/BitstreamBluffs#638** (head 25d347f6, v2.31.0). Done:
+  - DETAILS fix
+  - P3 (auto-pause, Pause confirms, wipes)
+  - P9 (compact phone layouts, rotate screen)
+  - compact Pause
+  - gate harness for the #494 Title
+  - PROFILE->SHOP origin fix
+  - compact Game Over header fix
+  - KeyBindings and `_unbindAutoPause` classification
+  - CHANGELOG, DESIGN, version bump, attract re-pin (buildId 5e84b7ca), gallery in docs/evidence/polish-635
+  - Local results: gate 77/77, sim 24/24 identical, Jest failures identical to main (8 suites/30 tests).
+  - **CI was 58 pending when the session stopped.** Merge once green (authorized). Message session_015knpxihY7sUiDaHnVC7zaM first. If you touch src again, re-pin the attract tape.
+- **Cosmetic** (cc-friday/cosmetic-viral-pass at 3e7954c3 plus 7f14251b: RGB cap 2 texels, CLEAN stamp cleared on crash):
+  - After polish lands, merge main. Conflicts seen in a trial merge: TitleScene imports, SaveStore docs, Views.js (move the SCREEN FX/FLASHES rows into SettingsView VIDEO/ACCESSIBILITY), source-digest.json (regenerate).
+  - Then merge wip/c-perf (frame-probe tool). Run the gates and the heavy suite (check RunScene fingerprint classification). Gallery incl. --reduced and EFFECTS=OFF. v2.32.0 release steps. PR with friday-issue 636.
+- **Frame probe on a quiet machine** (tools/qa/frame-probe.mjs on wip/c-perf, 4 interleaved rounds x 600 frames):
+  - Real GPU (Intel Arc, Vulkan): full +1.6% vs baseline median (6.3 vs 6.2 ms). **Meets the +10% target.**
+  - Swiftshader: full +40%, but EFFECTS=OFF is also +29%. So the cost is the always-on CRT layer, which never ran before c-shader fixed it, not the optional effects. CI-only concern. Consider cheapening the CRT pass under swiftshader, or justify it in the PR.
+- Gotchas on NixVox:
+  - `gh` comes via nix; the token is in CT223 /home/hermes/.hermes/.env (wrapper in the session scratchpad).
+  - Browser: CHROMIUM_EXECUTABLE=/run/current-system/sw/bin/google-chrome. The gate needs a preload shim injecting executablePath.
+  - npm ci needs PUPPETEER_SKIP_DOWNLOAD=1.
+  - Worktrees live in ~/Projects/bsb-*.
