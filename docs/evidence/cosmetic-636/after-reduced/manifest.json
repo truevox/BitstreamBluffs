@@ -1,0 +1,427 @@
+{
+  "generated": "fixed-clock",
+  "reduced": true,
+  "effects": null,
+  "shots": [
+    {
+      "name": "01-title",
+      "file": "01-title.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3529
+    },
+    {
+      "name": "02-title-menu-more",
+      "file": "02-title-menu-more.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "MORE",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 2643
+    },
+    {
+      "name": "03-settings",
+      "file": "03-settings.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SETTINGS",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 2638
+    },
+    {
+      "name": "04-pause",
+      "file": "04-pause.png",
+      "ok": true,
+      "meta": {
+        "scene": "PauseScene",
+        "pauseActive": true,
+        "seed": "gallery-pause",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3358
+    },
+    {
+      "name": "05-run-debutmont",
+      "file": "05-run-debutmont.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "debutmont",
+        "wantBiome": "debutmont",
+        "seed": "biome-debutmont-1",
+        "mask": 1,
+        "sector": 4,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3186
+    },
+    {
+      "name": "06-run-garbage-dump-glacier",
+      "file": "06-run-garbage-dump-glacier.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "garbage-dump-glacier",
+        "wantBiome": "garbage-dump-glacier",
+        "seed": "biome-garbage-dump-glacier-0",
+        "mask": 2,
+        "sector": 14,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3504
+    },
+    {
+      "name": "07-run-pyramid-peak",
+      "file": "07-run-pyramid-peak.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "pyramid-peak",
+        "wantBiome": "pyramid-peak",
+        "seed": "biome-pyramid-peak-0",
+        "mask": 4,
+        "sector": 8,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3311
+    },
+    {
+      "name": "08-run-underwater-mountain",
+      "file": "08-run-underwater-mountain.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "underwater-mountain",
+        "wantBiome": "underwater-mountain",
+        "seed": "biome-underwater-mountain-0",
+        "mask": 8,
+        "sector": 14,
+        "grounded": false,
+        "speed": 252,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3433
+    },
+    {
+      "name": "09-run-crystal-cavern",
+      "file": "09-run-crystal-cavern.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "crystal-cavern",
+        "wantBiome": "crystal-cavern",
+        "seed": "biome-crystal-cavern-0",
+        "mask": 16,
+        "sector": 5,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3039
+    },
+    {
+      "name": "10-run-space-mountain",
+      "file": "10-run-space-mountain.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "space-mountain",
+        "wantBiome": "space-mountain",
+        "seed": "biome-space-mountain-0",
+        "mask": 32,
+        "sector": 5,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3027
+    },
+    {
+      "name": "11-run-candy-cane-canyon",
+      "file": "11-run-candy-cane-canyon.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "candy-cane-canyon",
+        "wantBiome": "candy-cane-canyon",
+        "seed": "biome-candy-cane-canyon-0",
+        "mask": 64,
+        "sector": 11,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3274
+    },
+    {
+      "name": "12-run-sky-jellyfish-mountain",
+      "file": "12-run-sky-jellyfish-mountain.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "sky-jellyfish-mountain",
+        "wantBiome": "sky-jellyfish-mountain",
+        "seed": "biome-sky-jellyfish-mountain-1",
+        "mask": 128,
+        "sector": 8,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3212
+    },
+    {
+      "name": "13-run-steampunk-slopes",
+      "file": "13-run-steampunk-slopes.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "steampunk-slopes",
+        "wantBiome": "steampunk-slopes",
+        "seed": "biome-steampunk-slopes-0",
+        "mask": 256,
+        "sector": 14,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3273
+    },
+    {
+      "name": "14-run-micro-mountain",
+      "file": "14-run-micro-mountain.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "micro-mountain",
+        "wantBiome": "micro-mountain",
+        "seed": "biome-micro-mountain-0",
+        "mask": 512,
+        "sector": 8,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 2840
+    },
+    {
+      "name": "15-run-vertigo-vents",
+      "file": "15-run-vertigo-vents.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "vertigo-vents",
+        "wantBiome": "vertigo-vents",
+        "seed": "biome-vertigo-vents-0",
+        "mask": 1024,
+        "sector": 29,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3716
+    },
+    {
+      "name": "05b-run-bridge",
+      "file": "05b-run-bridge.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "seed": "gallery-bridge",
+        "mask": 2046,
+        "bridgeM": [
+          1604,
+          1888
+        ],
+        "biome": null,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3128
+    },
+    {
+      "name": "16-bsod-close",
+      "file": "16-bsod-close.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "seed": "gallery-bsod",
+        "caught": false,
+        "crashed": false,
+        "gapPx": 35,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3229
+    },
+    {
+      "name": "17-crash",
+      "file": "17-crash.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "crashed": true,
+        "crashTimerMs": 167,
+        "seed": "gallery-crash",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3492
+    },
+    {
+      "name": "18-gameover",
+      "file": "18-gameover.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3768
+    },
+    {
+      "name": "19-gameover-report",
+      "file": "19-gameover-report.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "report": true,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3785
+    },
+    {
+      "name": "20-phone-landscape-title",
+      "file": "20-phone-landscape-title.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 2435
+    },
+    {
+      "name": "21-phone-portrait",
+      "file": "21-phone-portrait.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "viewport": "375x667"
+      },
+      "errors": [],
+      "ms": 2838
+    },
+    {
+      "name": "22-phone-gameover",
+      "file": "22-phone-gameover.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3719
+    },
+    {
+      "name": "23-gameover-entry",
+      "file": "23-gameover-entry.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": true,
+        "seed": "gallery-gameover",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3648
+    },
+    {
+      "name": "24-gameover-details",
+      "file": "24-gameover-details.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3515
+    },
+    {
+      "name": "25-gameover-offer",
+      "file": "25-gameover-offer.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3558
+    },
+    {
+      "name": "26-phone-gameover-details",
+      "file": "26-phone-gameover-details.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3306
+    }
+  ],
+  "totalMs": 89647
+}
