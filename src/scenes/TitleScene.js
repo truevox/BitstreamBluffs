@@ -42,8 +42,9 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
-import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
 import { TitleMoreView } from '../ui/TitleMoreView.js';
+import { useCompactLayout } from '../ui/TouchProfile.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease } from '../ui/Motion.js';
 import { artImage, hasArt, mixColor } from '../ui/MenuArt.js';
@@ -102,6 +103,8 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     this.starting = false;
+    this.compact = useCompactLayout(this); // #496: phone landscape gets the 32 px compact Title
+    this._compactLayout = null;
     this.view = null;
     this.dim = null;
     this.attract = false;
@@ -301,19 +304,22 @@ export class TitleScene extends Phaser.Scene {
     };
     const items = titleRowIds({ lab }).map((id) => defs[id]);
     // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the whole Title.
-    const geo = titleMenuGeometry(items.length);
-    const copy = titleMenuTextRects(items);
+    const compactL = this.compact ? compactTitleLayout({ rows: items.length }) : null;
+    this._compactLayout = compactL;
+    const geo = compactL ? compactL.menu : titleMenuGeometry(items.length);
+    const copy = compactL ? [] : titleMenuTextRects(items);
     if (copy.some(r => r.sub && overlaps(r.label, r.sub, 5))) {
       throw new Error('Title menu label overlaps its sub-label');
     }
-    if (!geo.fits) {
+    if (!compactL && !geo.fits) {
       console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}`);
     }
     // Translucent glass: the grid floor shows through, so the panel reads as a cabinet bezel, not a wall.
     this.menuPanel = new Panel(this, theme, {
       x: geo.x, y: geo.y, w: geo.w, h: geo.h, color: 'cyan', fillAlpha: 0.62,
     });
-    this.menu = new MenuList(this, theme, { x: 4, y: geo.inset, w: geo.w - 8, rowH: geo.rowH, items, scale: geo.scale, parent: this.menuPanel });
+    this.menu = new MenuList(this, theme, { x: 4, y: geo.inset, w: geo.w - 8, rowH: geo.rowH, items, scale: geo.scale, parent: this.menuPanel,
+      ...(compactL ? { columns: geo.columns, rowsPerColumn: geo.rowsPerColumn } : {}) });
   }
 
   /** Open the AI Lab (scene registered only in builds that ship it). */
@@ -369,6 +375,8 @@ export class TitleScene extends Phaser.Scene {
     this._bestM = '';
     this._refreshPlayerLine();
     this._loadBest();
+    // Compact (#496): a 12 px strip is not a touch target; PROFILE is one tap away under MORE.
+    if (this.compact) return;
     this.playerZone = this.add.zone(P.x, P.y - 2, P.w, P.h + 4).setOrigin(0, 0).setInteractive({ useHandCursor: true }).setDepth(LOGO_DEPTH);
     this.playerZone.on('pointerup', () => { if (!this.starting && !this.view && !this.attract) { uiSfx(this, 'uiSelect'); this._pendingFromMore = false; this._openProfile(); } });
   }
@@ -625,10 +633,12 @@ export class TitleScene extends Phaser.Scene {
       color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'dark',
     });
     this.hint.setAlpha(0.72);
-    this.suspendButton=new Button(this,theme,{...SAVE_FULL,label:'R RESUME SAVE',color:'lime',
+    const saveFull=this._compactLayout?this._compactLayout.chips.full:SAVE_FULL;
+    const saveHalfW=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:'split'}).chips.left.w:titleSaveChips(true).left.w;
+    this.suspendButton=new Button(this,theme,{...saveFull,label:'R RESUME SAVE',color:'lime',
       onClick:()=>this._handleSuspendChip()});
     this.suspendButton.setVisible(false);
-    this.suspendBackupButton=new Button(this,theme,{...SAVE_FULL,w:titleSaveChips(true).left.w,label:'BACKUP SAVE',color:'cyan',
+    this.suspendBackupButton=new Button(this,theme,{...saveFull,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
       onClick:()=>this._handleSuspendBackup()});
     this.suspendBackupButton.setVisible(false);
   }
@@ -662,7 +672,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** One full-width chip above START RUN, or BACKUP SAVE + CLEAR OLD SAVE side by side (TitleLayout.titleSaveChips). */
   _placeSaveChips(split){
-    const c=titleSaveChips(split);
+    const c=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:split?'split':'full'}).chips:titleSaveChips(split);
     this.suspendButton.setPosition(c.right.x,c.right.y).resize(c.right.w);
     this.suspendBackupButton.setPosition(c.left.x,c.left.y).resize(c.left.w);
   }
@@ -975,7 +985,9 @@ export class TitleScene extends Phaser.Scene {
     const reduced = isReducedMotion(this);
     const targets = this._attractTargets();
     this.attractBase = targets.map((o) => o.alpha);
-    this._fadeTargets(targets, this.attractBase.map((a) => a * 0.22), reduced ? 0 : 600);
+    // Compact (#496): the menu and save chips share the centre with PRESS START / PLAY DEMO, so they vanish (alpha 0, restored on exit).
+    const hide = new Set(this.compact ? [this.menuPanel, this.suspendButton, this.suspendBackupButton] : []);
+    this._fadeTargets(targets, this.attractBase.map((a, i) => (hide.has(targets[i]) ? 0 : a * 0.22)), reduced ? 0 : 600);
     // A full-screen catcher above the menu and jukebox: taps outside PLAY DEMO only wake the cabinet;
     // the explicit demo target is layered above it and can never activate a menu row underneath.
     this.attractCatcher = this.add.zone(0, 0, GAME_WIDTH, GAME_HEIGHT).setOrigin(0, 0).setDepth(450).setInteractive();
@@ -998,8 +1010,9 @@ export class TitleScene extends Phaser.Scene {
     });
     const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
     if (demo.ok) {
+      const D = this.compact ? this._compactLayout.attract.demo : { x: 200, y: A.y + 16, w: 80, h: 14 };
       this.attractDemoButton = new Button(this, this.theme, {
-        x: 200, y: A.y + 16, w: 80, h: 14, label: 'PLAY DEMO', color: 'cyan',
+        x: D.x, y: D.y, w: D.w, h: D.h, label: 'PLAY DEMO', color: 'cyan', scale: this.compact ? 2 : 1,
         onClick: () => { if (!this._launchAttractDemo(true)) this._wakeGate(); },
       }).setDepth(460);
       this.attractSub = null;

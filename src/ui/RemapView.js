@@ -16,7 +16,7 @@ import { NeonText } from './Neon.js';
 import { uiSfx } from './Sound.js';
 import { SettingsDialog } from './SettingsDialog.js';
 import { remapLayout } from './SettingsLayout.js';
-import { useTouchLayout } from './TouchProfile.js';
+import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
 import { ACTION_LABELS, layoutActions, planRebind, resetAction, resetLayout, hasOverrides, actionKeyLabel, keyLabel } from '../systems/KeyBindings.js';
 import { normalizeControlLayout } from '../systems/ControlLayouts.js';
 
@@ -25,19 +25,21 @@ const LAYOUT_NAMES = { tricksRight: 'TRICKS RIGHT', tricksLeft: 'TRICKS LEFT', c
 
 export class RemapView extends View {
   constructor(scene, theme, o) {
-    const touch = useTouchLayout(scene);
-    const L = remapLayout({ touch });
+    const compact = useCompactLayout(scene);
+    const touch = useTouchLayout(scene) || compact;
+    const L = remapLayout({ touch, compact });
     super(scene, theme, { w: L.panel.w, h: L.panel.h, y: L.panel.y, title: 'KEYBOARD REMAP', color: 'cyan', onClose: o.onClose,
       hints: [{ keys: ['ENTER'], label: 'REBIND' }, { keys: ['N'], label: 'RESET KEY' }] });
     this.L = L;
     this.touch = touch;
+    this.compact = compact;
     this.capturing = null;
     this.dialog = null;
     this.confirmAll = false;
     this._lastEnd = 0;
     // reposition BACK to the layout rect
     this.back.destroy();
-    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'DONE', color: 'magenta', onClick: () => this.close() });
+    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'DONE', color: 'magenta', scale: compact ? 2 : 1, onClick: () => this.close() });
     this.panel.add(this.back);
     this.resetBtn = new Button(scene, theme, { x: L.reset.x, y: L.reset.y, w: L.reset.w, h: L.reset.h, label: 'N RESET KEY', color: 'amber', onClick: () => this._resetSelected() });
     this.panel.add(this.resetBtn);
@@ -74,7 +76,7 @@ export class RemapView extends View {
     const L = this.L;
     this.items = this._items();
     this.menu = new MenuList(this.scene, this.theme, { x: L.list.x, y: L.list.y, w: L.list.w, rowH: L.rowH, items: this.items,
-      color: 'cyan', parent: this.panel, columns: 2, rowsPerColumn: L.rowsPerColumn });
+      color: 'cyan', parent: this.panel, columns: L.columns || 2, rowsPerColumn: L.rowsPerColumn });
   }
 
   _refreshRows() {
@@ -151,7 +153,7 @@ export class RemapView extends View {
     const l = this._layoutId();
     const close = () => { this.dialog = null; };
     this.dialog = new SettingsDialog(this.scene, this.theme, this.panel, {
-      title: 'KEY ALREADY IN USE', color: 'amber', touch: this.touch, onClose: close,
+      title: 'KEY ALREADY IN USE', color: 'amber', touch: this.touch, compact: this.compact, onClose: close,
       body: `${keyLabel(code)} IS USED BY ${ACTION_LABELS[other]}. SWAP THEM, OR KEEP THINGS AS THEY ARE?`,
       buttons: [
         { label: 'SWAP KEYS', color: 'lime', onPress: () => {

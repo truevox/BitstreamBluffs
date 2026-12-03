@@ -53,6 +53,59 @@ export function titleMenuGeometry(count) {
   };
 }
 
+/**
+ * COMPACT Title (#496, phone landscape; chosen by useCompactLayout): the same rows in a TWO-column grid of 32 px cells
+ * (column-major: START RUN / DAILY RUN [/ AI LAB] | SHOP / MORE), bottom-anchored above the hint line, with the save chips
+ * (32 px) directly above it and the TODAY card untouched on the right. The status line under the logo stays as text but is
+ * no longer a tap target (PROFILE is in MORE), and PLAY DEMO grows to 32 px. Spec: docs/ui/issue-496-phone-touch.md.
+ * @param {{rows?:number, save?:'none'|'full'|'split'}} [o]
+ */
+export function compactTitleLayout({ rows = 4, save = 'none' } = {}) {
+  const n = Math.max(1, Math.floor(rows) || 1);
+  const rowsPerColumn = Math.ceil(n / 2);
+  const colW = 128;
+  const rowH = 32;
+  const w = 2 * colW + 8;
+  const h = INSET * 2 + rowsPerColumn * rowH;
+  const bottom = TITLE_BAND.hint.y - 4;
+  const y = bottom - h;
+  const menu = { x: MENU_X, y, w, h, rowH, scale: SCALE, columns: 2, rowsPerColumn, colW, rows: n, inset: INSET, lastRowBottom: y + h };
+  const chipY = y - 4 - 32;
+  const full = rect(MENU_X, chipY, w, 32);
+  const half = (w - 4) / 2;
+  const chips = {
+    full,
+    left: save === 'split' ? rect(MENU_X, chipY, half, 32) : full,
+    right: save === 'split' ? rect(MENU_X + half + 4, chipY, half, 32) : full,
+    visible: save,
+  };
+  const A = TITLE_BAND.attract;
+  return {
+    menu, chips,
+    // In compact attract mode the menu and the save chips are hidden (they would sit under PRESS START / PLAY DEMO).
+    attract: { start: rect(A.x, A.y, A.w, 16), demo: rect(A.x, A.y + 20, A.w, 32), hides: ['menu', 'chips'] },
+  };
+}
+
+/**
+ * Every tappable rect of the compact Title, screen px, for the >= 32 px / disjoint tests. The jukebox keys (JukeboxHUD,
+ * a shared widget) are NOT listed: they are still the 12 px compact transport row (a known gap, see the P9 report).
+ * @param {ReturnType<typeof compactTitleLayout>} L @param {{attract?:boolean}} [o] @returns {Array<{name:string,rect:object}>}
+ */
+export function compactTitleTargets(L, { attract = false } = {}) {
+  const out = [];
+  const m = L.menu;
+  for (let i = 0; i < m.rows; i++) {
+    out.push({ name: `row-${i}`, rect: rect(m.x + 4 + Math.floor(i / m.rowsPerColumn) * m.colW, m.y + m.inset + (i % m.rowsPerColumn) * m.rowH, m.colW, m.rowH) });
+  }
+  if (L.chips.visible === 'full') out.push({ name: 'save-chip', rect: L.chips.full });
+  if (L.chips.visible === 'split') { out.push({ name: 'save-backup', rect: L.chips.left }); out.push({ name: 'save-clear', rect: L.chips.right }); }
+  const card = todayCardLayout();
+  out.push({ name: 'daily-zone', rect: card.dailyZone }, { name: 'missions-zone', rect: card.missionsZone });
+  if (attract) out.push({ name: 'play-demo', rect: L.attract.demo });
+  return out;
+}
+
 /** Text rects of each row's label (2x) and optional right-anchored 1x tag, mirroring MenuList offsets. */
 export function titleMenuTextRects(items) {
   const g = titleMenuGeometry(items.length);

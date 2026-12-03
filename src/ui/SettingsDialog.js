@@ -33,7 +33,7 @@ export class SettingsDialog {
     this.alive = true;
     this.focus = o.focus ?? 0;
     this.hold = null; // {index, source, t}
-    const L = this.layout = o.layout || dialogLayout({ touch: o.touch === true, buttons: o.buttons.length });
+    const L = this.layout = o.layout || dialogLayout({ touch: o.touch === true, compact: o.compact === true, buttons: o.buttons.length });
     const root = this.root = scene.add.container(0, 0);
     root.setDepth(50);
     parent.add(root);

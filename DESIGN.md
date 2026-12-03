@@ -231,7 +231,9 @@ Rules for this group:
 ## 9. Accessibility and screen sizes
 
 Built in today: colour-blind palette, reduce motion (including the OS setting), the `danger`
-invariant, and the four input methods. Decided in the Nov 27 design review (6A) and **not built yet**:
+invariant, and the four input methods. Phone landscape (compact Title, MORE, Game Over, Settings) and the portrait
+rotate screen are built (#496, spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`); the
+remaining items below are still **not built**. Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
   (1366×768). Every screen must read on both.

@@ -12,7 +12,7 @@ import { Button } from './Button.js';
 import { NeonText } from './Neon.js';
 import { paintRule } from './ViewChrome.js';
 import { aboutLayout, privacyLayout } from './SettingsLayout.js';
-import { useTouchLayout } from './TouchProfile.js';
+import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
 import { GAME_NAME, TAGLINE, VERSION_TEXT, LICENSE_LINE, PRIVACY_SUMMARY, creditRows, privacyLines, createUnlockCounter } from './AboutText.js';
 import { openMaxiSoundtrack } from './ExternalLink.js';
 import { wrapText } from './PixelFont.js';
@@ -22,8 +22,9 @@ import { showToast } from './Toast.js';
 export class AboutView extends View {
   /** @param {{onClose:function():void}} o */
   constructor(scene, theme, o) {
-    const touch = useTouchLayout(scene);
-    const L = aboutLayout({ touch });
+    const compact = useCompactLayout(scene);
+    const touch = useTouchLayout(scene) || compact;
+    const L = aboutLayout({ touch, compact });
     super(scene, theme, { w: L.panel.w, h: L.panel.h, y: L.panel.y, title: 'ABOUT', color: 'magenta', onClose: o.onClose,
       hints: [{ keys: ['←', '→'], label: 'SELECT' }] });
     this.L = L;
@@ -46,7 +47,7 @@ export class AboutView extends View {
     this.buttons = [
       new Button(scene, theme, { x: L.privacyBtn.x, y: L.privacyBtn.y, w: L.privacyBtn.w, h: L.privacyBtn.h, label: 'PRIVACY', color: 'cyan', onClick: () => this._openPrivacy() }),
       new Button(scene, theme, { x: L.link.x, y: L.link.y, w: L.link.w, h: L.link.h, label: 'SOUNDTRACK BY MAXI - YOUTUBE', color: 'magenta', onClick: () => openMaxiSoundtrack() }),
-      new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'BACK', color: 'magenta', onClick: () => this.close() }),
+      new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'BACK', color: 'magenta', scale: compact ? 2 : 1, onClick: () => this.close() }),
     ];
     this.buttons.forEach((b) => P.add(b));
     this.back = this.buttons[2];
@@ -93,8 +94,9 @@ export class AboutView extends View {
 /** The long privacy page. */
 export class PrivacyView extends View {
   constructor(scene, theme, o) {
-    const touch = useTouchLayout(scene);
-    const L = privacyLayout({ touch });
+    const compact = useCompactLayout(scene);
+    const touch = useTouchLayout(scene) || compact;
+    const L = privacyLayout({ touch, compact });
     super(scene, theme, { w: L.panel.w, h: L.panel.h, y: L.panel.y, title: 'PRIVACY', color: 'cyan', onClose: o.onClose });
     this.back.destroy();
     let y = L.body.y;
@@ -102,7 +104,7 @@ export class PrivacyView extends View {
       if (line.text) this.panel.add(new NeonText(scene, theme, L.body.x, y, line.text, { color: line.heading ? 'cyan' : 'text', outline: 'none', alpha: line.heading ? 1 : 0.85 }));
       y += 10;
     }
-    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'BACK', color: 'magenta', onClick: () => this.close() });
+    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'BACK', color: 'magenta', scale: compact ? 2 : 1, onClick: () => this.close() });
     this.panel.add(this.back);
   }
 

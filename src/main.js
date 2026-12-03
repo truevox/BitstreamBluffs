@@ -18,6 +18,7 @@ import { ModDraftScene } from './scenes/ModDraftScene.js';
 import { GlitchPipeline, GLITCH_PIPELINE_KEY } from './shaders/GlitchPipeline.js';
 import { createCrashGuard, showScreen, watchContextLoss } from './platform/crashGuard.js';
 import { detectWebGL, WEBGL_FIX_TIPS } from './platform/webglSupport.js';
+import { installRotateScreen } from './ui/RotateScreen.js';
 
 /** @type {Phaser.Types.Core.GameConfig} */
 export const config = {
@@ -86,5 +87,7 @@ if (hasWindow && game) {
 }
 
 if (hasWindow && game) {
+  // #496: a phone held upright gets the on-brand rotate screen (a DOM overlay; it never touches the sim or the scenes).
+  try { installRotateScreen(game); } catch { /* cosmetic */ }
   try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }
 }
