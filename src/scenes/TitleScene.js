@@ -91,6 +91,7 @@ const HINT_TEXT = '↑↓ SELECT   ENTER / A CONFIRM   H / X HOW TO PLAY';
 // #85 limited Museum preview: no saved-data reads or physics execution.
 export const MUSEUM_CHIP = Object.freeze({x:226,y:204,w:80,h:14});
 export const MUSEUM_GALLERY_PATH = 'tools/museum-of-bad-physics.html';
+import { showStorageNotices } from '../ui/StorageNotice.js';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -119,6 +120,7 @@ export class TitleScene extends Phaser.Scene {
     this._buildMenu();
     this._buildCard();
     this._buildFooter();
+    showStorageNotices(this, theme); // unreadable save / memory-only storage
     void this._refreshSuspendHint();
     // the rolling band is a menu-only flourish; the power-on plays once per page load (Scanlines.js)
     addScanlines(this, 1, { roll: true });
