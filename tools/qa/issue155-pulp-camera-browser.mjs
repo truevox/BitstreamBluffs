@@ -110,7 +110,7 @@ try{
   await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // ON -> OFF
   await page.waitForFunction(()=>window.__bbGame.registry.get('settings')?.reduceMotion==='off');
   await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint.main.text===
-    'CAMERA ONLY - SIMULATION UNCHANGED');
+    'CAMERA ONLY - GAMEPLAY UNCHANGED');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   const persisted=await page.evaluate(()=>window.__bbGame.registry.get('settings'));
@@ -138,7 +138,7 @@ try{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
     return v.menu.rows[i].value?.main?.text?.includes('100% PULP') &&
-      v.pulpHint?.main?.text==='CAMERA ONLY - SIMULATION UNCHANGED';
+      v.pulpHint?.main?.text==='CAMERA ONLY - GAMEPLAY UNCHANGED';
   },null,{timeout:5000});
   console.log('PULP_OS_MOTION_LIVE_LABEL_PASS');
 

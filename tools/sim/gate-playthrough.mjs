@@ -501,7 +501,7 @@ async function main() {
             // v2.30.0: the Game Over upgrade nudge replaces the quiet SHOP: B / LB hint while shown; both open the shop. "NEXT: <TRACK> R<n> - <cost> SHARDS" is the
             // affordable form (the same offer as the hint). The not-yet-affordable "<n> SHARDS TO ..." form is NOT an offer to buy, so it is not counted
             // (a broke player's run now also banks achievement shards, so bank > 0 and they may legitimately be "close").
-            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
+            const hintBefore = texts().some((t) => /B \/ LB SHOP/i.test(t) || /^NEXT:\s/i.test(t));
             if (pressRetry) {
               // Press retry BEFORE the popup would fire: the run must restart and no shop may appear.
               over.retry();
@@ -528,7 +528,7 @@ async function main() {
       // even though the hint must show. This is the case that separates "affordable" from "newly affordable".
       const rich = await probeShop(SHOP_RICH);
       if (rich.fatal) fail('shop autoprompt: rich profile reaches Game Over', rich.fatal);
-      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither SHOP: B nor the upgrade nudge (bank ${rich.bankAtOver})`);
+      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither B / LB SHOP nor the upgrade nudge (bank ${rich.bankAtOver})`);
       else if (rich.openAfterDelay) fail('stockpile player is not interrupted', `flag=${rich.flag}`);
       else if (!rich.retried) fail('retry works from a stockpile Game Over', 'RunScene did not start');
       else pass('stockpile: hint shown, no unrequested popup, retry works', `bank=${rich.bankAtOver}`);

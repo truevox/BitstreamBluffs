@@ -432,7 +432,7 @@ export class GhostLinkView extends View {
    g.fillStyle(c,1).fillCircle(localHere.x,localHere.y,2.5);
   }
   this.position.setText(ellipsize('GUEST '+Math.min(tick,this.tape.endTick)+'/'+this.tape.endTick+
-   ' TICKS'+gap+'  UNRANKED',380));
+   ' FRAMES'+gap+'  UNRANKED',380));
  }
  handleAction(action, source){
   if(this.box.handleAction(action, source))return true;

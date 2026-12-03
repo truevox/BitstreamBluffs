@@ -37,7 +37,7 @@ export class PostcardOpenView extends View {
     this.panel.add(this.openBtn); this.panel.add(this.fileBtn);
     text(12, 134, 'A POSTCARD ONLY WORKS ON THE SAME GAME BUILD IT WAS MADE ON', 'text');
     if (o.initialCode) this.say('LINK RECEIVED: PRESS OPEN TO VERIFY (UNRANKED)', 'amber');
-    else if (o.linkError) this.say('LINK REFUSED: ' + o.linkError.replace(/-/g, ' '), 'danger');
+    else if (o.linkError) this.say('COULD NOT OPEN LINK: ' + o.linkError.replace(/-/g, ' '), 'danger');
     scene.time.delayedCall(30, () => { if (this.alive && this.box) this.box.focus(); });
   }
 
@@ -82,8 +82,8 @@ export class PostcardOpenView extends View {
     this.say('OPENING...', 'cyan');
     const r = await openPostcardText(this.box.getValue(), { identity: currentPostcardIdentity(this.scene.registry) });
     if (!this.alive || token !== this.token) return;
-    if (!r.ok) { this.say(`REFUSED: ${r.message}`, 'danger'); return; }
-    this.say('POSTCARD OK: RE-SIMULATING...', 'lime');
+    if (!r.ok) { this.say(`COULD NOT OPEN: ${r.message}`, 'danger'); return; }
+    this.say('POSTCARD OK: LOADING REPLAY...', 'lime');
     this.onOpen(r.descriptor, r.postcard);
   }
 

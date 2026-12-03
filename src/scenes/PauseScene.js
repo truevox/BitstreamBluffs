@@ -30,6 +30,8 @@ import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
 import {manualSuspendUnavailableReason} from '../systems/savestate/pausedCandidate.js';
+import { hintRow } from '../ui/HintGrammar.js';
+import {suspendUnavailableText,suspendFailureText} from '../systems/savestate/suspendText.js';
 import {suspendManualRun} from '../systems/savestate/manualSuspendController.js';
 
 export class PauseScene extends Phaser.Scene {
@@ -75,7 +77,7 @@ export class PauseScene extends Phaser.Scene {
     this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
     this.canSuspend=this.suspendUnavailableReason===null;
     const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
-    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PASCAL'S LEDGER", fillAlpha: 0.96 }));
+    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PAUSED", fillAlpha: 0.96 }));
 
     const items = [
       { kind: 'action', label: 'RESUME', color: 'lime', onSelect: () => this.resume() },
@@ -151,8 +153,8 @@ export class PauseScene extends Phaser.Scene {
     // granting a new action, writing storage, or obstructing Quit/Resume.
     this.suspendNotice=new NeonText(this,theme,10,
       this.canRollback?(this.canSuspend?207:186):(this.canSuspend?186:165),
-      ellipsize(this.canSuspend?'THE LEDGER NEVER FORGETS.':
-        'SUSPEND OFF: '+this.suspendUnavailableReason,214),{
+      ellipsize(this.canSuspend?'SUSPEND KEEPS YOUR PLACE.':
+        suspendUnavailableText(this.suspendUnavailableReason),214),{
         color:this.canSuspend?'magenta':'amber',outline:'none'
       }).setAlpha(this.canSuspend?0.6:0.95);
     panel.add(this.suspendNotice);
@@ -164,7 +166,7 @@ export class PauseScene extends Phaser.Scene {
       'ROLLBACK FORFEITS RANK', {color:'amber',outline:'none'}):null;
     if(this.rollbackStatus)panel.add(this.rollbackStatus);
 
-    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + panelH - 8 + 12, 'ESC RESUME    ↑↓ SELECT    ENTER/SPACE/A CONFIRM', {
+    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + panelH - 8 + 12, hintRow([{ keys: ['ESC', 'B'], label: 'RESUME' }, { keys: ['↑↓'], label: 'SELECT' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]), {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.hint.setAlpha(0.7);
@@ -337,7 +339,7 @@ export class PauseScene extends Phaser.Scene {
     const saved=await suspendManualRun(this,Phaser);
     if(!saved.ok){
       this.leaving=false;
-      this.suspendStatus?.setText('SUSPEND FAILED: '+saved.code.replace(/-/g,' ').toUpperCase());
+      this.suspendStatus?.setText(suspendFailureText(saved.code,'suspend'));
       return;
     }
     uiSfx(this,'uiSelect');
@@ -375,13 +377,13 @@ export class PauseScene extends Phaser.Scene {
     const prepared = prepareRollbackPatch(original);
     if (!prepared.ok) {
       reset();
-      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      this.rollbackStatus?.setText('PATCH NOT ALLOWED / RESUME');
       return;
     }
     const result = commitRollbackPatch(this,prepared);
     if (!result.ok) {
       reset();
-      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      this.rollbackStatus?.setText('PATCH NOT ALLOWED / RESUME');
       return;
     }
     // Commit ends this Pause scene by starting a fresh RunScene via the

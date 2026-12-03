@@ -14,7 +14,7 @@ export class LocalRankingsView extends View {
     };
     this.scope = text(14,24,'READING DEVICE HISTORY...','cyan');
     this.summary = text(14,36,'SAME BOARD, COURSE, RULE AND EQUIPMENT.','amber');
-    this.hint = text(14,48,'LOCAL HASH IS NOT PLAYER VERIFICATION.');
+    this.hint = text(14,48,'LOCAL RESULTS ONLY. NOT A VERIFIED RANK.');
     text(14,60,'METRIC');text(160,60,'5-BIN SHAPE');text(265,60,'VALUE','text','right');
     text(344,60,'LOCAL %ILE','text','right');text(413,60,'N','text','right');
     this.cells = Array.from({length:7},(_,i)=>{
@@ -41,7 +41,7 @@ export class LocalRankingsView extends View {
     catch { this.showFailure();return; }
     if (data.status !== 'ready') { this.showFailure(data.message);return; }
     this.scope.setText(ellipsize(`BOARD: ${data.board.toUpperCase()}   SEED: ${data.seed.toUpperCase()}   MASK: ${data.mask}`,395));
-    this.summary.setText(`${data.sampleSize} MATCHING HASH-CHECKED LOCAL RUN${data.sampleSize===1?'':'S'}`);
+    this.summary.setText(`${data.sampleSize} MATCHING LOCAL RUN${data.sampleSize===1?'':'S'}`);
     this.hint.setText('5-BIN LOCAL DISTRIBUTION; NOT GLOBAL RANK.');
     this.distributions=data.distributions;this._paintDistributions();
     for (let i=0;i<this.cells.length;i++) {

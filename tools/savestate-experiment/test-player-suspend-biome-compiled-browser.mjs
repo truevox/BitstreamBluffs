@@ -285,8 +285,8 @@ try{
   assert(evidence[deny]===true,'nonstock scenario failed '+JSON.stringify(evidence));
   assert(evidence.paused&&!evidence.canSuspend&&evidence.suspendRows===0&&evidence.resumeRows===1,
    'unsafe nonstock suspend affordance '+JSON.stringify(evidence));
-  const reason={magnet:'MAGNETS ENABLED',kodiak:'KODIAKS ENABLED'}[deny];
-  assert(evidence.suspendNotice===`SUSPEND OFF: ${reason}`,
+  const reason={magnet:"CAN'T SUSPEND WITH MAGNETS ON",kodiak:"CAN'T SUSPEND WITH KODIAKS ON"}[deny];
+  assert(evidence.suspendNotice===reason,
    'Pause did not explain unavailable save '+JSON.stringify(evidence));
   assert.deepEqual(await slotRead(p),originalReady,
    'unsupported run changed existing READY slot (or created phantom slot)');

@@ -16,6 +16,7 @@
 import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, SCORING } from '../constants.js';
 import { updateSetting } from '../services.js';
+import { hintRow } from '../ui/HintGrammar.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
@@ -79,7 +80,7 @@ const SHOP_AFTER_ENTRY_MS = 500;
  * The keys the footer hint advertises. Both must match MenuInput's `shop` action: keyboard B, and pad LB
  * (LT works too). Naming only "B" misled pad players, for whom B is cancel = Title (audit U6b).
  */
-const SHOP_HINT = 'SHOP: B / LB';
+const SHOP_HINT = hintRow([{ keys: ['B', 'LB'], label: 'SHOP' }]);
 /**
  * Marvin decision 7: how long an UNREQUESTED (autoprompt) shop waits before Enter / pad A buy in it.
  *
@@ -92,10 +93,10 @@ const SHOP_HINT = 'SHOP: B / LB';
  */
 export const SHOP_ARM_MS = 500;
 /** The retry footer, and its compact form while the upgrade nudge shares the footer row (left-aligned, nudge right). */
-export const RETRY_FOOTER = 'SPACE / ENTER / A / TAP = RETRY SAME SEED';
-export const RETRY_FOOTER_COMPACT = 'SPACE / ENTER / A / TAP = RETRY';
+export const RETRY_FOOTER = hintRow([{ keys: ['SPACE', 'ENTER', 'A', 'TAP'], label: 'RETRY SAME SEED' }]);
+export const RETRY_FOOTER_COMPACT = hintRow([{ keys: ['SPACE', 'ENTER', 'A', 'TAP'], label: 'RETRY' }]);
 /** The footer while an armed shop is open; replaces the retry line, which is no longer true for Enter. */
-export const SHOP_FOOTER = 'ENTER / A = BUY   SPACE / RB = RETRY   ESC / B = BACK';
+export const SHOP_FOOTER = hintRow([{ keys: ['ENTER', 'A'], label: 'BUY' }, { keys: ['SPACE', 'RB'], label: 'RETRY' }, { keys: ['ESC', 'B'], label: 'BACK' }]);
 
 /** Display name of a biome, upper-cased: from the loaded content when a registry is given, else from the id. */
 function biomeLabel(id, registry) {
@@ -387,7 +388,7 @@ export class GameOverScene extends Phaser.Scene {
       this.statRows.push(group);
     });
     this._buildChaseLines(p, chase);
-    p.add(new NeonText(this, theme, 8, 132, 'LEDGER HASH', { color: 'text', outline: 'none' }).setAlpha(0.7));
+    p.add(new NeonText(this, theme, 8, 132, 'RUN ID', { color: 'text', outline: 'none' }).setAlpha(0.7));
     p.add(new NeonText(this, theme, 106, 132, String(rec.ledgerHash || '--------').toUpperCase(), { color: 'magenta', outline: 'none' }));
     p.add(new NeonText(this, theme, 8, 144, 'SHARE SEED', { color: 'text', outline: 'none' }).setAlpha(0.7));
     // The mask is part of the run's identity: replaying a mask-31 run on the bare seed would drop the
@@ -408,11 +409,11 @@ export class GameOverScene extends Phaser.Scene {
       // export. Player must still choose EXPORT; nothing is uploaded.
       // The title-tab gap ends at x155, where GHOST FAV begins.
       this.reportBtn = new Button(this, theme, { x: 92, y: 1, w: 63, h: 12,
-        label: 'REPORT R/RT', color: 'amber', onClick: () => this._openLocalReport() });
+        label: 'R REPORT', color: 'amber', onClick: () => this._openLocalReport() });
       this.reportBtn.setDisabled(true); // asynchronous qualification must resolve first
       p.add(this.reportBtn);
       if (this.registry.get(REG.GHOSTS)) {
-        this.ghostBtn = new Button(this, theme, { x: 156, y: 1, w: 62, h: 12, label: 'GHOST FAV', color: 'magenta', onClick: () => this._openGhosts() });
+        this.ghostBtn = new Button(this, theme, { x: 156, y: 1, w: 62, h: 12, label: 'G GHOSTS', color: 'magenta', onClick: () => this._openGhosts() });
         p.add(this.ghostBtn);
       }
     }
@@ -445,7 +446,7 @@ export class GameOverScene extends Phaser.Scene {
       // No soft `if (!p) return` here: that is what let the block silently draw nothing when it ran
       // before the LEDGER panel existed. A missing panel is a construction-order bug and must be loud.
       const p = this.right;
-      if (!p) throw new Error('GameOverScene._buildMissions: LEDGER panel missing — call after this.right exists');
+      if (!p) throw new Error('GameOverScene._buildMissions: LEDGER panel missing - call after this.right exists');
       // The band fits exactly three rows and there is no spare pixel, so the rows are repurposed
       // rather than a line being appended: completed missions first (with their payout), then the
       // fresh actives for context. A mission cannot be both, so the two lists never double up.
@@ -795,8 +796,8 @@ export class GameOverScene extends Phaser.Scene {
       x: 0, y: EL.entryY, w: EL.panelW, length: INITIALS_LENGTH, initial: last, color: 'lime', onSubmit: (v) => this.saveEntry(v),
     });
     this.right.add(this.entry);
-    const hint = new NeonText(this, theme, cx, EL.hints[0].y, 'TYPE / ARROWS / TAP  -  ENTER SAVES', { color: 'text', anchor: 'center', outline: 'none' });
-    const hint2 = new NeonText(this, theme, cx, EL.hints[1].y, 'SPACE = SAVE + RETRY   ESC = SKIP', { color: 'text', anchor: 'center', outline: 'none' });
+    const hint = new NeonText(this, theme, cx, EL.hints[0].y, hintRow([{ keys: ['TYPE', 'ARROWS', 'TAP'], label: 'EDIT' }, { keys: ['ENTER'], label: 'SAVE' }]), { color: 'text', anchor: 'center', outline: 'none' });
+    const hint2 = new NeonText(this, theme, cx, EL.hints[1].y, hintRow([{ keys: ['SPACE'], label: 'SAVE + RETRY' }, { keys: ['ESC'], label: 'SKIP' }]), { color: 'text', anchor: 'center', outline: 'none' });
     hint.setAlpha(0.6);
     hint2.setAlpha(0.6);
     this.right.add([hint, hint2]);
@@ -807,8 +808,8 @@ export class GameOverScene extends Phaser.Scene {
     // _leaveEntry() puts it back once the entry is saved or skipped.
     this._hideShopHint();
     if (typeof this._hideNudge === 'function') this._hideNudge();
-    this.footer.setText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY');
-    this._retryHint('SPACE = SAVE + RETRY');
+    this.footer.setText(hintRow([{ keys: ['ENTER'], label: 'SAVE' }, { keys: ['SPACE'], label: 'SAVE + RETRY' }]));
+    this._retryHint('SPACE SAVE + RETRY');
     uiSfx(this, 'combo');
     if (typeof this._fanfare === 'function') this._fanfare('rank');
   }
@@ -1226,7 +1227,7 @@ export class GameOverScene extends Phaser.Scene {
     const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
     this.montageBest = false;
     if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
-    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'MONT M', color: 'lime', onClick: () => this._openMontage() });
+    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'M MONTAGE', color: 'lime', onClick: () => this._openMontage() });
   }
 
   /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
@@ -1254,7 +1255,7 @@ export class GameOverScene extends Phaser.Scene {
   /** #82: the local-only readout reuses the existing modal slot/teardown. */
   _buildLocalRankingsButton() {
     this.localRanksBtn = new Button(this,this.theme,{
-      x:378,y:36,w:89,h:14,label:'RANKS L/VIEW',color:'cyan',
+      x:378,y:36,w:89,h:14,label:'L LOCAL RANKS',color:'cyan',
       onClick:()=>this._openLocalRankings(),
     });
   }

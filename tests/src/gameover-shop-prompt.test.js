@@ -367,12 +367,12 @@ describe('the hint does not overlap the footer at 480x270', () => {
   test('every footer variant clears the hint', async () => {
     const { measureText } = await import('../../src/ui/PixelFont.js');
     const { GAME_WIDTH } = await import('../../src/constants.js');
-    const hintW = measureText(`SHOP: ${'B'}`);
+    const hintW = measureText('B / LB SHOP');
     const hintLeft = GAME_WIDTH - 4 - hintW;
     const footers = [
-      'SPACE / ENTER / A / TAP = RETRY SAME SEED',
-      'TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY',
-      'SPACE = SAVE + RETRY   ESC = SKIP',
+      'SPACE / ENTER / A / TAP RETRY SAME SEED',
+      'ENTER SAVE  SPACE SAVE + RETRY',
+      'SPACE SAVE + RETRY  ESC SKIP',
     ];
     for (const f of footers) {
       const w = measureText(f);
@@ -384,8 +384,8 @@ describe('the hint does not overlap the footer at 480x270', () => {
   test('a short hint leaves real daylight, not a hairline', async () => {
     const { measureText } = await import('../../src/ui/PixelFont.js');
     const { GAME_WIDTH } = await import('../../src/constants.js');
-    const hintLeft = GAME_WIDTH - 4 - measureText('SHOP: B');
-    const widestFooterRight = Math.round(GAME_WIDTH / 2) + measureText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY') / 2;
+    const hintLeft = GAME_WIDTH - 4 - measureText('B / LB SHOP');
+    const widestFooterRight = Math.round(GAME_WIDTH / 2) + measureText('SPACE / ENTER / A / TAP RETRY SAME SEED') / 2;
     expect(hintLeft - widestFooterRight).toBeGreaterThan(8);
   });
 });

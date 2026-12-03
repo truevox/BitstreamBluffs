@@ -18,6 +18,7 @@ import { addScanlines } from '../ui/Scanlines.js';
 import { isReducedMotion, approach } from '../ui/Motion.js';
 import { uiSfx } from '../ui/Sound.js';
 import { GLITCH_MODS, GLITCH_MOD_NONE } from '../systems/GlitchMods.js';
+import { hintRow } from '../ui/HintGrammar.js';
 import {
   CARD, DRAFT_AUTO_MS, DRAFT_NUDGE_MIN_MS, DRAFT_INPUT_GRACE_MS, SEL_NONE, cardRects, noModRect, initialSelection, moveSelection,
   numberKeyIndex, selectionId, commitChoice, cardsForRegistry,
@@ -56,7 +57,7 @@ export class ModDraftScene extends Phaser.Scene {
     this.noModHit.on('pointerdown', () => this._confirm(SEL_NONE));
     this.noModHit.on('pointerover', () => this._select(SEL_NONE));
 
-    this.legend = new NeonText(this, this.theme, cx, 238, '1 2 3 PICK   ← → MOVE   SPACE GO   ESC NO MOD', { color: 'cyan', anchor: 'center', outline: 'none', alpha: 0.9 });
+    this.legend = new NeonText(this, this.theme, cx, 238, hintRow([{ keys: ['1', '2', '3'], label: 'PICK' }, { keys: ['←', '→'], label: 'MOVE' }, { keys: ['SPACE', 'A'], label: 'GO' }, { keys: ['ESC', 'B'], label: 'NO MOD' }]), { color: 'cyan', anchor: 'center', outline: 'none', alpha: 0.9 });
     this.scan = addScanlines(this, 0.5);
 
     this.input_ = new MenuInput(this, (a) => this._onAction(a), { graceMs: DRAFT_INPUT_GRACE_MS });

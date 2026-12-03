@@ -77,7 +77,7 @@ try{
   });
   assert.equal(before.recordId,before.tapeId);
   assert.equal(before.report,true);
-  assert.equal(before.btnLabel,'REPORT R/RT');
+  assert.equal(before.btnLabel,'R REPORT');
   assert.equal(before.modal,false);
   assert.deepEqual(downloads,[]);
   watchReportTraffic=true; // every HTTP method, including GET and HEAD

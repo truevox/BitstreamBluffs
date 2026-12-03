@@ -189,7 +189,7 @@ export class SettingsView extends View {
     const game=scene.game;
     const settings=()=>game.registry.get(REG.SETTINGS)||{};
     const refreshPulpHint=()=>this.pulpHint?.setText(isReducedMotion(scene)
-      ?'REDUCE MOTION OVERRIDES PULP':'CAMERA ONLY - SIMULATION UNCHANGED');
+      ?'REDUCE MOTION OVERRIDES PULP':'CAMERA ONLY - GAMEPLAY UNCHANGED');
     const items=[
       { kind:'choice',label:'PALETTE',options:[
         {value:'default',label:'NEON'},{value:'colorblind',label:'COLOR-BLIND'}],
