@@ -29,7 +29,7 @@ export const PRESENTATION_FILES = [
   'src/entities/SongBillboard.js', 'src/scenes/GameOverScene.js', 'src/scenes/TitleScene.js', 'src/scenes/UIScene.js',
   'src/shaders/GlitchPipeline.js', 'src/systems/AudioSynth.js', 'src/systems/MicroBees.js', 'src/systems/WorldDance.js',
   // juice pass: presentation-only camera breath/punch, aura/trail scaling and audio voice mapping (native exp/log/sin allowed)
-  'src/entities/TrailParticles.js', 'src/entities/SledEchoes.js', 'src/ui/BiomeCard.js', 'src/ui/FxGate.js', 'src/systems/CameraZoom.js', 'src/systems/JuiceCurves.js', 'src/systems/TrickVoices.js',
+  'src/entities/TrailParticles.js', 'src/entities/SledEchoes.js', 'src/systems/CameraZoom.js', 'src/systems/JuiceCurves.js', 'src/systems/TrickVoices.js',
   // trick HUD read-out (landing stamp size scale, pot pulse): UI presentation only
   'src/ui/TrickHud.js',
   'src/systems/PulpCameraIntent.js', // #155 presentation-only visual phase; no sim input/readback, native sin is allowed
