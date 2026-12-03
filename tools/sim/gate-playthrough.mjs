@@ -150,9 +150,17 @@ async function probeLook(browser, port, profile) {
       const t = g.scene.getScene('TitleScene');
       t.starting = false;
       t.startRun('look-gate', 0);
-      await wait(1600);
-      const run = g.scene.getScene('RunScene');
-      if (!run) return { fatal: 'RunScene did not start' };
+      // #241 pattern: wait for a LIVE sled instead of a fixed 1600ms sleep. A slow runner can still be inside
+      // RunScene.create() at 1600ms (no sled yet), which made this read throw on main after #634.
+      let run = null;
+      const startedDeadline = Date.now() + 12000;
+      while (Date.now() < startedDeadline) {
+        const r = g.scene.getScene('RunScene');
+        if (r && r.scene && r.scene.isActive() && r.sled &&
+            !r.sled.destroyed && r.sled.inWorld && !r.crashed) { run = r; break; }
+        await wait(50);
+      }
+      if (!run) return { fatal: 'RunScene did not start a live sled within 12s' };
       // Read the values the DRAW call will use, resolved through the entity's own helper.
       const pal = run.palette;
       return {
@@ -783,7 +791,17 @@ async function main() {
             const hadEntry = Boolean(over2.entry);
             if (over2.entry) {
               await over2.saveEntry('MRV');
-              await wait(500);
+              // Closing initials entry re-arms the W4.1 shop autoprompt (GameOverScene._resumeShopAutoprompt,
+              // SHOP_AFTER_ENTRY_MS = 500). A fixed 500ms wait raced that timer: when the shop won, this check
+              // measured the shop's modal footer against Game Over's own rows. This check is about Game Over's
+              // layout after save (the shop's layout has its own check), so settle the autoprompt
+              // deterministically: wait until it has fired or is no longer pending, then close the shop through
+              // the scene's own close path before measuring.
+              const settleDeadline = Date.now() + 4000;
+              await wait(50);
+              while (Date.now() < settleDeadline && !over2.shopOpen && (over2.shopTimer || over2.shopPending)) await wait(50);
+              if (over2.shopOpen) over2._closeShop();
+              await wait(100);
             }
             const afterSave = inspectScene(over2);
             return { boardOnly, entryState, hadEntry, afterSave };
@@ -1540,9 +1558,17 @@ async function main() {
           const t = g.scene.getScene('TitleScene');
           t.starting = false;
           t.startRun('earn-gate', 0);
-          await wait(1600);
-          const run = g.scene.getScene('RunScene');
-          if (!run) return { fatal: 'run did not start' };
+          // #241 pattern: wait for a LIVE sled instead of a fixed 1600ms sleep. A slow runner can still be inside
+          // RunScene.create() at 1600ms (no sled yet), which made this read throw on main after #634.
+          let run = null;
+          const startedDeadline = Date.now() + 12000;
+          while (Date.now() < startedDeadline) {
+            const r = g.scene.getScene('RunScene');
+            if (r && r.scene && r.scene.isActive() && r.sled &&
+                !r.sled.destroyed && r.sled.inWorld && !r.crashed) { run = r; break; }
+            await wait(50);
+          }
+          if (!run) return { fatal: 'run did not start a live sled within 12s' };
           run.runTimeMs = 6000;
           run.shardCount = 12;
           run.pendingCrash = { cause: 'chasm' };
