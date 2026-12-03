@@ -1,8 +1,8 @@
 /**
  * OWNER: UI engineer. Presentation only.
  * One place that answers "how much extra juice may this scene draw?" for the cosmetic pass (#636): crisp bloom,
- * sled echoes, hazard shimmer, biome card, title intro. The orchestrator swaps `readEffects` / `readFlashes` for the
- * shared EffectsLevel module once it lands; everything else keeps calling `fxTier` / `flashTier`.
+ * sled echoes, hazard shimmer, biome card, title intro. `readEffects` / `readFlashes` delegate to the shared
+ * src/systems/EffectsLevel.js (the single source of truth for the EFFECTS / FLASHES settings).
  *
  *   'full'     every extra
  *   'reduced'  the extras that are cheap and calm (halo, ladder colours, card) but no echoes, shimmer, collapse, static
@@ -12,18 +12,16 @@
  */
 import { REG } from '../constants.js';
 import { isReducedMotion } from './Motion.js';
+import { effectsLevel, flashAlphaMul } from '../systems/EffectsLevel.js';
 
-const EFFECT_VALUES = ['full', 'reduced', 'off'];
-
-/** @param {any} settings @returns {'full'|'reduced'|'off'} */
+/** Effects tier from settings alone (no reduce-motion cap); delegates to the shared EffectsLevel module. @returns {'full'|'reduced'|'off'} */
 export function readEffects(settings) {
-  const v = settings?.effects ?? 'full';
-  return EFFECT_VALUES.includes(v) ? v : 'full';
+  return effectsLevel(settings, false);
 }
 
 /** @param {any} settings @returns {'on'|'reduced'} */
 export function readFlashes(settings) {
-  return (settings?.flashes ?? 'on') === 'reduced' ? 'reduced' : 'on';
+  return flashAlphaMul(settings, false) < 1 ? 'reduced' : 'on';
 }
 
 function settingsOf(scene) {
@@ -37,9 +35,7 @@ function settingsOf(scene) {
 
 /** Effective tier for a scene: the Effects setting, capped at 'reduced' by reduce motion. @returns {'full'|'reduced'|'off'} */
 export function fxTier(scene) {
-  const t = readEffects(settingsOf(scene));
-  if (t === 'full' && isReducedMotion(scene)) return 'reduced';
-  return t;
+  return effectsLevel(settingsOf(scene), isReducedMotion(scene));
 }
 
 /** Flash comfort: 'reduced' also applies whenever motion is reduced. @returns {'on'|'reduced'} */
