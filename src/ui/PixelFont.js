@@ -137,6 +137,15 @@ export function normalizeGlyphs(str) {
   return out;
 }
 
+/**
+ * Trimmed glyph data for drawing the font outside Phaser (the DOM rotate screen paints it into a canvas).
+ * @param {string} ch @returns {{cols:number[], first:number, width:number}} 5 column bytes (bit 0 = top row), first used column, used width
+ */
+export function glyphColumns(ch) {
+  const m = metrics(ch);
+  return { cols: m.cols.slice(), first: m.first, width: m.width };
+}
+
 /** @returns {string} the characters this font can draw (for upper-casing / filtering). */
 export function hasGlyph(ch) {
   return GLYPHS.has(ch);
