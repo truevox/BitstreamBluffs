@@ -36,6 +36,7 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { isReducedMotion, tweenProgress, transitionIn, Ease, lerp, motionMs } from '../ui/Motion.js';
 import { glowRectPx } from '../ui/Neon.js';
 import { addScanlines } from '../ui/Scanlines.js';
+import { installCrashBackdrop } from '../ui/CrashSnapshot.js';
 import { InitialsEntry } from '../ui/InitialsEntry.js';
 import { LeaderboardTable, ruleLabel } from '../ui/LeaderboardTable.js';
 import { copyText } from '../ui/Clipboard.js';
@@ -163,6 +164,7 @@ export class GameOverScene extends Phaser.Scene {
     theme.bind((pal) => this.cameras.main.setBackgroundColor(pal.bg));
     this.backdrop = new Backdrop(this, theme, { horizon: 232, alpha: 0.6 });
     this.ghostT = 0;
+    this.crashBackdrop = installCrashBackdrop(this, rec); // C12: the dimmed crash frame behind the panels (null = plain)
 
     this._buildHeader();
     this._buildStats();
@@ -252,6 +254,7 @@ export class GameOverScene extends Phaser.Scene {
       // before Phaser reuses this Scene (even if it never ticked to zero).
       this._clearSeededShake();
       this.jukebox?.destroy();this.jukebox=null;
+      this.crashBackdrop?.destroy();this.crashBackdrop=null;
       this.alive = false;
       this.input.off('pointerdown', this._onPointer);
       // W4.1: no timer or view may outlive the scene, or a popup fires into a scene that is gone.

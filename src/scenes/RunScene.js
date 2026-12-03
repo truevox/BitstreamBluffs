@@ -84,6 +84,9 @@ import { ShardField } from '../entities/Shard.js';
 import { BestMarker } from '../entities/BestMarker.js';
 import { LastDeathMarker } from '../entities/LastDeathMarker.js';
 import { crashReport, crashBeat, deathMarkerX } from '../systems/CrashReport.js';
+import { BsodWall } from '../entities/BsodWall.js';
+import { CrashFx, crashFlash } from '../entities/CrashFx.js';
+import { captureCrashSnapshot, clearCrashSnapshot } from '../ui/CrashSnapshot.js';
 import { layoutMarkerLabels, joinedMarkerHeight } from '../systems/MarkerLayout.js';
 import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
@@ -573,6 +576,10 @@ export class RunScene extends Phaser.Scene {
     this.bsodCaught = false;
     this.bsodBluffs = new BsodBluffTracker();
     this.bsodEdge = this.add.graphics().setDepth(16);
+    this.bsodWall = new BsodWall(this); // presentation only: the pursuer wall look (entities/BsodWall.js)
+    this.crashFx = new CrashFx(this); // presentation only: the crash moment (entities/CrashFx.js)
+    this._crashSnapWanted = false;
+    clearCrashSnapshot(this.game);
     this.windPom = this.add.graphics().setDepth(22);
     this.startGate = this.add.graphics().setDepth(6);
     this.drawStartGate(this.startGate, start.x + 14, this.terrain.heightAt(start.x + 14));
@@ -846,6 +853,9 @@ export class RunScene extends Phaser.Scene {
     this.groundTelegraph = null;
     safe(this.streaks);
     safe(this.bsodEdge);
+    safe(this.bsodWall);
+    safe(this.crashFx);
+    this.bsodWall = this.crashFx = null;
     safe(this.windPom);
     this.deactivateBsod();
     this.bsod = null;
@@ -895,17 +905,15 @@ export class RunScene extends Phaser.Scene {
     const s = this.sled, view = this._view, state = this.bsodState;
     const wall = this.bsodEdge, pom = this.windPom;
     if (!s || !view) return;
-    if (wall && wall.clear) {
-      wall.clear();
-      if (this.bsod && (this.bsod.active || this.bsodCaught) && this.bsod.wallX > view.left) {
-        const edge = Math.min(view.right, this.bsod.wallX);
-        const width = Math.max(0, edge - (view.left - 12));
-        const y = view.top - 15, height = view.bottom - view.top + 30;
-        wall.fillStyle(this.palette.magenta, 0.23);
-        wall.fillRect(view.left - 12, y, width, height);
-        wall.lineStyle(3, this.palette.magenta, 0.95);
-        wall.lineBetween(this.bsod.wallX, y, this.bsod.wallX, y + height);
-      }
+    if (wall && wall.clear) wall.clear();
+    if (this.bsodWall) {
+      const live = this.bsod && (this.bsod.active || this.bsodCaught);
+      if (live) {
+        this.bsodWall.update(this.game.loop.delta, {
+          view, wallX: this.bsod.wallX, sledX: sledLeftCollisionEdge(s), tMs: this.time.now, caught: !!this.bsodCaught,
+          reduced: isReducedMotion(this), palette: this.palette, heightFn: this.heightFn,
+        });
+      } else this.bsodWall.hide();
     }
     if (pom && pom.clear) {
       pom.clear();
@@ -1911,6 +1919,7 @@ export class RunScene extends Phaser.Scene {
     for (const list of this.hazards.values()) for (const h of list) h.update(t, left, right);
     for (const list of this.powerups.values()) for (const p of list) p.update(t, left, right);
     this.fx.update(fxDt, this.heightFn);
+    this.crashFx?.update(dt, fxDt);
     if (this.shardField) this.shardField.update(t, left, right);
     if (this.kodiaks?.length || this.kodiakRider) {
       if (!this.kodiakRider) this.kodiakRider = new KodiakRider(this, this.palette);
@@ -3107,8 +3116,11 @@ export class RunScene extends Phaser.Scene {
     this.fx.sparks(fs.x, fs.y, p.text, 24, 320);
     this.sled.vanish();
     this.shake(TUNING.shakeCrash);
-    this.flashRect.setFillStyle(0xffffff, 1).setAlpha(0.55);
+    const cf = crashFlash(this, p); // palette `text` flash (soft danger wash when flashes are reduced)
+    this.flashRect.setFillStyle(cf.color, 1).setAlpha(cf.alpha);
     if(!this.unrankedPractice)this.reportCrash(c, fs);
+    this._crashSnapWanted = !this.unrankedPractice && !this.tapePlayer && !this.takeover && !this.guestPractice;
+    this.crashFx?.start(fs.x, fs.y, fs, this.registry.get(REG.LAST_CRASH)?.name || '');
 
     // Untrusted guest practice and a takeover (#72) NEVER create a RunRecord, GhostLibrary tape, award, score submission,
     // evidence capture or RUN_END. A guest ends with RUN_ABORT->Title; a takeover keeps its tape in memory only
@@ -3415,6 +3427,7 @@ export class RunScene extends Phaser.Scene {
   updateCrashed(dt) {
     this.crashTimerMs += dt;
     this.renderFrame(dt);
+    if (this._crashSnapWanted && this.crashTimerMs >= 540) { this._crashSnapWanted = false; captureCrashSnapshot(this, this.runId); }
     if (this.crashTimerMs >= CRASH_TO_GAMEOVER_MS && !this._leaving) {
       this._leaving = true;
       if (this.takeover) { this._leaveTakeover(this.takeover.cause || 'crash'); return; }
@@ -3550,6 +3563,7 @@ export class RunScene extends Phaser.Scene {
     if (this.biomeFx) this.biomeFx.applyZoomCompensation(k, px, py);
     if (this.flashRect) this.flashRect.setScale(k).setPosition(px, py);
     if (this.blindRect) this.blindRect.setScale(k).setPosition(px, py);
+    if (this.crashFx) this.crashFx.applyZoomCompensation(k, px, py);
   }
 
   /** #155: uniform screen effects must never expose rotated viewport corners. */
