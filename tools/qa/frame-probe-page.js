@@ -83,7 +83,7 @@
       if (o.bsodGap > 0 && f === warmup + (o.bsodAt == null ? 60 : o.bsodAt) && scene.bsod && scene.bsodState && Number.isFinite(scene.bsodState.gapPx)) {
         scene.bsod.wallX += scene.bsodState.gapPx - o.bsodGap; info.bsodPokedAt = f;
       }
-      const r = tick(true, true);
+      const r = tick(o.render !== false, o.render !== false);
       try { const pr = scene.bsodState && scene.bsodState.proximity01; if (Number.isFinite(pr)) { info.maxProximity = Math.max(info.maxProximity || 0, pr); if (pr > 0 && f >= warmup) info.threatFrames = (info.threatFrames || 0) + 1; } } catch (e) { /* ignore */ }
       env.pad.hop = false; env.pad.pressed.hop = false; env.pad.push = false;
       if (f >= warmup) { ms.push(r[1]); cpu.push(r[0]); }

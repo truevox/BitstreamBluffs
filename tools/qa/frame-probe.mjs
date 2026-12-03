@@ -6,11 +6,12 @@
  *
  *   node tools/qa/frame-probe.mjs [--baseline=/path/to/pre-cosmetic/tree] [--root=/path/to/cosmetic/tree]
  *        [--variants=baseline,full,reduced,off] [--rounds=3] [--frames=900] [--warmup=120] [--seed=S] [--mask=N]
- *        [--modes=swiftshader,gpu] [--god] [--bsod-gap=PX] [--patch=NAME[,NAME]] [--out=results.json] [--chrome=PATH]
+ *        [--modes=swiftshader,gpu] [--god] [--bsod-gap=PX] [--out=results.json] [--chrome=PATH]
  *
  *  variants   baseline = the --baseline tree with default settings (it has no `effects` setting);
  *             full|reduced|off = the --root tree (default: this checkout) with SaveStore setting effects=<v>.
- *             Any "<effects>+<patch>" is accepted (e.g. full+noParticles) to time with a page-side patch applied.
+ *             "<effects>+<patch>[+<patch>]" times with page-side patches that switch one effect off, e.g. full+noEchoes+noTunnel
+ *             (patches: noAmbient noTunnel noShootingStar noBsodWall noEchoes noShimmer noCrt).
  *  modes      swiftshader = CI-comparable software GL; gpu = the real GPU through ANGLE (the actual renderer string is reported
  *             and the mode is skipped if Chromium fell back to SwiftShader).
  *  --bsod-gap  at measured frame 60 pull the BSOD wall back to PX behind the sled so the threat (proximity>0) is on screen for
@@ -41,7 +42,7 @@ const variants = val('variants', 'baseline,full,off,reduced').split(',').filter(
 const rounds = Number(val('rounds', 3));
 const frames = Number(val('frames', 900));
 const warmup = Number(val('warmup', 120));
-const seed = val('seed', 'frame-probe-1');
+const seed = val('seed', 'fp-2');
 const mask = Number(val('mask', 1));
 const modes = val('modes', 'swiftshader,gpu').split(',').filter(Boolean);
 const god = flag('god');
@@ -49,10 +50,19 @@ const bsodGap = Number(val('bsod-gap', 1200));
 const chrome = val('chrome', '/run/current-system/sw/bin/google-chrome');
 const outFile = val('out');
 
-/** Named page-side patches (function bodies run in the page with (env, scene, game)); see PATCHES below. */
+/**
+ * Named page-side patches (function bodies run in the page with (env, scene, game) AFTER RunScene exists). They only switch a
+ * cosmetic effect's per-frame work off (no src change); each logs nothing and tolerates a missing target. Combine with `+`:
+ * variant "full+noEchoes+noTunnel". Used for the per-effect cost breakdown when full exceeds baseline by > 10%.
+ */
 const PATCHES = {
-  // Kill one effect at a time on the cosmetic tree. Each is best-effort and logs what it found in info.patchLog.
-  noParticles: `const f=(scene.atmosphere||scene.weather||scene.atmo); const cands=Object.keys(scene).filter(k=>/atmos|particle|weather|snow|dust/i.test(k)); window.__patchLog=(window.__patchLog||[]); window.__patchLog.push({noParticles:cands}); for(const k of cands){const o=scene[k]; if(o&&typeof o.update==='function'){o.update=()=>{};} if(o&&o.setVisible){o.setVisible(false);} if(o&&o.emitters){} }`,
+  noAmbient: `const a = scene.bg && scene.bg.atmo; if (a) a.drawAmbient = () => {};`,
+  noTunnel: `const a = scene.bg && scene.bg.atmo; if (a) a.drawTunnel = () => {};`,
+  noShootingStar: `const a = scene.bg && scene.bg.atmo; if (a) a.drawShootingStar = () => {};`,
+  noBsodWall: `const w = scene.bsodWall; if (w) { w.update = () => {}; w.hide && w.hide(); }`,
+  noEchoes: `const e = scene.echoes; if (e) { e.update = () => {}; }`,
+  noShimmer: `const f = scene.fx; if (f) { for (const m of ['shimmer','aura','suction']) if (typeof f[m] === 'function') f[m] = () => {}; }`,
+  noCrt: `scene.cameras.main.resetPostPipeline();`,
 };
 if (!val('baseline') && variants.includes('baseline')) { console.error('variant "baseline" needs --baseline=/path/to/pre-cosmetic/tree'); process.exit(2); }
 
@@ -76,7 +86,8 @@ const r3 = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeo
 const load = () => execSync('cat /proc/loadavg').toString().split(' ').slice(0, 3).join(' ');
 
 async function sample(browser, variant) {
-  const [eff, patch] = variant.split('+');
+  const [eff, ...patches] = variant.split('+');
+  for (const pn of patches) if (!PATCHES[pn]) throw new Error(`unknown patch ${pn}; have ${Object.keys(PATCHES).join(',')}`);
   const isBase = eff === 'baseline';
   const dir = isBase ? roots.baseline : roots.cosmetic;
   const srv = await serve(isBase ? 'baseline' : 'cosmetic', dir);
@@ -94,7 +105,7 @@ async function sample(browser, variant) {
     for (const f of ['tools/sim/browser.js', 'tools/sim/shots-page.js', 'tools/qa/frame-probe-page.js']) await page.addInitScript({ path: path.join(self, f) });
     await page.goto(`http://127.0.0.1:${srv.port}/`);
     await page.waitForFunction(() => window.__bbGame && window.__bbGame.scene.isActive('TitleScene'), null, { timeout: 120000 });
-    const res = await page.evaluate((o) => window.__frameProbe.run(o), { seed, mask, frames, warmup, god, bsodGap, patchSrc: patch ? PATCHES[patch] : undefined });
+    const res = await page.evaluate((o) => window.__frameProbe.run(o), { seed, mask, frames, warmup, god, bsodGap, patchSrc: patches.length ? patches.map((x) => PATCHES[x]).join('\n') : undefined });
     if (!isBase && res.info.settings && res.info.settings.effects !== eff) errors.push(`effects setting is ${res.info.settings.effects}, wanted ${eff}`);
     return { variant, ...res, errors };
   } finally { await ctx.close().catch(() => {}); }
