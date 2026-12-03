@@ -202,3 +202,16 @@ export function flowBarBox() {
   const g = flow.glowPad;
   return { x: right - flow.barW - g, y: flow.y + flow.barDy - g, w: flow.barW + 2 * g, h: flow.barH + 2 * g };
 }
+
+/**
+ * Biome arrival card ("NOW ENTERING / CRYSTAL CAVERN", ui/BiomeCard.js): a transparent, centred band under the right column's last
+ * row (OVERCLOCK ends at y 111) and above the bottom-left boosts row (y 183), so it never covers a HUD row. Centre-aligned, at most
+ * `maxW` wide; the box is the kicker row (scale 1), a 3 px gap and the name (scale 3 or 4).
+ */
+export const BIOME_CARD = Object.freeze({ y: 122, h: 46, maxW: 440, kickerH: 8, gap: 4 });
+
+/** Box of the biome card for a total content width `w` (clamped to the band). @returns {{x:number,y:number,w:number,h:number}} */
+export function biomeCardBox(w) {
+  const bw = Math.min(BIOME_CARD.maxW, Math.max(0, Math.round(w)));
+  return { x: Math.round((480 - bw) / 2), y: BIOME_CARD.y, w: bw, h: BIOME_CARD.h };
+}

@@ -29,6 +29,7 @@ import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
 import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack, RIGHT_COLUMN, TRICK_SLOT, potBox } from '../ui/HudLayout.js';
 import { isReducedMotion } from '../ui/Motion.js';
+import { BiomeCard } from '../ui/BiomeCard.js';
 import {
   POPUP_MAX_W, flowColor, flowGlowLayers, flowFlash, crackPoints, crackVisible, FLOW_CRACK_MS,
   stampLayout, stampTimeline, stampPopScale, stampAlpha,
@@ -385,6 +386,7 @@ export class UIScene extends Phaser.Scene {
     this.stripT = new NeonText(this, this.theme, cx, 61, '', { color: 'cyan', scale: STRIP_BAND.textScale, anchor: 'center', outline: 'glow' });
     this.stripC.add([this.stripG, this.stripT]);
     this.stripC.setVisible(false);
+    this.biomeCard = new BiomeCard(this, this.theme, this.hud); // #636: replaces the plain biome strip
     this.hud.sendToBack(this.stripC); // the band sits behind the HUD rows it crosses (score / shards / flow stay readable)
     this.theme.bind(() => this._paintStrip());
     // tutorial chip
@@ -702,6 +704,7 @@ export class UIScene extends Phaser.Scene {
     this.stripBusy = false;
     this.tweens.killTweensOf(this.stripC);
     this.stripC.setVisible(false);
+    this.biomeCard?.stop();
     this._hideHint();
     for (const id of [...this.powerups.keys()]) this._removePowerup(id);
     for (const id of [...this.effects.keys()]) this._removeEffect(id);
@@ -966,7 +969,9 @@ export class UIScene extends Phaser.Scene {
 
   onBiomeEnter(p) {
     if (!p || !p.name) return;
-    if (p.entering) this._strip(p.name.toUpperCase(), 'magenta');
+    // #636: the CRT channel-change card replaces the plain strip (never both)
+    if (this.biomeCard) this.biomeCard.play(p.entering ? p.name : 'Bitstream', p.entering ? p.id : null, { reduced: isReducedMotion(this) });
+    else if (p.entering) this._strip(p.name.toUpperCase(), 'magenta');
     else this._strip('BITSTREAM', 'cyan');
   }
 
@@ -1747,6 +1752,7 @@ export class UIScene extends Phaser.Scene {
   update(time, delta) {
     if (this.frozen) return;
     this.nowMs += delta;
+    this.biomeCard?.update(delta);
     // power-up timers
     let dirty = false;
     for (const [id, p] of [...this.powerups]) {
