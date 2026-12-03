@@ -30,12 +30,12 @@ the fixture, not a passing test.
 
 | canary | covers | verified outcome |
 | --- | --- | --- |
-| `flip-edge` | front flip released one 100 ms step from the land/bail boundary | lands `good` at 24.4°; the same tape released 100 ms later lands `sloppy` at 69°. Score 312, no crash |
-| `bump` | natural terrain bump off a real generator launch lip (no hop input) | crosses lip x=4688, lands `perfect` at 5.9°, score 234 |
-| `cruise-points` | score/trick accrual without crashing | airBrake + frontflip, 2158 ms of air, highBandwidth zone, score 481 |
-| `long-airborne` | long canopy-controlled airtime | 2350 ms airborne; parachute/helicopterCW/airBrake all register, score 774 |
-| `hazard-transition` | biome boundary crossing into a real hazard | null sector 5 → `pyramid-peak` sector 6, then dies to `glitchChasm` at tick 580 |
-| `bsod-attack` | the deletion wall actually catching a stalled sled | `minBsodGapPx` 1.27 px, `cause='bsod'` at tick 6891, score 45 |
+| `flip-edge` | front flip released one 100 ms step from the land/bail boundary | lip x=19712, frontflip@tick 311, lands `good` at 24.0° (score 501); the same tape released 100 ms later lands `sloppy` at 36.8° (score 654). No crash |
+| `bump` | natural terrain bump off a real generator launch lip (no hop input) | crosses lip x=8352 for 700 ms of air, lands `good` at 14.9° (tick 290), score 160 |
+| `cruise-points` | score/trick accrual without crashing | airBrake + tuckGrab + frontflip, 1775 ms of air, groomerCat slow hit, highBandwidth zone, score 668 |
+| `long-airborne` | long canopy-controlled airtime | 2125 ms airborne episode; parachute/helicopterCW/airBrake all register, lands `good`, score 830 |
+| `hazard-transition` | biome boundary crossing into a real hazard | debutmont sector 3 → arcade bridge (tick 191) → `pyramid-peak` (tick 1562), then rollingBoulder (shield-absorbed) and a fatal `packetSpike` at tick 3171 |
+| `bsod-attack` | the deletion wall actually catching a stalled sled | `minBsodGapPx` 0.21 px, `cause='bsod'` at tick 2052 (level-1 wall; old tick 6891 predated the current pursuit code), score 45 |
 | `stall` | a 2500 ms display stall that must NOT fast-forward | `stallCount=2`, `droppedMs=0`, fixed-tick sequence unchanged |
 
 ## Recording and comparing

@@ -1,17 +1,17 @@
 {
   "id": "hazard-transition",
-  "description": "Biome / hazard transition: start in base sector 5, cross into Pyramid Peak (sector 6, biome chunk) and ride into its glitch-chasm hazard.",
-  "seed": "CANARY117",
+  "description": "Biome / hazard transition: start in debutmont, cross the region-1 boundary through the arcade bridge into Pyramid Peak, then ride into its hazards (a rolling boulder absorbed by the default shield, then a fatal packet spike).",
+  "seed": "HAZ2",
   "biomeMask": 4,
-  "startX": 50000,
+  "startX": 31500,
   "hz": 60,
-  "durationMs": 6500,
+  "durationMs": 28000,
   "input": {
     "held": [
       {
         "key": "push",
         "from": 0,
-        "to": 2000
+        "to": 3000
       },
       {
         "key": "tuck",
@@ -22,5 +22,5 @@
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21. Crosses a real biome boundary and meets a real hazard: chunk biome goes null sector 5 (x=50003) -> 'pyramid-peak' sector 6 (x=50944, tick 260), enters a thermalUpdraft zone (x=51951..52627), then dies to glitch-chasm at tick 580: result.crashed=true, cause='hazard', hazardId='glitchChasm', score 600."
+  "notes": "RE-AUTHORED 2026-12-03 for SIM12/SIM13 terrain (the old startX=50000 teleport crossed no biome boundary; seed CANARY117 -> HAZ2 because under mask 4 CANARY117 draws no Pyramid Peak region at all; startX 50000 -> 31500, mask 4 kept, durationMs 6500 -> 28000). The 1500 m region 1 starts at x=30000 and is Pyramid Peak for HAZ2. VERIFIED against the real record: biomeCrossings debutmont sector 3 (tick 1, x=31502) -> arcade bridge `null` sector 4 (tick 191, x=32067) -> 'pyramid-peak' sector 4 (tick 1562, x=36981). In Pyramid Peak the sled meets two real crash hazards: a rollingBoulder at tick 2055 (x~38117; absorbed - the run's starting shield charge, crash event negated:true) and then a packetSpike at tick 3171 (x~42646, shield 0): result.crashed=true, cause='hazard', hazardId='packetSpike', crashTick=endTick=3171, score 1432, distance 557 m. The boulder-then-spike order is real terrain, not scripted; the tape only holds push 0-3000 ms and tuck 1200-3000 ms."
 }

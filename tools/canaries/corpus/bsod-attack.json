@@ -17,5 +17,5 @@
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21 (re-verified after re-baseline, recorded twice byte-identical). Braking from the start stalls the sled and the deletion wall catches it: feature.minBsodGapPx=1.27, feature.bsodCaughtTick=6891, result.crashed=true, cause='bsod', crashTick=6891, endTick=6891, score=45, distance 48 m. A real wall catch, not a scripted one - the pursuit's own gapPx closes to ~1 px on its own. The record stores only the minimum gap, so the STARTING gap is not asserted here."
+  "notes": "VERIFIED 2026-12-03 (numbers refreshed; fixture unchanged). Braking from the start stalls the sled and the deletion wall catches it: feature.minBsodGapPx=0.21, feature.bsodCaughtTick=2052, result.crashed=true, cause='bsod', crashTick=endTick=2052, score=45, distance 48 m. A real wall catch, not a scripted one - the pursuit's own gapPx closes to ~0 px on its own. The old golden (tick 6891, gap 1.27 px) predated the current pursuit code: the catch now comes at tick 2052 with a level-1 wall, identically on origin/main, so this is a documented pursuit-code change, not a fixture drift. The record stores only the minimum gap, so the STARTING gap is not asserted here."
 }
