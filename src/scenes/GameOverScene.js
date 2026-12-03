@@ -24,6 +24,7 @@ import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
 import * as GL from '../ui/GameOverLayout.js';
+import { useCompactLayout } from '../ui/TouchProfile.js';
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
@@ -162,12 +163,27 @@ export class GameOverScene extends Phaser.Scene {
     super(SCENES.GAME_OVER);
   }
 
+  /** The layout object every position is read from: the default constants, or (this.compact) the phone variant (#496). */
+  get GO() {
+    if (!this._go) this._go = GL.gameOverLayoutFor(this.compact === true);
+    return this._go;
+  }
+
+  set GO(v) { this._go = v; }
+
   create() {
     // Phaser reuses the same Scene instance on a later death. Never let a
     // cosmetic camera shake from the previous life touch this new reveal.
     this._clearSeededShake(false);
     this.leaving = false;
     this.alive = true;
+    // #496: phone landscape gets the compact layout (32 px targets, TOOLS grid); this.GO is the one object positions come from.
+    this.compact = useCompactLayout(this);
+    this.GO = GL.gameOverLayoutFor(this.compact);
+    this.toolsOpen = false;
+    this.toolBtns = [];
+    this.toolLayer = null;
+    this.toolsBtn = null;
     this.entry = null;
     this.saved = false;
     this.rows = [];
@@ -179,10 +195,11 @@ export class GameOverScene extends Phaser.Scene {
     theme.bind((pal) => this.cameras.main.setBackgroundColor(pal.bg));
     this.backdrop = new Backdrop(this, theme, { horizon: 232, alpha: 0.6 });
     this.ghostT = 0;
+    if (this.compact) this._initToolsLayer();
 
     this._buildHeader();
     this._buildStats();
-    this.right = new Panel(this, theme, { x: GL.RIGHT_PANEL.x, y: GL.RIGHT_PANEL.y, w: GL.RIGHT_PANEL.w, h: GL.RIGHT_PANEL.h, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
+    this.right = new Panel(this, theme, { x: this.GO.RIGHT_PANEL.x, y: this.GO.RIGHT_PANEL.y, w: this.GO.RIGHT_PANEL.w, h: this.GO.RIGHT_PANEL.h, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
     // The ledger shows a window of GL.LEDGER.boardRows rows (no column heading row: the panel also holds the missions).
     this.board = new LeaderboardTable(this, theme, {
       x: GL.LEDGER.board.x, y: GL.LEDGER.board.y - 2, w: GL.LEDGER.board.w, entries: null, rows: GL.LEDGER.boardRows,
@@ -190,10 +207,10 @@ export class GameOverScene extends Phaser.Scene {
     });
     // OPEN / PURE switch for the ledger (hidden for Daily Draft, which has its own board and no tabs). Keys: left =
     // OPEN, right = PURE (pad d-pad too), as in the Title LEADERBOARD view; tapping the button toggles.
-    const bb = GL.LEDGER.boardBtn;
-    this.boardBtn = new Button(this, theme, { x: bb.x, y: bb.y, w: bb.w, h: bb.h, label: 'PURE', color: 'amber', onClick: () => this._toggleBoardView() });
+    const bb = this.compact ? this.GO.toggles.board : GL.LEDGER.boardBtn;
+    this.boardBtn = new Button(this, theme, { x: bb.x, y: bb.y, w: bb.w, h: bb.h, label: 'PURE', color: 'amber', scale: this.compact ? 2 : 1, onClick: () => this._toggleBoardView() });
     this.boardBtn.setVisible(false);
-    this.right.add(this.boardBtn);
+    if (!this.compact) this.right.add(this.boardBtn); // compact: a 32 px button under the panels, not in the 12 px title band
     this.viewBoard = competingBoard(rec);
     // Must come after this.right exists: the mission block lives in the LEDGER panel.
     this._buildMissions();
@@ -220,6 +237,7 @@ export class GameOverScene extends Phaser.Scene {
     // ui/CrashCoachHook.js; they own their keys and actions, this scene owns their buttons (the MORE strip).
     this.toolHooks = installTakeoverHook(this, theme);
     this._buildMoreStrip();
+    if (this.compact) this._layoutTools();
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
       // belongs to the shop's own rows, not to retry.
@@ -335,16 +353,16 @@ export class GameOverScene extends Phaser.Scene {
     const crashLine = gameOverLine(this.registry.get(REG.LAST_CRASH), this.rec);
     const L = GL.headerLayout({ headline: text, cause: crashLine, context });
     const cx = GAME_WIDTH / 2;
-    const y = GL.HEADLINE_Y;
+    const y = this.GO.HEADLINE_Y;
     const ts = GL.HEADLINE_SCALE;
     this.ghostA = new NeonText(this, theme, cx - 2, y, text, { color: 'cyan', scale: ts, anchor: 'center', outline: 'none' });
     this.ghostB = new NeonText(this, theme, cx + 2, y, text, { color: 'lime', scale: ts, anchor: 'center', outline: 'none' });
     this.ghostA.setAlpha(0.45);
     this.ghostB.setAlpha(0.45);
     this.title = new NeonText(this, theme, cx, y, text, { color: 'danger', scale: ts, anchor: 'center', outline: 'dark' });
-    this.rule = new NeonText(this, theme, cx, GL.CONTEXT_Y, ellipsize(context, GL.HEADER_W), { color: 'amber', anchor: 'center', outline: 'none' });
+    this.rule = new NeonText(this, theme, cx, this.GO.CONTEXT_Y, ellipsize(context, GL.HEADER_W), { color: 'amber', anchor: 'center', outline: 'none' });
     this.crashLine = crashLine
-      ? new NeonText(this, theme, cx, GL.CAUSE_Y, ellipsize(crashLine, Math.floor(GL.HEADER_W / L.causeScale)), {
+      ? new NeonText(this, theme, cx, this.GO.CAUSE_Y, ellipsize(crashLine, Math.floor(GL.HEADER_W / L.causeScale)), {
         color: 'danger', anchor: 'center', outline: 'dark', scale: L.causeScale,
       })
       : null;
@@ -359,7 +377,7 @@ export class GameOverScene extends Phaser.Scene {
   _buildStats() {
     const theme = this.theme;
     const rec = this.rec;
-    const L = GL.LEFT_PANEL;
+    const L = this.GO.LEFT_PANEL;
     const p = (this.left = new Panel(this, theme, { x: L.x, y: L.y, w: L.w, h: L.h, color: 'magenta', title: 'RUN REPORT', fillAlpha: 0.9 }));
     this.tab = 'summary';
     this.summaryC = new Phaser.GameObjects.Container(this, 0, 0);
@@ -438,10 +456,11 @@ export class GameOverScene extends Phaser.Scene {
     this._buildChaseLines(sum, chase);
     this._buildDetails(rec, detail);
     // Tab toggle in the title band, right of the tab.
+    const tg = this.compact ? this.GO.toggles.report : T.toggle;
     this.tabBtn = new Button(this, theme, {
-      x: T.toggle.x, y: T.toggle.y, w: T.toggle.w, h: T.toggle.h, label: TAB_TO_DETAILS, color: 'magenta', onClick: () => this._setTab(this.tab === 'summary' ? 'details' : 'summary'),
+      x: tg.x, y: tg.y, w: tg.w, h: tg.h, label: TAB_TO_DETAILS, color: 'magenta', scale: this.compact ? 2 : 1, onClick: () => this._setTab(this.tab === 'summary' ? 'details' : 'summary'),
     });
-    p.add(this.tabBtn);
+    if (!this.compact) p.add(this.tabBtn); // compact: under the panels (a 12 px title-band button is not tappable on a phone)
     // The score is built at its final value; _startReveal() counts it up from zero (and shows the final
     // value at once under reduced motion or when the player skips).
     this.scoreText.setText(scoreStr);
@@ -489,17 +508,18 @@ export class GameOverScene extends Phaser.Scene {
     this.seedText = new NeonText(this, theme, F.seedValue.x, F.seedValue.y, ellipsize(seedShown.toUpperCase(), F.seedValue.w), { color: 'lime', outline: 'none' });
     dc.add(this.seedText);
     this.copyBtn = new Button(this, theme, {
-      x: F.copy.x, y: F.copy.y, w: F.copy.w, h: F.copy.h, label: 'COPY', color: 'lime', onClick: () => this._copySeed(),
+      x: F.copy.x, y: F.copy.y, w: F.copy.w, h: this.compact ? GL.COMPACT_MIN : F.copy.h, label: this.compact ? 'COPY SEED' : 'COPY', color: 'lime',
+      onClick: this.compact ? () => { this._closeTools(); this._copySeed(); } : () => this._copySeed(),
     });
-    dc.add(this.copyBtn);
+    if (this.compact) this._addTool('copy', this.copyBtn); else dc.add(this.copyBtn);
     // #78: direct entry to the existing explicit, local-only evidence export for this exact run (only when the run
     // recorded a ghost tape). The player must still choose EXPORT; nothing is uploaded. R works from either tab.
     const tape = this.registry.get(REG.LAST_GHOST_TAPE);
     if (tape && tape.runId === rec.id) {
-      this.reportBtn = new Button(this, theme, { x: F.evidence.x, y: F.evidence.y, w: F.evidence.w, h: F.evidence.h,
-        label: 'R REPORT', color: 'amber', onClick: () => this._openLocalReport() });
+      this.reportBtn = new Button(this, theme, { x: F.evidence.x, y: F.evidence.y, w: F.evidence.w, h: this.compact ? GL.COMPACT_MIN : F.evidence.h,
+        label: 'R REPORT', color: 'amber', onClick: this.compact ? () => { this._closeTools(); this._openLocalReport(); } : () => this._openLocalReport() });
       this.reportBtn.setDisabled(true); // asynchronous qualification must resolve first
-      dc.add(this.reportBtn);
+      if (this.compact) this._addTool('report', this.reportBtn); else dc.add(this.reportBtn);
     }
   }
 
@@ -654,19 +674,20 @@ export class GameOverScene extends Phaser.Scene {
     const awards = this.registry.get(REG.LAST_AWARDS) || null;
     if (!awards || !awards.xp || !awards.xp.total) return;
     // The XP / Sync band (GL.XP): one text row, then a full-width 2 px bar; nothing else shares it.
-    const y = GL.XP.textY;
+    const XPL = this.GO.XP;
+    const y = XPL.textY;
     const xp = awards.xp;
     const prog = awards.progress || { level: 1, ratio: 0, xpToNext: 0 };
     const label = awards.leveledTo ? `SYNC LEVEL ${awards.leveledTo}` : `SYNC LEVEL ${prog.level}`;
-    this.xpText = new NeonText(this, theme, GL.XP.xp.x, y, `+${fmtInt(xp.total)} XP`, { color: 'amber', outline: 'none' });
-    this.levelText = new NeonText(this, theme, GL.XP.level.x, y, label, { color: awards.leveledTo ? 'lime' : 'cyan', outline: 'none' });
-    this.rewardsText = new NeonText(this, theme, GL.XP.rewards.x + GL.XP.rewards.w, y, this._rewardsLine(awards), {
+    this.xpText = new NeonText(this, theme, XPL.xp.x, y, `+${fmtInt(xp.total)} XP`, { color: 'amber', outline: 'none' });
+    this.levelText = new NeonText(this, theme, XPL.level.x, y, label, { color: awards.leveledTo ? 'lime' : 'cyan', outline: 'none' });
+    this.rewardsText = new NeonText(this, theme, XPL.rewards.x + XPL.rewards.w, y, this._rewardsLine(awards), {
       color: awards.leveledTo ? 'lime' : 'text', anchor: 'right', outline: 'none',
     });
     if (!awards.leveledTo) this.rewardsText.setAlpha(0.7);
 
     // Resonance bar: full width under the text row; fills with the level ratio.
-    const barX = GL.XP.bar.x, barY = GL.XP.bar.y, barW = GL.XP.bar.w, barH = GL.XP.bar.h;
+    const barX = XPL.bar.x, barY = XPL.bar.y, barW = XPL.bar.w, barH = XPL.bar.h;
     this.resonance = this.add.graphics();
     const paint = (pal) => {
       if (!this.resonance) return;
@@ -771,7 +792,7 @@ export class GameOverScene extends Phaser.Scene {
    */
   _buildButtons() {
     const theme = this.theme;
-    const P = GL.PRIMARY;
+    const P = this.GO.PRIMARY;
     const defs = [
       { r: P.retry, label: 'RETRY', color: 'lime', fn: () => this.retry(), primary: true },
       { r: P.newSeed, label: 'NEW SEED', color: 'cyan', fn: () => this.newSeed() },
@@ -779,7 +800,7 @@ export class GameOverScene extends Phaser.Scene {
     ];
     this.buttons = defs.map((d) => new Button(this, theme, {
       x: d.r.x, y: d.r.y, w: d.r.w, h: d.r.h, label: d.label, color: d.color, onClick: d.fn,
-      scale: d.primary ? GL.RETRY_LABEL_SCALE : 1, primary: d.primary === true,
+      scale: d.primary || this.compact ? GL.RETRY_LABEL_SCALE : 1, primary: d.primary === true,
     }));
   }
 
@@ -805,12 +826,14 @@ export class GameOverScene extends Phaser.Scene {
       ['coach', 'C CRASH COACH', 'C CRASH COACH', 'amber', () => hooks && hooks.coach && hooks.coach.open(), Boolean(hooks && hooks.coach)],
       ['takeover', 'T TAKEOVER', 'T TAKEOVER', 'amber', () => hooks && hooks.open && hooks.open(), Boolean(hooks)],
     ].filter((d) => d[5]);
-    const strip = GL.moreStrip(defs.map((d) => d[2]));
+    const strip = this.compact ? null : GL.moreStrip(defs.map((d) => d[2]));
     this.moreBtns = [];
     defs.forEach((d, i) => {
-      const r = strip[i].rect;
-      const b = new Button(this, theme, { x: r.x, y: r.y, w: r.w, h: r.h, label: d[1], color: d[3], onClick: d[4] });
+      // Compact (#496): the tools live in the TOOLS overlay grid (32 px cells, positioned by _layoutTools).
+      const r = strip ? strip[i].rect : { x: 0, y: 0, w: 100, h: GL.COMPACT_MIN };
+      const b = new Button(this, theme, { x: r.x, y: r.y, w: r.w, h: r.h, label: d[1], color: d[3], onClick: this.compact ? () => { this._closeTools(); d[4](); } : d[4] });
       this.moreBtns.push({ id: d[0], btn: b });
+      if (this.compact) this._addTool(d[0], b);
       if (d[0] === 'highlight') this.highlightBtn = b;
       else if (d[0] === 'montage') this.montageBtn = b;
       else if (d[0] === 'ghost') this.ghostBtn = b;
@@ -825,6 +848,8 @@ export class GameOverScene extends Phaser.Scene {
   _syncMoreStrip() {
     if (!this.moreBtns) return;
     const typing = Boolean(this.entry);
+    if (this.toolsBtn && this.toolsBtn.scene && this.toolsBtn.visible === typing) this.toolsBtn.setVisible(!typing);
+    if (typing) this._closeTools();
     for (const { id, btn } of this.moreBtns) {
       if (!btn || !btn.scene) continue;
       if (btn.visible === typing) btn.setVisible(!typing);
@@ -833,6 +858,56 @@ export class GameOverScene extends Phaser.Scene {
         if (btn.disabled !== dis) btn.setDisabled(dis);
       }
     }
+  }
+
+  // ------------------------------------------------------------ compact TOOLS overlay (#496)
+
+  /** The hidden layer that holds the TOOLS grid: a dim that closes on tap, then (added later) the panel and 32 px buttons. */
+  _initToolsLayer() {
+    this.toolLayer = this.add.container(0, 0).setDepth(420).setVisible(false);
+    this.toolDim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, this.theme.color('bg'), 0.78).setOrigin(0, 0).setInteractive();
+    this.toolDim.on('pointerdown', () => this._closeTools());
+    this.toolLayer.add(this.toolDim);
+  }
+
+  /** Register a tool button (already built at any size) in the overlay layer. */
+  _addTool(id, btn) {
+    if (!this.toolLayer) return;
+    this.toolLayer.add(btn);
+    this.toolBtns.push({ id, btn });
+  }
+
+  /** Build SHOP + BACK + the TOOLS toggle, then pack every tool button into the 3-column grid. */
+  _layoutTools() {
+    const theme = this.theme;
+    if (this.rec && this.rec.dailyMode !== 'draft') {
+      const shop = new Button(this, theme, { x: 0, y: 0, w: 100, h: GL.COMPACT_MIN, label: 'B SHOP', color: 'amber', onClick: () => { this._closeTools(); this._openShop({ requested: true }); } });
+      this._addTool('shop', shop);
+    }
+    const ORDER = ['highlight', 'montage', 'ghost', 'localRanks', 'coach', 'takeover', 'copy', 'report', 'shop'];
+    const tools = this.toolBtns.slice().sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+    const T = GL.compactToolsLayout(tools.length);
+    this.toolPanel = new Panel(this, theme, { x: T.panel.x, y: T.panel.y, w: T.panel.w, h: T.panel.h, color: 'cyan', title: 'TOOLS', fillAlpha: 1 });
+    this.toolLayer.add(this.toolPanel);
+    this.toolLayer.sendToBack(this.toolPanel);
+    this.toolLayer.sendToBack(this.toolDim);
+    tools.forEach((t, i) => { const r = T.cells[i]; t.btn.setPosition(r.x, r.y).resize(r.w); });
+    const back = new Button(this, theme, { x: T.back.x, y: T.back.y, w: T.back.w, h: T.back.h, label: 'BACK', color: 'magenta', scale: 2, onClick: () => this._closeTools() });
+    this.toolLayer.add(back);
+    const tg = this.GO.toggles.tools;
+    this.toolsBtn = new Button(this, theme, { x: tg.x, y: tg.y, w: tg.w, h: tg.h, label: 'TOOLS', color: 'cyan', scale: 2, onClick: () => this._openTools() });
+  }
+
+  _openTools() {
+    if (!this.toolLayer || this.toolsOpen || this.entry || this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView || this.leaving || !this.alive) return;
+    this.toolsOpen = true;
+    this.toolLayer.setVisible(true);
+  }
+
+  _closeTools() {
+    if (!this.toolsOpen) return;
+    this.toolsOpen = false;
+    if (this.toolLayer && this.toolLayer.scene) this.toolLayer.setVisible(false);
   }
 
   // ------------------------------------------------------------ leaderboard / entry
@@ -936,7 +1011,7 @@ export class GameOverScene extends Phaser.Scene {
     const t1 = new NeonText(this, theme, cx, E.entryLabel.y, 'ENTER YOUR INITIALS', { color: 'lime', anchor: 'center', outline: 'none' });
     this.right.add(t1);
     this.entry = new InitialsEntry(this, theme, {
-      x: E.entry.x, y: E.entry.y, w: E.entry.w, length: INITIALS_LENGTH, initial: last, color: 'lime', onSubmit: (v) => this.saveEntry(v),
+      x: E.entry.x, y: E.entry.y, w: E.entry.w, length: INITIALS_LENGTH, initial: last, color: 'lime', compact: this.compact, onSubmit: (v) => this.saveEntry(v),
     });
     this.right.add(this.entry);
     this.entryGroup = [t1];
@@ -1187,7 +1262,7 @@ export class GameOverScene extends Phaser.Scene {
    */
   _buildShopHint() {
     // Never during initials entry: B types a letter there (audit UI-A).
-    if (this.shopHint || this.entry) return;
+    if (this.shopHint || this.entry || this.compact) return; // compact: no 12 px offer slot, SHOP is a tool
     this.shopHint = new NeonText(this, this.theme, GAME_WIDTH / 2, GL.OFFER.y + GL.OFFER.h / 2, SHOP_HINT, {
       color: 'amber', anchor: 'center', vAnchor: 0.5, outline: 'none',
     });
@@ -1204,6 +1279,7 @@ export class GameOverScene extends Phaser.Scene {
    */
   _syncNudge() {
     this._hideNudge();
+    if (this.compact) return; // compact: SHOP lives in the TOOLS grid (a 12 px offer line is not a touch target)
     if (this.nudgeSuppressed || this.entry || this.shopOpen || !this.alive || this.leaving || !this.footer) return;
     let nudge = null;
     try { nudge = upgradeNudge(this.registry.get(REG.PROFILE)); } catch (e) { nudge = null; }
@@ -1664,7 +1740,7 @@ export class GameOverScene extends Phaser.Scene {
   /** A hard horizontal line blown out from the header's centre. */
   _shockwave() {
     const g = this.add.graphics().setDepth(9000);
-    const y = GL.HEADLINE_Y + Math.round((this.title.scaleY * 8) / 2) + 2;
+    const y = this.GO.HEADLINE_Y + Math.round((this.title.scaleY * 8) / 2) + 2;
     const col = this.theme.color('danger');
     this._tw({
       duration: 300,
@@ -1765,6 +1841,8 @@ export class GameOverScene extends Phaser.Scene {
     // Typing in the initials entry is not "the player is already playing": it must not drop a pending popup.
     if (!this.entry && typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
     if (this.leaving) return;
+    // Compact TOOLS overlay: any input closes it; Esc / B only closes (a hotkey still does its own thing).
+    if (this.toolsOpen) { this._closeTools(); if (action === 'cancel') return; }
     // Decision 7: Space / pad RB ('retry') retry from every state in one press: shop open or not, armed or
     // not, and during initials entry (where it saves first, like Space does there).
     if (action === 'retry') {
