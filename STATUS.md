@@ -54,3 +54,13 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 
 ## Log
 - 2026-12-03 02:20Z: Issues #635 and #636 filed. Worktrees, branches and agents launched. Coordination with the #634 session agreed.
+- 2026-12-03 ~04:10Z: All 8 agents were killed by an API rate limit at about 03:2xZ. Each worktree's uncommitted edits were committed as "🚧 WIP: checkpoint" and pushed:
+  - c-fx ff1a11e
+  - c-shader 59fa9c7
+  - c-sky dcdfebc
+  - p-safety f06309c
+  - p-strings 8da1ad6
+  - The other branches were already clean: c-bsod 485f603, gallery a616b29, p-perf 23c552c.
+  - Agents resumed via SendMessage.
+  - Playwright tip: use executablePath `/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell`.
+- Sim baseline: 12 seeds, deterministic across two runs. The script and outputs are only in the orchestrator scratchpad, because the agent's commit to this branch was permission-blocked. To recreate: run `node tools/sim/run.mjs` in handsOff and hop modes plus `--verify`, `--maxM 600 --maxSec 90`, seeds sim-01..sim-12.
