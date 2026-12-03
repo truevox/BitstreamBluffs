@@ -7,6 +7,7 @@ import { EVT } from './events.js';
 import { loadContent } from './data/index.js';
 import { isDevMode } from './systems/DevMode.js';
 import { SaveStore, deriveSettings } from './systems/SaveStore.js';
+import { runPendingWipe } from './systems/DataReset.js';
 import { applyScaleMode } from './ui/DisplayMode.js';
 import { createWebPlatform } from './platform/adapter.js';
 import { GhostLibrary } from './systems/ghost/GhostLibrary.js';
@@ -27,6 +28,7 @@ import { RULESET_KEY, BUILD_ID_KEY } from './systems/replay/evidenceCapture.js';
  */
 export async function createServices(game) {
   if (game.registry.get(REG.SAVE_STORE)) return;
+  await runPendingWipe(); // DELETE ALL DATA leaves databases it could not drop while open; finish before any store opens
   // Own-site production is always the ad-free web adapter; SDK ports must be
   // explicitly reviewed, never guessed from the host or URL.
   game.registry.set(REG.PLATFORM,createWebPlatform());

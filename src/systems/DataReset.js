@@ -18,6 +18,8 @@ export const OWNED_IDB_NAMES = Object.freeze([
 const IDB_PATTERN = /^(bitstream-|bb-)/;
 /** Telemetry opt-out marker (PlaytestTelemetry). A wipe must never turn an opt-out back into an opt-in. */
 export const TELEMETRY_OPTOUT_KEY = 'bb.playtest.disabled.v1';
+/** sessionStorage marker: some databases were still open, so the rest of the wipe runs on the next boot, before anything opens them. */
+export const WIPE_PENDING_KEY = 'bb-wipe-pending';
 /** localStorage keys that are copied into EXPORT SAVE (never ids, never the dev flag). */
 export const EXPORT_LS = (key) => /^bb\.(settings|profile|tutorialDone|tuckShows|platform\.v1\.)/.test(key) && !/^bb\.profile\.bak\./.test(key);
 
@@ -75,6 +77,10 @@ export async function deleteAllGameData(o = {}) {
     } catch { /* not supported */ }
     await Promise.all([...names].map(async (n) => { result.databases[n] = await deleteDb(idb, n, timeoutMs); }));
   }
+  // Databases the running game still holds open cannot be deleted until they close; finish the job on the next boot.
+  if (Object.values(result.databases).some((v) => v === 'blocked' || v === 'timeout')) {
+    try { win.sessionStorage.setItem(WIPE_PENDING_KEY, '1'); } catch { /* blocked */ }
+  }
   // An opt-out is a privacy choice, not progress: keep it across the wipe.
   if (telemetryOff && o.keepTelemetryOptOut !== false) {
     try {
@@ -83,4 +89,16 @@ export async function deleteAllGameData(o = {}) {
     } catch { /* blocked */ }
   }
   return result;
+}
+
+/**
+ * Boot hook (services.createServices, before any store opens a database): finish a wipe that was left pending.
+ * @returns {Promise<boolean>} true when it did work
+ */
+export async function runPendingWipe(win = window) {
+  try { if (win.sessionStorage.getItem(WIPE_PENDING_KEY) !== '1') return false; } catch { return false; }
+  const idb = win.indexedDB;
+  if (idb) await Promise.all(OWNED_IDB_NAMES.map((n) => deleteDb(idb, n, 2500)));
+  try { win.sessionStorage.removeItem(WIPE_PENDING_KEY); } catch { /* blocked */ }
+  return true;
 }

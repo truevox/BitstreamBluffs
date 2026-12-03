@@ -121,7 +121,7 @@ export function remapLayout({ touch = false } = {}) {
 
 /** ABOUT / CREDITS and PRIVACY panels. */
 export function aboutLayout({ touch = false } = {}) {
-  const w = 400;
+  const w = SETTINGS_W;
   const heading = { x: 12, y: 22, w: w - 24, h: 16 }; // game name at scale 2
   const tagline = { x: 12, y: 40, w: w - 24, h: 9 };
   const credits = { x: 12, y: 56, w: w - 24, h: 38 }; // three credit rows of 12 px
@@ -139,7 +139,7 @@ export function aboutLayout({ touch = false } = {}) {
 
 export function privacyLayout({ touch = false } = {}) {
   const w = SETTINGS_W;
-  const body = { x: 12, y: 22, w: w - 24, h: 152 };
+  const body = { x: 12, y: 22, w: w - 24, h: 172 };
   const bh = touch ? 24 : 16;
   const back = { x: w - 8 - (touch ? 84 : 68), y: body.y + body.h + 6, w: touch ? 84 : 68, h: bh };
   const h = back.y + bh + 6;
