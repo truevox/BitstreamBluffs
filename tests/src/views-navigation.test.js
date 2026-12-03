@@ -143,6 +143,8 @@ const FakePhaser = {
 
 jest.unstable_mockModule('phaser', () => ({ default: FakePhaser }));
 jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+// #636: TitleScene installs the shared CRT pipeline, whose ?raw shader import Jest cannot load.
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
 
 const { REG, GAME_WIDTH, GAME_HEIGHT } = await import('../../src/constants.js');
 const { Theme } = await import('../../src/ui/Theme.js');

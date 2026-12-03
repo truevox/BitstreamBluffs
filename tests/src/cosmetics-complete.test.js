@@ -8,9 +8,9 @@
 import fs from 'fs';
 import { jest } from '@jest/globals';
 
-// Sled.js imports Phaser for Matter; its draw path needs only Body.getVelocity.
+// Sled.js imports Phaser for Matter; its draw path needs only Body.getVelocity. TrailParticles' glow pass reads BlendModes.ADD.
 jest.unstable_mockModule('phaser', () => ({
-  default: { Physics: { Matter: { Matter: { Bodies: {}, Body: { getVelocity: () => ({ x: 0, y: 0 }) } } } } },
+  default: { BlendModes: { ADD: 1 }, Physics: { Matter: { Matter: { Bodies: {}, Body: { getVelocity: () => ({ x: 0, y: 0 }) } } } } },
 }));
 
 const { COSMETIC_ITEMS, COSMETIC_HUES, cosmeticFor, resolveCosmetics, themedUiPalette, UI_THEME_KEYS, equippedTitle } = await import('../../src/systems/Cosmetics.js');
@@ -192,7 +192,9 @@ function recordingGfx() {
     lineStyle(w, c) { colors.push(c); return g; },
     fillStyle(c) { colors.push(c); return g; },
   };
-  return new Proxy(g, { get: (t, k) => (k in t ? t[k] : () => t) });
+  // unknown calls chain back to the proxy, so a chained draw call (setBlendMode(...).lineBetween) is still recorded
+  const p = new Proxy(g, { get: (t, k) => (k in t ? t[k] : () => p) });
+  return p;
 }
 
 describe('F4: the equipped trail is what TrailParticles draws', () => {
