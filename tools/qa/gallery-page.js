@@ -89,13 +89,26 @@
     await init(o);
     step(o.frames || 260, 2);
     const meta = { scene: 'TitleScene', frames: o.frames || 260 };
-    if (o.menu) {
+    if (o.menu || o.more) {
       const t = scn('TitleScene');
-      const i = t.menu.items.findIndex((x) => x.label === o.menu);
-      if (i < 0) throw new Error('no title row ' + o.menu);
-      t.menu.activate(i);
-      step(o.after || 45, 2);
-      meta.view = o.menu;
+      let i = o.menu ? t.menu.items.findIndex((x) => x.label === o.menu) : -1;
+      if (i < 0) {
+        // #494: supporting rows live under MORE; open it, then (for o.menu) pick the row inside it
+        t.menu.activate(t.menu.items.findIndex((x) => x.label === 'MORE'));
+        step(40, 2);
+        meta.view = 'MORE';
+        if (o.menu) {
+          const j = t.view.menu.items.findIndex((x) => x.label === o.menu);
+          if (j < 0) throw new Error('no title row ' + o.menu);
+          t.view.menu.activate(j);
+          step(o.after || 45, 2);
+          meta.view = o.menu;
+        }
+      } else {
+        t.menu.activate(i);
+        step(o.after || 45, 2);
+        meta.view = o.menu;
+      }
     }
     return meta;
   };
@@ -221,5 +234,5 @@
     return meta;
   };
 
-  window.__gallery = { run: (name, o) => sc[name](o || {}), BIOMES };
+  window.__gallery = { run: (name, o) => sc[name](o || {}), step, BIOMES };
 })();

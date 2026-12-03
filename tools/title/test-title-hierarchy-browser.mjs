@@ -45,14 +45,12 @@ try{
   return {rows:boxes,resume:compact(resume),backup:compact(backup),
    startIndex:s.menu.selected,started:g.scene.isActive('RunScene')};
  });
- // v2.30.0 intentionally adds SHOP between PROFILE and LEADERBOARD (seven rows, 14 px pitch).
- assert.deepEqual(first.rows.map(x=>x.name),
-  ['START RUN','DAILY RUN','ENTER SEED','PROFILE','SHOP','LEADERBOARD','SETTINGS']);
+ // #494 final: one primary action and four calm rows; everything else lives under MORE.
+ assert.deepEqual(first.rows.map(x=>x.name),['START RUN','DAILY RUN','SHOP','MORE']);
  assert.equal(first.rows[0].primary,true);
  assert.equal(first.rows[0].color,'lime');
- assert.equal(first.rows[2].sub,'GHOST LINK');
- assert.deepEqual(first.resume,{x:8,y:136,w:208,h:16});
- assert.deepEqual(first.backup,{x:8,y:118,w:208,h:16});
+ assert.deepEqual(first.resume,{x:8,y:152,w:208,h:16});
+ assert.deepEqual(first.backup,{x:8,y:152,w:102,h:16});
  assert.equal(first.startIndex,0);assert.equal(first.started,false);
  // Both actual keyboard action routing and real modal focus must survive.
  await page.keyboard.press('ArrowDown');
@@ -77,6 +75,15 @@ try{
   const p=window.__bbGame.scene.getScene('TitleScene').view?.panel;
   return !!p&&p.alpha>=0.999&&Math.abs(p.scaleY-1)<0.001;
  },null,{timeout:15000});
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:5000});
+ // MORE: reachable by keyboard, lists every supporting feature, Escape backs out.
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>{const t=window.__bbGame.scene.getScene('TitleScene');t.menu.setSelected(t.menu.items.findIndex(i=>i.label==='MORE'),true);});
+ await page.keyboard.press('Enter');
+ const more=await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;return {name:v?.constructor?.name,rows:v?.menu.items.map(i=>i.label)};});
+ assert.equal(more.name,'TitleMoreView');
+ assert.deepEqual(more.rows,['ENTER SEED','LEADERBOARD','PROFILE','POSTCARD','HOW TO PLAY','SETTINGS','BAD PHYSICS']);
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:5000});
  assert.deepEqual(errors,[],'compiled Title emitted a runtime error');

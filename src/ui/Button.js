@@ -70,6 +70,16 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Change the width (hit zone, label centre and paint follow). @param {number} w @returns {this} */
+  resize(w) {
+    this.w = w;
+    this.zone.setSize(w, this.h);
+    this.label.x = w / 2;
+    if (this.hintText) this.hintText.x = w / 2;
+    this._paint();
+    return this;
+  }
+
   /** @param {boolean} d @returns {this} */
   setDisabled(d) {
     this.disabled = d;
