@@ -21,6 +21,7 @@ import { REG } from '../constants.js';
 import { effectsScale, allowHardFlash, glitchAllowed, markTube } from '../systems/EffectsLevel.js';
 import { isReducedMotion } from '../ui/Motion.js';
 import { getPalette } from '../ui/Palette.js';
+import { postUniforms, passWanted, shaderVariants, needsGlitchLayer } from './postUniforms.js';
 
 export const GLITCH_PIPELINE_KEY = 'GlitchPipeline';
 
@@ -46,7 +47,9 @@ export function patternFromId(id) {
 export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
   /** @param {Phaser.Game} game */
   constructor(game) {
-    super({ game, name: GLITCH_PIPELINE_KEY, fragShader });
+    const v = shaderVariants(fragShader);
+    // shaders[0] 'lean' (no glitch layer) is the default; shaders[1] 'full' is swapped in only while a glitch draws
+    super({ game, name: GLITCH_PIPELINE_KEY, shaders: [{ name: 'lean', fragShader: v.lean }, { name: 'full', fragShader: v.full }] });
     /** 0..1 current glitch strength (read by the shader; normally driven by the active event). */
     this.intensity = 0;
     /** Always-on CRT layer strength 0..1. */
@@ -142,16 +145,27 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
       this._danger = [((d >> 16) & 255) / 255, ((d >> 8) & 255) / 255, (d & 255) / 255];
       this._dangerAt = st.palette;
     }
+    const uIntensity = this.ev || this.intensity > 0 ? this.intensity : 0;
+    // Pick the variant first: every set1f below goes to the current shader, and each program keeps its own uniforms.
+    const shader = this.shaders[needsGlitchLayer(uIntensity) ? 1 : 0] || this.currentShader;
+    this.currentShader = shader;
+    this.set2f('uResolution', this.renderer.width, this.renderer.height);
+    this.set1i('uMainSampler', 0);
+    const motion = lvl >= 1 && !rm ? 1 : 0;
+    const hard = allowHardFlash(st, rm) ? 1 : 0;
+    const time = this.game.loop.time / 1000;
     this.set1f('uLevel', lvl);
-    this.set1f('uMotion', lvl >= 1 && !rm ? 1 : 0);
-    this.set1f('uHard', allowHardFlash(st, rm) ? 1 : 0);
+    this.set1f('uMotion', motion);
+    this.set1f('uHard', hard);
     this.set1f('uThreat', this._threat);
     this.set1f('uSpeed', this._speed);
     this.set1f('uCrash', crash);
+    const pu = postUniforms({ level: lvl, motion, hard, threat: this._threat, speed: this._speed, crash, time });
+    for (const k in pu) this.set1f(k, pu[k]);
     this.set1f('uCurve', lvl >= 1 ? (this.menu ? 0.0001 : 0.045) : lvl > 0 ? (this.menu ? 0.0001 : 0.025) : 0);
     this.set3f('uDanger', this._danger[0], this._danger[1], this._danger[2]);
-    this.set1f('uIntensity', this.ev || this.intensity > 0 ? this.intensity : 0);
-    this.set1f('uTime', this.game.loop.time / 1000);
+    this.set1f('uIntensity', uIntensity);
+    this.set1f('uTime', time);
     this.set1f('uKind', kind);
     this.set1f('uSeed', seed);
     this.set1f('uSafe', safe);
@@ -181,6 +195,16 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
     const first = find();
     if (first) { first.fxScene = scene; first.menu = !!o.menu; }
     markTube(scene); // Scanlines.js skips its duplicate scanline/vignette image when the shader owns the tube
+    // Effects OFF draws nothing the camera would not: skip the full-screen pass (onPreRender only runs while active, so
+    // this check lives on the scene's frame instead).
+    const gate = () => {
+      const pl = find();
+      if (!pl) return;
+      const lvl = effectsScale(pl._settings(), isReducedMotion(game));
+      pl.active = passWanted(lvl, pl.ev ? 1 : pl.intensity);
+    };
+    gate();
+    scene.events.on('prerender', gate);
     const onStart = (p) => { const pl = find(); if (pl && pl.startEvent) pl.startEvent(p); };
     const onEnd = (p) => { const pl = find(); if (pl && pl.endEvent) pl.endEvent(p && p.id); };
     game.events.on(EVT.GLITCH_START, onStart);
@@ -191,6 +215,7 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
       done = true;
       game.events.off(EVT.GLITCH_START, onStart);
       game.events.off(EVT.GLITCH_END, onEnd);
+      scene.events.off('prerender', gate);
       scene.events.off('shutdown', uninstall);
       scene.events.off('destroy', uninstall);
       try { cam.resetPostPipeline(); } catch (e) { /* camera already destroyed */ }
