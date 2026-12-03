@@ -52,7 +52,7 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
     /** Always-on CRT layer strength 0..1. */
     this.crt = 1;
     /** @type {{id:string, kind:number, seed:number, start:number, duration:number, intensity:number}|null} */
-    this.active = null;
+    this.ev = null; // NOT `active`: that name is Phaser's own pipeline on/off flag (a null here silently disabled the pipeline)
     /** Force reduced-effects mode regardless of settings (tests / debug). */
     this.forceSafe = false;
     /** Scene whose state feeds the post layer (set by install). @type {Phaser.Scene|null} */
@@ -74,7 +74,7 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
     if (!p) return;
     // visual emission only: the director still schedules (and RNG is consumed) identically in every mode
     if (!glitchAllowed(this._settings(), isReducedMotion(this.game))) return;
-    this.active = {
+    this.ev = {
       id: p.id,
       kind: KIND_ID[p.kind] || 1,
       seed: patternFromId(p.id),
@@ -86,24 +86,20 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
 
   /** @param {string} [id] @returns {void} */
   endEvent(id) {
-    if (!this.active || (id && this.active.id !== id)) return;
-    this.active = null;
+    if (!this.ev || (id && this.ev.id !== id)) return;
+    this.ev = null;
     this.intensity = 0;
   }
 
   /** @returns {void} sets shader uniforms each frame. */
   onPreRender() {
-    try { this._pre(); } catch (e) { this._err = String(e && e.stack); }
-  }
-
-  _pre() {
-    const a = this.active;
+    const a = this.ev;
     let kind = 0;
     let seed = 0;
     if (a) {
       const el = this.game.loop.time - a.start;
       if (el > a.duration + 60) {
-        this.active = null;
+        this.ev = null;
         this.intensity = 0;
       } else {
         const attack = Math.min(1, el / 16);
@@ -138,7 +134,6 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
     // smooth (presentation clock only): attack ~0.25 s, release ~0.5 s
     this._threat += (threatT - this._threat) * Math.min(1, dt * (threatT > this._threat ? 4 : 2));
     this._speed += (speedT - this._speed) * Math.min(1, dt * 3);
-    this._dbg = [threatT, speedT, dt, this._threat];
     if (this._threat < 0.002) this._threat = 0;
     if (this._speed < 0.002) this._speed = 0;
     if (!this._danger || this._dangerAt !== st.palette) {
@@ -155,7 +150,7 @@ export class GlitchPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeli
     this.set1f('uCrash', crash);
     this.set1f('uCurve', lvl >= 1 ? (this.menu ? 0.0001 : 0.045) : lvl > 0 ? (this.menu ? 0.0001 : 0.025) : 0);
     this.set3f('uDanger', this._danger[0], this._danger[1], this._danger[2]);
-    this.set1f('uIntensity', this.active || this.intensity > 0 ? this.intensity : 0);
+    this.set1f('uIntensity', this.ev || this.intensity > 0 ? this.intensity : 0);
     this.set1f('uTime', this.game.loop.time / 1000);
     this.set1f('uKind', kind);
     this.set1f('uSeed', seed);
