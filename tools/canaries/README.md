@@ -34,7 +34,7 @@ the fixture, not a passing test.
 | `bump` | natural terrain bump off a real generator launch lip (no hop input) | crosses lip x=8352 for 700 ms of air, lands `good` at 14.9° (tick 290), score 160 |
 | `cruise-points` | score/trick accrual without crashing | airBrake + tuckGrab + frontflip, 1775 ms of air, groomerCat slow hit, highBandwidth zone, score 668 |
 | `long-airborne` | long canopy-controlled airtime | 2125 ms airborne episode; parachute/helicopterCW/airBrake all register, lands `good`, score 830 |
-| `hazard-transition` | biome boundary crossing into a real hazard | debutmont sector 3 → arcade bridge (tick 191) → `pyramid-peak` (tick 1562), then rollingBoulder (shield-absorbed) and a fatal `packetSpike` at tick 3171 |
+| `hazard-transition` | biome boundary crossing into a real hazard | debutmont sector 3 → arcade bridge (tick 191) → `pyramid-peak` (tick 1562), then a non-fatal rollingBoulder hit (tick 2055) and a fatal `packetSpike` at tick 3171 |
 | `bsod-attack` | the deletion wall actually catching a stalled sled | `minBsodGapPx` 0.21 px, `cause='bsod'` at tick 2052 (level-1 wall; old tick 6891 predated the current pursuit code), score 45 |
 | `stall` | a 2500 ms display stall that must NOT fast-forward | `stallCount=2`, `droppedMs=0`, fixed-tick sequence unchanged |
 
