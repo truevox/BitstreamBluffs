@@ -77,7 +77,7 @@ export class PauseScene extends Phaser.Scene {
     this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
     this.canSuspend=this.suspendUnavailableReason===null;
     const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
-    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PAUSED", fillAlpha: 0.96 }));
+    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "RUN MENU", fillAlpha: 0.96 }));
 
     const items = [
       { kind: 'action', label: 'RESUME', color: 'lime', onSelect: () => this.resume() },
