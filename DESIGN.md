@@ -480,3 +480,18 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
   persistent `PROGRESS NOT SAVED` chip (`StorageNotice.js`). Boot shows an inline palette splash and a Preload progress bar.
 - **About** (`AboutView.js`): credits (game, music by Maxi), stable version, `ALL RIGHTS RESERVED.` (no LICENSE file yet; the
   owner decides), and the privacy note. The version is always shown in a corner of Settings and About.
+
+## Screen effects (cosmetic pass #636, 2026-12-03)
+
+- **One switchboard.** Every decorative effect reads `src/systems/EffectsLevel.js`, never the raw settings:
+  - `effects`: `full`, `reduced` or `off`.
+  - `flashes`: `on` or `reduced`.
+  - Reduce Motion caps `full` at `reduced`, and `off` is always flat.
+  - Scale amplitudes, counts and alpha by `effectsScale` (1, 0.5 or 0).
+  - Gate jitter, tears and strobing on `effectsFull`.
+  - Gate inversion, white strobes and anything above 3 Hz on `allowHardFlash`.
+  - Multiply full-screen flash alpha by `flashAlphaMul`.
+- **One CRT tube.** The shared post pipeline (`GlitchPipeline`, `glitch.frag`) owns curvature, scanlines and the phosphor mask on Title, Run and Game Over. Never add a second scanline overlay on a scene that has the tube (`hasTube`).
+- **Threat reads in steps, not smears.** The RGB split stays on whole texels (at most 2), and vignette pulses are stepped. Text over the threat layer must stay readable at full threat.
+- **Presentation only.** Visual randomness comes from forked visual RNG streams, never `Math.random` or the run stream. New draw modules go in PRESENTATION_FILES and NON_CAUSAL_MODULES. A cosmetic change never moves the rulesetId.
+- **Performance budget.** New effects stay within +10% frame time of the previous release on a real GPU (measured at +1.6%). Measure with `tools/qa/frame-probe.mjs`. On software GL (SwiftShader) the always-on tube dominates. A cheaper tube for software GL is the next perf item.
