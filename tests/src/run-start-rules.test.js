@@ -269,14 +269,14 @@ describe('Ranking.sameBoardAs', () => {
 describe('the Title BEST line shows clean runs only', () => {
   const bestLine = async (runs) => {
     const bestText = { scene: true, text: 'untouched', setText(t) { this.text = t; return this; } };
-    const t = titleCtx(new Map([[REG.SAVE_STORE, memStore(runs)]]), { bestText });
+    const t = titleCtx(new Map([[REG.SAVE_STORE, memStore(runs)]]), { playerText: bestText, _bestM: '', _refreshPlayerLine() { this.playerText.setText(this._bestM ? `BEST ${this._bestM} M` : 'untouched'); } });
     TitleScene.prototype._loadBest.call(t);
     await flush();
     return bestText.text;
   };
 
   test('a boosted run\'s distance and score do not become the Title BEST', async () => {
-    expect(await bestLine(MIXED_RUNS())).toBe('BEST 500 M   500 PTS');
+    expect(await bestLine(MIXED_RUNS())).toBe('BEST 500 M');
   });
 
   test('with only boosted runs saved, the BEST line is left alone', async () => {
@@ -286,10 +286,10 @@ describe('the Title BEST line shows clean runs only', () => {
   test('while upgrades will apply, the BEST is the OPEN best (the board the next run competes on)', async () => {
     const bestText = { scene: true, text: 'untouched', setText(t) { this.text = t; return this; } };
     const profile = { upgradesEnabled: true, upgrades: { speed: 2 } };
-    const t = titleCtx(new Map([[REG.SAVE_STORE, memStore(MIXED_RUNS())], [REG.PROFILE, profile]]), { bestText });
+    const t = titleCtx(new Map([[REG.SAVE_STORE, memStore(MIXED_RUNS())], [REG.PROFILE, profile]]), { playerText: bestText, _bestM: '', _refreshPlayerLine() { this.playerText.setText(this._bestM ? `BEST ${this._bestM} M` : 'untouched'); } });
     TitleScene.prototype._loadBest.call(t);
     await flush();
-    expect(bestText.text).not.toBe('BEST 500 M   500 PTS'); // a modded run's numbers count now
+    expect(bestText.text).not.toBe('BEST 500 M'); // a modded run's numbers count now
     expect(bestText.text).not.toBe('untouched');
   });
 });

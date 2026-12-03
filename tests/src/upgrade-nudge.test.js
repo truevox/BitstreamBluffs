@@ -11,7 +11,7 @@ const { defaultProfile } = await import('../../src/systems/Progression.js');
 const { UPGRADE_CATALOG, emptyUpgradeRanks, nextUpgradePrice } = await import('../../src/systems/PermanentUpgrades.js');
 const { upgradeNudge, cheapestNextUpgrade, NUDGE_CLOSE_FRACTION } = await import('../../src/systems/UpgradeNudge.js');
 const { measureText } = await import('../../src/ui/PixelFont.js');
-const { RETRY_FOOTER_COMPACT } = await import('../../src/scenes/GameOverScene.js');
+const GL = await import('../../src/ui/GameOverLayout.js');
 
 const prof = (bank, ranks = {}) => ({ ...defaultProfile(), bank, upgrades: { ...emptyUpgradeRanks(), ...ranks } });
 // roots (no prerequisite) on a fresh profile: speed 28, hop 26, magnetMagnitude 32 -> cheapest is HOP HEIGHT
@@ -70,10 +70,10 @@ describe('upgradeNudge', () => {
     expect(upgradeNudge({ bank: -5 })).toBeNull();
   });
 
-  test('the longest possible line fits the footer row beside the compact retry hint at 480 px', () => {
-    // widest label x a 4-digit cost x 2-digit rank
+  test('the longest possible line fits the offer slot beside its B / LB SHOP key without ellipsis', () => {
+    // widest label x a 4-digit cost x 2-digit rank, plus the key the slot appends (#495: GameOverLayout.OFFER)
     const widest = UPGRADE_CATALOG.map((u) => `NEXT: ${u.label} R12 - 1234 SHARDS`).sort((a, b) => measureText(b) - measureText(a))[0];
-    const room = 480 - 4 - (4 + measureText(RETRY_FOOTER_COMPACT) + 12);
+    const room = GL.OFFER.w - 16 - measureText('  B / LB SHOP');
     expect(measureText(widest)).toBeLessThanOrEqual(room);
   });
 });

@@ -144,7 +144,7 @@ jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadCo
 
 const { REG, GAME_WIDTH, GAME_HEIGHT, TIMING } = await import('../../src/constants.js');
 const { Theme } = await import('../../src/ui/Theme.js');
-const { GameOverScene, RETRY_FOOTER_COMPACT } = await import('../../src/scenes/GameOverScene.js');
+const { GameOverScene, RETRY_FOOTER } = await import('../../src/scenes/GameOverScene.js');
 const { nextUpgradePrice } = await import('../../src/systems/PermanentUpgrades.js');
 const { UIScene } = await import('../../src/scenes/UIScene.js');
 const { measureText } = await import('../../src/ui/PixelFont.js');
@@ -214,8 +214,8 @@ function gameOverHost(profile = richProfile()) {
   g.leaving = false;
   g.entry = null;
   g.rec = { id: 'r1', seed: 'alpha', score: 100, biomeMask: 0 };
-  // main.text + setX: the upgrade nudge swaps the footer to its compact form and slides it left
-  g.footer = { main: { text: '' }, setText(t) { this.main.text = t; return this; }, setX() { return this; } };
+  // the one control-hint line (main.text lets the tests assert the offer slot never rewrites it)
+  g.footer = { main: { text: RETRY_FOOTER }, setText(t) { this.main.text = t; return this; }, setX() { return this; } };
   g._buildButtons();
   g.shopOpen = false; g.shopView = null; g.shopHint = null; g.shopTimer = null; g.shopPending = false;
   g.retry = jest.fn(); g.newSeed = jest.fn(); g.toTitle = jest.fn();
@@ -338,9 +338,9 @@ describe('MT-1: the in-run mission toast fits the 480 px strip, not 36 px', () =
 
 describe('U6b: the Game Over shop hint names the pad key', () => {
   const FOOTERS = [
-    'SPACE / ENTER / A / TAP = RETRY SAME SEED',
-    'TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY',
-    'SPACE = SAVE + RETRY   ESC = SKIP',
+    'SPACE / ENTER / A / TAP RETRY SAME SEED',
+    'ENTER SAVE  SPACE SAVE + RETRY',
+    'SPACE SAVE + RETRY  ESC SKIP',
   ];
   const builtHint = () => {
     const g = makeScene(GameOverScene.prototype);
@@ -352,7 +352,7 @@ describe('U6b: the Game Over shop hint names the pad key', () => {
   };
 
   test('the hint names LB as well as keyboard B (pad B is cancel = Title)', () => {
-    // ARCHITECTURE: the footer hint is "SHOP: B (pad LB)".
+    // ARCHITECTURE: the footer hint is "B / LB SHOP".
     const text = builtHint().main.text;
     expect(text).toMatch(/\bB\b/);
     expect(text).toMatch(/\bLB\b/);
@@ -425,7 +425,7 @@ describe('UI-A: the SHOP hint is not shown while initials entry is active', () =
 
 // ================================================================== upgrade nudge (2026-12-02)
 
-describe('the Game Over upgrade nudge shares the footer row without touching retry', () => {
+describe('the Game Over upgrade nudge lives in the one offer slot without touching retry', () => {
   const cheapest = () => nextUpgradePrice('hop', 0); // the cheapest root track on a fresh profile
   const host = (bank, awards = { xp: { total: 10, parts: [] }, shopAutoprompt: false }) => {
     const g = gameOverHost({ ...defaultProfile(), level: 3, xp: 0, bank });
@@ -433,13 +433,15 @@ describe('the Game Over upgrade nudge shares the footer row without touching ret
     return g;
   };
 
-  test('an affordable rank shows NEXT:, replaces the SHOP hint, and compacts the retry footer', () => {
+  test('an affordable rank shows NEXT: with its key, replaces the SHOP hint, and leaves the control line alone', () => {
     const g = host(cheapest());
     g._buildShopAccess();
     expect(g.nudge.text).toBe(`NEXT: HOP HEIGHT R1 - ${cheapest()} SHARDS`);
-    expect(g.nudgeText.main.text).toBe(g.nudge.text);
-    expect(g.shopHint).toBeNull(); // one offer on the row
-    expect(g.footer.main.text).toBe(RETRY_FOOTER_COMPACT);
+    // the slot carries the offer AND its key
+    expect(g.nudgeText.main.text).toBe(`${g.nudge.text}  B / LB SHOP`);
+    expect(g.shopHint).toBeNull(); // exactly one offer in the slot
+    // the single control-hint line is not compacted any more (the offer has its own slot)
+    expect(g.footer.main.text).toBe(RETRY_FOOTER);
   });
 
   test('a close bank shows the SHARDS TO form; a far one shows nothing and leaves the footer alone', () => {
@@ -449,7 +451,7 @@ describe('the Game Over upgrade nudge shares the footer row without touching ret
     const far = host(1);
     far._buildShopAccess();
     expect(far.nudge).toBeFalsy();
-    expect(far.footer.main.text).not.toBe(RETRY_FOOTER_COMPACT);
+    expect(far.footer.main.text).toBe(RETRY_FOOTER);
   });
 
   test('when the shop popup fires, the nudge never shows (one offer slot)', () => {
@@ -475,7 +477,6 @@ describe('the Game Over upgrade nudge shares the footer row without touching ret
     g._buildShopAccess();
     g._openShop({ requested: true });
     expect(g.nudgeText).toBeNull();
-    expect(g.footer.main.text).not.toBe(RETRY_FOOTER_COMPACT);
     g.registry.set(REG.PROFILE, { ...g.registry.get(REG.PROFILE), bank: 0 }); // spent everything
     g._closeShop();
     expect(g.nudge).toBeFalsy();

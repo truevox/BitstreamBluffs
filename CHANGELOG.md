@@ -1,5 +1,27 @@
 # Changelog
 
+## v2.31.0 — Release polish: robust, consistent, finished (#635, 2026-12-03)
+
+### ✨ Added
+- **A Title with one clear job (#494).** START RUN is primary with RESUME beside it, one TODAY card holds the daily rule, goal, streak and missions, and everything else (seed and ghost link, leaderboard, profile, postcard, how to play, settings, the Museum of Bad Physics) lives under MORE. A tagline, and AI LAB appears after your first run.
+- **A Game Over that reads top to bottom (#495).** What happened (the crash cause, big), how you did (score plus five key stats; the rest, RUN ID and SHARE SEED one tab deeper under DETAILS), then a dominant RETRY, one contextual offer slot and exactly one hint line.
+- **Tabbed Settings.** GAME, VIDEO, AUDIO, CONTROLS, ACCESSIBILITY and DATA, with a description on every row. New: fullscreen, pixel-perfect scaling, shake intensity (0 to 100%), pause when unfocused, keyboard remapping for the run actions (with conflict detection), reset settings, export save, delete all data (export first, hold to delete) and a privacy page. Developer tools moved to a hidden DEVELOPER tab.
+- **About / Credits** with the version, credits and privacy note; the version is always visible in Settings and About. Meta description and share tags for links.
+- **Auto-pause.** Switching tabs or windows, unplugging the pad you were using, or rotating a phone to portrait pauses a live run.
+- **Confirm before you lose a run.** Pause RESTART and QUIT TO TITLE ask first (stronger wording on an Official Daily).
+- **Phones (#496).** A compact touch layout for Title, MORE, Pause, Game Over and Settings: 32 px targets, big decision text, a TOOLS grid on Game Over. Portrait shows an on-brand rotate-your-device screen.
+- **Never a blank screen.** An on-brand crash screen with a copyable report and RELOAD, a styled "WebGL unavailable" screen, a palette boot splash and a loading bar. An unreadable profile is kept in a backup instead of being overwritten, and a PROGRESS NOT SAVED chip shows when storage is unavailable.
+
+### 🔧 Changed
+- **Player language everywhere.** No internal jargon or raw error codes (RUN ID, not LEDGER HASH; one sentence instead of a refusal code), one hint grammar (`ENTER / A CONFIRM  ESC / B BACK`) and only glyphs the pixel font can draw, enforced by a new string lint test.
+- **Scene wipes** replace hard cuts for menu exits and the hand-off to Game Over.
+- **Faster start.** The production bundle drops its main chunk from 3.2 MB to about 1.5 MB plus a Phaser vendor chunk; the Lab, Music Lab, coach and savestate tools load on demand. Developer pages are left out of production builds.
+- A first-run notice explains playtest telemetry, with an off switch in DATA (what is collected is unchanged).
+
+### 🐛 Fixed
+- Game Over DETAILS no longer silently drops RUN TIME, STYLE DIVIDEND, NEAR MISSES or DAILY STREAK on a busy run.
+- Presentation only: no physics, scoring, replay or SIM_REVISION change (SIM13, ruleset 776e76e2 unchanged; 12-seed sim outcomes byte-identical to v2.30.0). The title demo tape is re-pinned for the new build ID. [skip netlify]
+
 ## v2.30.0 — Fun pass, part 2: THE LINE, Overclock, Glitch Mods and two boards (2026-12-02)
 
 ### ✨ Added

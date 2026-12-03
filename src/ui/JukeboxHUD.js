@@ -10,7 +10,7 @@ import {REG} from '../constants.js';
 import {Panel} from './Panel.js';
 import {Button} from './Button.js';
 import {NeonText} from './Neon.js';
-import {ellipsize} from './PixelFont.js';
+import {ellipsize,measureText} from './PixelFont.js';
 import {isReducedMotion} from './Motion.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 
@@ -25,8 +25,10 @@ export class JukeboxHUD {
 	/** @param {Phaser.Scene} scene @param {Theme} theme
 	 * @param {{x?:number,y?:number,variant?:'default'|'compact',queueAt?:{x:number,y:number},depth?:number}} opts
 	 *   queueAt: top-left of the expanded queue panel (default 245,94).
+	 *   marquee: a title wider than the strip scrolls by whole characters (held still under reduced motion, where it
+	 *   is ellipsized) instead of being cut; Game Over opts in (#495), Title / Pause keep the ellipsis.
 	 */
-	constructor(scene,theme,{x=335,y=61,variant='default',queueAt=null,depth=320}={}){
+	constructor(scene,theme,{x=335,y=61,variant='default',queueAt=null,depth=320,marquee=false}={}){
 		this.scene=scene;
 		this.theme=theme;
 		this.audio=scene.registry.get(REG.AUDIO);
@@ -73,6 +75,11 @@ export class JukeboxHUD {
 				delay:110,loop:true,callback:()=>this._paintMeter(),
 			});
 		}
+		this.marquee=marquee&&!this.compact;
+		this._tick=0;
+		this._marqueeTimer=this.marquee?scene.time.addEvent({
+			delay:240,loop:true,callback:()=>{this._tick++;this.refresh();},
+		}):null;
 		this.queue=null;
 		this._last='';
 		this._closed=false;
@@ -154,7 +161,7 @@ export class JukeboxHUD {
 			state.state==='paused'?'II ':'> ';
 		this.playing=state.state==='playing';
 		const label=this.compact?ellipsize(name.toUpperCase(),JUKEBOX_COMPACT.w-19):
-			mode+ellipsize(name.toUpperCase(),119);
+			mode+this._fitTitle(name.toUpperCase(),mode);
 		if(label!==this._last){
 			this._last=label;
 			this.now.setText(label);
@@ -177,6 +184,26 @@ export class JukeboxHUD {
 			this.queueTexts[key].setText(ellipsize(value.toUpperCase(),211));
 	}
 
+	/**
+	 * The title part of the default strip's line, inside the strip's 133 px text width (4 px margins) once the mode
+	 * prefix is counted. With `marquee` an over-long title scrolls, one character per tick, after a short hold.
+	 */
+	_fitTitle(name,mode){
+		const room=this.bounds.w-8-measureText(mode)-1;
+		if(measureText(name)<=room)return name;
+		if(!this.marquee||isReducedMotion(this.scene))return ellipsize(name,room);
+		const loop=name+'   '+name;
+		const span=name.length+3;
+		const HOLD=6;
+		const step=this._tick<HOLD?0:(this._tick-HOLD)%span;
+		let out='';
+		for(let i=step;i<loop.length;i++){
+			if(measureText(out+loop[i])>room)break;
+			out+=loop[i];
+		}
+		return out;
+	}
+
 	/** Compact level meter: five 2px bars, random heights while playing, a flat line otherwise. */
 	_paintMeter(){
 		const g=this.meter;
@@ -196,6 +223,7 @@ export class JukeboxHUD {
 		this._closed=true;
 		this._timer?.remove();
 		this._meterTimer?.remove();
+		this._marqueeTimer?.remove();
 		this.queue?.destroy();this.queue=null;
 		this.panel?.destroy();this.panel=null;
 	}

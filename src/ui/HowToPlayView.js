@@ -120,7 +120,8 @@ function buildImpl() {
       super(scene, theme, { w: HOW_TO_PLAY.w, h: HOW_TO_PLAY.h, y: HOW_TO_PLAY.y, title: 'HOW TO PLAY', color: 'cyan', onClose: o.onClose });
       let layout = 'tricksRight';
       try { layout = (scene.registry.get(REG.SETTINGS) || {}).controlLayout || layout; } catch (e) { /* default */ }
-      const L = (this.layout = howToPlayLayout(layout));
+      let kb; try { kb = (scene.registry.get(REG.SETTINGS) || {}).keyBindings; } catch (e) { /* default */ }
+      const L = (this.layout = howToPlayLayout(layout, kb));
       const add = (x, y, text, opts) => this.panel.add(new NeonText(scene, theme, x, y, text, { outline: 'none', ...opts }));
       this.g = new Phaser.GameObjects.Graphics(scene);
       this.panel.add(this.g);

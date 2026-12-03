@@ -39,6 +39,8 @@ const KEY_MAP = {
   l: 'localranks', L: 'localranks',
   // #78: direct local evidence report (Game Over only; other scenes ignore it).
   r: 'report', R: 'report',
+  // Settings tabs (other menus ignore these).
+  q: 'tabPrev', Q: 'tabPrev', e: 'tabNext', E: 'tabNext',
 };
 const DIRS = new Set(['up', 'down', 'left', 'right']);
 const ROUTER_MAP = {
@@ -172,6 +174,9 @@ export class MenuInput {
     // W4.1: LB / LT opens the shop, mirroring the keyboard's B so a pad player is not locked out of the
     // footer hint the keyboard player can use.
     if (edge(4) || edge(6)) this._fire('shop', 'gamepad');
+    // LB / RB switch Settings tabs (RB is retry on Game Over, which has no tabs).
+    if (edge(4)) this._fire('tabPrev', 'gamepad');
+    if (edge(5) && !this.retryAction) this._fire('tabNext', 'gamepad');
     // Decision 7: RB retries on Game Over (opt-in). Free here, and InputRouter gives it no menu action.
     if (this.retryAction && edge(5)) this._fire('retry', 'gamepad');
     // RT is otherwise unused on Game Over; mirror keyboard R.

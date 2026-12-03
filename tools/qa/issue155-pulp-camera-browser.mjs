@@ -5,6 +5,27 @@ import path from 'node:path';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
 
+// #494 / #635 polish: SETTINGS moved from the Title menu to the MORE menu. Walk it the way a player does: select MORE,
+// then SETTINGS in the MORE list (setSelected + activate = ArrowDown + Enter on the real MenuList).
+const OPEN_SETTINGS=`async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const t=window.__bbGame.scene.getScene('TitleScene');
+  const press=(menu,label)=>{const i=(menu?.items||[]).findIndex(x=>x.label===label);
+    if(i<0)throw Error('No '+label+' action');menu.setSelected(i);menu.activate(i);};
+  press(t.menu,'MORE');await wait(500);
+  if(!t.view?.menu)throw Error('MORE opened no menu view');
+  press(t.view.menu,'SETTINGS');await wait(500);
+}`;
+// v2.31.0 polish: Settings is TABBED (one tab's rows at a time; PULP is on GAME, REDUCE MOTION on ACCESSIBILITY) and the
+// explanation is the description strip under the list (SettingsView.descText), not the old per-row pulpHint footer.
+const TAB=`(id)=>{const v=window.__bbGame.scene.getScene('TitleScene').view;
+  const i=v.tabs.findIndex(t=>t.id===id);if(i<0)throw Error('No '+id+' tab');v._gotoTab(i);return v;}`;
+const DESC=`()=>window.__bbGame.scene.getScene('TitleScene').view.descText.main.text.replace(/\\s+/g,' ').trim()`;
+const PULP_LOCKED_DESC='REDUCE MOTION IS ON, SO PULP STAYS AT 99% LESS.';
+const PULP_FREE_DESC='HOW WILD THE CAMERA FEELS. CAMERA ONLY - GAMEPLAY UNCHANGED.';
+const gotoTab=(page,id)=>page.evaluate(`(${TAB})(${JSON.stringify(id)})&&0`);
+const selectRow=(page,label)=>page.evaluate(l=>{const v=window.__bbGame.scene.getScene('TitleScene').view;
+  const i=v.menu.items.findIndex(x=>x.label===l);if(i<0)throw Error('No '+l+' row');v.menu.setSelected(i);},label);
 const root=process.cwd();
 const dist=path.resolve(root,process.env.BSB_PULP_DIST||'dist');
 await access(path.join(dist,'index.html'));
@@ -21,11 +42,9 @@ try{
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   // Open the REAL native SettingsView and select Pulp; keyboard sends the
   // ordinary MenuInput event, which owns both persist and refresh.
+  await page.evaluate(`(${OPEN_SETTINGS})()`);
   const opened=await page.evaluate(()=>{
     const t=window.__bbGame.scene.getScene('TitleScene');
-    const i=t.menu.items.findIndex(x=>x.label==='SETTINGS');
-    if(i<0)throw Error('No Settings action');
-    t.menu.activate(i);
     const v=t.view;
     const j=v.menu.items.findIndex(x=>x.label==='PULP');
     if(j<0)throw Error('Pulp setting not shown');
@@ -33,7 +52,7 @@ try{
     return {rowCount:v.menu.items.length,choice:v.menu.items[j].get(),
       panelHeight:v.h,hasNativeControl:v.menu.items[j].kind==='choice'};
   });
-  assert.equal(opened.rowCount,18);
+  assert.ok(opened.rowCount>=1&&opened.rowCount<=8,'GAME tab must stay within the 8-row Settings capacity: '+opened.rowCount);
   assert.equal(opened.choice,'original');
   assert.equal(opened.panelHeight<=254,true);
   assert.equal(opened.hasNativeControl,true);
@@ -48,14 +67,14 @@ try{
   assert.equal(setting.label,'drone');
   console.log('PULP_REAL_SETTINGS_SELECT_PASS',setting);
   const footerLayout=await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view;
-    // Compare panel-local geometry: getBounds() is world-space and includes the panel's scene offset.
-    return {hintBottom:v.pulpHint.y+v.pulpHint.main.height,dividerY:v.h-21,
-      swatchesY:v.h-20,panelHeight:v.h};
+    const v=window.__bbGame.scene.getScene('TitleScene').view,d=v.L.desc;
+    // Panel-local geometry: the explanation must stay inside the layout module's description strip.
+    return {descTop:v.descText.y,descBottom:v.descText.y+v.descText.main.height,stripTop:d.y,stripBottom:d.y+d.h,
+      text:v.descText.main.text.replace(/\s+/g,' ').trim(),panelHeight:v.h};
   });
-  assert.ok(footerLayout.hintBottom<=footerLayout.dividerY,
-    `Pulp explanation overlaps palette divider: ${JSON.stringify(footerLayout)}`);
-  assert.equal(footerLayout.swatchesY,footerLayout.dividerY+1);
+  assert.ok(footerLayout.descTop>=footerLayout.stripTop&&footerLayout.descBottom<=footerLayout.stripBottom,
+    `Pulp explanation leaves the Settings description strip: ${JSON.stringify(footerLayout)}`);
+  assert.equal(footerLayout.text,PULP_FREE_DESC);
   console.log('PULP_EXPLANATION_FOOTER_LAYOUT_PASS',footerLayout);
   // Non-reduced mode has only three selectable options; pressing Right
   // from 100% Pulp must WRAP to 99% Less, not stall on a ghost LOCKED item.
@@ -75,42 +94,36 @@ try{
 
   // Reduce Motion must override the player preference, explain its lock,
   // and reject even a physical attempt to change Pulp while locked.
-  await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view;
-    v.menu.setSelected(v.menu.items.findIndex(x=>x.label==='REDUCE MOTION'));
-  });
+  await gotoTab(page,'access');
+  await selectRow(page,'REDUCE MOTION');
   await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // AUTO -> ON using real MenuList
+  await gotoTab(page,'game');
+  await selectRow(page,'PULP');
   await page.waitForFunction(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     return v.menu.items.find(x=>x.label==='PULP')?.get()==='locked';
   },null,{timeout:5000});
-  // The state getter and painted footer are separate UI observations; wait for the
+  // The state getter and painted description are separate UI observations; wait for the
   // explanatory copy itself so the accessibility contract cannot pass on a label alone.
-  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint?.main?.text===
-    'REDUCE MOTION OVERRIDES PULP',null,{timeout:5000});
-  await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view;
-    v.menu.setSelected(v.menu.items.findIndex(x=>x.label==='PULP'));
-  });
+  await page.waitForFunction(`(${DESC})()===${JSON.stringify(PULP_LOCKED_DESC)}`,null,{timeout:5000});
   await page.keyboard.press('ArrowRight');
-  const lock=await page.evaluate(()=>{
+  const lock=await page.evaluate(`(()=>{
     const g=window.__bbGame,v=g.scene.getScene('TitleScene').view;
     return {display:v.menu.items.find(x=>x.label==='PULP').get(),
       saved:g.registry.get('settings')?.pulp,
       reduce:g.registry.get('settings')?.reduceMotion,
-      explanation:v.pulpHint?.main?.text||null};
-  });
+      explanation:(${DESC})()};
+  })()`);
   assert.deepEqual(lock,{display:'locked',saved:'drone',reduce:'on',
-    explanation:'REDUCE MOTION OVERRIDES PULP'});
+    explanation:PULP_LOCKED_DESC});
   console.log('REDUCE_MOTION_PULP_LOCK_PASS',lock);
-  await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view;
-    v.menu.setSelected(v.menu.items.findIndex(x=>x.label==='REDUCE MOTION'));
-  });
+  await gotoTab(page,'access');
+  await selectRow(page,'REDUCE MOTION');
   await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // ON -> OFF
   await page.waitForFunction(()=>window.__bbGame.registry.get('settings')?.reduceMotion==='off');
-  await page.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view.pulpHint.main.text===
-    'CAMERA ONLY - SIMULATION UNCHANGED');
+  await gotoTab(page,'game');
+  await selectRow(page,'PULP');
+  await page.waitForFunction(`(${DESC})()===${JSON.stringify(PULP_FREE_DESC)}`,null,{timeout:5000});
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
   const persisted=await page.evaluate(()=>window.__bbGame.registry.get('settings'));
@@ -119,27 +132,27 @@ try{
 
   // OS accessibility preferences can change while Settings is ALREADY
   // visible. The painted label must update without a keypress or reopening.
-  await page.evaluate(()=>{
-    const t=window.__bbGame.scene.getScene('TitleScene');
-    t.menu.activate(t.menu.items.findIndex(x=>x.label==='SETTINGS'));
-    const v=t.view,i=v.menu.items.findIndex(x=>x.label==='REDUCE MOTION');
-    v.menu._adjust(i,1); // OFF -> AUTO
-  });
+  await page.evaluate(`(${OPEN_SETTINGS})()`);
+  await gotoTab(page,'access');
+  await selectRow(page,'REDUCE MOTION');
+  await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;v.menu._adjust(v.menu.selected,1);}); // OFF -> AUTO
   assert.equal(await page.evaluate(()=>window.__bbGame.registry.get('settings')?.reduceMotion),'auto');
+  await gotoTab(page,'game'); // the live repaint is for the tab on screen: PULP must be visible while the OS preference flips
+  await selectRow(page,'PULP');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(()=>{
+  await page.waitForFunction(`(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
     return v.menu.rows[i].value?.main?.text?.includes('LOCKED') &&
-      v.pulpHint?.main?.text==='REDUCE MOTION OVERRIDES PULP';
-  },null,{timeout:5000});
+      (${DESC})()===${JSON.stringify(PULP_LOCKED_DESC)};
+  })()`,null,{timeout:5000});
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.waitForFunction(()=>{
+  await page.waitForFunction(`(()=>{
     const v=window.__bbGame.scene.getScene('TitleScene').view;
     const i=v.menu.items.findIndex(x=>x.label==='PULP');
     return v.menu.rows[i].value?.main?.text?.includes('100% PULP') &&
-      v.pulpHint?.main?.text==='CAMERA ONLY - SIMULATION UNCHANGED';
-  },null,{timeout:5000});
+      (${DESC})()===${JSON.stringify(PULP_FREE_DESC)};
+  })()`,null,{timeout:5000});
   console.log('PULP_OS_MOTION_LIVE_LABEL_PASS');
 
   await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').startRun('pulp-browser-smoke'));

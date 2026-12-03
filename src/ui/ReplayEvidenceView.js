@@ -181,7 +181,7 @@ export class ReplayEvidenceView extends View {
         held=Boolean(pin);
       } catch (e) {
         if (!live() || this._captureStatus()!==status) return;
-        this._show('PIN STATUS UNAVAILABLE — EXPORT WORKS',statusText(e));
+        this._show('PIN STATUS UNAVAILABLE - EXPORT WORKS',statusText(e));
         // Keep/Unpin remain disabled; no guessed pin state from stale cache.
         return;
       }
@@ -189,14 +189,14 @@ export class ReplayEvidenceView extends View {
       this.buttons[0].setDisabled(!this.pinReady);
       this.buttons[0].setLabel(held?'UNPIN':'KEEP');
       if (!status.ok && boundToCurrentRun)
-        this._show('RECOVERED — KEPT ON THIS DEVICE', 'KEEP AVAILABLE; BROWSER SITE DATA CAN STILL BE CLEARED');
+        this._show('RECOVERED - KEPT ON THIS DEVICE', 'KEEP AVAILABLE; BROWSER SITE DATA CAN STILL BE CLEARED');
       else if (!status.ok && persisted)
-        this._show('RECOVERED BYTES — EXPORT ONLY','RUN ID DOES NOT MATCH THE FINISHED RUN');
+        this._show('RECOVERED BYTES - EXPORT ONLY','RUN ID DOES NOT MATCH THE FINISHED RUN');
       else if (!status.ok)
-        this._show('DISK SAVE FAILED — EXPORT NOW',`STILL IN SESSION MEMORY: ${status.code || 'STORAGE ERROR'}`);
+        this._show('DISK SAVE FAILED - EXPORT NOW',`STILL IN SESSION MEMORY: ${status.code || 'STORAGE ERROR'}`);
       else if (!boundToCurrentRun && persisted)
-        this._show('RUN ID NOT CONFIRMED — EXPORT ONLY','CURRENT DEVICE BINDING DOES NOT MATCH');
-      else this._show(held?'LOCAL EVIDENCE PINNED':persisted?'SAVED LOCALLY':'SESSION ONLY — EXPORT NOW',
+        this._show('RUN ID NOT CONFIRMED - EXPORT ONLY','CURRENT DEVICE BINDING DOES NOT MATCH');
+      else this._show(held?'LOCAL EVIDENCE PINNED':persisted?'SAVED LOCALLY':'SESSION ONLY - EXPORT NOW',
         persisted?'CAN BE LOST IF BROWSER SITE DATA IS CLEARED':'DISK NOT CONFIRMED: EXPORT TO A FILE');
       // Preserve interrupted-action feedback only when refresh recovered
       // healthy and current-run-bound durable controls. Otherwise its more
@@ -257,7 +257,7 @@ export class ReplayEvidenceView extends View {
             const archiveWarning=this.status.main.text;
             const importState=String(details).includes('SAVED ON DEVICE')?'IMPORT SAVED':
               String(details).includes('PIN STATUS UNKNOWN')?'IMPORT PIN UNKNOWN':'IMPORT UNVERIFIED';
-            this._show('IMPORTED — UNVERIFIED',`${shortArchiveWarning(archiveWarning)}; ${importState}`);
+            this._show('IMPORTED - UNVERIFIED',`${shortArchiveWarning(archiveWarning)}; ${importState}`);
           }
         }
       }
@@ -271,7 +271,7 @@ export class ReplayEvidenceView extends View {
     const control=await this._getActions({reconnect:false});
     if (!(await control.store.isBundleDurable(capture.digest,{runId:this.tape.runId}))) {
       this.pinReady=false;this.buttons[0].setDisabled(true);
-      this._show('RUN BINDING NOT CONFIRMED — EXPORT','REFRESH AFTER DURABLE STORAGE RECOVERS');
+      this._show('RUN BINDING NOT CONFIRMED - EXPORT','REFRESH AFTER DURABLE STORAGE RECOVERS');
       return;
     }
     // The player's visible action is the authority. Never interpret a stale
@@ -287,12 +287,12 @@ export class ReplayEvidenceView extends View {
         // A different IndexedDB connection can invalidate this tab's pin
         // generation by throwing rather than returning a false receipt.
         this._reconcileRequested=true;
-        this._show('PIN STATUS CHANGED','ANOTHER TAB CHANGED THE PIN — RECHECKING');
+        this._show('PIN STATUS CHANGED','ANOTHER TAB CHANGED THE PIN - RECHECKING');
         return;
       }
       if(!result.ok){
         this._reconcileRequested=true;
-        this._show('PIN STATUS CHANGED','ANOTHER TAB MAY HAVE REMOVED IT — RECHECKING');
+        this._show('PIN STATUS CHANGED','ANOTHER TAB MAY HAVE REMOVED IT - RECHECKING');
         return;
       }
       this.displayedPin=null;
@@ -316,7 +316,7 @@ export class ReplayEvidenceView extends View {
     try{
       const a=document.createElement('a');a.href=url;a.download=result.filename;
       a.style.display='none';document.body.appendChild(a);a.click();a.remove();
-      this._show('LOCAL FILE EXPORT REQUESTED','CHECK YOUR DOWNLOADS — NO NETWORK UPLOAD');
+      this._show('LOCAL FILE EXPORT REQUESTED','CHECK YOUR DOWNLOADS - NO NETWORK UPLOAD');
     } finally {setTimeout(()=>URL.revokeObjectURL(url),15000);}
   });}
 
@@ -352,7 +352,7 @@ export class ReplayEvidenceView extends View {
       const file=input.files?.[0];input.value='';
       this._restoreGameFocus();
       if (!file) return;
-      if (this.busy) {this._show('ARCHIVE BUSY — FILE NOT IMPORTED','CHOOSE THE FILE AGAIN AFTER THIS ACTION');return;}
+      if (this.busy) {this._show('ARCHIVE BUSY - FILE NOT IMPORTED','CHOOSE THE FILE AGAIN AFTER THIS ACTION');return;}
       this._processImportFile(file);
     };
     input.oncancel=()=>{this._restoreGameFocus();this._show('IMPORT CANCELLED');};
@@ -421,14 +421,14 @@ export class ReplayEvidenceView extends View {
     try { imported=await control.import(bytes,{expectedDigest}); }
     catch(e) {
       if(['quota-exceeded','write-failed','not-durable'].includes(e?.code)){
-        this._show('KEEP ORIGINAL FILE','IMPORT STORAGE NOT CONFIRMED — DO NOT DELETE SOURCE');
+        this._show('KEEP ORIGINAL FILE','IMPORT STORAGE NOT CONFIRMED - DO NOT DELETE SOURCE');
         return;
       }
       throw e;
     }
-    this._show('IMPORTED LOCAL EVIDENCE — UNVERIFIED',
-      imported.localDurable!==true?'KEEP ORIGINAL FILE — IMPORT NOT DURABLE':
-        imported.protectionCount===null?'PIN STATUS UNKNOWN — REFRESH LATER':'SAVED ON DEVICE, NOT VERIFIED');
+    this._show('IMPORTED LOCAL EVIDENCE - UNVERIFIED',
+      imported.localDurable!==true?'KEEP ORIGINAL FILE - IMPORT NOT DURABLE':
+        imported.protectionCount===null?'PIN STATUS UNKNOWN - REFRESH LATER':'SAVED ON DEVICE, NOT VERIFIED');
   });}
 
   destroy() {

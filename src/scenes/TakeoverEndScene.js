@@ -11,6 +11,7 @@ import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import { retryDescriptor } from '../systems/replay/Takeover.js';
 import { CURRENT_RULESET_ID } from '../systems/replay/currentRulesetId.js';
 import { uiSfx } from '../ui/Sound.js';
+import { sceneTransition } from '../ui/Motion.js';
 import { PostcardEndView } from '../ui/PostcardEndView.js';
 import { POSTCARD_SOURCE } from '../systems/replay/Takeover.js';
 import { replyFromTakeoverTape, encodeReply } from '../systems/replay/Postcard.js';
@@ -74,6 +75,6 @@ export class TakeoverEndScene extends Phaser.Scene {
   back() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start(SCENES.TITLE);
+    sceneTransition(this, () => this.scene.start(SCENES.TITLE), { duration: 300 });
   }
 }

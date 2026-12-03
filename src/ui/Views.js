@@ -7,11 +7,10 @@
 import Phaser from 'phaser';
 import { REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { updateSetting } from '../services.js';
-import { GAME_SONGS, SONGS_PER_PAGE, songPageCount, songsForPage, installedSongChoices } from '../systems/music/MusicPlaylist.js';
+import { SONGS_PER_PAGE, songPageCount, songsForPage, installedSongChoices } from '../systems/music/MusicPlaylist.js';
 import { Panel } from './Panel.js';
 import { NeonText, glowRectPx, strokeRectPx } from './Neon.js';
-import { Keycaps, SectionHeader, paintRule, paintGlowBar, paintFocusRing, paintStateChip, paintPattern,
-  staggerMenuRows, staggerAlpha, LOCK_GLYPH, SHARD_GLYPH, CHECK_GLYPH } from './ViewChrome.js';
+import { Keycaps, paintRule, paintGlowBar, paintFocusRing, paintStateChip, paintPattern, staggerMenuRows, staggerAlpha, SHARD_GLYPH, CHECK_GLYPH } from './ViewChrome.js';
 import { Button } from './Button.js';
 import { MenuList } from './MenuList.js';
 import { LeaderboardTable } from './LeaderboardTable.js';
@@ -23,33 +22,31 @@ import { shareableSeed } from './Format.js';
 import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/CourseArchiveSearch.js';
 import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
 import { uiSfx } from './Sound.js';
-import { transitionIn, transitionOut, isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
+import { isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
 import { ellipsize, measureText } from './PixelFont.js';
 import { profileLayout, toggleLabel } from './ProfileLayout.js';
-import { achievementsLayout, clampPage } from './AchievementsLayout.js';
+import { achievementsLayout } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
 import { shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
-import { StemMusicDirector } from '../systems/music/StemMusicDirector.js';
-import { ScoreInspectorView } from './ScoreInspectorView.js';
-import { StemMixerView } from './StemMixerView.js';
 import { HowToPlayView } from './HowToPlayView.js';
 import { AttemptHistoryView } from './AttemptHistoryView.js';
 import { GhostLinkView } from './GhostLinkView.js';
-import { freshLabLevels,applyLabStemLevels,LAB_STEMS } from '../systems/music/LabStemMix.js';
-import {DRAFT_BUDGET,DRAFT_RULES_VERSION,DRAFT_UPGRADES,draftCost,changeDraftRank,sanitizeDraftRanks} from '../systems/DailyDraft.js';
-import {upgradePrereqMet} from '../systems/PermanentUpgrades.js';
-import {DRAFT_PANEL_Y,DRAFT_PANEL_H,DRAFT_ROW0_Y,DRAFT_ROW_GAP,DRAFT_FOOT_Y,DRAFT_CHIP_RIGHT} from './DraftLayout.js';
-import { BIOME_IDS, HOME_BIOME } from '../systems/music/BiomeVoices.js';
-import { resolveMusicAsset } from '../systems/music/MusicPack.js';
-import { validateMusicReviewQueue } from '../systems/music/MusicReviewQueue.js';
-import { validatePerformanceScore, validateExperimentalPerformanceScore,
-  nearbyPerformanceEvents, makeIssueMarker, PERFORMANCE_ROLES } from '../systems/music/PerformanceScore.js';
-
+import { DRAFT_BUDGET, DRAFT_RULES_VERSION, DRAFT_UPGRADES, draftCost, changeDraftRank, sanitizeDraftRanks } from '../systems/DailyDraft.js';
+import { upgradePrereqMet } from '../systems/PermanentUpgrades.js';
+import { DRAFT_PANEL_Y, DRAFT_PANEL_H, DRAFT_ROW0_Y, DRAFT_ROW_GAP, DRAFT_FOOT_Y, DRAFT_CHIP_RIGHT } from './DraftLayout.js';
 import { View } from './View.js';
+import { isDevMode } from '../systems/DevMode.js';
 import { revealVersionLabel } from './VersionReveal.js';
-import {OfflineMusicView,OFFLINE_MUSIC_CONTROLLER} from './OfflineMusicView.js';
+import { OfflineMusicView, OFFLINE_MUSIC_CONTROLLER } from './OfflineMusicView.js';
+/**
+ * OWNER: UI engineer.
+ * Modal sub-screens shared by TitleScene and PauseScene: leaderboard, settings, seed entry, sharecode export/import.
+ * A view is a Panel plus content; the host scene feeds it MenuInput actions via handleAction(). Each view calls
+ * `onClose()` when the player backs out. destroy() removes everything it created (DOM boxes included).
+ */
+
 export { View, GhostLinkView };
 
 /** Top-10 leaderboard from SaveStore. */
@@ -170,184 +167,9 @@ export class LeaderboardView extends View {
   }
 }
 
-/** Rows in the Settings list; the panel height is derived from it (see SettingsView). */
-const SETTINGS_ROWS = 18;
-/** Pulp adds a row without shrinking the 5x7 font: an 11px pitch keeps all 18 rows within the 270px arcade canvas. */
-const SETTINGS_ROW_H = SETTINGS_ROWS > 17 ? 11 : SETTINGS_ROWS > 14 ? 12 : 14;
-
-/** Settings: palette, screen shake, volumes, tilt controls (persisted via updateSetting). */
-export class SettingsView extends View {
-  constructor(scene, theme, o) {
-    // Eighteen 11 px rows retain readable 5x7 glyphs; 250px panel ends
-    // safely within the 270px native arcade canvas.
-    const h = 22 + SETTINGS_ROWS * SETTINGS_ROW_H + 30;
-    super(scene, theme, { w: 360, h, title: 'SETTINGS',
-      color: 'amber', onClose: o.onClose, y: Math.max(8, Math.min(40, 262 - h)), backLabel: 'DONE',
-      hints: [{ keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['←', '→'], label: 'CHANGE' }] });
-    this.soundView=null;
-    this.howView=null;
-    const game=scene.game;
-    const settings=()=>game.registry.get(REG.SETTINGS)||{};
-    const refreshPulpHint=()=>this.pulpHint?.setText(isReducedMotion(scene)
-      ?'REDUCE MOTION OVERRIDES PULP':'CAMERA ONLY - SIMULATION UNCHANGED');
-    const items=[
-      { kind:'choice',label:'PALETTE',options:[
-        {value:'default',label:'NEON'},{value:'colorblind',label:'COLOR-BLIND'}],
-        get:()=>settings().palette,set:v=>updateSetting(game,'palette',v) },
-      { kind:'choice',label:'SCREEN SHAKE',options:[
-        {value:true,label:'ON'},{value:false,label:'OFF'}],
-        get:()=>settings().screenShake!==false,set:v=>updateSetting(game,'screenShake',v) },
-      // Next to SCREEN SHAKE: both are motion-comfort switches. AUTO follows the OS reduced-motion setting.
-      { kind:'choice',label:'REDUCE MOTION',options:[
-        {value:'auto',label:'AUTO'},{value:'on',label:'ON'},{value:'off',label:'OFF'}],
-        get:()=>settings().reduceMotion||'auto',set:v=>{updateSetting(game,'reduceMotion',v);refreshPulpHint();} },
-      // Pulp is strictly presentation. Reduce Motion ALWAYS wins and the
-      // current choice visibly explains its locked override (not a hidden noop).
-      { kind:'choice',label:'PULP',get options(){
-        // MenuList._adjust sees only the three real values while unlocked;
-        // LOCKED is a display-only singleton while Reduce Motion owns the
-        // camera. Never leave a non-wrapping phantom fourth choice.
-        return isReducedMotion(scene)?[{value:'locked',label:'LOCKED: LESS'}]:[
-          {value:'less',label:'99% LESS'},{value:'original',label:'ORIGINAL'},
-          {value:'drone',label:'100% PULP'}];
-      },
-        get:()=>isReducedMotion(scene)?'locked':(settings().pulp||'original'),
-        set:v=>{if(!isReducedMotion(scene)&&v!=='locked')updateSetting(game,'pulp',v);} },
-      // Issue #56: the Best and Latest ghosts switch independently (favorites are per course, from Game Over).
-      { kind:'choice',label:'GHOSTS',options:[
-        {value:'both',label:'BEST+LATEST'},{value:'best',label:'BEST'},{value:'latest',label:'LATEST'},{value:'off',label:'OFF'}],
-        get:()=>{const st=settings(),b=st.ghostBest!==false,l=st.ghostLatest!==false;return b&&l?'both':b?'best':l?'latest':'off';},
-        set:v=>{updateSetting(game,'ghostBest',v==='both'||v==='best');updateSetting(game,'ghostLatest',v==='both'||v==='latest');} },
-      // Issue #68: Cemetery Montage style, how many past attempts to keep (0..MAX), and Clear History.
-      {kind:'action',label:'PAST ATTEMPTS',color:'lime',sub:'CEMETERY MONTAGE',
-        onSelect:()=>this._openHistory()},
-      // Issue #47 playtest: Kodiak packs of one type, or mixed types.
-      { kind:'choice',label:'KODIAK PACKS',options:[
-        {value:'same',label:'SAME TYPE'},{value:'mixed',label:'MIXED'}],
-        get:()=>settings().kodiakPacks==='mixed'?'mixed':'same',set:v=>updateSetting(game,'kodiakPacks',v) },
-      { kind:'choice',label:'WORLD DANCE',options:[
-        {value:true,label:'ON'},{value:false,label:'OFF'}],
-        get:()=>settings().worldDance!==false,set:v=>updateSetting(game,'worldDance',v) },
-      {kind:'slider',label:'MASTER VOLUME',get:()=>settings().masterVolume,
-        set:v=>updateSetting(game,'masterVolume',v)},
-      {kind:'slider',label:'MUSIC VOLUME',get:()=>settings().musicVolume,
-        set:v=>updateSetting(game,'musicVolume',v)},
-      {kind:'slider',label:'SFX VOLUME',get:()=>settings().sfxVolume,
-        set:v=>updateSetting(game,'sfxVolume',v)},
-      {kind:'slider',label:'SLED WIND',get:()=>settings().windVolume??1,
-        set:v=>updateSetting(game,'windVolume',v)},
-      {kind:'choice',label:'WIND',options:[
-        {value:true,label:'ON'},{value:false,label:'OFF'}],
-        get:()=>settings().windEnabled!==false,set:v=>updateSetting(game,'windEnabled',v)},
-      {kind:'choice',label:'CONTROLS',options:[
-        {value:'tricksRight',label:'TRICKS RIGHT'},{value:'tricksLeft',label:'TRICKS LEFT'},
-        {value:'classic',label:'CLASSIC'}],
-        get:()=>settings().controlLayout||'tricksRight',set:v=>updateSetting(game,'controlLayout',v)},
-      {kind:'action',label:'MANAGE SOUND',color:'cyan',sub:'SONGS / VOCALS / LAB',
-        onSelect:()=>this._openSoundManager()},
-      // Opens the controls reference as a sibling view over this one (same hand-off as MANAGE SOUND), so
-      // neither host scene needs to know about it; closing it returns here.
-      {kind:'action',label:'HOW TO PLAY',color:'cyan',sub:'CONTROLS / GAMEPAD / TOUCH',
-        onSelect:()=>this._openHowToPlay()},
-      {kind:'choice',label:'TILT CONTROLS (90)',options:[
-        {value:false,label:'OFF'},{value:true,label:'ON'}],
-        get:()=>!!settings().touchRotate90,set:v=>updateSetting(game,'touchRotate90',v)},
-      {kind:'choice',label:'TOUCH BUTTONS',options:[
-        {value:'auto',label:'AUTO'},{value:'on',label:'ON'},{value:'off',label:'OFF'}],
-        get:()=>settings().touchOverlay||'auto',set:v=>updateSetting(game,'touchOverlay',v)},
-    ];
-    this.menu=new MenuList(scene,theme,{x:10,y:22,w:340,rowH:SETTINGS_ROW_H,
-      items,color:'amber',parent:this.panel});
-    // The adjacent LOCKED: LESS value tells the player what wins; this footer says WHY.
-    // It sits in the existing gap above the palette swatches, so the 18-row panel stays unchanged.
-    this.pulpHint=new NeonText(scene,theme,12,this.h-30,'',{color:'amber',outline:'none',alpha:0.7});
-    this.panel.add(this.pulpHint);
-    refreshPulpHint();
-    // AUTO follows OS motion preferences live; refresh the painted Pulp
-    // lock immediately when the desktop/browser preference changes.
-    try{
-      const media=typeof window!=='undefined'&&window.matchMedia?.(REDUCE_MOTION_QUERY);
-      if(media){
-        const onMotionChange=()=>{this.menu?.refresh();refreshPulpHint();};
-        if(media.addEventListener){
-          media.addEventListener('change',onMotionChange);
-          this._removePulpMotionListener=()=>media.removeEventListener('change',onMotionChange);
-        }else if(media.addListener){
-          media.addListener(onMotionChange);
-          this._removePulpMotionListener=()=>media.removeListener(onMotionChange);
-        }
-      }
-    }catch{} // headless/unsupported browser still gets normal settings
-    staggerMenuRows(scene,this.menu);
-    this.swatch=scene.add.graphics();
-    this.panel.add(this.swatch);
-    // what the live palette looks like: four glowing chips and its name, under a divider
-    this.swatchLabel=new NeonText(scene,theme,10+4*22+6,this.h-17,'',{color:'text',outline:'none',alpha:0.7});
-    this.panel.add(this.swatchLabel);
-    this.unbindSwatch=theme.bind(pal=>{
-      const g=this.swatch;
-      g.clear();
-      // Leave the complete 5x7 Pulp explanation line above this divider; the old h-27
-      // position crossed the hint glyphs after the 18th settings row was added.
-      paintRule(g,10,this.w-10,this.h-21,pal.amber,0.6);
-      ['cyan','magenta','lime','amber'].forEach((k,i)=>{
-        glowRectPx(g,10+i*22,this.h-20,18,12,pal[k],1);
-        g.fillStyle(pal[k],1);g.fillRect(10+i*22,this.h-20,18,12);
-        g.fillStyle(pal.bg,1);g.fillRect(12+i*22,this.h-18,14,8);
-        g.fillStyle(pal[k],1);g.fillRect(14+i*22,this.h-16,10,4);
-      });
-      this.swatchLabel.setText(settings().palette==='colorblind'?'COLOR-BLIND PALETTE':'NEON PALETTE');
-    });
-  }
-  _openSoundManager(){
-    if(this.soundView)return;
-    this.panel.setVisible(false);
-    this.soundView=new SoundManagerView(this.scene,this.theme,{
-      onClose:()=>{
-        this.soundView?.destroy();
-        this.soundView=null;
-        this.panel.setVisible(true);
-      },
-    });
-  }
-  _openHistory(){
-    if(this.historyView||this.howView||this.soundView)return;
-    this.panel.setVisible(false);
-    this.historyView=new AttemptHistoryView(this.scene,this.theme,{
-      onClose:()=>{
-        this.historyView?.destroy();
-        this.historyView=null;
-        this.panel.setVisible(true);
-      },
-    });
-  }
-  _openHowToPlay(){
-    if(this.howView||this.soundView)return;
-    this.panel.setVisible(false);
-    this.howView=new HowToPlayView(this.scene,this.theme,{
-      onClose:()=>{
-        this.howView?.destroy();
-        this.howView=null;
-        this.panel.setVisible(true);
-      },
-    });
-  }
-  handleAction(action){
-    if(this.historyView)return this.historyView.handleAction(action);
-    if(this.howView)return this.howView.handleAction(action);
-    if(this.soundView)return this.soundView.handleAction(action);
-    if(action==='cancel'){this.close();return true;}
-    return this.menu.handleAction(action);
-  }
-  destroy(){
-    this._removePulpMotionListener?.();this._removePulpMotionListener=null;
-    this.soundView?.destroy();this.soundView=null;
-    this.howView?.destroy();this.howView=null;
-    this.historyView?.destroy();this.historyView=null;
-    this.unbindSwatch?.();
-    super.destroy();
-  }
-}
+/** Settings moved to SettingsView.js (tabbed, P6). Re-exported so every host keeps importing it from here. */
+export { SettingsView } from './SettingsView.js';
+export { AboutView } from './AboutView.js';
 
 /** One level deeper than ordinary Settings. The live game music engine is
  * shared by the playlist, laboratory and game - never use a separate player.
@@ -483,8 +305,8 @@ export class SoundManagerView extends View {
           sub:bank+' AVAILABLE',subColor:'amber',subAlpha:0.9,onSelect:()=>this._buyVocals()},
         {kind:'static',label:'VOCALS + MELODY MIX LOCKED'},
       ]),
-      {kind:'action',label:'MUSIC LAB',color:'lime',
-        sub:'USE REAL GAME ENGINE',onSelect:()=>this._openLab()},
+      ...(isDevMode()?[{kind:'action',label:'MUSIC LAB',color:'lime',
+        sub:'USE REAL GAME ENGINE',onSelect:()=>this._openLab()}]:[]),
     ];
     const selected=this.menu?.selected||0;
     this.menu?.destroy();
@@ -548,17 +370,28 @@ export class SoundManagerView extends View {
         : 'VOCAL PURCHASE COULD NOT BE SAVED');
     }
   }
-  _openLab(){
-    if(this.labView)return;
+  async _openLab(){
+    if(this.labView||this._labLoading)return;
+    this._labLoading=true;
     this.panel.setVisible(false);
-    this.labView=new SoundLabView(this.scene,this.theme,{
-      onClose:()=>{
-        this.labView?.destroy();
-        this.labView=null;
-        this.panel.setVisible(true);
-        this._build();
-      },
-    });
+    const loading=new NeonText(this.scene,this.theme,GAME_WIDTH/2,GAME_HEIGHT/2,'LOADING..',{color:'cyan',outline:'none',anchor:'center'}).setDepth(1000);
+    try{
+      const {SoundLabView}=await import('./SoundLabView.js');
+      loading.destroy();
+      if(!this.alive)return;
+      this.labView=new SoundLabView(this.scene,this.theme,{
+        onClose:()=>{
+          this.labView?.destroy();
+          this.labView=null;
+          this.panel.setVisible(true);
+          this._build();
+        },
+      });
+    }catch(e){
+      loading.destroy();
+      this.panel.setVisible(true);
+      console.warn('[music-lab] failed to load: '+(e?.message||e));
+    }finally{this._labLoading=false;}
   }
   handleAction(action){
     if(this.offlineView)return this.offlineView.handleAction(action);
@@ -575,538 +408,6 @@ export class SoundManagerView extends View {
   }
 }
 
-
-/** Actual-engine research lab. The only trusted place to check note-event
- * transcription, exact media lengths and timing, sound swap alignment,
- * repeated attacks and synchronization. Standalone :8186 is ART DESIGN ONLY.
- *
- * An isolated director instance uses the identical StemMusicDirector,
- * StemFXMixer, pack manifests and audio context as gameplay; only its
- * sandbox output is audible while this view is open. No game state writes.
- */
-export class SoundLabView extends View {
-  constructor(scene,theme,o){
-    super(scene,theme,{w:468,h:253,title:'MUSIC LAB  //  REAL GAME AUDIO',
-      color:'lime',onClose:o.onClose,y:7,
-      hints:[{keys:['M'],label:'MARK'},{keys:['N'],label:'NOTES'}]});
-    this.audio=scene.registry.get(REG.AUDIO);
-    this.biome='crystal-cavern';
-    this.songIndex=0;
-    this.dynamic=false;
-    this.solo='ALL';
-    this.mixLevels=freshLabLevels(); // per-lab-session only
-    this.mixerView=null;
-    this.airborne=false;
-    this.speed=0;
-    this.lab=null;
-    this.request=0;
-    this.scoreRequest=0;
-    this.score=null;
-    this.scoreStatus='WAITING FOR SCORE MANIFEST';
-    this.experimentalScore=null;
-    this.experimentalStatus='EXPERIMENTAL COMPARISON NOT LOADED';
-    this.reviewQueue=null;
-    this.reviewStatus='NO MACHINE REVIEW SHORTLIST LOADED';
-    this.markers=[]; // lab session only, not localStorage or profile
-    this.markerStatus='NO AUDIO OR GAME SAVES ARE CHANGED';
-    this.inspector=null;
-    this.drafts=new Map(); // per-source-revision, session only
-
-    this.sourceBus=null;
-    this.prevBusVolume=null;
-    // The four readout lines sit in an inset "display": dark well, thin frame, an amber edge. Added before
-    // the texts so it paints under them.
-    this.readout=scene.add.graphics();
-    this.panel.add(this.readout);
-    this._unbindReadout=theme.bind(pal=>{
-      const g=this.readout;
-      g.clear();
-      g.fillStyle(pal.bg,0.85);g.fillRect(8,184,this.w-16,46);
-      strokeRectPx(g,8,184,this.w-16,46,pal.cyan,0.3);
-      g.fillStyle(pal.amber,0.9);g.fillRect(8,184,2,46);
-    });
-    this.statusText=new NeonText(scene,theme,13,188,
-      'LOADING THE GAME MUSIC ENGINE...',{color:'amber',outline:'none'});
-    this.panel.add(this.statusText);
-    this.clockText=new NeonText(scene,theme,13,199,
-      'SAMPLE-FRAME CHECK: WAITING FOR A DECODE',
-      {color:'cyan',outline:'none'});
-    this.panel.add(this.clockText);
-    this.scoreText=new NeonText(scene,theme,13,210,
-      'SOURCE SCORE: WAITING FOR CAPTURED EVENTS',
-      {color:'amber',outline:'none'});
-    this.panel.add(this.scoreText);
-    this.infoText=new NeonText(scene,theme,13,221,
-      'SCORES ARE NOT GROUND TRUTH; MARKERS DO NOT CHANGE AUDIO',
-      {color:'text',outline:'none'});
-    this.infoText.setAlpha(.7);
-    this.panel.add(this.infoText);
-    // Touch/pointer buttons leave gamepad and the ten existing lab menu
-    // rows untouched. The normal View BACK button already occupies x392.
-    this.markButton=new Button(scene,theme,{
-      x:13,y:235,w:62,h:14,label:'MARK (M)',color:'amber',
-      onClick:()=>this._markIssue(),parent:this.panel,
-    });
-    this.inspectButton=new Button(scene,theme,{
-      x:80,y:235,w:70,h:14,label:'NOTES (N)',color:'lime',
-      onClick:()=>this._openInspector(),parent:this.panel,
-    }).setDisabled(true);
-    this.mixerButton=new Button(scene,theme,{
-      x:155,y:235,w:70,h:14,label:'MIXER',color:'lime',
-      onClick:()=>this._openMixer(),parent:this.panel,
-    });
-    this.exportButton=new Button(scene,theme,{
-      x:230,y:235,w:58,h:14,label:'EXPORT',color:'cyan',
-      onClick:()=>this._exportMarks(),parent:this.panel,
-    }).setDisabled(true);
-    this.clearButton=new Button(scene,theme,{
-      x:293,y:235,w:42,h:14,label:'CLEAR',color:'magenta',
-      onClick:()=>this._clearMarks(),parent:this.panel,
-    }).setDisabled(true);
-    // A separate, research-only A/B/C audio page. It does not swap any
-    // game stem, modify the published score, change user settings or save.
-    this.pianoButton=new Button(scene,theme,{
-      x:340,y:235,w:48,h:14,label:'PIANO',color:'amber',
-      onClick:()=>this._openPianoReview(),parent:this.panel,
-    });
-    this._markKey=event=>{
-      if(!this.alive||this.inspector||this.mixerView||event?.repeat)return;
-      if(this.lab?.pack)this._markIssue();
-    };
-    scene.input?.keyboard?.on('keydown-M',this._markKey);
-    this._build();
-    this._openSandbox();
-    this.tickTimer=scene.time.addEvent({delay:220,loop:true,callback:()=>this._tick()});
-  }
-  _build(){
-    const titles=this.lab?.catalog?.length ?
-      this.lab.catalog.map(track=>track.title) : GAME_SONGS.map(track=>track.label);
-    const options=(items)=>items.map(([value,label])=>({value,label}));
-    const items=[
-      {kind:'choice',label:'SONG',options:titles.map((title,i)=>({
-        value:i,label:ellipsize(title.toUpperCase(),215)})),
-        get:()=>this.songIndex,set:i=>this._song(i)},
-      {kind:'choice',label:'BIOME',options:options([
-        [HOME_BIOME,'HOME'],
-        ...BIOME_IDS.filter(id=>id!==HOME_BIOME).map(id=>[
-          id,id.replace(/-/g,' ').toUpperCase()]),
-      ]),get:()=>this.biome,set:id=>this._biome(id)},
-      {kind:'choice',label:'REPLACEMENTS',options:options([
-        [false,'SOURCE + DSP'],[true,'NEW ORCHESTRA']]),
-        get:()=>this.dynamic,set:value=>this._dynamic(value)},
-      {kind:'choice',label:'ISOLATE',options:options([
-        ['ALL','ALL'],['MELODY','MELODY'],['DRUMS','DRUMS'],
-        ['BASS','BASS'],['GUITAR','GUITAR'],['PIANO','PIANO'],
-        ['OTHER','OTHER']]),
-        get:()=>this.solo,set:value=>this._solo(value)},
-      {kind:'choice',label:'DRUM PHASE',options:options([
-        [false,'GROUND'],[true,'AIRBORNE']]),
-        get:()=>this.airborne,set:value=>this._air(value)},
-      {kind:'choice',label:'SLED SPEED',options:options([
-        [0,'STOPPED'],[350,'SLOW'],[850,'FAST'],[1500,'EXTREME']]),
-        get:()=>this.speed,set:value=>this._speed(value)},
-      {kind:'action',label:'BACK 10 SECONDS',color:'amber',
-        onSelect:()=>this._jump(-10)},
-      {kind:'action',label:'FORWARD 10 SECONDS',color:'amber',
-        onSelect:()=>this._jump(10)},
-      {kind:'action',label:'RESTART THIS SONG',color:'cyan',
-        onSelect:()=>this._jump(-10000)},
-      {kind:'action',label:'STOP / PLAY',color:'magenta',
-        onSelect:()=>this._toggle()},
-    ];
-    this.menu?.destroy();
-    this.menu=new MenuList(this.scene,this.theme,{
-      x:10,y:23,w:446,rowH:16,items,parent:this.panel,color:'lime'});
-  }
-  async _openSandbox(){
-    const generation=++this.request;
-    const audio=this.audio;
-    try {
-      if(!audio)throw new Error('Game music engine missing');
-      audio.unlock(); // user gesture opens this view, respecting autoplay.
-      if(!audio._ensureCtx()||!audio.nodes)throw new Error('Audio unavailable');
-      const main=audio._stemMusic;
-      // Opening from pause/title/end must not advance the user's actual
-      // music stream or change any persistent gameplay music setting.
-      this.sourceBus=main?.bus||null;
-      if(this.sourceBus){
-        this.prevBusVolume=this.sourceBus.gain.value;
-        this.sourceBus.gain.setTargetAtTime(0,audio.ctx.currentTime,.02);
-      }
-      const lab=new StemMusicDirector(audio);
-      this.lab=lab;
-      await lab.initPromise;
-      if(!this.alive||generation!==this.request){lab.destroy();return;}
-      if(!lab.ready)throw new Error('No valid song packs in this build');
-      if(audio.ctx.state!=='running')await audio.ctx.resume();
-      if(!this.alive||generation!==this.request){lab.destroy();return;}
-      lab.attach(audio.ctx,audio.nodes.musicFilter);
-      lab.applySettings({
-        musicEnabledSongs:Object.fromEntries(
-          GAME_SONGS.map(song=>[song.id,true])),
-        dynamicOrchestra:this.dynamic,
-        musicVocals:false,musicCaptions:false,
-      });
-      lab.setBiome(this.biome);
-      lab.setAirborne(this.airborne);
-      lab.setSpeed(this.speed);
-      lab.trackIndex=this.songIndex;
-      lab.onTrackStarted=track=>{
-        this.songIndex=track.index;
-        this._applySolo();
-        this._loadPerformanceScore(track.id);
-        this.menu?.refresh();
-      };
-      lab.start();
-      this._build();
-      this._tick();
-    }catch(e){
-      if(this.alive)this.statusText.setText(
-        'LAB UNAVAILABLE: '+ellipsize(String(e?.message||e),340));
-    }
-  }
-  async _loadPerformanceScore(id){
-    const generation=++this.scoreRequest;
-    this.score=null;
-    this.experimentalScore=null;
-    this.experimentalStatus='EXPERIMENTAL COMPARISON NOT LOADED';
-    this.reviewQueue=null;
-    this.reviewStatus='REVIEW SHORTLIST NOT LOADED';
-    this.inspectButton.setDisabled(true);
-    const lab=this.lab;
-    const scoreAsset=lab?.pack?.performance;
-    if(!scoreAsset){
-      this.scoreStatus='NO VERSIONED SCORE IN THIS GAME PACK';
-      this._tick();
-      return;
-    }
-    this.scoreStatus='CAPTURED SCORE LOADING';
-    try{
-      const url=resolveMusicAsset(lab.packBase,scoreAsset.path);
-      const response=await fetch(url,{cache:'default'});
-      if(!response.ok)throw new Error('Score HTTP '+response.status);
-      const raw=await response.json();
-      // The score must be for this pack, hash-pinned in its actual
-      // shipping manifest, not merely an unrelated file with notes.
-      const score=validatePerformanceScore(raw,lab.pack);
-      if(!this.alive||generation!==this.scoreRequest||this.lab!==lab||
-        lab.track?.id!==id)return;
-      this.score=score;
-      this.inspectButton.setDisabled(false);
-      this.scoreStatus='SOURCE SCORE LOADED (UNCALIBRATED)';
-      // Optional candidate fetch never delays, edits, or gates music.
-      void this._loadExperimentalScore(lab,id,generation,score);
-    }catch(err){
-      if(this.alive&&generation===this.scoreRequest){
-        this.score=null;
-        this.scoreStatus='SCORE REJECTED: '+String(err?.message||err);
-      }
-    }
-    this._tick();
-  }
-  async _loadExperimentalScore(lab,id,generation,base){
-    const asset=lab.pack?.experimentalPerformance;
-    if(!asset){
-      this.experimentalStatus='NO EXPERIMENTAL SCORE AVAILABLE';
-      return;
-    }
-    this.experimentalStatus='EXPERIMENTAL SCORE LOADING';
-    try{
-      const response=await fetch(resolveMusicAsset(lab.packBase,asset.path),
-        {cache:'default'});
-      if(!response.ok)throw new Error('Candidate HTTP '+response.status);
-      const raw=await response.json();
-      const experimental=validateExperimentalPerformanceScore(raw,
-        lab.pack,base);
-      if(!this.alive||generation!==this.scoreRequest||this.lab!==lab||
-        lab.track?.id!==id||this.score!==base)return;
-      this.experimentalScore=experimental;
-      this.experimentalStatus='V2 EXPERIMENTAL SCORE LOADED (NOT GOLD)';
-      // Ranked disagreements remain optional and never touch playback.
-      void this._loadReviewQueue(lab,id,generation,base,experimental);
-    }catch(err){
-      if(this.alive&&generation===this.scoreRequest){
-        this.experimentalScore=null;
-        this.experimentalStatus='V2 REJECTED: '+String(err?.message||err);
-      }
-    }
-    this.inspector?.refresh();
-  }
-  async _loadReviewQueue(lab,id,generation,base,experimental){
-    const asset=lab.pack?.diagnosticReviewQueue;
-    if(!asset){
-      this.reviewStatus='NO REVIEW SHORTLIST IN THIS PACK';
-      return;
-    }
-    this.reviewStatus='MACHINE DISAGREEMENT SHORTLIST LOADING';
-    try{
-      const response=await fetch(resolveMusicAsset(lab.packBase,asset.path),
-        {cache:'default'});
-      if(!response.ok)throw new Error('Review HTTP '+response.status);
-      const raw=await response.json();
-      const queue=validateMusicReviewQueue(raw,lab.pack,base,experimental);
-      if(!this.alive||generation!==this.scoreRequest||this.lab!==lab||
-        lab.track?.id!==id||this.score!==base||
-        this.experimentalScore!==experimental)return;
-      this.reviewQueue=queue;
-      this.reviewStatus='MACHINE DISAGREEMENTS (NOT VERIFIED ERRORS)';
-    }catch(err){
-      if(this.alive&&generation===this.scoreRequest&&this.lab===lab&&
-        this.experimentalScore===experimental){
-        this.reviewQueue=null;
-        this.reviewStatus='REVIEW SHORTLIST REJECTED: '+String(err?.message||err);
-      }
-    }
-    this.inspector?.refresh();
-  }
-  _clockFrame(){
-    const lab=this.lab;
-    if(!lab?.pack||lab.clockStart===null||!lab.ctx)return null;
-    return Math.max(0,Math.min(lab.pack.frameCount-1,Math.round(
-      (lab.ctx.currentTime-lab.clockStart)*lab.pack.sampleRate)));
-  }
-  _markIssue(){
-    const lab=this.lab;
-    const frame=this._clockFrame();
-    if(!lab?.track||frame===null)return;
-    const role=this.solo==='ALL'?'ALL':this.solo.toLowerCase();
-    this.markers.push(makeIssueMarker(this.score,{
-      songId:lab.track.id,role,frame,
-      biome:this.biome,airborne:this.airborne,speed:this.speed,
-      replacements:this.dynamic,
-    }));
-    this.markerStatus='MARKED '+this.markers.length+' SUSPECT MOMENT(S), NOT GOLD NOTES';
-    this.exportButton.setDisabled(false);
-    this.clearButton.setDisabled(false);
-    this._tick();
-  }
-  _clearMarks(){
-    this.markers=[];
-    this.markerStatus='ALL SESSION MARKS CLEARED; NO GAME SAVE CHANGED';
-    this.exportButton.setDisabled(true);
-    this.clearButton.setDisabled(true);
-    this._tick();
-  }
-  _exportMarks(){
-    if(!this.markers.length||typeof document==='undefined')return;
-    const payload={
-      format:'bitstream-music-issue-markers-v1',
-      status:'human-listening-suspicions-not-gold-annotations',
-      sampleRate:48000,
-      count:this.markers.length,
-      markers:this.markers,
-    };
-    const data=JSON.stringify(payload,null,2)+'\n';
-    const blob=new Blob([data],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    try{
-      const link=document.createElement('a');
-      link.href=url;
-      link.download='bitstream-music-issues-'+Date.now()+'.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    }finally{
-      // A queued download owns the Blob by this point; defer revoke so
-      // Firefox/Chrome can both consume the object URL.
-      setTimeout(()=>URL.revokeObjectURL(url),10000);
-    }
-    this.markerStatus='EXPORTED '+this.markers.length+' ISSUE MARK(S), NO CHANGES SAVED';
-    this._tick();
-  }
-  _openPianoReview(){
-    if(!this.alive||this.inspector||this.mixerView)return;
-    // This is deliberately a separate review tab, NOT a parallel game music
-    // transport. Stop only the LAB audition so the review does not compete
-    // with another song; the active gameplay song bus stays owned by the Lab.
-    // A blocked popup must not change the player's persistent music settings.
-    this.lab?.stop();
-    this.markerStatus='OPTIONAL MAXI PIANO A/B/C OPENS IN SEPARATE TAB';
-    this._tick();
-    if(typeof window!=='undefined'&&typeof window.open==='function'){
-      window.open('music-review/piano-friendly/index.html',
-        '_blank','noopener,noreferrer');
-    }
-  }
-  _openInspector(){
-    if(this.inspector||this.mixerView||!this.score||!this.lab?.pack)return;
-    const scoreHash=this.score.scoreHash;
-    const draft=this.drafts.get(scoreHash);
-    const inspector=new ScoreInspectorView(this.scene,this.theme,{
-      lab:this,draft,
-      onClose:()=>this._closeInspector(),
-    });
-    this.inspector=inspector;
-    this.drafts.set(scoreHash,inspector.draft);
-  }
-  _closeInspector(){
-    this.inspector?.destroy();
-    this.inspector=null;
-    this._tick();
-  }
-  _openMixer(){
-    if(this.inspector||this.mixerView||!this.lab?.ready)return;
-    this.mixerView=new StemMixerView(this.scene,this.theme,{
-      lab:this,onClose:()=>this._closeMixer(),
-    });
-  }
-  _closeMixer(){
-    this.mixerView?.destroy();
-    this.mixerView=null;
-    this._tick();
-  }
-  _setStemLevel(role,level){
-    if(!LAB_STEMS.includes(role)||![0,.35,1,1.35].includes(level))return;
-    this.mixLevels[role]=level;
-    this._applySolo();
-  }
-  _resetStemMix(){
-    this.mixLevels=freshLabLevels();
-    this._solo('ALL');
-  }
-  _song(index){
-    this._closeInspector();
-    this._closeMixer();
-    ++this.scoreRequest;
-    this.score=null;
-    this.experimentalScore=null;
-    this.reviewQueue=null;
-    this.reviewStatus='SWITCHING REVIEW SHORTLIST';
-    this.experimentalStatus='SWITCHING EXPERIMENTAL SCORE';
-    this.scoreStatus='SWITCHING SOURCE SCORE';
-    this.songIndex=index;
-    const lab=this.lab;
-    if(!lab?.ready)return;
-    lab.stop();
-    lab.trackIndex=index;
-    lab.start();
-  }
-  _biome(id){
-    this.biome=id;
-    this.lab?.setBiome(id);
-    this._applySolo();
-  }
-  _dynamic(value){
-    this.dynamic=value===true;
-    this.lab?.setDynamicOrchestra(this.dynamic);
-    this._applySolo();
-  }
-  _air(value){
-    this.airborne=value===true;
-    this.lab?.setAirborne(this.airborne);
-    this._applySolo();
-  }
-  _speed(value){
-    this.speed=Number(value)||0;
-    this.lab?.setSpeed(this.speed);
-    this._applySolo();
-  }
-  _solo(value){
-    this.solo=value;
-    this._applySolo();
-  }
-  _applySolo(){
-    const lab=this.lab;
-    if(!lab?.mixer||!lab.pack)return;
-    // Preserve motion/airborne automation on its separate WebAudio gain
-    // nodes while applying 6 independent ephemeral user mix levels.
-    lab.setSpeed(this.speed);
-    lab.setAirborne(this.airborne);
-    applyLabStemLevels(lab,this.mixLevels,this.solo);
-  }
-  _jump(delta){
-    const lab=this.lab;
-    if(!lab?.pack)return;
-    const position=Math.max(0,Math.min(lab.pack.duration-1,
-      (lab.ctx.currentTime-lab.clockStart)+delta));
-    if(typeof lab.seekTo==='function')lab.seekTo(position);
-  }
-  _toggle(){
-    const lab=this.lab;
-    if(!lab)return;
-    if(lab.started)lab.stop();
-    else{
-      lab.trackIndex=this.songIndex;
-      lab.start();
-    }
-    this._tick();
-  }
-  _tick(){
-    if(!this.alive)return;
-    const lab=this.lab;
-    if(!lab?.ready){
-      this.statusText.setText('ENGINE: WAITING FOR THE SAME GAME CATALOG');
-      return;
-    }
-    const name=lab.track?.title||lab.catalog[this.songIndex]?.title||'NO SONG';
-    const elapsed=lab.pack&&lab.clockStart!==null ?
-      Math.max(0,lab.ctx.currentTime-lab.clockStart) : 0;
-    this.statusText.setText(ellipsize(
-      name+'  '+(this.dynamic?'NEW INSTRUMENTS':'SOURCE + DSP'),436));
-    const second=Math.floor(elapsed);
-    const minutes=Math.floor(second/60);
-    const stamp=minutes+':'+String(second%60).padStart(2,'0');
-    let diagnostic='WAITING FOR AUDIO DECODE';
-    if(lab.pack){
-      const index=lab.pack.segments.findIndex(seg=>
-        seg.startFrame<=elapsed*lab.pack.sampleRate &&
-        seg.startFrame+seg.frames>elapsed*lab.pack.sampleRate);
-      const segment=lab.pack.segments[Math.max(0,index)];
-      const name=lab._activeVoiceFor(lab.pack)||'drums';
-      const buffer=lab.cache.get(Math.max(0,index)+'/'+name);
-      diagnostic=buffer?
-        'DECODED '+buffer.length+' / EXPECTED '+segment.frames+
-        ' FRAMES ['+(buffer.length-segment.frames)+']' :
-        'BUFFER FETCH / DECODE PENDING';
-    }
-    this.clockText.setText('TIME '+stamp+'  '+diagnostic);
-    const frame=this._clockFrame();
-    if(this.score && frame!==null){
-      const roles=this.solo==='ALL'?PERFORMANCE_ROLES:
-        [this.solo.toLowerCase()];
-      const near=nearbyPerformanceEvents(this.score,roles,frame,4800);
-      const examples=near.slice(0,3).map(({role,event})=>
-        role.toUpperCase().slice(0,2)+':'+(event.pitch??event.class)+
-        '@'+Math.round((event.startFrame-frame)/48)+'MS').join(' ');
-      this.scoreText.setText(ellipsize(
-        'SCORE '+this.score.scoreHash.slice(0,8)+' '+
-        near.length+' ATTACK(S) +-100MS  '+examples,436));
-    }else{
-      this.scoreText.setText(ellipsize('SCORE: '+this.scoreStatus,436));
-    }
-    this.infoText.setText(ellipsize(this.markerStatus,436));
-    this.inspector?.refresh();
-    this.mixerView?.refresh();
-  }
-  handleAction(action){
-    if(this.mixerView)return this.mixerView.handleAction(action);
-    if(this.inspector)return this.inspector.handleAction(action);
-    if(action==='alt'){this._openInspector();return true;}
-    if(action==='cancel'){this.close();return true;}
-    return this.menu.handleAction(action);
-  }
-  destroy(){
-    this._closeInspector();
-    this._closeMixer();
-    ++this.request;
-    ++this.scoreRequest;
-    this.scene.input?.keyboard?.off('keydown-M',this._markKey);
-    this._markKey=null;
-    this.score=null;
-    this.experimentalScore=null;
-    this.reviewQueue=null;
-    this.tickTimer?.remove();
-    this.lab?.destroy();
-    this.lab=null;
-    if(this.sourceBus&&this.audio?.ctx){
-      this.sourceBus.gain.setTargetAtTime(
-        this.prevBusVolume??1,this.audio.ctx.currentTime,.05);
-    }
-    this.sourceBus=null;
-    this._unbindReadout?.();this._unbindReadout=null;
-    super.destroy();
-  }
-}
 
 /** Free-text seed entry (DOM input so touch keyboards work). */
 export class SeedView extends View {
@@ -1522,8 +823,11 @@ export class ProfileView extends View {
    */
   _openShop() {
     const go = this._onShop;
-    this.close();
-    if (go) go();
+    // A hop, not a close: the host opens the shop in this view's place (TitleScene._openView destroys it) and keeps where
+    // the profile was opened from. close() would run onClose first, back out to MORE, and lose that origin (#494).
+    if (!go) { this.close(); return; }
+    uiSfx(this.scene, 'uiSelect');
+    go();
   }
 
   /**
