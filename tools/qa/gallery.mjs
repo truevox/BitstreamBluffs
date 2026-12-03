@@ -4,7 +4,7 @@
  * swiftshader), driven page-side by tools/qa/gallery-page.js on top of the sim harness (tools/sim/browser.js pins Date and
  * Math.random, shots-page.js steps the game at a fixed 1/60 s). Run it on two trees and compare with gallery-sheet.mjs.
  *
- *   node tools/qa/gallery.mjs <outDir> [--only=01-title,05-run-debutmont] [--reduced] [--list]
+ *   node tools/qa/gallery.mjs <outDir> [--only=01-title,05-run-debutmont] [--reduced] [--effects=full|reduced|off] [--list]
  *
  * Each shot gets a fresh page (independent; a failing shot is logged and the rest continue). Writes <outDir>/manifest.json
  * ({name, file, ok, meta, errors}). Stock profile {v:1,upgradesChosen:true,upgradesEnabled:false} is seeded (no Glitch Mod draft).
@@ -26,6 +26,7 @@ const flag = (n) => args.some((a) => a === `--${n}`);
 const val = (n) => { const a = args.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : null; };
 const outDir = path.resolve(args.find((a) => !a.startsWith('--')) || 'gallery-out');
 const reduced = flag('reduced');
+const effects = ['full', 'reduced', 'off'].includes(val('effects')) ? val('effects') : null; // seeds the SaveStore `effects` setting (cosmetic pass #636)
 const only = val('only') ? val('only').split(',').map((s) => s.trim()).filter(Boolean) : null;
 
 const DESK = { viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 };
@@ -61,7 +62,7 @@ mkdirSync(outDir, { recursive: true });
 
 const port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const vite = spawn(path.join(root, 'node_modules/.bin/vite'), ['--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: root, env: { ...process.env, BROWSER: 'none' }, stdio: 'ignore' });
-const manifest = { generated: 'fixed-clock', reduced, shots: [] };
+const manifest = { generated: 'fixed-clock', reduced, effects, shots: [] };
 let browser;
 const t0 = Date.now();
 try {
@@ -86,6 +87,7 @@ try {
       page.on('pageerror', (e) => rec.errors.push(`pageerror: ${e.message}`));
       page.on('console', (m) => { if (m.type() === 'error') rec.errors.push(`console: ${m.text().slice(0, 300)}`); });
       await page.addInitScript(() => { try { localStorage.setItem('bb.profile', JSON.stringify({ v: 1, upgradesChosen: true, upgradesEnabled: false })); } catch (e) { /* ignore */ } });
+      if (effects) await page.addInitScript((e) => { try { localStorage.setItem('bb.settings', JSON.stringify({ effects: e })); } catch (err) { /* ignore */ } }, effects);
       for (const f of ['tools/sim/browser.js', 'tools/sim/shots-page.js', 'tools/qa/gallery-page.js']) await page.addInitScript({ path: path.join(root, f) });
       await page.goto(`http://127.0.0.1:${port}/`);
       await page.waitForFunction(() => window.__bbGame && window.__bbGame.scene.isActive('TitleScene'), null, { timeout: 90000 });
@@ -108,7 +110,7 @@ try {
   let merged = manifest.shots;
   try {
     const old = JSON.parse(readFileSync(path.join(outDir, 'manifest.json'), 'utf8'));
-    if (old.reduced === reduced) {
+    if (old.reduced === reduced && (old.effects || null) === effects) {
       const ran = new Set(manifest.shots.map((x) => x.name));
       merged = [...old.shots.filter((x) => !ran.has(x.name)), ...manifest.shots].sort((a, b) => a.name.localeCompare(b.name));
     }
