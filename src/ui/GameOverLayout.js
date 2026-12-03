@@ -138,15 +138,20 @@ export function summaryRows(count) {
 /** DETAILS tab. */
 export const DETAILS = Object.freeze({
   linesY: 20,
-  lineH: 10,
-  maxLines: 5,
+  /**
+   * The worst-case list (every stat the summary cut, SHARDS beside STYLE DIVIDEND, and the two rows too wide for a half
+   * cell) is 7 lines. At the font's own 8 px line pitch they end at y 75, clear of R REPORT (y 76): nothing is dropped.
+   */
+  lineH: 8,
+  maxLines: 7,
   /** A half cell: two share a line with a 14 px gutter between them (8..106 and 120..218). */
   cellW: 98,
-  idY: 76,
-  seedY: 94,
+  idY: 78,
+  seedY: 96,
   /** R REPORT (local evidence export) sits on the RUN ID row, right aligned. */
-  evidence: rect(155, 74, 63, 12),
-  copy: rect(182, 91, 36, 14),
+  evidence: rect(155, 76, 63, 12),
+  /** Ends at y 107, inside PANEL_FLOOR (108). */
+  copy: rect(182, 93, 36, 14),
 });
 
 /**

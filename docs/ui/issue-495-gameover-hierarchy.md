@@ -28,8 +28,9 @@ SUMMARY: `SCORE` label (8, 19); seed-best line right aligned to 218 at y 19; sco
 else 2 (outline clears the label by 4 px); `DISTANCE BEST!` / `PREV n M` right aligned at x 130..218, y 32 and 42; up to 5 stat
 rows from y 61, pitch 9 (key x 8, value x 106, points right aligned to 218).
 
-DETAILS: up to 5 lines from y 20, pitch 10. A row with a points column takes a full line; short rows pair in half cells (8..106 and
-120..218). RUN ID row y 76 (value x 60; `R REPORT` button x 155 y 74 w 63 h 12). SHARE SEED row y 94 (value x 90 w 86; `COPY` x 182 y 91 w 36 h 14).
+DETAILS: only the stats the summary did not show (plus SHARDS beside a STYLE DIVIDEND), up to 7 lines from y 20, pitch 8; the
+worst case fits, nothing is dropped. A row with a points column takes a full line; short rows pair in half cells (8..106 and
+120..218). RUN ID row y 78 (value x 60; `R REPORT` button x 155 y 76 w 63 h 12). SHARE SEED row y 96 (value x 90 w 86; `COPY` x 182 y 93 w 36 h 14).
 
 ## LEDGER panel (local, 216 x 112)
 

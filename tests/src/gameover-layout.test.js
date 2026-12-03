@@ -35,15 +35,18 @@ const MORE_ALL = ['H POSTCARD', 'M NEW BEST', 'G GHOSTS', 'L LOCAL RANKS', 'C CR
 const LONG_CAUSE = 'PACKET SPIKE AT 301 M - HOP WAS 0.21 S LATE AND THEN SOME MORE WORDS THAT DO NOT FIT AT ALL ON ONE LINE';
 
 /** Worst-case detail items: every optional stat present, wide values. */
+// The most DETAILS can ever hold: every stat the summary tab does not show (a run with shards and a mod cuts BEST AIR and
+// RUN TIME from the summary), plus SHARDS repeated beside STYLE DIVIDEND, at worst-case widths.
 const WORST_DETAIL = [
   { key: 'BONUSES', value: '', pts: '+123,456' },
   { key: 'RESET PENALTY', value: '', pts: '-12,345' },
   { key: 'BEST FLOW', value: 'x1.5' },
-  { key: 'DAILY STREAK', value: '123 DAYS' },
+  { key: 'SHARDS', value: '12,345' },
   { key: 'STYLE DIVIDEND', value: '+1,234' },
-  { key: 'NEAR MISSES', value: '12,345' },
   { key: 'BEST AIR', value: '12.3 S' },
   { key: 'RUN TIME', value: '12:34' },
+  { key: 'NEAR MISSES', value: '12,345' },
+  { key: 'DAILY STREAK', value: '123 DAYS' },
 ];
 
 function state(over = {}) {
@@ -195,13 +198,13 @@ describe('hierarchy', () => {
 });
 
 describe('DETAILS tab packing', () => {
-  test('worst case: nothing overlaps, nothing runs past the floor, extra rows are dropped lowest priority', () => {
+  test('worst case: nothing overlaps, nothing runs past the floor, and no row is dropped', () => {
     const { lines, dropped } = GL.packDetails(WORST_DETAIL);
     expect(lines.length).toBeLessThanOrEqual(GL.DETAILS.maxLines);
     const cells = lines.flat().map((c, i) => ({ name: `c${i}`, rect: c.cell, group: 'left' }));
     expect(GL.overlapsIn(cells)).toEqual([]);
     for (const c of cells) expect(c.rect.y + c.rect.h).toBeLessThan(GL.DETAILS.idY);
-    expect(dropped).toBeGreaterThanOrEqual(0);
+    expect(dropped).toBe(0);
     // pts rows are full width; short pairs share a line
     expect(lines[0][0].full).toBe(true);
     const pairs = lines.filter((l) => l.length === 2);

@@ -63,7 +63,9 @@ import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 /** Key stats on the default RUN REPORT tab (the rest, with RUN ID and the share seed, are one tab deeper). */
 const SUMMARY_ROWS = GL.REPORT.maxRows;
 const SUMMARY_ORDER = ['DISTANCE', 'TRICKS', 'GLITCH MOD', 'BEST COMBO', 'SHARDS', 'BEST AIR', 'RUN TIME'];
-const DETAILS_ORDER = ['DISTANCE', 'TRICKS', 'BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'STYLE DIVIDEND',
+// DETAILS lists only what the summary tab did not show (see _buildStats), except SHARDS, which repeats beside a
+// STYLE DIVIDEND so the dividend reads against the shards it paid on.
+const DETAILS_ORDER = ['BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'STYLE DIVIDEND',
   'BEST AIR', 'RUN TIME', 'NEAR MISSES', 'DAILY STREAK'];
 /**
  * W4.1: how long Game Over waits before deciding to open the shop by itself.
@@ -385,7 +387,7 @@ export class GameOverScene extends Phaser.Scene {
     this.chase = chase;
     const mod = glitchMod(rec.glitchMod);
     // Every stat of the run, keyed by name. The SUMMARY tab shows the first SUMMARY_ROWS of SUMMARY_ORDER; the DETAILS tab
-    // lists them ALL in DETAILS_ORDER (the point rows first: they add up to the score), packed two per line when short.
+    // lists the rest in DETAILS_ORDER (the point rows first: they add up to the score), packed two per line when short.
     const all = {
       'DISTANCE': { row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
       'TRICKS': { row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
@@ -404,7 +406,8 @@ export class GameOverScene extends Phaser.Scene {
     };
     const pick = (order) => order.map((k) => all[k]).filter(Boolean);
     const summary = pick(SUMMARY_ORDER).slice(0, SUMMARY_ROWS);
-    const detail = pick(DETAILS_ORDER);
+    const inSummary = new Set(summary.map((d) => d.row[0]));
+    const detail = DETAILS_ORDER.filter((k) => !inSummary.has(k) || (k === 'SHARDS' && dividend > 0)).map((k) => all[k]).filter(Boolean);
     this.tallies = [];
     this.statRows = [];
     const geom = GL.summaryRows(summary.length);
