@@ -160,8 +160,8 @@ void main() {
       float dirn = hash21(vec2(row2, tick12)) < 0.5 ? -1.0 : 1.0;
       puv += texel(tearOn * tearPx * dirn + jit * dirn, 0.0);
     }
-    // threat: RGB split grows 1 -> 3 whole texels
-    float thSplit = (uLevel > 0.99 && uThreat > 0.35) ? floor(1.0 + clamp((uThreat - 0.35) / 0.65, 0.0, 1.0) * 2.999) : 0.0;
+    // threat: RGB split grows 1 -> 2 whole texels (3 smeared the 12 px sled past reading at max threat)
+    float thSplit = (uLevel > 0.99 && uThreat > 0.35) ? floor(1.0 + clamp((uThreat - 0.35) / 0.65, 0.0, 1.0) * 1.999) : 0.0;
     // speed: faint chromatic fringe at the screen edges at the top tiers (whole texel, outward)
     vec2 q0 = outTexCoord - 0.5;
     float edge = smoothstep(0.62, 0.95, dot(q0, q0) * 2.0);

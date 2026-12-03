@@ -1470,6 +1470,9 @@ export class UIScene extends Phaser.Scene {
       const name = killerName(p && p.cause, p && p.hazardId ? hz[p.hazardId] : null);
       this._banner(name, 'danger', name.length * 18 > 460 ? 2 : 3); // 6 px a glyph at scale 3 in a 480 px HUD
       this.comboInfo.setText('');
+      // the landing stamp's slot sits inside CrashFx's SIGNAL LOST stamp: a crash right after a landing must not leave it there
+      this.stampLay = null;
+      this.stampC?.setVisible(false);
     }
     this.airTurns = 0;
     this.airKey = '';
