@@ -28,6 +28,7 @@ import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
 import { isDevMode } from '../systems/DevMode.js';
+import { maybeShowTelemetryNotice } from '../ui/TelemetryNotice.js';
 import { onBoard, competingBoard } from '../systems/Ranking.js';
 import { upgradeLoadoutForRun } from '../systems/PermanentUpgrades.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -146,6 +147,7 @@ export class TitleScene extends Phaser.Scene {
       this._closeView();
     });
     this.cameras.main.fadeIn(180, 5, 6, 15);
+    maybeShowTelemetryNotice(this, theme); // first-run playtest-telemetry notice (non-blocking)
     showTakeoverNotice(this, theme); // #72: why a takeover was refused or aborted, shown once
     // #74: both cold links and same-tab fragment navigations open a PREVIEW.
     // Neither runs a replay until the player explicitly presses OPEN.

@@ -43,6 +43,7 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
  * @property {number} attemptHistoryKeep  past attempts kept per course for the Cemetery Montage (#68), 0..MAX_ATTEMPT_KEEP; 0 = keep none.
  * @property {'montage'|'swarm'|'off'} cemeteryMontage  Cemetery Montage style at Game Over (#68).
+ * @property {'unset'|'on'|'off'} telemetry  anonymous playtest stats (PlaytestTelemetry); 'off' stops collection and upload.
  * @property {'same'|'mixed'} kodiakPacks  Kodiak packs of one type or mixed types (issue #47 playtest switch).
  * @property {'auto'|'on'|'off'} reduceMotion  menu motion (accessibility). 'auto' follows the OS
  *           prefers-reduced-motion query; resolved by ui/Motion.js isReducedMotion().
@@ -84,7 +85,7 @@ const IDB_TIMEOUT_MS = 2500;
 export function defaultSettings() {
   return {
     version: STORAGE.saveVersion, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.9, windVolume: 1, windEnabled: true, screenShake: true,
-    ghostBest: true, ghostLatest: true, kodiakPacks: 'same',
+    ghostBest: true, ghostLatest: true, kodiakPacks: 'same', telemetry: 'unset',
     attemptHistoryKeep: DEFAULT_ATTEMPT_KEEP, cemeteryMontage: DEFAULT_MONTAGE_STYLE,
     palette: 'default', controlLayout: DEFAULT_CONTROL_LAYOUT, touchOverlay: 'auto', touchRotate90: false, lastInitials: '',
     musicEnabledSongs: defaultSongSelection(),
@@ -127,6 +128,7 @@ export function sanitizeSettings(raw) {
     ghostBest: typeof raw.ghostBest === 'boolean' ? raw.ghostBest : d.ghostBest,
     ghostLatest: typeof raw.ghostLatest === 'boolean' ? raw.ghostLatest : d.ghostLatest,
     kodiakPacks: raw.kodiakPacks === 'mixed' ? 'mixed' : d.kodiakPacks,
+    telemetry: raw.telemetry === 'on' || raw.telemetry === 'off' ? raw.telemetry : d.telemetry,
     attemptHistoryKeep: sanitizeAttemptKeep(raw.attemptHistoryKeep),
     cemeteryMontage: sanitizeMontageStyle(raw.cemeteryMontage),
     palette: raw.palette === 'colorblind' || raw.palette === 'default' ? raw.palette : d.palette,
