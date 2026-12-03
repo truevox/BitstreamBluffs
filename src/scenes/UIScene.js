@@ -24,7 +24,7 @@ import { DailyPatch } from '../systems/DailyPatch.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText, strokeRectPx } from '../ui/Neon.js';
 import { measureText } from '../ui/PixelFont.js';
-import { addScanlines } from '../ui/Scanlines.js';
+import { glitchAllowed } from '../systems/EffectsLevel.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
 import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack, RIGHT_COLUMN, TRICK_SLOT, potBox } from '../ui/HudLayout.js';
@@ -225,7 +225,7 @@ export class UIScene extends Phaser.Scene {
     this._buildFooter();
     this._buildSeedInfo(this.registry.get(REG.SEED));
     this.minimap = new RunMinimap(this);
-    this.scan = addScanlines(this, 0.55);
+    this.scan = null; // the in-run CRT tube lives in the world post shader (GlitchPipeline); an overlay here doubled it
 
     const on = (evt, fn) => {
       this.game.events.on(evt, fn, this);
@@ -1784,7 +1784,7 @@ export class UIScene extends Phaser.Scene {
       this.ruleText.setVisible(!covered);
     }
     // glitch jitter of the HUD (subtle)
-    if (this.nowMs < this.glitchUntil) {
+    if (this.nowMs < this.glitchUntil && glitchAllowed(this.registry.get(REG.SETTINGS), isReducedMotion(this))) {
       this.hud.setPosition(cosmeticRandom('ui/glitch').int(-this.glitchPower, this.glitchPower), 0);
       this.hud.setAlpha(cosmeticRandom('ui/glitch').next() < 0.3 ? 0.6 : 1);
     } else if (this.hud.x !== 0 || this.hud.alpha !== 1) {
