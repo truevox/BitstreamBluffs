@@ -107,6 +107,9 @@ export function updateSetting(game, key, value) {
   // #68: saving an unrelated preference must never rewrite another tab's newer PAST ATTEMPTS TO KEEP / montage style.
   protectOwnedSettings(settings, key);
   settings[key] = value;
+  // Legacy boolean writers: map them onto the merged sources so derive keeps them true.
+  if (key === 'screenShake') settings.shakeIntensity = value === false ? 0 : (settings.shakeIntensity > 0 ? settings.shakeIntensity : 100);
+  if (key === 'windEnabled') settings.windVolume = value === false ? 0 : (settings.windVolume > 0 ? settings.windVolume : 1);
   deriveSettings(settings); // screenShake / shakeScale / windEnabled follow their source values
   game.registry.get(REG.SAVE_STORE).saveSettings(settings);
   game.events.emit(EVT.SETTINGS_CHANGED, { key, value, settings });

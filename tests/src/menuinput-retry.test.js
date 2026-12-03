@@ -121,12 +121,12 @@ describe('retryAction: true (Game Over)', () => {
 });
 
 describe('without the option nothing changes (Title, Pause)', () => {
-  test('Space is confirm only, and RB does nothing', () => {
+  test('Space is confirm only, and RB only switches Settings tabs', () => {
     const r = rig();
     r.router('hop'); r.router('confirm'); r.key(' ');
     expect(r.got).toEqual(['confirm:keyboard']);
     const p = rig();
     pads = pad([5]); p.frame();
-    expect(p.got).toEqual([]);
+    expect(p.got).toEqual(['tabNext:gamepad']); // no retry, no report: RB is the Settings next-tab button
   });
 });
