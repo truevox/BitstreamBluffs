@@ -26,7 +26,12 @@ const slot=async p=>p.evaluate(async()=>{
   request.onerror=()=>fail(request.error);
  });
 });
-const watch=p=>p.on('pageerror',err=>errors.push(err.message));
+// v2.31.0 polish: Pause no longer prints the raw `SUSPEND FAILED: <CODE>` line; it shows player-language text and logs
+// the machine-readable code as `[savestate] suspend failed: <code>`. The probe keeps its intent (the failure is the
+// QUOTA / storage-denied failure, not some other refusal) by reading that console line next to the player text.
+const failureCodes=[];
+const watch=p=>{p.on('pageerror',err=>errors.push(err.message));
+ p.on('console',m=>{const t=m.text(),k=/^\[savestate\] suspend failed: (.+)$/.exec(t);if(k)failureCodes.push(k[1]);});};
 const pointer=p=>p.evaluate(()=>{
  const g=window.__bbGame,pause=g.scene.getScene('PauseScene'),i=pause.menu.items.findIndex(row=>row.label==='SUSPEND RUN');
  if(i<0||!pause.canSuspend)throw Error('real Pause suspend menu unavailable');
@@ -103,7 +108,7 @@ try{
  await qp.waitForFunction(()=>{
   const g=window.__bbGame,p=g.scene.getScene('PauseScene');
   return g.scene.isActive('PauseScene')&&
-   p.suspendStatus?.main?.text?.startsWith('SUSPEND FAILED');
+   /^(COULDN'T SAVE|BROWSER STORAGE IS UNAVAILABLE)/.test(p.suspendStatus?.main?.text||'');
  },null,{timeout:25000});
  const refused=await qp.evaluate(()=>{
   const g=window.__bbGame,p=g.scene.getScene('PauseScene'),r=g.scene.getScene('RunScene');
@@ -111,7 +116,7 @@ try{
    paused:g.scene.isPaused('RunScene'),runId:r.runId,tick:r.simClock.tick};
  });
  assert.equal(await slot(qp),null,'failed quota write had phantom READY save');
- assert(refused.status.includes('QUOTA')&&!refused.leaving&&refused.paused&&
+ assert(refused.status==="COULDN'T SAVE. TRY AGAIN"&&failureCodes.at(-1)==='quota-exceeded'&&!refused.leaving&&refused.paused&&
   refused.runId===source.runId&&refused.tick===source.tick,
   'quota failure did not preserve original paused source '+JSON.stringify({before,under,refused}));
  // Explicit retry AFTER removing quota, never silently resume a failed save.
@@ -180,14 +185,14 @@ try{
  await dp.waitForFunction(()=>{
   const g=window.__bbGame,p=g.scene.getScene('PauseScene');
   return g.scene.isActive('PauseScene')&&
-   p.suspendStatus?.main?.text?.startsWith('SUSPEND FAILED');
+   /^(COULDN'T SAVE|BROWSER STORAGE IS UNAVAILABLE)/.test(p.suspendStatus?.main?.text||'');
  },null,{timeout:25000});
  const deniedRefusal=await dp.evaluate(()=>{
   const g=window.__bbGame,p=g.scene.getScene('PauseScene'),r=g.scene.getScene('RunScene');
   return {status:p.suspendStatus?.main?.text,leaving:p.leaving,
    paused:g.scene.isPaused('RunScene'),runId:r.runId,tick:r.simClock.tick};
  });
- assert(deniedRefusal.status.includes('STORAGE')&&!deniedRefusal.leaving&&
+ assert(deniedRefusal.status.includes('STORAGE')&&failureCodes.at(-1)==='storage-unavailable'&&!deniedRefusal.leaving&&
   deniedRefusal.paused&&deniedRefusal.runId===deniedSource.runId&&
   deniedRefusal.tick===deniedSource.tick,
   'IDB denial lost original paused run '+JSON.stringify(deniedRefusal));
