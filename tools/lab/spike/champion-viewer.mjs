@@ -95,7 +95,9 @@ function setup(lane){
  game.registry.set(REG.SEED,seed);
  game.registry.set(REG.BIOME_MASK,0);
  game.registry.set(REG.PROFILE,{level:1,boosts:{},unlocked:{boosts:{}},upgrades:{}});
- game.registry.set(REG.SETTINGS,{controlLayout:'tricksRight'});
+ // pauseOnBlur:false (#635 P3 auto-pause): this viewer steps the games itself, and the two frames cannot both hold focus, so
+ // a blur auto-pause (a presentation pause through the normal PauseScene) would freeze one lane at tick 0 mid-comparison.
+ game.registry.set(REG.SETTINGS,{controlLayout:'tricksRight',pauseOnBlur:false});
  game.registry.set(REG.DAILY_OFFICIAL,false);
  // Existing production untrusted-guest fail-closed path. It consumes the
  // marker at create() and makes this run UNRANKED before ANY physics tick,
