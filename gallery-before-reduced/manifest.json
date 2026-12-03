@@ -1,0 +1,84 @@
+{
+  "generated": "fixed-clock",
+  "reduced": true,
+  "shots": [
+    {
+      "name": "01-title",
+      "file": "01-title.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 2852
+    },
+    {
+      "name": "05-run-debutmont",
+      "file": "05-run-debutmont.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "biome": "debutmont",
+        "wantBiome": "debutmont",
+        "seed": "biome-debutmont-1",
+        "mask": 1,
+        "sector": 4,
+        "grounded": false,
+        "speed": 258,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 2518
+    },
+    {
+      "name": "05b-run-bridge",
+      "file": "05b-run-bridge.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "seed": "gallery-bridge",
+        "mask": 2046,
+        "bridgeM": [
+          1604,
+          1888
+        ],
+        "biome": null,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3112
+    },
+    {
+      "name": "16-bsod-close",
+      "file": "16-bsod-close.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "seed": "gallery-bsod",
+        "caught": false,
+        "crashed": false,
+        "gapPx": 35,
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3453
+    },
+    {
+      "name": "17-crash",
+      "file": "17-crash.png",
+      "ok": true,
+      "meta": {
+        "scene": "RunScene",
+        "crashed": true,
+        "crashTimerMs": 167,
+        "seed": "gallery-crash",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 3583
+    }
+  ],
+  "totalMs": 16127
+}

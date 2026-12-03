@@ -18,7 +18,7 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 ## Work-package branches (each is pushed; agents commit and push as they go)
 | Branch | Pass | WPs | Owns (files) |
 |---|---|---|---|
-| wip/gallery | both | before/after gallery tool | tools/qa/gallery*.mjs |
+| wip/gallery | both | DONE, merged into both pass branches. Run: `node tools/qa/gallery.mjs <out> [--only=..] [--reduced]`; contact sheet: `node tools/qa/gallery-sheet.mjs <before> <after>` | tools/qa/gallery*.mjs |
 | wip/p-safety | A | P1+P2 safety net and boot | index.html, main.js (error handling), PreloadScene, services.js, ProfileStore, SaveStore backend flag, PwaUpdater, new crash/boot screens |
 | wip/p-strings | A | P8 language, glyphs, hint grammar, lint test | string literals across ui/scenes, pausedCandidate.js, Neon.js normalizer, tests/src/ui-strings-lint.test.js |
 | wip/p-perf | A | P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
@@ -64,3 +64,4 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - Agents resumed via SendMessage.
   - Playwright tip: use executablePath `/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell`.
 - Sim baseline: 12 seeds, deterministic across two runs. The script and outputs are only in the orchestrator scratchpad, because the agent's commit to this branch was permission-blocked. To recreate: run `node tools/sim/run.mjs` in handsOff and hop modes plus `--verify`, `--maxM 600 --maxSec 90`, seeds sim-01..sim-12.
+- Gallery tool merged into both pass branches. Before captures (from #634 head 9f8da606) are committed here under gallery-before/.
