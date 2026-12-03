@@ -6,7 +6,18 @@
  */
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { beesAt, beePrimitives } from '../systems/MicroBees.js';
-import { biomeDanceStyle, sunDanceGeometry } from '../systems/WorldDance.js';
+import { biomeDanceStyle, sunDanceGeometry, visibleDanceStrength } from '../systems/WorldDance.js';
+import { mixColor } from '../ui/MenuArt.js';
+import { isReducedMotion } from '../ui/Motion.js';
+import {
+  Atmosphere, HORIZON_Y, skyLookFor, drawSkyBands, drawStripedSun, drawGlowSun, drawMoon, drawRaySun, drawHorizonGlow,
+  drawGridFloor, drawLightShafts, drawCrystalGlow, drawHeatShimmer,
+} from './Atmosphere.js';
+
+/** Reduced motion for the sky; a stub scene (tests) or a missing service reads as not reduced. */
+function reducedMotionOf(scene) {
+  try { return !!isReducedMotion(scene); } catch { return false; }
+}
 
 const STAR_COUNT = 70;
 /** The star pool the sky draws from. A preset draws its first `stars` entries, so the default 70 are unchanged. */
@@ -131,12 +142,13 @@ const MOTIF_DEFS = {
 export const SKY_PRESET_DEFAULT = Object.freeze({ bands: 1, stars: STAR_COUNT, sun: 'striped' });
 export const SKY_PRESETS = Object.freeze({
   // Underwater: a faint, washed-out sky with no sun; cyan light shafts are drawn instead (see _lightShafts).
-  currents: Object.freeze({ bands: 0.3, stars: 0, sun: 'none' }),
+  currents: Object.freeze({ bands: 1, stars: 0, sun: 'none' }),
   // Space: no sky bands, a dense starfield and a moon in place of the sun.
   stars: Object.freeze({ bands: 0, stars: 140, sun: 'moon' }),
   // Volcano: a hotter sky with a plain amber glow where the sun would be.
   vents: Object.freeze({ bands: 1.3, stars: STAR_COUNT, sun: 'glow' }),
   'candy-stripes': Object.freeze({ bands: 1, stars: 20, sun: 'striped' }),
+  'dew-drops': Object.freeze({ bands: 1, stars: 30, sun: 'rays' }),
   // A cave: there is no open sky to show.
   facets: Object.freeze({ bands: 1, stars: 0, sun: 'none' }),
   jellyfish: Object.freeze({ bands: 1, stars: 30, sun: 'striped' }),
@@ -768,6 +780,9 @@ export class Background {
     this.danceStrength = 0; // frame-local presentation input for BiomeFx
     this.beeCount = 0; // bees drawn in the last frame (the built-game gate reads it)
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(-100);
+    this.atmo = new Atmosphere(scene); // #636 sky poster, speed tunnel and ambient motes (draw-only)
+    this._lvlT = -1e9;
+    this._reduced = false;
     const rnd = mulberry32(0xb175);
     this.stars = [];
     for (let i = 0; i < STAR_POOL; i++) {
@@ -819,11 +834,17 @@ export class Background {
    * @param {string} shape
    * @returns {void}
    */
-  _layer(g, scrollX, layer, palette, shape, dance = 0) {
+  _layer(g, scrollX, layer, palette, shape, dance = 0, idx = 0, count = 1) {
     const step = 8;
     const off = scrollX * layer.factor;
     const baseY = GAME_HEIGHT * layer.baseY;
-    const color = palette[layer.color] != null ? palette[layer.color] : palette.cyan;
+    let color = palette[layer.color] != null ? palette[layer.color] : palette.cyan;
+    // value separation: the far layer is darker and cooler, the near layer a touch stronger
+    const far = count > 1 && idx === 0;
+    const near = count > 1 && idx === count - 1;
+    if (far) color = mixColor(mixColor(color, palette.bgAlt, 0.45), palette.cyan, 0.12);
+    const fa = far ? layer.fillAlpha * 0.8 : near ? Math.min(0.3, layer.fillAlpha * 1.2) : layer.fillAlpha;
+    const la = far ? layer.lineAlpha * 0.75 : near ? Math.min(0.8, layer.lineAlpha * 1.15) : layer.lineAlpha;
     const pts = [{ x: 0, y: GAME_HEIGHT }];
     for (let sx = 0; sx <= GAME_WIDTH + step; sx += step) {
       const wx = sx + off;
@@ -839,9 +860,9 @@ export class Background {
     pts.push({ x: GAME_WIDTH + step, y: GAME_HEIGHT });
     g.fillStyle(palette.bg, 1);
     g.fillPoints(pts, true);
-    g.fillStyle(color, layer.fillAlpha);
+    g.fillStyle(color, fa);
     g.fillPoints(pts, true);
-    g.lineStyle(1, color, layer.lineAlpha);
+    g.lineStyle(1, color, la);
     g.strokePoints(pts.slice(1, -1), false, false);
   }
 
@@ -938,79 +959,63 @@ export class Background {
     this.danceStrength = Number.isFinite(danceStrength) ? Math.max(0,Math.min(1,danceStrength)) : 0;
     const dance = biomeDanceStyle(this.motif,this.danceStrength);
     g.clear();
-    // Per-motif sky (SKY_PRESETS). The default preset reproduces the original sky exactly.
+    const at = this.atmo;
+    if (timeMs - this._lvlT > 1000 || timeMs < this._lvlT) { this._lvlT = timeMs; at.refreshLevel(); this._reduced = reducedMotionOf(this.scene); }
+    const lvl = at.level;
+    const reduced = this._reduced;
+    const motionOk = !reduced && lvl !== 'off';
+    // Per-motif sky (SKY_PRESETS + SKY_LOOKS).
     const sky = skyPresetFor(this.motif);
-    // sky gradient (banded). Pixel skin hands the bands to BiomeFx; a preset with bands 0 draws none.
+    const look = skyLookFor(this.motif);
     const pixel = this.skin === 'pixel';
-    const bands = pixel || !(sky.bands > 0) ? 0 : 8;
-    // Screen-space graphics inherit camera rotation despite scrollFactor 0.
-    // Only the Pulp Drone needs horizontal sky overscan; original rendering
-    // remains pixel-identical with no extra draw area.
-    const skyPad=Math.abs(this.scene?.cameras?.main?.rotation||0)>1e-7?16:0;
-    for (let i = 0; i < bands; i++) {
-      const t = i / bands;
-      g.fillStyle(p.magenta, Math.min(1, (0.015 + 0.075 * t * t) * sky.bands));
-      g.fillRect(-skyPad, GAME_HEIGHT * (0.1 + 0.6 * t),
-        GAME_WIDTH+2*skyPad, (GAME_HEIGHT * 0.6) / bands + 1);
-    }
-    // stars: the first `sky.stars` of the pool
+    const pal = at.derive(p, look, sky.bands);
+    at.setAmbient(look.ambient);
+    // beat pulse: a subtle one-step brighten per music accent (0..3), off with reduced motion / effects off
+    const pulse = motionOk ? Math.round(visibleDanceStrength(this.danceStrength) * 3) : 0;
+    // Screen-space graphics inherit camera rotation despite scrollFactor 0 (Pulp Drone needs horizontal overscan).
+    const skyPad = Math.abs(this.scene?.cameras?.main?.rotation||0)>1e-7?16:0;
+    if (!pixel) drawSkyBands(g, p, pal, sky.bands, skyPad);
+    // stars: the first `sky.stars` of the pool, stepped twinkle, above the horizon only
     const starN = Math.min(sky.stars, this.stars.length);
+    const tw = motionOk ? timeMs / 520 : 0;
+    const yMax = HORIZON_Y - 8;
     for (let si = 0; si < starN; si++) {
       const s = this.stars[si];
       let x = (s.x - scrollX * s.z) % TILE;
       if (x < 0) x += TILE;
       if (x > GAME_WIDTH) continue;
-      const a = 0.35 + 0.35 * Math.sin(timeMs / 600 + s.tw);
-      g.fillStyle(s.s > 1 ? p.cyan : p.text, a);
-      g.fillRect(Math.floor(x), Math.floor(s.y), s.s, s.s);
+      const lv = Math.floor((Math.sin(tw + s.tw) + 1) * 1.99); // 0..3
+      const y = Math.floor(s.y / (GAME_HEIGHT * 0.8) * yMax);
+      g.fillStyle(s.s > 1 ? p.cyan : p.text, [0.25, 0.5, 0.78, 1][lv]);
+      g.fillRect(Math.floor(x), y, s.s, s.s);
+      if (lv === 3 && s.s > 1) { g.fillStyle(p.text, 0.45); g.fillRect(Math.floor(x) - 2, y, 1, 1); g.fillRect(Math.floor(x) + 3, y, 1, 1); g.fillRect(Math.floor(x), y - 2, 1, 1); }
     }
-    // sun: striped (default), a moon, a plain glow, or none
-    const sunX = GAME_WIDTH * 0.72 - ((scrollX * 0.02) % 40);
-    const sunY = GAME_HEIGHT * 0.27;
-    const R = 40;
-    // Real-sound-transient response, NOT a verified beat grid. Alternate
-    // width/height a few px around the same centre: gentle Popeye-like
-    // squish, with no camera motion or strobe. Zero reproduces old drawing.
+    at.drawShootingStar(g, p, timeMs, reduced, look.shoot > 0 && sky.stars > 0);
+    // sun: striped (default), a moon, a plain glow, rays, or none. It sways slowly with the camera (pure function).
+    const sunX = Math.round(GAME_WIDTH * 0.7 + Math.sin(scrollX * 0.0006) * 22);
+    const sunY = HORIZON_Y - 22;
+    const R = 42;
+    // Real-sound-transient response, NOT a verified beat grid: width/height squish around the same centre.
     const {widthRadius:rx,heightRadius:ry}=sunDanceGeometry(dance.sun,R);
-    if (sky.sun === 'striped') {
-      for (let i = 0; i < 9; i++) {
-        const y0 = sunY - ry + (i * 2 * ry) / 9;
-        const y1 = y0 + (2 * ry) / 9 - (i * 0.45 + 0.4);
-        const mid = (y0 + y1) / 2;
-        const dy = mid - sunY;
-        if (Math.abs(dy) >= ry) continue;
-        const hw = rx * Math.sqrt(1 - (dy * dy) / (ry * ry));
-        g.fillStyle(i < 4 ? p.amber : p.magenta, 0.2 + i * 0.012);
-        // pixel skin: stripes on whole pixels with stepped edges, and no smooth outline
-        if (pixel) {
-          const sw = Math.round(hw / 4) * 4;
-          g.fillRect(Math.round(sunX) - sw, Math.round(y0), sw * 2, Math.max(1, Math.round(y1 - y0)));
-        } else g.fillRect(sunX - hw, y0, hw * 2, Math.max(1, y1 - y0));
-      }
-      g.lineStyle(1, p.amber, 0.35);
-      if (pixel) { /* stepped stripes only */ }
-      else if(dance.sun > 0.001) g.strokeEllipse(sunX, sunY, rx * 2, ry * 2);
-      else g.strokeCircle(sunX, sunY, R);
-    } else if (sky.sun === 'moon') {
-      // A plain disc in the palette's text colour, dimmed, with a few darker craters.
-      g.fillStyle(p.text, 0.45);
-      g.fillCircle(sunX, sunY, R * 0.6);
-      g.fillStyle(p.bg, 0.3);
-      g.fillCircle(sunX - 8, sunY - 6, 5);
-      g.fillCircle(sunX + 7, sunY + 7, 3.5);
-      g.fillCircle(sunX - 2, sunY + 12, 2.5);
-    } else if (sky.sun === 'glow') {
-      // Amber disc without stripes, with a soft outline.
-      g.fillStyle(p.amber, 0.3);
-      g.fillEllipse(sunX, sunY, rx * 2, ry * 2);
-      g.lineStyle(1, p.amber, 0.5);
-      g.strokeEllipse(sunX, sunY, rx * 2, ry * 2);
+    if (sky.sun !== 'none') drawHorizonGlow(g, p, pal, pulse);
+    if (sky.sun === 'striped') drawStripedSun(g, pal, sunX, sunY, rx, ry, timeMs, !motionOk, pulse);
+    else if (sky.sun === 'moon') drawMoon(g, p, pal, sunX, sunY - 30, pulse);
+    else if (sky.sun === 'glow') drawGlowSun(g, pal, sunX, HORIZON_Y - 8, rx * 1.2, ry * 1.2, pulse);
+    else if (sky.sun === 'rays') drawRaySun(g, p, pal, sunX, sunY - 6, timeMs, !motionOk, pulse);
+    if (look.hero === 'heat') drawHeatShimmer(g, pal, timeMs, !motionOk);
+    // perspective floor behind the far ridge (fills in the valleys); creeps slower under reduced motion / effects off
+    if (pal.grid && !pixel) {
+      const dt = at._gridT == null ? 0 : Math.max(0, Math.min(100, timeMs - at._gridT));
+      at._gridT = timeMs;
+      at.gridPhase = (at.gridPhase + dt / 1000 * (0.35 + Math.min(1.4, speedPxS / 700)) * (motionOk ? 1 : 0.12)) % 1;
+      drawGridFloor(g, p, pal, sunX, scrollX, at.gridPhase, look.gridA, pulse, true);
     }
-    if (this.motif === 'currents') this._lightShafts(g, p, scrollX);
+    if (look.hero === 'shafts') drawLightShafts(g, p, scrollX, timeMs, !motionOk, pulse);
+    else if (look.hero === 'crystal') drawCrystalGlow(g, p, scrollX, timeMs, !motionOk, pulse);
+    at.drawAmbient(g, 0, p, scrollX, timeMs, reduced);
     // ridges / biome motif
     const geom = motifGeometry(this.motif, scrollX);
-    // Audit T1: W6 motifs add decor between/over their layers. The base backdrop and the batch-1 motifs
-    // have none, so their draw calls are exactly what they were.
+    // Audit T1: W6 motifs add decor between/over their layers.
     const decor = this.motif ? motifDecor(this.motif, scrollX, timeMs, this.decorSeed,
       { bees: this.bees, dance: dance.decor,
         horizonDance: dance.horizon }) : EMPTY_DECOR;
@@ -1020,25 +1025,13 @@ export class Background {
     for (; beeMask; beeMask &= beeMask - 1) bees += 1;
     this.beeCount = bees;
     if (decor.length) this._decor(g, decor, -1, p);
-    for (let i = 0; i < (pixel ? 0 : geom.layers.length); i++) {
-      this._layer(g, scrollX, geom.layers[i], p, geom.shape, dance.horizon);
+    const nl = pixel ? 0 : geom.layers.length;
+    for (let i = 0; i < nl; i++) {
+      this._layer(g, scrollX, geom.layers[i], p, geom.shape, dance.horizon, i, nl);
       if (decor.length) this._decor(g, decor, i, p);
     }
-    // data grid (faint), vertical lines scroll with parallax, speed streaks stretch them
-    const gs = 48;
-    const gx = -((scrollX * 0.35) % gs);
-    g.lineStyle(1, p.cyan, 0.05);
-    for (let x = gx; x < GAME_WIDTH; x += gs) g.lineBetween(x, 0, x, GAME_HEIGHT);
-    for (let y = 0; y < GAME_HEIGHT; y += gs) g.lineBetween(0, y, GAME_WIDTH, y);
-    if (speedPxS > 500) {
-      const k = Math.min(1, (speedPxS - 500) / 500);
-      g.lineStyle(1, p.text, 0.08 * k);
-      for (let i = 0; i < 10; i++) {
-        const y = ((i * 97 + (timeMs * 0.3)) % GAME_HEIGHT);
-        const x = ((i * 173 - scrollX * 0.6) % GAME_WIDTH + GAME_WIDTH) % GAME_WIDTH;
-        g.lineBetween(x, y, x - 30 * k - 10, y);
-      }
-    }
+    // speed tunnel: tiered radial lines from the vanishing point (behind the terrain, so it frames the sky)
+    at.drawTunnel(g, p, speedPxS, timeMs, reduced, sunX, HORIZON_Y);
   }
 
   /** @returns {void} */

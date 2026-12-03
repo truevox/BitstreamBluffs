@@ -17,7 +17,7 @@ import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
 /** Screen y of the horizon: the sun sits on it, the grid floor and the speed tunnel vanish into it. */
-export const HORIZON_Y = Math.round(H * 0.46);
+export const HORIZON_Y = Math.round(H * 0.5);
 export const SPEED_TIER_KEYS = Object.freeze(['lime', 'amber', 'magenta']);
 
 // ------------------------------------------------------------------ effects level (local, swapped for EffectsLevel later)
@@ -42,7 +42,7 @@ export const SKY_LOOK_DEFAULT = Object.freeze({ sunTop: 'amber', sunBot: 'magent
 export const SKY_LOOKS = Object.freeze({
   drift: Object.freeze({ sunTop: 'amber', sunBot: 'cyan', grid: 'lime', gridA: 0.8, hero: null, ambient: null, shoot: 1 }),
   terraces: Object.freeze({ sunTop: 'amber', sunBot: 'amber', grid: 'amber', gridA: 0.8, hero: 'heat', ambient: 'sand', shoot: 0 }),
-  currents: Object.freeze({ sunTop: 'cyan', sunBot: 'cyan', grid: null, gridA: 0, hero: 'shafts', ambient: 'bubbles', shoot: 0 }),
+  currents: Object.freeze({ skyKey: 'cyan', sunTop: 'cyan', sunBot: 'cyan', grid: null, gridA: 0, hero: 'shafts', ambient: 'bubbles', shoot: 0 }),
   facets: Object.freeze({ sunTop: 'cyan', sunBot: 'magenta', grid: null, gridA: 0, hero: 'crystal', ambient: 'glints', shoot: 0 }),
   stars: Object.freeze({ sunTop: 'text', sunBot: 'cyan', grid: 'cyan', gridA: 0.55, hero: null, ambient: 'dust', shoot: 3 }),
   'candy-stripes': Object.freeze({ sunTop: 'amber', sunBot: 'magenta', grid: 'lime', gridA: 0.8, hero: null, ambient: 'sprinkles', shoot: 1 }),
@@ -120,14 +120,15 @@ export class Atmosphere {
   refreshLevel() { this.level = effectsLevelOf(this.scene); }
 
   /** Derived stepped colours for a palette + look. Cached on the palette object identity and the look. */
-  derive(p, look) {
-    if (this._palRef === p && this._look === look && this.pal) return this.pal;
+  derive(p, look, bandK = 1) {
+    if (this._palRef === p && this._look === look && this._bandK === bandK && this.pal) return this.pal;
+    this._bandK = bandK;
     const top = p[look.sunTop] ?? p.amber;
     const bot = p[look.sunBot] ?? p.magenta;
     const sun = [];
     for (let i = 0; i < 6; i++) sun.push(mixColor(mixColor(p.bg, top, 0.82), mixColor(p.bg, bot, 0.82), i / 5));
     const sky = [];
-    for (let i = 0; i < 10; i++) sky.push(mixColor(p.bg, p.magenta, 0.05 + 0.3 * (i / 9) * (i / 9)));
+    for (let i = 0; i < 10; i++) sky.push(mixColor(p.bg, p[look.skyKey || 'magenta'] ?? p.magenta, Math.min(0.6, (0.05 + 0.3 * (i / 9) * (i / 9)) * Math.max(0.3, bandK))));
     this._palRef = p; this._look = look;
     this.pal = { sun, sky, halo: mixColor(p.bg, bot, 0.5), grid: look.grid ? p[look.grid] : null };
     return this.pal;
