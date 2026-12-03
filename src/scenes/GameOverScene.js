@@ -33,7 +33,7 @@ import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
-import { isReducedMotion, tweenProgress, transitionIn, Ease, lerp, motionMs } from '../ui/Motion.js';
+import { isReducedMotion, tweenProgress, transitionIn, sceneTransition, Ease, lerp, motionMs } from '../ui/Motion.js';
 import { glowRectPx } from '../ui/Neon.js';
 import { addScanlines } from '../ui/Scanlines.js';
 import { InitialsEntry } from '../ui/InitialsEntry.js';
@@ -1880,8 +1880,10 @@ export class GameOverScene extends Phaser.Scene {
     if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
     this._commitPending();
     uiSfx(this, 'uiBack');
-    this.scene.stop(SCENES.UI);
-    this.scene.start(SCENES.TITLE);
+    sceneTransition(this, () => {
+      this.scene.stop(SCENES.UI);
+      this.scene.start(SCENES.TITLE);
+    }, { duration: 300 });
   }
 
   async _copySeed() {
