@@ -94,3 +94,4 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - Heavy renderless replay tests (renderless-aggregate-300s, parity-matrix, simworld-render-readonly, renderGuard) OOM on this shared machine. Re-run them alone, with nothing else running, before the PR.
 - Main is untouched (17d39a2). #634 is still open (head 5f46a38d).
 - #634 merged to main (fb554fc8). main merged into polish (34317b44) and cosmetic (02c350e2); conflicts were only #634 files we had edited (took ours) plus gate-playthrough.mjs, whose shop-hint regex now accepts both `B / LB SHOP` and `SHOP: B`. Builds green.
+- Wave 2 merged into polish (p-title, p-gameover, p-settings), plus a modded-ranking test fix: 88e08ef4. c-sky merged into cosmetic: 33dd670a. Orchestrator out of budget; see HANDOFF.md.
