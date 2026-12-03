@@ -35,6 +35,7 @@ import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
 import { isReducedMotion, tweenProgress, transitionIn, Ease, lerp, motionMs } from '../ui/Motion.js';
 import { glowRectPx } from '../ui/Neon.js';
+import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
 import { addScanlines } from '../ui/Scanlines.js';
 import { InitialsEntry } from '../ui/InitialsEntry.js';
 import { LeaderboardTable, ruleLabel } from '../ui/LeaderboardTable.js';
@@ -198,6 +199,7 @@ export class GameOverScene extends Phaser.Scene {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.footer.setAlpha(0.7);
+    GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
     addScanlines(this);
     // End screen permits a soundtrack audition without starting a new run.
     this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});

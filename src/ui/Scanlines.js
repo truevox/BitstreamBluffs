@@ -4,6 +4,7 @@
  * (the slow refresh "roll" of a CRT, menus only), and a one-time CRT power-on intro.
  */
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
+import { hasTube } from '../systems/EffectsLevel.js';
 import { isReducedMotion, tweenProgress, Ease, clamp01 } from './Motion.js';
 
 const KEY = 'bb-scanlines';
@@ -52,7 +53,10 @@ export function installScanlineTexture(scene) {
  */
 export function addScanlines(scene, alpha = 1, o = {}) {
   installScanlineTexture(scene);
+  // When the post-process shader owns the CRT tube (scanlines + vignette), this overlay would double it: keep only the
+  // (invisible) anchor image so callers / the roll band keep working.
   const img = scene.add.image(0, 0, KEY).setOrigin(0, 0).setDepth(10000).setAlpha(alpha);
+  if (hasTube(scene)) img.setVisible(false);
   if (o.roll && scene.tweens && typeof scene.tweens.add === 'function') {
     const band = scene.add.image(0, -BAND_H, BAND_KEY).setOrigin(0, 0).setDepth(10000).setAlpha(0.035 * alpha);
     if (typeof band.setBlendMode === 'function') band.setBlendMode(1); // Phaser.BlendModes.ADD

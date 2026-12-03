@@ -43,6 +43,7 @@ import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { missionListLayout } from '../ui/MissionsLayout.js';
 import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease, clamp01 } from '../ui/Motion.js';
 import { fxTier } from '../ui/FxGate.js';
@@ -122,6 +123,7 @@ export class TitleScene extends Phaser.Scene {
     this._buildFooter();
     void this._refreshSuspendHint();
     // the rolling band is a menu-only flourish; the power-on plays once per page load (Scanlines.js)
+    GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
     addScanlines(this, 1, { roll: true });
     playCrtPowerOn(this);
 
