@@ -32,7 +32,7 @@ export function drawSledSilhouette(g, pose, color, alpha) {
   let sx = pose.sx;
   if (Math.abs(sx) < 0.12) sx = sx < 0 ? -0.12 : 0.12;
   const P = (lx, ly) => ({ x: Math.round(pose.x + lx * sx * c - ly * s), y: Math.round(pose.y + lx * sx * s + ly * c) });
-  g.lineStyle(2, color, alpha);
+  g.lineStyle(3, color, alpha);
   g.strokePoints([P(-24, 11), P(18, 11), P(25, 9), P(29, 4)], false, false);
   g.fillStyle(color, alpha * 0.55);
   g.fillPoints([P(-23, 1.5), P(21, 1.5), P(28, -1), P(22, 5.5), P(-23, 5.5)], true);
@@ -113,7 +113,7 @@ export class SledEchoes {
     for (const sn of this.snaps) {
       if (!sn.on) continue;
       const t = 1 - sn.age / ECHO_LIFE_MS; // 1 -> 0
-      drawSledSilhouette(g, sn, sn.color, 0.5 * t * t + 0.06);
+      drawSledSilhouette(g, sn, sn.color, 0.7 * t * t + 0.1);
     }
   }
 

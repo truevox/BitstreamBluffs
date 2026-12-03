@@ -239,6 +239,11 @@ export class Fx {
     g.clear();
     if (!field || !hole || !field.byChunk || !tierAtLeast(this._tier(nowMs), 'reduced')) return;
     const col = this.palette.lime;
+    const zoom = this.scene.cameras?.main?.zoom > 0 ? this.scene.cameras.main.zoom : 1;
+    const k = Math.max(1, 1 / zoom); // the run camera zooms out: widths and dashes are scaled so they stay about 1 screen px
+    const lw = Math.max(1, Math.round(k));
+    const period = Math.round(14 * k);
+    const dash = Math.round(6 * k);
     const r2 = radius * radius;
     const hx = Math.round(hole.x);
     const hy = Math.round(hole.y);
@@ -255,17 +260,17 @@ export class Fx {
         const ux = dx / d;
         const uy = dy / d;
         // dashes: 6 px long every 14 px, marching toward the hole
-        const march = still ? 0 : ((nowMs * 0.06) % 14);
+        const march = still ? 0 : ((nowMs * 0.06 * k) % period);
         const span = Math.min(d, 70); // only the first 70 px from the shard, so a big magnet stays readable
-        g.lineStyle(1, col, 0.2 + 0.4 * near);
-        for (let k = -14 + march; k < span; k += 14) {
-          const a = Math.max(0, k);
-          const b = Math.min(span, k + 6);
+        g.lineStyle(lw, col, 0.35 + 0.5 * near);
+        for (let q = -period + march; q < span; q += period) {
+          const a = Math.max(0, q);
+          const b = Math.min(span, q + dash);
           if (b <= a) continue;
           g.lineBetween(Math.round(s.x + ux * a), Math.round(s.y + uy * a), Math.round(s.x + ux * b), Math.round(s.y + uy * b));
         }
         g.fillStyle(col, 0.5 * near + 0.15);
-        g.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2);
+        g.fillRect(Math.round(s.x) - lw, Math.round(s.y) - lw, lw * 2, lw * 2);
       }
     }
   }
@@ -281,6 +286,8 @@ export class Fx {
     if (!g) return;
     g.clear();
     if (!hazards || !tierAtLeast(this._tier(nowMs), 'full')) return;
+    const z = this.scene.cameras?.main?.zoom > 0 ? this.scene.cameras.main.zoom : 1;
+    const shw = Math.max(1, Math.round(1 / z));
     let n = 0;
     for (const list of hazards.values()) {
       for (const h of list) {
@@ -303,12 +310,12 @@ export class Fx {
         const x0 = -w / 2;
         const x1 = w / 2;
         const P = (lx, ly2) => [Math.round(h.cx + lx * c - ly2 * sn), Math.round(h.cy + lx * sn + ly2 * c)];
-        g.lineStyle(1, h.color, 0.5 * fade);
+        g.lineStyle(shw, h.color, 0.5 * fade);
         let a = P(x0, ly);
         let b = P(x1, ly);
         g.lineBetween(a[0], a[1], b[0], b[1]);
-        g.lineStyle(1, h.color, 0.2 * fade);
-        a = P(x0, ly - 2);
+        g.lineStyle(shw, h.color, 0.2 * fade);
+        a = P(x0, ly - 2 * shw);
         b = P(x1, ly - 2);
         g.lineBetween(a[0], a[1], b[0], b[1]);
       }
@@ -443,11 +450,11 @@ export class Fx {
           g.closePath();
           g.strokePath();
         };
-        dia(rad + 2, 1, 0.16 * t);
-        dia(rad + 1, 1, 0.34 * t);
-        dia(rad, 2, 0.95 * t);
-        if (rad2 >= step) dia(rad2, 1, 0.55 * t);
-        g.fillStyle(0xffffff, Math.min(1, t * 2.4) * (e < 0.35 ? 1 : 0.5));
+        dia(rad + 2, 1, 0.1 * t);
+        dia(rad + 1, 1, 0.24 * t);
+        dia(rad, 2, 0.8 * t);
+        if (rad2 >= step) dia(rad2, 1, 0.4 * t);
+        g.fillStyle(it.color, Math.min(1, t * 2.4));
         const cs = e < 0.2 ? 4 : e < 0.45 ? 2 : 0; // white core flash, shrinks in steps
         if (cs) g.fillRect(cx - cs / 2, cy - cs / 2, cs, cs);
         continue;
