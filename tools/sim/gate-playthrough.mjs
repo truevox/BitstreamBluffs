@@ -501,7 +501,7 @@ async function main() {
             // v2.30.0: the Game Over upgrade nudge replaces the quiet SHOP: B / LB hint while shown; both open the shop. "NEXT: <TRACK> R<n> - <cost> SHARDS" is the
             // affordable form (the same offer as the hint). The not-yet-affordable "<n> SHARDS TO ..." form is NOT an offer to buy, so it is not counted
             // (a broke player's run now also banks achievement shards, so bank > 0 and they may legitimately be "close").
-            const hintBefore = texts().some((t) => /B \/ LB SHOP/i.test(t) || /^NEXT:\s/i.test(t));
+            const hintBefore = texts().some((t) => /B \/ LB SHOP|SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
             if (pressRetry) {
               // Press retry BEFORE the popup would fire: the run must restart and no shop may appear.
               over.retry();
@@ -3674,7 +3674,8 @@ async function main() {
                 hits.length = 0;
                 let offScreen = 0;
                 let maxV = 0;
-                let lastX = h.cx;
+                let lastX = h.gfx.x;
+                let lastTick = run.simClock.tick;
                 let behindPx = null;
                 let hitT = null;
                 for (let i = 0; i < 600; i++) {
@@ -3684,8 +3685,14 @@ async function main() {
                   const v = run._view;
                   if (behindPx === null) behindPx = Math.round(xs - v.left);
                   if (!(h.cx > v.left && h.cx < v.right)) offScreen++;
-                  maxV = Math.max(maxV, (h.cx - lastX) / 0.016);
-                  lastX = h.cx;
+                  // run.update(clock, 16) is a render frame: the fixed 120 Hz SimClock advances 1 or 2 ticks per call, so divide
+                  // by the EXACT elapsed ticks (not 16 ms). The roll's speed (rollTargetSpeed / ROLL_MAX_SPEED_PX_S) is the x speed
+                  // of the roll's ground point h.gfx.x; h.cx is the drawn box centre, which also swings by sin(rot) * h / 2 as the
+                  // slope changes under it (a drawing offset, not the roll's speed).
+                  const elapsedTicks = run.simClock.tick - lastTick;
+                  if (elapsedTicks > 0) maxV = Math.max(maxV, (h.gfx.x - lastX) * 1000 / (elapsedTicks * run.simClock.tickMs));
+                  lastX = h.gfx.x;
+                  lastTick = run.simClock.tick;
                   if (hits.length) { hitT = run.runTimeMs - tStart; break; }
                 }
                 res.stopped = { started: startedB, hits: hits.map((p) => `${p.hazardId}:${p.effect}`), hitMs: hitT, offScreen, maxV: +maxV.toFixed(1), behindPx, startGap: Math.round(xs - h.x0) };

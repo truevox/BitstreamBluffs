@@ -1,21 +1,21 @@
 {
   "id": "bump",
-  "description": "Bump / kicker-lip contact: ride into the generated launch lip at x=4688 with no hop and take the natural bump-and-land over it.",
+  "description": "Bump / kicker-lip contact: ride into the generated launch lip at x=8352 with no hop and take the natural bump-and-land over it.",
   "seed": "BUMP0",
   "biomeMask": 0,
-  "startX": 4400,
+  "startX": 7752,
   "hz": 60,
-  "durationMs": 2600,
+  "durationMs": 3000,
   "input": {
     "held": [
       {
         "key": "push",
         "from": 0,
-        "to": 400
+        "to": 500
       }
     ],
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21 (re-verified after re-baseline). Rides into the real generator launch lip at x=4688 and crosses it: feature.lipCrossings=[{lipX:4688, startTick:186, durationMs:116.7, landX:4752}], then lands 'perfect' at tick 200 (x=4752, impact angle 5.9 deg). No hop input is used (the tape only holds `push` 0-400 ms), so the airtime is the terrain's own bump. The tick-64 landing at x=4510 (good, 15.2 deg) is the start drop, not the bump. No crash; score 234, distance 34 m, endTick 312."
+  "notes": "RE-AUTHORED 2026-12-03 for SIM12/SIM13 terrain (the old startX=4400 teleport landed on different terrain and only got a 41 ms hop; startX 4400 -> 7752, lip 4688 -> 8352). VERIFIED against the real record: rides into the real generator launch lip at x=8352 (airS 0.78) and crosses it: feature.lipCrossings=[{lipX:8352, startTick:206, endTick:290, durationMs:700, landX:8608}], i.e. 700 ms of genuine bump air, then lands 'good' at tick 290 (x=8608, impact angle 14.9 deg, air 708 ms). No hop input is used (the tape only holds `push` 0-500 ms), so the airtime is the terrain's own lip. The tick-46 landing at x=7867 (good, 15.1 deg) is the start drop, not the bump. No crash; score 160, distance 56 m, endTick 360. Same seed (BUMP0) and mask (0) as before."
 }
