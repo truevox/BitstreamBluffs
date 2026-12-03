@@ -3680,8 +3680,10 @@ export class RunScene extends Phaser.Scene {
       // reached at tick N is exactly the state of an uninterrupted replay at N, however long the player waits.
     } else if (this.shakeAmp > 0.15) {
       // per-pixel RNG jitter, decaying
-      ox = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);
-      oy = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);
+      // SHAKE INTENSITY (Settings > ACCESSIBILITY) scales only the drawn camera offset; the RNG draws and decay are untouched.
+      const shakeScale = Number.isFinite(this.settings?.shakeScale) ? this.settings.shakeScale : 1;
+      ox = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp * shakeScale);
+      oy = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp * shakeScale);
       this.shakeAmp *= pmath.exp(-dt / 140);
     } else {
       this.shakeAmp = 0;

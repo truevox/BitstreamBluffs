@@ -23,6 +23,7 @@ import { VirtualPad, emptyPadState } from './VirtualPad.js';
 import { EVT } from '../events.js';
 import { getPaletteCss } from '../ui/Palette.js';
 import { layoutButton } from './ControlLayouts.js';
+import { hasOverrides, resolveRunBinding } from './KeyBindings.js';
 import { eventTimeOnClock, perfNow } from './PadDerive.js';
 
 /** Keyboard bindings by KeyboardEvent.code: pad button name and INPUT_ACTION names. */
@@ -193,7 +194,12 @@ export class InputRouter {
   /** Gameplay rebinding NEVER changes the menu's logical directional/NOTES actions. */
   _binding(code) {
     const old = KEYMAP[code];
-    if (!old || !this.runActive || !this.settings) return old;
+    if (!this.runActive || !this.settings) return old;
+    if (!old && !hasOverrides(this.settings.keyBindings, this.settings.controlLayout)) return old;
+    // Player remaps (Settings > CONTROLS) change only which pad button a key presses; tapes record the pad, not keys.
+    if (hasOverrides(this.settings.keyBindings, this.settings.controlLayout)) {
+      return resolveRunBinding(this.settings.controlLayout, this.settings.keyBindings, code, old);
+    }
     const override = layoutButton(this.settings.controlLayout, code);
     return override === undefined ? old : { ...old, pad: override };
   }

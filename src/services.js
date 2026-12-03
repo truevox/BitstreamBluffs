@@ -6,7 +6,7 @@ import { REG } from './constants.js';
 import { EVT } from './events.js';
 import { loadContent } from './data/index.js';
 import { isDevMode } from './systems/DevMode.js';
-import { SaveStore } from './systems/SaveStore.js';
+import { SaveStore, deriveSettings } from './systems/SaveStore.js';
 import { createWebPlatform } from './platform/adapter.js';
 import { GhostLibrary } from './systems/ghost/GhostLibrary.js';
 import { AttemptHistory } from './systems/ghost/AttemptHistory.js';
@@ -103,6 +103,7 @@ export function updateSetting(game, key, value) {
   // #68: saving an unrelated preference must never rewrite another tab's newer PAST ATTEMPTS TO KEEP / montage style.
   protectOwnedSettings(settings, key);
   settings[key] = value;
+  deriveSettings(settings); // screenShake / shakeScale / windEnabled follow their source values
   game.registry.get(REG.SAVE_STORE).saveSettings(settings);
   game.events.emit(EVT.SETTINGS_CHANGED, { key, value, settings });
 }
