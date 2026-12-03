@@ -15,6 +15,8 @@ import { isReducedMotion, tweenProgress, Ease } from './Motion.js';
 
 // ------------------------------------------------------------------ pixel patterns
 
+export { hintRow, PRESS_AGAIN } from './HintGrammar.js';
+
 /** 5x6 padlock. */
 export const LOCK_GLYPH = Object.freeze(['.XXX.', 'X...X', 'X...X', 'XXXXX', 'XXXXX', 'XXXXX']);
 /** 5x5 shard (the currency's diamond). */

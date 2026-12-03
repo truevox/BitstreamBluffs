@@ -115,6 +115,36 @@ gets an icon or a word, so it survives the colour-blind palette.
 - `NeonText` (`src/ui/Neon.js`) is the standard text object: crisp text with an outline or glow,
   anchored with `anchor` and `vAnchor`.
 
+### Voice and terminology (release polish, #635)
+
+Player text is ALL CAPS, short, friendly and actionable. No internal jargon, raw error codes or developer vocabulary
+outside developer-only screens (Music Lab, stem mixer, score inspector, takeover tools, evidence archive). Enforced by
+`tests/src/ui-strings-lint.test.js` (glyph support + a jargon denylist; the dev-only files are listed there).
+`NeonText` also runs `normalizeGlyphs` (`PixelFont.js`) so a stray em dash, bullet, curly quote, ellipsis or x-sign
+degrades to `-`, `*`, `'`/`"`, `..`, `x` instead of drawing `?`.
+
+- **Hints:** `KEY / PAD ACTION`, items separated by two spaces: `ENTER / A CONFIRM  ESC / B BACK`. Build them with
+  `hintRow([...])` (`src/ui/HintGrammar.js`, re-exported by `ViewChrome.js`). Confirm-again prompts are device
+  neutral: `PRESS AGAIN TO CONFIRM` (`PRESS_AGAIN`), never "CLICK AGAIN".
+- **Errors:** never show a code. Map codes to a sentence (`systems/savestate/suspendText.js`) and log the code to the
+  console. Say what happened and what is safe ("ORIGINAL SAVE UNCHANGED").
+- **Button labels:** `KEY LABEL` for hotkey chips (`R REPORT`, `G GHOSTS`, `M MONTAGE`, `L LOCAL RANKS`), no pad pairs
+  or slashes inside a label.
+
+| Old / internal | Player term | Notes |
+|---|---|---|
+| PASCAL'S LEDGER (pause title) | PAUSED | |
+| LEDGER | LEDGER | Kept only as the leaderboard panel's name on Game Over |
+| LEDGER HASH | RUN ID | Game Over report row |
+| HASHED BACKUP | BACKUP COPY | The crash-absorbing pickup; internal id stays `hashedBackup` |
+| SUSPEND OFF: INVALID RUN TICK etc. | CAN'T SUSPEND ... | One sentence per reason code |
+| RESUME / BACKUP REFUSED: code | COULDN'T RESUME / COPY THE SAVE | Code goes to the console |
+| RULESET / TAPE VERIFICATION | UPDATE THE GAME AND TRY AGAIN | Attract demo failure |
+| SIMULATION UNCHANGED | GAMEPLAY UNCHANGED | |
+| TICKS | FRAMES | Ghost guest preview |
+| Shards | SHARDS | The currency; always plural, ALL CAPS |
+| Bits | BITS | Run pickups; not interchangeable with SHARDS |
+
 ## 5. Components (use these, don't re-invent)
 
 | Component | File | Notes |

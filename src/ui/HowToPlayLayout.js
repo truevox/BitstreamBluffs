@@ -221,7 +221,7 @@ export function howToPlayLayout(layout) {
   const tip = { ...r(10, phone.y + phone.h + 8, measureText(HOW_TO_PLAY_TIP), GLYPH_H), text: HOW_TO_PLAY_TIP };
   // the BACK button the View base adds at (w - 76, h - 22), 68 x 16, and the key hint left of it
   const back = r(P.w - 76, P.h - 22, 68, 16);
-  const backHint = { ...r(10, P.h - 18, measureText('ESC / B / ENTER: BACK'), GLYPH_H), text: 'ESC / B / ENTER: BACK' };
+  const backHint = { ...r(10, P.h - 18, measureText('ESC / B / ENTER BACK'), GLYPH_H), text: 'ESC / B / ENTER BACK' };
   const layoutChip = { ...r(0, 4, 0, GLYPH_H), text: `KEYS: ${LAYOUT_NAMES[normalizeControlLayout(layout)]}` };
   layoutChip.w = measureText(layoutChip.text);
   layoutChip.x = P.w - 10 - layoutChip.w;

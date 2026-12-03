@@ -65,7 +65,7 @@ const ZONE_INFO = {
 const POWERUP_INFO = {
   clockPulse: { name: 'CLOCK PULSE', color: 'cyan' },
   packetBurst: { name: 'PACKET BURST', color: 'lime' },
-  hashedBackup: { name: 'HASHED BACKUP', color: 'amber' },
+  hashedBackup: { name: 'BACKUP COPY', color: 'amber' },
   // B1 biome pickups (spec §4): each has its own name and icon (_drawIcon)
   mapleWax: { name: 'MAPLE WAX', color: 'amber' },
   slickWaxSpray: { name: 'SLICK WAX', color: 'cyan' },
@@ -1458,7 +1458,7 @@ export class UIScene extends Phaser.Scene {
 
   onCrash(p) {
     if (p && p.negated) {
-      this._banner('HASHED BACKUP USED', 'amber', 1);
+      this._banner('BACKUP COPY USED', 'amber', 1);
     } else {
       // Readable Chaos phase 3: the banner names the killer (CrashReport.killerName; a hazard that cannot kill never is)
       const hz = (this.registry.get(REG.CONTENT) || {}).hazards || {};

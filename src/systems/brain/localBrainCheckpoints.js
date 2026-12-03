@@ -188,7 +188,7 @@ export class LocalBrainCheckpoints{
    version:inspected.version,campaignId:inspected.campaignId,
    simRevision:inspected.simRevision,modelAbi:inspected.modelAbi,generation:inspected.generation},expectedSha256);
   if(!result.ok)return {...result,durability:'memory-only',canExport:true,
-   warning:'CHECKPOINT NOT SAVED — EXPORT YOUR BRAIN NOW'};
+   warning:'CHECKPOINT NOT SAVED - EXPORT YOUR BRAIN NOW'};
   if(this.pending===stable)this.pending=null;
   // Advisory only. If IndexedDB disappears while localStorage survives, warn
   // rather than presenting an empty brain as a normal first-run experience.
@@ -197,7 +197,7 @@ export class LocalBrainCheckpoints{
   return {ok:true,saved:true,admission:'storage-only',
    durability:persistence==='granted'?'persistent-storage':'best-effort',
    warning:persistence==='granted'?null:
-    'BROWSER MAY EVICT THIS BRAIN — EXPORT A BACKUP',
+    'BROWSER MAY EVICT THIS BRAIN - EXPORT A BACKUP',
    persistence,bytes:inspected.bytes.length,sha256:checksum};
  }
  async _read(id){
@@ -238,7 +238,7 @@ export class LocalBrainCheckpoints{
   const marker=await readWithLegacy(this.platform,LAB_CHECKPOINT_ADVISORY_MARKER,this.markerStore);
   if(marker.ok&&marker.value==='1')
    return {ok:false,code:'checkpoint-missing-after-save',
-    warning:'BRAIN CHECKPOINT MISSING — RESTORE AN EXPORTED BACKUP'};
+    warning:'BRAIN CHECKPOINT MISSING - RESTORE AN EXPORTED BACKUP'};
   return record;
  }
  /** Read-only compatibility summary of a checksum-verified stored checkpoint.
@@ -306,7 +306,7 @@ export class LocalBrainCheckpoints{
   const result=await this._queueReevaluation(ticket);
   if(!result.ok)return Object.freeze({ok:false,code:result.code,
    idle:'baseline',stats:'stale',
-   warning:'RE-EVALUATION NOT QUEUED — IDLE WILL USE BASELINE'});
+   warning:'RE-EVALUATION NOT QUEUED - IDLE WILL USE BASELINE'});
   return Object.freeze({ok:true,queued:true,alreadyQueued:result.alreadyQueued,
    admission:'pending-reevaluation-only',idle:'baseline',stats:'stale',
    reason:verdict.reason,ticket});
@@ -410,7 +410,7 @@ export class LocalBrainCheckpoints{
  async export({pending=false}={}){
   if(pending){
    return this.pending?{ok:true,bytes:Uint8Array.from(this.pending),
-    warning:'NOT SAVED IN BROWSER — DOWNLOAD REQUIRED'}:fail('no-pending-export');
+    warning:'NOT SAVED IN BROWSER - DOWNLOAD REQUIRED'}:fail('no-pending-export');
   }
   const record=await this.read();
   return record.ok?{ok:true,bytes:record.bytes,admission:'storage-only'}:record;
@@ -429,7 +429,7 @@ export class LocalBrainCheckpoints{
    modelAbi:inspected.modelAbi,generation:inspected.generation,
    version:inspected.version,campaignId:inspected.campaignId});
   return result.ok?{ok:true,admission:'quarantine-only',saved:true,
-   warning:'FILE STORED FOR REVIEW — NOT A RUNNABLE BRAIN'}:result;
+   warning:'FILE STORED FOR REVIEW - NOT A RUNNABLE BRAIN'}:result;
  }
  async readQuarantine(){return this._read(QUARANTINE);}
 }

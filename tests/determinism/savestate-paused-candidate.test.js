@@ -56,23 +56,23 @@ test('malformed caller or absent scene fails before attempting a capture',()=>{
 // Player-facing reason and the authoritative guard MUST stay coupled: no
 // unsupported state can be accidentally represented as an eligible save.
 test.each([
- ['CRASHED RUN',r=>r.crashed=true],
- ['UNRANKED PRACTICE',r=>r.unrankedPractice=true],
- ['REPLAY MODE',r=>r.tapePlayer={}],
- ['REPLAY TAKEOVER',r=>r.takeover={}],
- ['COACH SIMULATION',r=>r.coachSim={}],
- ['GUEST PRACTICE',r=>r.guestPractice=true],
- ['BSOD GYM',r=>r.bsodGym=true],
- ['OFFICIAL DAILY',r=>r.dailyOfficial=true],
- ['MODDED RUN',r=>r.modded=true],
- ['MODDED RUN',r=>{r.modded=true;r.boostFx={modded:true};r.upgradeRun.enabled=true;}],
- ['MAGNETS ENABLED',r=>r.magnetsDrop=true],
- ['KODIAKS ENABLED',r=>{r.magnetsDrop=true;r.kodiaksOn=true;}],
- ['BOOSTED RUN',r=>r.appliedBoosts=['headStart']],
- ['INVALID RUN TICK',r=>r.simClock.tick=0],
- ['NO GHOST RECORDER',r=>r.ghostRecorder=null],
- ['MANUAL PAUSE REQUIRED',r=>r._manualPausePending=false],
- ['MANUAL PAUSE REQUIRED',r=>r.scene.isPaused=()=>false],
+ ['crashed-run',r=>r.crashed=true],
+ ['unranked-practice',r=>r.unrankedPractice=true],
+ ['replay-mode',r=>r.tapePlayer={}],
+ ['replay-takeover',r=>r.takeover={}],
+ ['coach-sim',r=>r.coachSim={}],
+ ['guest-practice',r=>r.guestPractice=true],
+ ['bsod-gym',r=>r.bsodGym=true],
+ ['official-daily',r=>r.dailyOfficial=true],
+ ['modded-run',r=>r.modded=true],
+ ['modded-run',r=>{r.modded=true;r.boostFx={modded:true};r.upgradeRun.enabled=true;}],
+ ['magnets-enabled',r=>r.magnetsDrop=true],
+ ['kodiaks-enabled',r=>{r.magnetsDrop=true;r.kodiaksOn=true;}],
+ ['boosted-run',r=>r.appliedBoosts=['headStart']],
+ ['invalid-run-tick',r=>r.simClock.tick=0],
+ ['no-ghost-recorder',r=>r.ghostRecorder=null],
+ ['manual-pause-required',r=>r._manualPausePending=false],
+ ['manual-pause-required',r=>r.scene.isPaused=()=>false],
 ])('reason %s matches actual Suspend refusal without mutating the source',(_,change)=>{
  const r=eligible();change(r);
  const before={guard:r._manualPausePending,tick:r.simClock.tick,recorder:r.ghostRecorder};
@@ -87,7 +87,7 @@ test('eligible manual pause has no restriction, and missing run is explained',()
  const r=eligible();
  expect(manualSuspendUnavailableReason(r)).toBeNull();
  expect(canCaptureManualPauseCandidate(r)).toBe(true);
- expect(manualSuspendUnavailableReason(null)).toBe('NO ACTIVE RUN');
+ expect(manualSuspendUnavailableReason(null)).toBe('no-active-run');
  expect(canCaptureManualPauseCandidate(null)).toBe(false);
 });
 
@@ -106,14 +106,14 @@ test.each([
 });
 
 test.each([
- ['MAGNETS ENABLED',r=>{r.magnetsDrop=true;}],
- ['KODIAKS ENABLED',r=>{r.kodiaksOn=true;}],
- ['BOOSTED RUN',r=>{r.appliedBoosts=['headStart'];}],
- ['OFFICIAL DAILY',r=>{r.dailyOfficial=true;}],
- ['REPLAY MODE',r=>{r.tapePlayer={};}],
- ['BSOD GYM',r=>{r.bsodGym=true;}],
- ['UNRANKED PRACTICE',r=>{r.unrankedPractice=true;}],
- ['MODDED RUN',r=>{r.boostFx={modded:true};}],
+ ['magnets-enabled',r=>{r.magnetsDrop=true;}],
+ ['kodiaks-enabled',r=>{r.kodiaksOn=true;}],
+ ['boosted-run',r=>{r.appliedBoosts=['headStart'];}],
+ ['official-daily',r=>{r.dailyOfficial=true;}],
+ ['replay-mode',r=>{r.tapePlayer={};}],
+ ['bsod-gym',r=>{r.bsodGym=true;}],
+ ['unranked-practice',r=>{r.unrankedPractice=true;}],
+ ['modded-run',r=>{r.boostFx={modded:true};}],
 ])('an upgraded glitch-mod run is still refused for %s',(reason,change)=>{
  const r=eligible();r.upgradeRun.enabled=true;r.glitchModId='moonBoots';r.modded=true;change(r);
  expect(manualSuspendUnavailableReason(r)).toBe(reason);

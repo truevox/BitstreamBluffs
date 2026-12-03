@@ -62,8 +62,8 @@ try {
   });
   assert.equal(before.saved,true,'run must exist in real SaveStore history');
   assert.equal(before.hasInitials,false,'test the ordinary run, not initials-gated Top 10');
-  assert.equal(before.buttonText,'RANKS L/VIEW');
-  assert.equal(before.reportText,'REPORT R/RT');
+  assert.equal(before.buttonText,'L LOCAL RANKS');
+  assert.equal(before.reportText,'R REPORT');
   assert.equal(before.isGameOver,true);
   captureRequests=true;
   const clickPosition=await page.evaluate(()=>{

@@ -35,7 +35,7 @@ export function inspectLocalEvidenceImport(bytes, { expectedDigest, currentRules
     rulesetId:recordedRuleset,
     rulesetRelation:sameRuleset?'same-ruleset-only':recordedRuleset===null?'legacy-no-ruleset':'different-or-unknown-ruleset',
     buildIdentityVerified:false, replayVerified:false, publicRankEligible:false,
-    status:'LOCAL ARCHIVE ONLY — UNVERIFIED',
+    status:'LOCAL ARCHIVE ONLY - UNVERIFIED',
   });
 }
 
@@ -54,7 +54,7 @@ export class LocalEvidenceActions {
     // This is called from an explicit KEEP action, not at game startup.
     const browserPersistence = await this.store.requestPersistence();
     return freeze({ok:true,reference:held,localDurable:held.durable === true,
-      browserPersistence,publicRankEligible:false,status:'SAVED ON THIS DEVICE — NOT PUBLICLY VERIFIED'});
+      browserPersistence,publicRankEligible:false,status:'SAVED ON THIS DEVICE - NOT PUBLICLY VERIFIED'});
   }
 
   /** Only releases retention; does NOT remove the underlying canonical bytes. */
@@ -103,7 +103,7 @@ export class LocalEvidenceActions {
       alreadyProtected:protectionCount===null?null:protectionCount>0,
       publicRankEligible:false,
       status:protectionCount===null
-        ? 'IMPORTED LOCAL EVIDENCE — UNVERIFIED (PIN STATUS UNKNOWN)'
-        : 'IMPORTED LOCAL EVIDENCE — UNVERIFIED'});
+        ? 'IMPORTED LOCAL EVIDENCE - UNVERIFIED (PIN STATUS UNKNOWN)'
+        : 'IMPORTED LOCAL EVIDENCE - UNVERIFIED'});
   }
 }

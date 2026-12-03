@@ -3,7 +3,7 @@
  * Neon text + small drawing helpers. All colours are palette keys resolved through Theme.
  */
 import Phaser from 'phaser';
-import { FONT_KEY, FONT_OUTLINE_KEY, FONT_LINE_H, measureText } from './PixelFont.js';
+import { FONT_KEY, FONT_OUTLINE_KEY, FONT_LINE_H, measureText, normalizeGlyphs } from './PixelFont.js';
 
 /**
  * Crisp bitmap text with an outline (dark, for legibility over gameplay) or a coloured glow.
@@ -21,6 +21,7 @@ export class NeonText extends Phaser.GameObjects.Container {
    */
   constructor(scene, theme, x, y, text, opts = {}) {
     super(scene, Math.round(x), Math.round(y));
+    text = normalizeGlyphs(text);
     this.theme = theme;
     this.colorKey = opts.color || 'text';
     this.outlineMode = opts.outline || 'dark';
@@ -66,7 +67,7 @@ export class NeonText extends Phaser.GameObjects.Container {
 
   /** @param {string} str @returns {this} */
   setText(str) {
-    str = String(str);
+    str = normalizeGlyphs(str);
     if (this.main.text === str) return this;
     this.main.setText(str);
     if (this.outlineText) this.outlineText.setText(str);
@@ -153,4 +154,4 @@ export function cornerTicks(g, x, y, w, h, color, len = 6, alpha = 1) {
   }
 }
 
-export { FONT_LINE_H, measureText };
+export { FONT_LINE_H, measureText, normalizeGlyphs };

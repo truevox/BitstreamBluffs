@@ -338,9 +338,9 @@ describe('MT-1: the in-run mission toast fits the 480 px strip, not 36 px', () =
 
 describe('U6b: the Game Over shop hint names the pad key', () => {
   const FOOTERS = [
-    'SPACE / ENTER / A / TAP = RETRY SAME SEED',
-    'TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY',
-    'SPACE = SAVE + RETRY   ESC = SKIP',
+    'SPACE / ENTER / A / TAP RETRY SAME SEED',
+    'ENTER SAVE  SPACE SAVE + RETRY',
+    'SPACE SAVE + RETRY  ESC SKIP',
   ];
   const builtHint = () => {
     const g = makeScene(GameOverScene.prototype);
@@ -352,7 +352,7 @@ describe('U6b: the Game Over shop hint names the pad key', () => {
   };
 
   test('the hint names LB as well as keyboard B (pad B is cancel = Title)', () => {
-    // ARCHITECTURE: the footer hint is "SHOP: B (pad LB)".
+    // ARCHITECTURE: the footer hint is "B / LB SHOP".
     const text = builtHint().main.text;
     expect(text).toMatch(/\bB\b/);
     expect(text).toMatch(/\bLB\b/);

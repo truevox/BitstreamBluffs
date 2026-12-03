@@ -63,6 +63,8 @@ import { POSTCARD_AUTO_SHARE_KEY } from '../systems/replay/PostcardAutoShare.js'
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
 import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
+import { hintRow, PRESS_AGAIN } from '../ui/HintGrammar.js';
+import {suspendFailureText} from '../systems/savestate/suspendText.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
 import attractDemoTape from '../data/attractDemoTape.json';
 import { buildAttractDemoDescriptor, canLaunchAttractDemo } from '../systems/replay/AttractDemo.js';
@@ -87,7 +89,7 @@ const BLEND_ADD = 1;
 /** Logo depth: above the backdrop and the panels' glow, below views and the dim. */
 const LOGO_DEPTH = 5;
 
-const HINT_TEXT = '↑↓ SELECT   ENTER / A CONFIRM   H / X HOW TO PLAY';
+const HINT_TEXT = hintRow([{ keys: ['↑↓'], label: 'SELECT' }, { keys: ['ENTER', 'A'], label: 'CONFIRM' }, { keys: ['H', 'X'], label: 'HOW TO PLAY' }]);
 // #85 limited Museum preview: no saved-data reads or physics execution.
 export const MUSEUM_CHIP = Object.freeze({x:226,y:204,w:80,h:14});
 export const MUSEUM_GALLERY_PATH = 'tools/museum-of-bad-physics.html';
@@ -668,8 +670,8 @@ export class TitleScene extends Phaser.Scene {
       if(result.ok){
         this._suspendBackupBytes=null;
         this.suspendBackupButton.setLabel('BACKUP SAVE');
-        this.hint?.setText('BACKUP DOWNLOAD REQUESTED — ORIGINAL SAVE UNCHANGED');
-      }else this.hint?.setText('DOWNLOAD BLOCKED — CLICK AGAIN TO RETRY');
+        this.hint?.setText('BACKUP DOWNLOADING - ORIGINAL SAVE UNCHANGED');
+      }else this.hint?.setText('DOWNLOAD BLOCKED - ' + PRESS_AGAIN.replace('CONFIRM', 'RETRY'));
       return;
     }
     this.starting=true;
@@ -679,13 +681,13 @@ export class TitleScene extends Phaser.Scene {
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this.suspendBackupButton.setDisabled(false);
     if(!copied.ok){
-      this.hint?.setText('BACKUP REFUSED: '+copied.code.toUpperCase().replace(/-/g,' '));
+      this.hint?.setText(suspendFailureText(copied.code,'backup'));
       void this._refreshSuspendHint();
       return;
     }
     this._suspendBackupBytes=copied.bytes;
     this.suspendBackupButton.setLabel('DOWNLOAD SAVE');
-    this.hint?.setText('SAVE COPY READY — CLICK DOWNLOAD SAVE');
+    this.hint?.setText('SAVE COPY READY - SELECT DOWNLOAD SAVE');
   }
 
   /** Never erase silently when a build update makes a READY slot unusable.
@@ -701,10 +703,10 @@ export class TitleScene extends Phaser.Scene {
       this.starting=false;
       if(!this.scene?.isActive?.(SCENES.TITLE))return;
       this.hint?.setText(checked.recovered
-       ?'INTERRUPTED SAVE RELEASED — SELECT RESUME'
+       ?'INTERRUPTED SAVE RELEASED - SELECT RESUME'
        :checked.code==='resume-active-other-tab'
-        ?'SAVE ACTIVE IN ANOTHER TAB — NO CHANGE MADE'
-        :'SAVE HELD — RECOVERY NOT AVAILABLE');
+        ?'SAVE OPEN IN ANOTHER TAB - NO CHANGE MADE'
+        :'SAVE HELD - RECOVERY NOT AVAILABLE');
       void this._refreshSuspendHint();
       return;
     }
@@ -713,7 +715,7 @@ export class TitleScene extends Phaser.Scene {
     if(!this._suspendConfirm){
       this._suspendConfirm=true;
       this.suspendButton.setLabel('CONFIRM ERASE');
-      this.hint?.setText('CLICK AGAIN TO DISCARD THE UNUSABLE SAVE');
+      this.hint?.setText('DISCARD THE UNUSABLE SAVE? ' + PRESS_AGAIN);
       return;
     }
     this.starting=true;this.suspendButton.setDisabled(true);
@@ -721,7 +723,7 @@ export class TitleScene extends Phaser.Scene {
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this._suspendConfirm=false;
-    this.hint?.setText(cleared.ok?'SAVE DISCARDED BY REQUEST':'SAVE BUSY — CLOSE OTHER TAB');
+    this.hint?.setText(cleared.ok?'SAVE DISCARDED BY REQUEST':'SAVE BUSY - CLOSE OTHER TABS');
     void this._refreshSuspendHint();
   }
 
@@ -734,7 +736,7 @@ export class TitleScene extends Phaser.Scene {
     if(resumed.ok)return resumed; // Title was stopped only after a successful consume.
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
-    this.hint?.setText('RESUME REFUSED: '+resumed.code.replace(/-/g,' ').toUpperCase()+' — ORIGINAL SAVE KEPT IF POSSIBLE');
+    this.hint?.setText(suspendFailureText(resumed.code,'resume'));
     void this._refreshSuspendHint();
   }
 
@@ -942,7 +944,7 @@ export class TitleScene extends Phaser.Scene {
     if (!built.ok) {
       this.attractDemoButton?.setDisabled(true);
       this.attractDemoButton?.setLabel('UNAVAILABLE');
-      this.hint?.setText('DEMO UNAVAILABLE — RULESET OR TAPE VERIFICATION FAILED');
+      this.hint?.setText('DEMO UNAVAILABLE - UPDATE THE GAME AND TRY AGAIN');
       return false;
     }
     this.starting = true;
