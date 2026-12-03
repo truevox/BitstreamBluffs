@@ -17,12 +17,15 @@ async function openRowInPage({ label, viaMore, settleMs }) {
   };
   const t = window.__bbGame.scene.getScene('TitleScene');
   if (!t || !t.menu) return { fatal: 'TitleScene has no menu' };
+  const rowsOf = (menu) => ((menu && menu.items) || []).map((i) => ({ label: i.label, sub: i.sub }));
+  let rows = rowsOf(t.menu);
   if (viaMore) {
     const m = press(t.menu, 'MORE');
     if (m.fatal) return { fatal: `Title menu: ${m.fatal}` };
     await wait(500);
     const more = t.view;
     if (!more || !more.menu) return { fatal: 'MORE opened no menu view' };
+    rows = rowsOf(more.menu);
     const r = press(more.menu, label);
     if (r.fatal) return { fatal: `MORE menu: ${r.fatal}` };
   } else {
@@ -31,13 +34,14 @@ async function openRowInPage({ label, viaMore, settleMs }) {
   }
   await wait(settleMs);
   if (!t.view) return { fatal: `${label} opened no view` };
-  return { ok: true };
+  return { ok: true, rows };
 }
 
 /**
  * Open a Title row by label. `viaMore: true` presses MORE first and then the row of the MORE menu.
  * Throws when the row is missing (so a harness fails loudly instead of silently testing nothing).
- * The opened view is then `TitleScene.view`.
+ * The opened view is then `TitleScene.view`. Resolves `{ ok, rows }`, where `rows` is the `{label, sub}` list of the menu the
+ * row was pressed in (read before the press: lets a harness assert a row's hint text).
  */
 export async function openTitleRow(page, label, { viaMore = false, settleMs = 700 } = {}) {
   const r = await page.evaluate(openRowInPage, { label: String(label).toUpperCase(), viaMore, settleMs });

@@ -3,6 +3,7 @@ import {createServer,preview} from 'vite';
 import {resolve} from 'node:path';
 import {createGhostLink,parseGhostLink,GhostLinkError} from '../src/systems/ghost/GhostLink.js';
 import {chromium} from 'playwright';
+import {openTitleRow} from './lib/title-nav.mjs';
 const natural=process.env.BSB_LINK_NATURAL==='1',base=process.env.BSB_LINK_BASE||'/';
 const mobile=process.env.BSB_LINK_MOBILE==='1';
 let vite,browser;
@@ -322,12 +323,13 @@ try{
  await recipient.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:30000});
  const landed=await recipient.evaluate(()=>{
   const g=window.__bbGame,s=g.scene.getScene('TitleScene');
-  return {hash:location.hash.startsWith('#bbghost='),view:!!s.view,running:g.scene.isActive('RunScene'),
-    hint:s.menu.items.find(x=>x.label==='ENTER SEED')?.sub};
+  return {hash:location.hash.startsWith('#bbghost='),view:!!s.view,running:g.scene.isActive('RunScene')};
  });
- if(!landed.hash||landed.view||landed.running||!landed.hint.includes('GHOST'))
+ if(!landed.hash||landed.view||landed.running)
   throw Error('A URL fragment caused automatic guest activity '+JSON.stringify(landed));
- await recipient.evaluate(()=>window.__bbGame.scene.getScene('TitleScene')._openSeed());
+ // #494: ENTER SEED / GHOST LINK lives under MORE. Walk it as a player does and read its hint there.
+ landed.hint=(await openTitleRow(recipient,'ENTER SEED',{viaMore:true,settleMs:400})).rows.find(x=>x.label==='ENTER SEED')?.sub;
+ if(!String(landed.hint).includes('GHOST'))throw Error('ENTER SEED row lost its GHOST LINK hint '+JSON.stringify(landed));
  await recipient.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view?.ghostLinkBtn,null,{timeout:8000});
  await recipient.locator('input').focus();
  // The failing CI path is the mobile opt-in race. Freeze the real CRT open
