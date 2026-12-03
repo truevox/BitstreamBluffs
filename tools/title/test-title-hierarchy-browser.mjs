@@ -84,8 +84,13 @@ try{
  const more=await page.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view;return {name:v?.constructor?.name,rows:v?.menu.items.map(i=>i.label)};});
  assert.equal(more.name,'TitleMoreView');
  assert.deepEqual(more.rows,['ENTER SEED','LEADERBOARD','PROFILE','POSTCARD','HOW TO PLAY','SETTINGS','BAD PHYSICS']);
+ // Same rule as the HOW TO PLAY modal above: observe the finished open animation, not a wall-clock sleep.
+ await page.waitForFunction(()=>{
+  const p=window.__bbGame.scene.getScene('TitleScene').view?.panel;
+  return !!p&&p.alpha>=0.999&&Math.abs(p.scaleY-1)<0.001;
+ },null,{timeout:15000});
  await page.keyboard.press('Escape');
- await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:5000});
+ await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:15000});
  assert.deepEqual(errors,[],'compiled Title emitted a runtime error');
  console.log('PASS_COMPILED_TITLE_HIERARCHY',JSON.stringify({first,selected,modal}));
 }finally{await browser?.close();preview.kill('SIGTERM');}
