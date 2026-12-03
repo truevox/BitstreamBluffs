@@ -6,7 +6,7 @@
  *
  *   node tools/qa/frame-probe.mjs [--baseline=/path/to/pre-cosmetic/tree] [--root=/path/to/cosmetic/tree]
  *        [--variants=baseline,full,reduced,off] [--rounds=3] [--frames=900] [--warmup=120] [--seed=S] [--mask=N]
- *        [--modes=swiftshader,gpu] [--god] [--bsod-gap=PX] [--out=results.json] [--chrome=PATH]
+ *        [--modes=swiftshader,gpu] [--god] [--ab=full,noAtmo,... [--block=15] [--ab-effects=full]] [--bsod-gap=PX] [--out=results.json] [--chrome=PATH]
  *
  *  variants   baseline = the --baseline tree with default settings (it has no `effects` setting);
  *             full|reduced|off = the --root tree (default: this checkout) with SaveStore setting effects=<v>.
@@ -64,7 +64,7 @@ const PATCHES = {
   noShimmer: `const f = scene.fx; if (f) { for (const m of ['shimmer','aura','suction']) if (typeof f[m] === 'function') f[m] = () => {}; }`,
   noCrt: `scene.cameras.main.resetPostPipeline();`,
 };
-if (!val('baseline') && variants.includes('baseline')) { console.error('variant "baseline" needs --baseline=/path/to/pre-cosmetic/tree'); process.exit(2); }
+if (!val('baseline') && !val('ab') && variants.includes('baseline')) { console.error('variant "baseline" needs --baseline=/path/to/pre-cosmetic/tree'); process.exit(2); }
 
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const servers = {};
@@ -85,7 +85,7 @@ const stats = (a) => ({ n: a.length, median: pct(a, 0.5), p90: pct(a, 0.9), p99:
 const r3 = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v]));
 const load = () => execSync('cat /proc/loadavg').toString().split(' ').slice(0, 3).join(' ');
 
-async function sample(browser, variant) {
+async function sample(browser, variant, extra = {}) {
   const [eff, ...patches] = variant.split('+');
   for (const pn of patches) if (!PATCHES[pn]) throw new Error(`unknown patch ${pn}; have ${Object.keys(PATCHES).join(',')}`);
   const isBase = eff === 'baseline';
@@ -105,12 +105,37 @@ async function sample(browser, variant) {
     for (const f of ['tools/sim/browser.js', 'tools/sim/shots-page.js', 'tools/qa/frame-probe-page.js']) await page.addInitScript({ path: path.join(self, f) });
     await page.goto(`http://127.0.0.1:${srv.port}/`);
     await page.waitForFunction(() => window.__bbGame && window.__bbGame.scene.isActive('TitleScene'), null, { timeout: 120000 });
-    const res = await page.evaluate((o) => window.__frameProbe.run(o), { seed, mask, frames, warmup, god, bsodGap, patchSrc: patches.length ? patches.map((x) => PATCHES[x]).join('\n') : undefined });
+    const res = await page.evaluate((o) => window.__frameProbe.run(o), { seed, mask, frames, warmup, god, bsodGap, ...extra, patchSrc: patches.length ? patches.map((x) => '{ ' + PATCHES[x] + ' }').join('\n') : undefined });
     if (!isBase && res.info.settings && res.info.settings.effects !== eff) errors.push(`effects setting is ${res.info.settings.effects}, wanted ${eff}`);
     return { variant, ...res, errors };
   } finally { await ctx.close().catch(() => {}); }
 }
 
+const abConds = val('ab') ? val('ab').split(',') : null;
+if (abConds) {
+  // Per-effect cost on the cosmetic tree: one page cycles the conditions in short blocks so load drift hits all equally.
+  // conditions: full noAtmo noBsodWall noEchoes noShimmer noCrt allOff  (all with sled invulnerable; BSOD wall re-poked into range)
+  const browser = await chromium.launch({ executablePath: chrome, args: MODE_ARGS[modes[0]] });
+  const res = { tool: 'frame-probe --ab', args: { abConds, frames, warmup, seed, mask, mode: modes[0], block: Number(val('block', 15)) }, loadStart: load(), rounds: [] };
+  for (let r = 0; r < rounds; r++) {
+    const s = await sample(browser, val('ab-effects', 'full'), { ab: abConds, abBlock: Number(val('block', 15)), god: true });
+    if (!res.renderer) res.renderer = s.info.renderer;
+    res.rounds.push(Object.fromEntries(Object.entries(s.ab).map(([k, v]) => [k, { total: r3(stats(v.ms)), cpu: r3(stats(v.cpu)) }])));
+    res.rounds[r]._errors = s.errors;
+    console.log('round', r, abConds.map((c) => `${c} ${s.ab[c] ? stats(s.ab[c].ms).median.toFixed(1) : '-'}/${s.ab[c] ? stats(s.ab[c].cpu).median.toFixed(1) : '-'}`).join('  '));
+    (res.pool ||= {}); for (const [k, v] of Object.entries(s.ab)) { (res.pool[k] ||= { ms: [], cpu: [] }); res.pool[k].ms.push(...v.ms); res.pool[k].cpu.push(...v.cpu); }
+  }
+  res.pooled = Object.fromEntries(Object.entries(res.pool).map(([k, v]) => [k, { total: r3(stats(v.ms)), cpu: r3(stats(v.cpu)) }]));
+  delete res.pool; res.loadEnd = load();
+  await browser.close();
+  for (const s of Object.values(servers)) s.vite.kill();
+  const f = val('out'); if (f) { writeFileSync(f, JSON.stringify(res, null, 1)); console.log('wrote', f); }
+  const base = res.pooled.full;
+  console.log(`\n== per-effect (${modes[0]}, renderer ${res.renderer})\ncond          median   p90  cpu-med   d(median)  d(cpu)  [vs full]`);
+  for (const [k, v] of Object.entries(res.pooled)) console.log(`${k.padEnd(12)} ${v.total.median.toFixed(2).padStart(7)} ${v.total.p90.toFixed(2).padStart(6)} ${v.cpu.median.toFixed(2).padStart(7)}   ${((v.total.median / base.total.median - 1) * 100).toFixed(1).padStart(6)}%  ${((v.cpu.median / base.cpu.median - 1) * 100).toFixed(1).padStart(6)}%`);
+  console.log(`load avg start: ${res.loadStart} end: ${res.loadEnd}`);
+  process.exit(0);
+}
 const out = { tool: 'tools/qa/frame-probe.mjs', args: { roots, variants, rounds, frames, warmup, seed, mask, god, bsodGap, modes }, loadStart: load(), modes: {} };
 for (const mode of modes) {
   let browser;

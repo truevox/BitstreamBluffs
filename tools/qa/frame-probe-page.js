@@ -64,6 +64,28 @@
     // page-side monkeypatch hook for per-effect profiling: a function body string taking (env, scene, game)
     if (o.patchSrc) (new Function('env', 'scene', 'game', o.patchSrc))(env, scene, game);
 
+    // --ab: reversible per-effect switches, cycled in short blocks inside ONE page so machine-load drift hits every condition equally
+    const ab = o.ab ? (() => {
+      const names = o.ab; const cam = scene.cameras.main; const own = (obj, ms) => ({ off: () => { if (obj) for (const m of ms) obj[m] = () => {}; }, on: () => { if (obj) for (const m of ms) delete obj[m]; } });
+      const sw = {
+        atmo: own(scene.bg && scene.bg.atmo, ['drawAmbient', 'drawTunnel', 'drawShootingStar']),
+        bsodWall: { off: () => { if (scene.bsodWall) { scene.bsodWall.update = () => {}; scene.bsodWall.hide && scene.bsodWall.hide(); } }, on: () => { if (scene.bsodWall) delete scene.bsodWall.update; } },
+        echoes: own(scene.echoes, ['update']),
+        shimmer: own(scene.fx, ['shimmer', 'aura', 'suction']),
+      };
+      return { names, sw, cam, key: null };
+    })() : null;
+    let abPipe = null;
+    if (ab) { const gp = await import('/src/shaders/GlitchPipeline.js'); abPipe = gp.GLITCH_PIPELINE_KEY; ab.crtOn = () => { ab.cam.setPostPipeline(abPipe); const r = ab.cam.getPostPipeline(abPipe); const pl = Array.isArray(r) ? r[0] : r; if (pl) { pl.fxScene = scene; pl.menu = false; } }; ab.crtOff = () => ab.cam.resetPostPipeline(); }
+    let abCrt = true;
+    const abApply = (cond) => {
+      for (const k of Object.keys(ab.sw)) ab.sw[k].on();
+      const wantCrt = !(cond === 'noCrt' || cond === 'allOff');
+      if (wantCrt !== abCrt) { if (wantCrt) ab.crtOn(); else ab.crtOff(); abCrt = wantCrt; }
+      if (cond === 'allOff') for (const k of Object.keys(ab.sw)) ab.sw[k].off();
+      else if (cond.startsWith('no') && cond !== 'noCrt') ab.sw[cond[2].toLowerCase() + cond.slice(3)].off();
+    };
+    const abRes = {}; const block = o.abBlock || 15;
     const st = { lastHop: -1e9 };
     const hopPolicy = window.__shots.hopPolicy;
     const ms = []; const cpu = []; const info = { renderer, crashFrames: 0, minBsodGap: null, hops: 0, god: !!o.god, restarts: 0 };
@@ -87,6 +109,18 @@
       try { const pr = scene.bsodState && scene.bsodState.proximity01; if (Number.isFinite(pr)) { info.maxProximity = Math.max(info.maxProximity || 0, pr); if (pr > 0 && f >= warmup) info.threatFrames = (info.threatFrames || 0) + 1; } } catch (e) { /* ignore */ }
       env.pad.hop = false; env.pad.pressed.hop = false; env.pad.push = false;
       if (f >= warmup) { ms.push(r[1]); cpu.push(r[0]); }
+      if (ab && f >= warmup) {
+        const fi = f - warmup;
+        // record the frame under the condition that was ACTIVE for it (applied at block start, below)
+        const act = ab.active; if (act) { const rec = abRes[act] || (abRes[act] = { ms: [], cpu: [] }); if (fi % block !== 0) { rec.ms.push(r[1]); rec.cpu.push(r[0]); } }
+      }
+      if (ab && f >= warmup - 1) {
+        const fi2 = f + 1 - warmup;
+        if (fi2 >= 0 && fi2 % block === 0) {
+          const cond = ab.names[Math.floor(fi2 / block) % ab.names.length]; ab.active = cond; abApply(cond);
+          try { if (scene.bsodState && Number.isFinite(scene.bsodState.gapPx) && scene.bsodState.gapPx > 2200) scene.bsod.wallX += scene.bsodState.gapPx - (o.bsodGap || 1200); } catch (e) { /* ignore */ }
+        }
+      }
       if (scene.crashed) { info.crashFrames++; if (o.stopOnCrash) { info.endedAt = f; break; } }
       try { const gap = scene.bsodState && Number.isFinite(scene.bsodState.gapPx) ? scene.bsodState.gapPx : null; if (gap != null) info.minBsodGap = info.minBsodGap == null ? gap : Math.min(info.minBsodGap, gap); } catch (e) { /* ignore */ }
     }
@@ -95,7 +129,7 @@
     try { info.bsodState = scene.bsodState ? JSON.parse(JSON.stringify(scene.bsodState)) : null; } catch (e) { /* ignore */ }
     try { info.canvas = [game.canvas.width, game.canvas.height]; } catch (e) { /* ignore */ }
     info.crashed = !!scene.crashed;
-    return { ms, cpu, info };
+    return { ms, cpu, info, ab: ab ? abRes : null };
   }
 
   window.__frameProbe = { run };
