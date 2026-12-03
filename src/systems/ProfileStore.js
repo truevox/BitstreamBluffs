@@ -650,7 +650,14 @@ export class ProfileStore {
     let key = null;
     try {
       let at = Date.now();
-      while (this.storage.getItem(PROFILE_BACKUP_PREFIX + at) != null) at += 1; // never clobber an earlier backup
+      // Strictly newer than every existing backup: never clobbers one and keeps age order even within a millisecond.
+      try {
+        for (let i = 0; i < this.storage.length; i++) {
+          const k = this.storage.key(i);
+          if (typeof k === 'string' && k.startsWith(PROFILE_BACKUP_PREFIX)) at = Math.max(at, Number(k.slice(PROFILE_BACKUP_PREFIX.length)) + 1 || 0);
+        }
+      } catch (e) { /* enumeration unavailable: fall back to the clock */ }
+      while (this.storage.getItem(PROFILE_BACKUP_PREFIX + at) != null) at += 1;
       key = PROFILE_BACKUP_PREFIX + at;
       this.storage.setItem(key, blob);
     } catch (e) {
