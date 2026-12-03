@@ -38,6 +38,8 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} musicDuringPause  Default OFF; opt in to uninterrupted music during manual gameplay pause.
  * @property {boolean} dynamicOrchestra  Retired gameplay setting; always false.
  * @property {boolean} screenShake       false disables shake (accessibility).
+ * @property {'full'|'reduced'|'off'} effects  post-process / screen-effect level (EffectsLevel.js); Reduce Motion caps it at 'reduced'.
+ * @property {'on'|'reduced'} flashes  full-screen flash strength (EffectsLevel.js flashAlphaMul).
  * @property {'less'|'original'|'drone'} pulp  Presentation-only camera style; Reduce Motion overrides to less.
  * @property {boolean} ghostBest         show the Best ghost on its course (issue #56).
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
@@ -95,6 +97,8 @@ export function defaultSettings() {
     dynamicOrchestra: false,
     pulp: 'original',
     reduceMotion: 'auto',
+    effects: 'full',
+    flashes: 'on',
     worldDance: true,
     musicVocals: false,
     vocalGain: 1,
@@ -142,6 +146,8 @@ export function sanitizeSettings(raw) {
     dynamicOrchestra: false,
     pulp: ['less','original','drone'].includes(raw.pulp) ? raw.pulp : d.pulp,
     reduceMotion: ['auto', 'on', 'off'].includes(raw.reduceMotion) ? raw.reduceMotion : d.reduceMotion,
+    effects: ['full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
+    flashes: ['on', 'reduced'].includes(raw.flashes) ? raw.flashes : d.flashes,
     worldDance: typeof raw.worldDance === 'boolean' ? raw.worldDance : d.worldDance,
     musicVocals: raw.musicVocals === true,
     vocalGain: num(raw.vocalGain, d.vocalGain, 0, 1),
