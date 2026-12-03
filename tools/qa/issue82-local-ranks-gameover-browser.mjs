@@ -18,6 +18,9 @@ try {
   let captureRequests=false;
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(captureRequests)requests.push({method:r.method(),url:r.url()});});
+  // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft. This gate is about a STOCK run's Game Over ranks (no draft,
+  // no mod, PURE board), so a fresh profile explicitly chooses upgrades off (set only when absent).
+  await page.addInitScript(()=>{try{if(!localStorage.getItem('bb.profile'))localStorage.setItem('bb.profile',JSON.stringify({v:1,upgradesChosen:true,upgradesEnabled:false}));}catch{}});
   // Chromium automation has no physical pad. Exercise the *real MenuInput
   // polling path* with a standard-gamepad View/Select button 8 press.
   await page.addInitScript(()=>{

@@ -106,6 +106,9 @@ async function bootPage(browser, fx, tape) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
   const page = await ctx.newPage();
   const errors = [];
+  // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft (a RunScene that only starts after the 3 s auto-pick, with
+  // a drafted mod). These fixtures are STOCK runs (no draft, no mod), so a fresh profile explicitly chooses upgrades off (set only when absent).
+  await page.addInitScript(() => { try { if (!localStorage.getItem('bb.profile')) localStorage.setItem('bb.profile', JSON.stringify({ v: 1, upgradesChosen: true, upgradesEnabled: false })); } catch (e) { /* storage unavailable */ } });
   // Ordinary strict fixtures obtain a DailyPatch rule from UTC wall date even on a non-Daily course.
   // A source/fresh-destination pair may straddle midnight (CI did at 23:59→00:00), changing
   // the recorded header's dailyRuleId. Offset Date onto one fixed UTC day while leaving

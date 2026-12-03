@@ -45,8 +45,9 @@ try{
   return {rows:boxes,resume:compact(resume),backup:compact(backup),
    startIndex:s.menu.selected,started:g.scene.isActive('RunScene')};
  });
+ // v2.30.0 intentionally adds SHOP between PROFILE and LEADERBOARD (seven rows, 14 px pitch).
  assert.deepEqual(first.rows.map(x=>x.name),
-  ['START RUN','DAILY RUN','ENTER SEED','PROFILE','LEADERBOARD','SETTINGS']);
+  ['START RUN','DAILY RUN','ENTER SEED','PROFILE','SHOP','LEADERBOARD','SETTINGS']);
  assert.equal(first.rows[0].primary,true);
  assert.equal(first.rows[0].color,'lime');
  assert.equal(first.rows[2].sub,'GHOST LINK');
