@@ -3,9 +3,8 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 13,
-  "attestation": "no-behavior-change: REG.RESUME_LOADOUT (one-shot registry key, read only on a Suspend Resume start) and the matching RunScene.create branch build the upgrade loadout / Glitch Mod from the saved recorder header instead of the profile; a fresh start, replay and every causal path are unchanged",
+  "attestation": "no-behavior-change: RunScene presentation hooks only (SledEchoes, fx.shimmer, fx.suction, fx.shardPop); sim, RNG and scoring untouched",
   "changedFiles": [
-    "src/constants.js",
     "src/scenes/RunScene.js"
   ],
   "files": {
@@ -15,7 +14,7 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:c230a34b6ec5015fedd0fddbad712332d29fce5c574c46d30f7e057007de66ce",
     "src/entities/TerrainMesh.js": "sha256:16d9fec0827dadb143abd2b42b24c81c642a59e0e41b912af09d5963cc845f16",
-    "src/scenes/RunScene.js": "sha256:3fe01a65e834134f836d95cee70a3ee157773e69f2c150a6e6c4afcd89aa3388",
+    "src/scenes/RunScene.js": "sha256:30da8d85f62bab322507ef570e7b032f6b941f6ab730f9a5c1f63e5e6bf4f742",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",

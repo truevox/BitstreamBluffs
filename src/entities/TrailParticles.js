@@ -7,8 +7,10 @@
  * Phaser 3.60+ particle emitter (`scene.add.particles(x, y, texture, config)`) for sparks. The spark texture is
  * generated at runtime (no image assets).
  */
+import Phaser from 'phaser';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { flowTrailScale } from '../systems/JuiceCurves.js';
+import { fxTier, tierAtLeast } from '../ui/FxGate.js';
 
 const TEX_KEY = 'bb-spark';
 const MAX_POINTS = 30;
@@ -54,6 +56,10 @@ export class TrailParticles {
     // {min,max} particle configs secretly call unseeded Math.random on emit.
     const sparkRng = scene.runRandom?.visualFx?.fork('trail/sparks') || cosmeticRandom('visual/trail');
     this.gfx = scene.add.graphics().setDepth(15);
+    // #636 crisp bloom: a second, wider, low-alpha ADDITIVE pass under the ribbon core (integer widths only).
+    this.glowGfx = scene.add.graphics().setDepth(14.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tier = fxTier(scene);
+    this._clock = 0;
     this.emitter = scene.add.particles(0, 0, TEX_KEY, {
       // The generated texture has one frame; Phaser defaults to choosing
       // a random index from an EMPTY frame list unless this is explicit.
@@ -123,12 +129,21 @@ export class TrailParticles {
     const g = this.gfx;
     g.clear();
     const n = pts.length;
+    const gg = this.glowGfx;
+    this._clock += dtMs > 0 ? dtMs : 0;
+    if (this._clock > 500) { this._clock = 0; this.tier = fxTier(this.scene); }
+    const bloom = !!gg && tierAtLeast(this.tier, 'reduced');
+    if (gg) gg.clear();
     for (let i = 1; i < n; i++) {
       const t = i / (n - 1); // 0 tail -> 1 head
       const a = pts[i - 1];
       const b = pts[i];
       const c = this.colorForSpeed(b.s);
       const wMax = (2 + Math.min(3, speedPxS / 300)) * wk;
+      if (bloom) {
+        gg.lineStyle(Math.max(2, Math.round(wMax * t * 4.2)), c, Math.min(0.5, 0.07 * t * ak));
+        gg.lineBetween(a.x, a.y, b.x, b.y);
+      }
       g.lineStyle(wMax * t * 2.4, c, Math.min(1, 0.14 * t * ak));
       g.lineBetween(a.x, a.y, b.x, b.y);
       g.lineStyle(Math.max(0.6, wMax * t), c, Math.min(1, 0.9 * t * ak));
@@ -146,6 +161,7 @@ export class TrailParticles {
   reset() {
     this.points.length = 0;
     if (this.gfx) this.gfx.clear();
+    if (this.glowGfx) this.glowGfx.clear();
   }
 
   /** @returns {void} */
@@ -154,6 +170,8 @@ export class TrailParticles {
     this.destroyed = true;
     if (this.emitter) this.emitter.destroy();
     if (this.gfx) this.gfx.destroy();
+    if (this.glowGfx) this.glowGfx.destroy();
+    this.glowGfx = null;
     this.emitter = null;
     this.gfx = null;
     this.points.length = 0;
