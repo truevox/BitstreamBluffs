@@ -54,7 +54,16 @@ function installHelpers() {
     reg: (k) => g.registry.get(k),
     run: () => g.scene.getScene('RunScene'),
     router: () => g.registry.get('inputRouter'),
-    step(n = 1) { for (let i = 0; i < n; i++) { tk.t += tk.dt; g.headlessStep(tk.t, tk.dt); } },
+    // The page clock is pinned (page.clock.setFixedTime), and Phaser's TweenManager measures Date.now(), so a stepped run would
+    // never advance a tween. The end-of-run hand-off is a scene wipe (P3, sceneTransition), so without this the run never leaves
+    // RunScene for GameOver. Advance each scene's tween clock by the stepped delta (presentation only; the sim never reads it).
+    step(n = 1) {
+      for (let i = 0; i < n; i++) {
+        tk.t += tk.dt;
+        for (const sc of g.scene.scenes) if (sc.tweens && typeof sc.tweens.startTime === 'number') sc.tweens.startTime -= tk.dt;
+        g.headlessStep(tk.t, tk.dt);
+      }
+    },
     /** The game's own 13-channel frame fingerprint (GhostRecorder._fingerprint with a throwaway receiver). */
     fp(run = tk.run()) {
       const rcv = { fingerprints: [], fingerprintErrorCount: 0, fingerprintErrors: [] };
