@@ -960,7 +960,7 @@ export class Background {
     const dance = biomeDanceStyle(this.motif,this.danceStrength);
     g.clear();
     const at = this.atmo;
-    if (timeMs - this._lvlT > 1000 || timeMs < this._lvlT) { this._lvlT = timeMs; at.refreshLevel(); this._reduced = reducedMotionOf(this.scene); }
+    if (timeMs - this._lvlT > 1000 || timeMs < this._lvlT) { this._lvlT = timeMs; this._reduced = reducedMotionOf(this.scene); at.refreshLevel(this._reduced); }
     const lvl = at.level;
     const reduced = this._reduced;
     const motionOk = !reduced && lvl !== 'off';

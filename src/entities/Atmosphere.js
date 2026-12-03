@@ -12,6 +12,7 @@
  */
 import { GAME_WIDTH, GAME_HEIGHT, REG, SCORING } from '../constants.js';
 import { mixColor } from '../ui/MenuArt.js';
+import { effectsLevel } from '../systems/EffectsLevel.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 
 const W = GAME_WIDTH;
@@ -22,11 +23,11 @@ export const SPEED_TIER_KEYS = Object.freeze(['lime', 'amber', 'magenta']);
 
 // ------------------------------------------------------------------ effects level (local, swapped for EffectsLevel later)
 
-/** 'full' | 'reduced' | 'off' from the live settings. Defensive: a missing or unknown value is 'full'. */
-export function effectsLevelOf(scene) {
-  let v;
-  try { v = scene?.game?.registry?.get?.(REG.SETTINGS)?.effects; } catch { v = undefined; }
-  return v === 'off' || v === 'reduced' ? v : 'full';
+/** 'full' | 'reduced' | 'off' from the live settings (systems/EffectsLevel.js; reduce motion caps full at reduced). */
+export function effectsLevelOf(scene, reducedMotion = false) {
+  let st;
+  try { st = scene?.game?.registry?.get?.(REG.SETTINGS); } catch { st = undefined; }
+  return effectsLevel(st, reducedMotion);
 }
 
 // ------------------------------------------------------------------ per-biome look (SKY_LOOKS)
@@ -117,7 +118,7 @@ export class Atmosphere {
   }
 
   /** Re-resolve the effects level (cheap; called on palette/motif change and every second). */
-  refreshLevel() { this.level = effectsLevelOf(this.scene); }
+  refreshLevel(reducedMotion = false) { this.level = effectsLevelOf(this.scene, reducedMotion); }
 
   /** Derived stepped colours for a palette + look. Cached on the palette object identity and the look. */
   derive(p, look, bandK = 1) {
@@ -237,7 +238,7 @@ export class Atmosphere {
 
   /** Radial lines from the vanishing point, tiered by speed. Returns nothing; draws crisp 1px lines. */
   drawTunnel(g, p, speedPxS, timeMs, reduced, vx, vy) {
-    if (this.level === 'off') return;
+    if (this.level === 'off' || reduced) return; // fast radial motion: not under reduce motion
     const tier = tunnelTier(speedPxS);
     if (tier < 0) return;
     const T = TUNNEL_TIERS[tier];
