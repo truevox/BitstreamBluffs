@@ -572,13 +572,25 @@ export class SaveStore {
     }
   }
 
+  /** @returns {boolean} true when run history is stored durably (IndexedDB); false = memory only. */
+  get persistent() {
+    return this.backend === 'idb';
+  }
+
   /** @returns {Settings} settings from localStorage merged over defaults (sync). Never throws. */
   loadSettings() {
     try {
       const ls = getLocalStorage();
       const raw = ls ? ls.getItem(STORAGE.settingsKey) : this._memSettings;
       if (!raw) return defaultSettings();
-      return sanitizeSettings(JSON.parse(raw));
+      try {
+        return sanitizeSettings(JSON.parse(raw));
+      } catch (parseErr) {
+        // Unreadable blob: keep one copy aside so the next save cannot silently destroy it.
+        try { if (ls) ls.setItem(STORAGE.settingsKey + '.bak', raw); } catch (_) { /* best effort */ }
+        this.settingsRecovered = true;
+        return defaultSettings();
+      }
     } catch (e) {
       return defaultSettings();
     }
