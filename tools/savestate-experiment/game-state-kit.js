@@ -60,7 +60,9 @@
     '_lookId', '_veil', '_bridgeSpan', '_lookScratch', 'biomeFx', 'markerHeightFn',
     // #69: the untrusted imported tape only paints a noncolliding ghost.
     // It is never restored as authoritative input, and its mode is refused.
-    'guestPracticeTape'];
+    'guestPracticeTape',
+    // #636 cosmetic pass: draw-only BSOD wall, crash moment, sled echoes, Game Over crash-snapshot request flag
+    'bsodWall', 'crashFx', 'echoes', '_crashSnapWanted'];
   // INFRA: Phaser scene systems, handlers, services.
   const INFRA = ['add', 'anims', 'cache', 'cameras', 'children', 'data', 'events', 'game', 'input', 'lights', 'load',
     'make', 'matter', 'plugins', 'registry', 'renderer', 'scale', 'scene', 'sound', 'sys', 'textures', 'time', 'tweens',
