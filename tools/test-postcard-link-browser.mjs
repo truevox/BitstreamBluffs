@@ -204,7 +204,7 @@ try {
   assert.deepEqual(S.errors,[]);await S.close();
 
   const B=await newRecipient(POSTCARD_LINK_HASH+'BBPC1.%3Cscript%3E');
-  await B.page.waitForFunction(()=>window.__bbGame?.scene?.getScene('TitleScene')?.view?.status?.main?.text?.includes('LINK REFUSED'),
+  await B.page.waitForFunction(()=>window.__bbGame?.scene?.getScene('TitleScene')?.view?.status?.main?.text?.includes('COULD NOT OPEN LINK'),
     null,{timeout:12000});
   const bad=await B.page.evaluate(()=>{
     const g=window.__bbGame,v=g.scene.getScene('TitleScene').view;

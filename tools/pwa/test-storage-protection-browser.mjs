@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
+import {openSoundManager} from '../lib/title-nav.mjs';
 const [dist,base='/']=process.argv.slice(2);
 if(!dist||!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base))throw Error('Usage: test-storage-protection-browser DIST BASE');
 const root=fileURLToPath(new URL('../../',import.meta.url));let server,browser;
@@ -25,10 +26,11 @@ try{
   try{
    await p.goto(origin+base,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:30000});await p.evaluate(()=>navigator.serviceWorker.ready);
    await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.__bbGame?.registry?.get('offlineMusicDownloads'),null,{timeout:30000});
+   await openSoundManager(p); // P6: Title > MORE > SETTINGS > AUDIO > MANAGE MUSIC (view.sub)
    const before=await p.evaluate(async()=>{
     const g=window.__bbGame,title=g.scene.getScene('TitleScene');
     const act=(m,label)=>{const i=m.items.findIndex(x=>x.label===label);if(i<0)throw Error('Missing '+label);m.setSelected(i,true);m.handleAction('confirm');};
-    act(title.menu,'SETTINGS');act(title.view.menu,'MANAGE SOUND');const sound=title.view.soundView;act(sound.menu,'OFFLINE MUSIC');const v=sound.offlineView;
+    const sound=title.view.sub;act(sound.menu,'OFFLINE MUSIC');const v=sound.offlineView;
     for(let i=0;i<200&&(v.pending||v.controller.replanning||v.controller.state.status==='checking');i++)await new Promise(r=>setTimeout(r,50));
     if(v.pending||v.controller.state.status==='checking')throw Error('Status never ready');
     // The CRT panel uses a 260 ms overshooting scale/position tween.
@@ -57,8 +59,8 @@ try{
    if(before.disabled||before.persistCalls!==0||derivatives!==0)throw Error('Storage prompt activated without consent '+JSON.stringify(before));
    // The panel was confirmed settled BEFORE reading geometry or hit location.
    if(cfg.hasTouch)await p.touchscreen.tap(before.point.x,before.point.y);else await p.mouse.click(before.point.x,before.point.y);
-   await p.waitForFunction(()=>window.__persistCalls===1,null,{timeout:10000}).catch(async()=>{const debug=await p.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.offlineView;return {calls:window.__persistCalls,selected:v.menu.selected,pending:v.pending,status:v.controller.state.storageProtection,last:v.localNotice,btn:v.menu.items.find(x=>x.label==='PROTECT OFFLINE FILES')};});throw Error('Storage click did not activate '+JSON.stringify({device:cfg.label,before,debug,errors}));});
-   const after=await p.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.offlineView;return {status:v.controller.state.storageProtection,notice:v.localNotice,disabled:v.menu.items.find(i=>i.label==='PROTECT OFFLINE FILES').disabled,persistCalls:window.__persistCalls,ready:v.controller.state.ready};});
+   await p.waitForFunction(()=>window.__persistCalls===1,null,{timeout:10000}).catch(async()=>{const debug=await p.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view.sub.offlineView;return {calls:window.__persistCalls,selected:v.menu.selected,pending:v.pending,status:v.controller.state.storageProtection,last:v.localNotice,btn:v.menu.items.find(x=>x.label==='PROTECT OFFLINE FILES')};});throw Error('Storage click did not activate '+JSON.stringify({device:cfg.label,before,debug,errors}));});
+   const after=await p.evaluate(()=>{const v=window.__bbGame.scene.getScene('TitleScene').view.sub.offlineView;return {status:v.controller.state.storageProtection,notice:v.localNotice,disabled:v.menu.items.find(i=>i.label==='PROTECT OFFLINE FILES').disabled,persistCalls:window.__persistCalls,ready:v.controller.state.ready};});
    if(after.status!==(cfg.allowed?'granted':'denied')||after.disabled!==cfg.allowed||after.persistCalls!==1||errors.length||derivatives!==0)throw Error('Storage protection handling failed '+JSON.stringify({cfg,before,after,errors,derivatives}));
    receipts.push({device:cfg.label,before,after,derivatives,errors});
   }finally{await ctx.close();}

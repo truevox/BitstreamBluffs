@@ -298,7 +298,8 @@ function installRunSceneStateKit(global) {
   // INFRA: Phaser scene systems, handlers, services.
   const INFRA = ['add', 'anims', 'cache', 'cameras', 'children', 'data', 'events', 'game', 'input', 'lights', 'load',
     'make', 'matter', 'plugins', 'registry', 'renderer', 'scale', 'scene', 'sound', 'sys', 'textures', 'time', 'tweens',
-    'inputRouter', 'saveStore', 'update', '_onCollide', '_onSettings', '_onResume', '_onMusicTrackChange', 'facebook'];
+    'inputRouter', 'saveStore', 'update', '_onCollide', '_onSettings', '_onResume', '_onMusicTrackChange', 'facebook',
+    '_unbindAutoPause']; // #635 P3: auto-pause listener teardown handle
 
   const PRESENTATION_SUBFIELDS = new Set(['palette', 'look', 'gfx', 'color']);
 

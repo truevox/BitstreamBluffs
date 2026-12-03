@@ -13,29 +13,29 @@ import {createCandidateStateCodec} from './candidateState.js';
  * Reasons are conservative: the first disqualifying state wins.
  */
 function unsupportedReason(run) {
- if(!run)return 'NO ACTIVE RUN';
- if(run.crashed)return 'CRASHED RUN';
- if(run.unrankedPractice)return 'UNRANKED PRACTICE';
- if(run.tapePlayer||run._replayTape)return 'REPLAY MODE';
- if(run.takeover)return 'REPLAY TAKEOVER';
- if(run.coachSim)return 'COACH SIMULATION';
- if(run.guestPractice)return 'GUEST PRACTICE';
- if(run.bsodGym)return 'BSOD GYM';
- if(run.dailyOfficial)return 'OFFICIAL DAILY';
+ if(!run)return 'no-active-run';
+ if(run.crashed)return 'crashed-run';
+ if(run.unrankedPractice)return 'unranked-practice';
+ if(run.tapePlayer||run._replayTape)return 'replay-mode';
+ if(run.takeover)return 'replay-takeover';
+ if(run.coachSim)return 'coach-sim';
+ if(run.guestPractice)return 'guest-practice';
+ if(run.bsodGym)return 'bsod-gym';
+ if(run.dailyOfficial)return 'official-daily';
  // Permanent-upgrade ranks and a Run Glitch Mod are run constants recorded in the capture's recorder header; Resume rebuilds the
  // fresh scene from THAT (REG.RESUME_LOADOUT), never from the live profile or registry, so such runs are suspendable.
  // Some high-level profiles enable magnets AND Kodiaks. Show the more
  // specific combination, not an arbitrary generic magnet diagnosis.
- if(run.kodiaksOn)return 'KODIAKS ENABLED';
- if(run.magnetsDrop)return 'MAGNETS ENABLED';
- if(run.appliedBoosts?.length)return 'BOOSTED RUN';
+ if(run.kodiaksOn)return 'kodiaks-enabled';
+ if(run.magnetsDrop)return 'magnets-enabled';
+ if(run.appliedBoosts?.length)return 'boosted-run';
  // `modded` is also set by upgrades and/or a Glitch Mod, which are restorable. Any OTHER modding (boost
  // effects, a draft Daily) stays refused, after the more specific restrictions above.
- if(run.boostFx?.modded||run.dailyMode==='draft')return 'MODDED RUN';
- if(run.modded&&!(run.upgradeRun?.enabled===true||run.glitchModId))return 'MODDED RUN';
+ if(run.boostFx?.modded||run.dailyMode==='draft')return 'modded-run';
+ if(run.modded&&!(run.upgradeRun?.enabled===true||run.glitchModId))return 'modded-run';
  if(!Number.isSafeInteger(run.simClock?.tick)||run.simClock.tick<=0)
-  return 'INVALID RUN TICK';
- if(!run.ghostRecorder)return 'NO GHOST RECORDER';
+  return 'invalid-run-tick';
+ if(!run.ghostRecorder)return 'no-ghost-recorder';
  return null;
 }
 const supported=run=>unsupportedReason(run)===null;
@@ -47,7 +47,7 @@ export function manualSuspendUnavailableReason(run){
  const unsupported=unsupportedReason(run);
  if(unsupported!==null)return unsupported;
  if(run._manualPausePending!==true||run.scene?.isPaused?.('RunScene')!==true)
-  return 'MANUAL PAUSE REQUIRED';
+  return 'manual-pause-required';
  return null;
 }
 

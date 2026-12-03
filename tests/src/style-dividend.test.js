@@ -197,7 +197,8 @@ jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchP
     expect(shown).toContain('STYLE DIVIDEND');
     expect(shown).toContain('+35');
     expect(shown).toContain('SHARDS');
-    expect(Math.abs(shown.indexOf('STYLE DIVIDEND') - shown.indexOf('SHARDS'))).toBeLessThanOrEqual(4);
+    // SHARDS is also a summary row; the DETAILS copy is the one beside the dividend.
+    expect(Math.abs(shown.indexOf('STYLE DIVIDEND') - shown.lastIndexOf('SHARDS'))).toBeLessThanOrEqual(4);
     expect(withN(0)).not.toContain('STYLE DIVIDEND');
     expect(withN(undefined)).not.toContain('STYLE DIVIDEND');
   });

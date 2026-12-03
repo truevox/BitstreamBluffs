@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createServer,preview} from 'vite';
 import {chromium} from 'playwright';
+import {openTitleRow} from '../lib/title-nav.mjs';
 
 const compiled=process.env.BSB84_PRODUCTION==='1';
 const vite=compiled?await preview({preview:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'error'})
@@ -18,14 +19,13 @@ try {
   page.on('request',r=>{if(['POST','PUT','DELETE'].includes(r.method()))writes.push([r.method(),r.url()]);});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:25000});
+  // #494: PROFILE lives under MORE. Walk it as a player does (MORE, then PROFILE).
+  await openTitleRow(page,'PROFILE',{viaMore:true,settleMs:400});
   await page.evaluate(async()=>{
     const g=window.__bbGame,s=g.scene.getScene('TitleScene');
-    // Use the shipped Title->PROFILE->SHARD SHOP construction path,
+    // Use the shipped Title->MORE->PROFILE->SHARD SHOP construction path,
     // which exists inside the actual minified production bundle; no Vite
     // source-only dynamic import or mock Shop class can prove this UI.
-    const profileItem=s.menu.items.find(i=>i.label==='PROFILE');
-    if(!profileItem)throw Error('Real Title PROFILE entry missing');
-    profileItem.onSelect();
     if(!s.view?._openShop)throw Error('Real Profile has no Shop entry');
     s.view._openShop();
     if(!s.view?._openArchiveManager)throw Error('Real Shop has no archive manager');
@@ -52,8 +52,11 @@ try {
         Math.abs(v.panel?.x-32)<0.01&&Math.abs(v.panel?.y-22)<0.01;
     },null,{timeout:8000});
     // Shop rebuilds replace interactive row objects. Let the input hit list
-    // settle for two rendered frames before a distinct human click.
-    await page.waitForTimeout(100);
+    // settle for two rendered frames before a distinct human click. Count real game
+    // frames, not wall-clock: a software-GL runner can render fewer than 10 frames/s,
+    // and a click inside the frame that created the zones is never delivered to them.
+    const frame0=await page.evaluate(()=>window.__bbGame.loop.frame);
+    await page.waitForFunction(f=>window.__bbGame.loop.frame>=f+3,frame0,{timeout:20000});
     const coords=await page.evaluate(({kind,labelPart})=>{
       const g=window.__bbGame,v=g.scene.getScene('TitleScene').view;
       const i=v._layout.rows.findIndex(r=>r.kind===kind||r.key===kind);

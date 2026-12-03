@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const expectedVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version;
 import { chromium } from 'playwright';
+import { openTitleRow } from './lib/title-nav.mjs';
 const base = new URL(process.argv[2]);
 assert(base.pathname.endsWith('/'));
 const browser = await chromium.launch({headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
@@ -26,11 +27,8 @@ try {
   await page.waitForFunction(() => window.__bbGame?.scene?.isActive('TitleScene'), null, {timeout: 60000});
   // The version label is NOT on the Title. It only appears when PROFILE is opened in the first 15 s the page is open.
   assert.equal(await page.evaluate(() => window.__bbGame.scene.getScene('TitleScene').versionLabel), undefined, 'no version label on Title');
-  const openProfile = p => p.evaluate(() => {
-    const t = window.__bbGame.scene.getScene('TitleScene');
-    const row = t.menu?.items?.find?.(i => i.label === 'PROFILE');
-    row.onSelect();
-  });
+  // #494: PROFILE lives under MORE now. Walk it the way a player does (MORE, then PROFILE).
+  const openProfile = p => openTitleRow(p, 'PROFILE', {viaMore: true, settleMs: 100});
   const readVersion = p => p.evaluate(() => {
     const view = window.__bbGame.scene.getScene('TitleScene').view;
     const label = view?.versionReveal?.label;
@@ -51,7 +49,7 @@ try {
   await page.waitForFunction(() => {
     const label = window.__bbGame.scene.getScene('TitleScene').view?.versionReveal?.label;
     return label && !label.visible && label.alpha === 0;
-  }, null, {timeout: 12000});
+  }, null, {timeout: 40000}); // 3 s hold + 400 ms fade in GAME time: stretches under a loaded runner
   // Late context: wait past 15 s of page age, then open Profile: nothing.
   {
     const late = await browser.newPage();

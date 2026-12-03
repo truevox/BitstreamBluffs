@@ -1,8 +1,10 @@
 /**
  * OWNER: UI engineer.
  * Started by RunScene (`scene.start(SCENES.GAME_OVER)`) after RUN_END. Reads the RunRecord from registry REG.LAST_RECORD
- * (RunScene already called saveStore.saveRun). Shows the score breakdown, ledger hash, share-seed (copyable) and the
- * daily rule. If the run qualifies for the Top-10 (and scored > 0) an initials entry (INITIALS_LENGTH slots, configurable)
+ * (RunScene already called saveStore.saveRun). Layout (#495, every rectangle in ui/GameOverLayout.js, spec in
+ * docs/ui/issue-495-gameover-hierarchy.md): headline + promoted crash cause; RUN REPORT with a SUMMARY tab (score + 5 key
+ * stats) and a DETAILS tab (full stats, RUN ID, share seed + COPY, R REPORT); LEDGER (5 rows + missions); the MORE strip of
+ * secondary tools; a dominant RETRY; ONE offer slot; the XP / Sync band; ONE control-hint line. If the run qualifies for the Top-10 (and scored > 0) an initials entry (INITIALS_LENGTH slots, configurable)
  * saves via saveStore.setInitials + updateSetting('lastInitials'); then the leaderboard is shown with the new entry
  * highlighted.
  *
@@ -16,14 +18,13 @@
 import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, SCORING } from '../constants.js';
 import { updateSetting } from '../services.js';
+import { hintRow } from '../ui/HintGrammar.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventResult} from '../systems/DailyEvents.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText } from '../ui/Neon.js';
-import {
-  columnRows, GAMEOVER_MISSIONS_Y, GAMEOVER_ROW_H, GAMEOVER_BOARD_ROWS, GAMEOVER_BOARD_ROW_H,
-  GAMEOVER_MISSIONS_RULE_Y, entryLayout,
-} from '../ui/MissionsLayout.js';
+import * as GL from '../ui/GameOverLayout.js';
+import { useCompactLayout } from '../ui/TouchProfile.js';
 import { ellipsize, measureText } from '../ui/PixelFont.js';
 // Whether a boosted run may rank is Ranking.js's decision alone (W4's single-helper rule), so this scene
 // asks it instead of testing rec.modded itself.
@@ -33,7 +34,7 @@ import { Panel } from '../ui/Panel.js';
 import { Button } from '../ui/Button.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
-import { isReducedMotion, tweenProgress, transitionIn, Ease, lerp, motionMs } from '../ui/Motion.js';
+import { isReducedMotion, tweenProgress, transitionIn, sceneTransition, Ease, lerp, motionMs } from '../ui/Motion.js';
 import { glowRectPx } from '../ui/Neon.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
 import { addScanlines } from '../ui/Scanlines.js';
@@ -49,7 +50,7 @@ import { BOOST_DEFS } from '../systems/Boosts.js';
 import { canAffordAnything, shopState } from '../systems/ShopPrompt.js';
 import { ShopView } from '../ui/Views.js';
 import { GhostFavoritesView } from '../ui/GhostFavoritesView.js';
-import { installTakeoverHook } from '../ui/TakeoverHook.js';
+import { installTakeoverHook, highlightShareAllowed } from '../ui/TakeoverHook.js';
 import { ReplayEvidenceView } from '../ui/ReplayEvidenceView.js';
 import { LocalRankingsView } from '../ui/LocalRankingsView.js';
 import { CemeteryMontageView } from '../ui/CemeteryMontageView.js';
@@ -62,11 +63,13 @@ import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { gameOverLine } from '../systems/CrashReport.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 
-const PANEL_Y = 54;
-const PANEL_H = 160;
-/** RUN REPORT rows start at panel y 56 and must end above the ledger-hash line (y 132: 8 rows end at y 126). */
-const ROW_H = 9;
-const MAX_ROWS = 8;
+/** Key stats on the default RUN REPORT tab (the rest, with RUN ID and the share seed, are one tab deeper). */
+const SUMMARY_ROWS = GL.REPORT.maxRows;
+const SUMMARY_ORDER = ['DISTANCE', 'TRICKS', 'GLITCH MOD', 'BEST COMBO', 'SHARDS', 'BEST AIR', 'RUN TIME'];
+// DETAILS lists only what the summary tab did not show (see _buildStats), except SHARDS, which repeats beside a
+// STYLE DIVIDEND so the dividend reads against the shards it paid on.
+const DETAILS_ORDER = ['BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'STYLE DIVIDEND',
+  'BEST AIR', 'RUN TIME', 'NEAR MISSES', 'DAILY STREAK'];
 /**
  * W4.1: how long Game Over waits before deciding to open the shop by itself.
  *
@@ -81,7 +84,7 @@ const SHOP_AFTER_ENTRY_MS = 500;
  * The keys the footer hint advertises. Both must match MenuInput's `shop` action: keyboard B, and pad LB
  * (LT works too). Naming only "B" misled pad players, for whom B is cancel = Title (audit U6b).
  */
-const SHOP_HINT = 'SHOP: B / LB';
+const SHOP_HINT = hintRow([{ keys: ['B', 'LB'], label: 'SHOP' }]);
 /**
  * Marvin decision 7: how long an UNREQUESTED (autoprompt) shop waits before Enter / pad A buy in it.
  *
@@ -93,11 +96,25 @@ const SHOP_HINT = 'SHOP: B / LB';
  * armed from its first frame, so a deliberate buyer never waits for this.
  */
 export const SHOP_ARM_MS = 500;
-/** The retry footer, and its compact form while the upgrade nudge shares the footer row (left-aligned, nudge right). */
-export const RETRY_FOOTER = 'SPACE / ENTER / A / TAP = RETRY SAME SEED';
-export const RETRY_FOOTER_COMPACT = 'SPACE / ENTER / A / TAP = RETRY';
+/**
+ * The ONE control-hint line (#495). It replaces the old retry footer, the per-button key hints and the corner hints.
+ * Secondary tools carry their own key in their MORE-strip label, the offer slot carries its own key.
+ */
+export const RETRY_FOOTER = hintRow([
+  { keys: ['SPACE', 'ENTER', 'A', 'TAP'], label: 'RETRY' },
+  { keys: ['N', 'X'], label: 'NEW SEED' },
+  { keys: ['ESC'], label: 'TITLE' },
+]);
+/** The same line while the initials entry is open (Space still saves AND retries). */
+export const ENTRY_FOOTER = hintRow([
+  { keys: ['TYPE', 'ARROWS', 'TAP'], label: 'EDIT' }, { keys: ['ENTER'], label: 'SAVE' },
+  { keys: ['SPACE'], label: 'SAVE + RETRY' }, { keys: ['ESC'], label: 'SKIP' },
+]);
+/** Tab toggle labels (RUN REPORT <-> DETAILS); Up / Down also switch, Left / Right switch the ledger board. */
+const TAB_TO_DETAILS = '\u2193 DETAILS';
+const TAB_TO_SUMMARY = '\u2191 SUMMARY';
 /** The footer while an armed shop is open; replaces the retry line, which is no longer true for Enter. */
-export const SHOP_FOOTER = 'ENTER / A = BUY   SPACE / RB = RETRY   ESC / B = BACK';
+export const SHOP_FOOTER = hintRow([{ keys: ['ENTER', 'A'], label: 'BUY' }, { keys: ['SPACE', 'RB'], label: 'RETRY' }, { keys: ['ESC', 'B'], label: 'BACK' }]);
 
 /** Display name of a biome, upper-cased: from the loaded content when a registry is given, else from the id. */
 function biomeLabel(id, registry) {
@@ -148,12 +165,27 @@ export class GameOverScene extends Phaser.Scene {
     super(SCENES.GAME_OVER);
   }
 
+  /** The layout object every position is read from: the default constants, or (this.compact) the phone variant (#496). */
+  get GO() {
+    if (!this._go) this._go = GL.gameOverLayoutFor(this.compact === true);
+    return this._go;
+  }
+
+  set GO(v) { this._go = v; }
+
   create() {
     // Phaser reuses the same Scene instance on a later death. Never let a
     // cosmetic camera shake from the previous life touch this new reveal.
     this._clearSeededShake(false);
     this.leaving = false;
     this.alive = true;
+    // #496: phone landscape gets the compact layout (32 px targets, TOOLS grid); this.GO is the one object positions come from.
+    this.compact = useCompactLayout(this);
+    this.GO = GL.gameOverLayoutFor(this.compact);
+    this.toolsOpen = false;
+    this.toolBtns = [];
+    this.toolLayer = null;
+    this.toolsBtn = null;
     this.entry = null;
     this.saved = false;
     this.rows = [];
@@ -166,54 +198,54 @@ export class GameOverScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this, theme, { horizon: 232, alpha: 0.6 });
     this.ghostT = 0;
     this.crashBackdrop = installCrashBackdrop(this, rec); // C12: the dimmed crash frame behind the panels (null = plain)
+    if (this.compact) this._initToolsLayer();
 
     this._buildHeader();
     this._buildStats();
-    this.right = new Panel(this, theme, { x: 250, y: PANEL_Y, w: 216, h: PANEL_H, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
-    // Local-only optional Daily event result in the ledger's UNUSED title-tab
-    // band. No new row, no altered RunRecord, no hidden official payout.
-    const dailyGoal = dailyEventResult(rec);
-    if (dailyGoal.status === 'complete' || dailyGoal.status === 'incomplete') {
-      const feedback = `${dailyGoal.event.name} ${dailyGoal.status === 'complete' ? 'CLEAR' : 'RETRY'}`;
-      this.right.add(new NeonText(this, theme, 74, 4, ellipsize(feedback, 122), {
-        color: dailyGoal.status === 'complete' ? 'lime' : 'amber', outline: 'none',
-      }));
-    }
+    this.right = new Panel(this, theme, { x: this.GO.RIGHT_PANEL.x, y: this.GO.RIGHT_PANEL.y, w: this.GO.RIGHT_PANEL.w, h: this.GO.RIGHT_PANEL.h, color: 'cyan', title: 'LEDGER', fillAlpha: 0.9 });
+    // The ledger shows a window of GL.LEDGER.boardRows rows (no column heading row: the panel also holds the missions).
     this.board = new LeaderboardTable(this, theme, {
-      x: 8, y: 22, w: 200, entries: null, rows: GAMEOVER_BOARD_ROWS,
-      rowH: GAMEOVER_BOARD_ROW_H, parent: this.right,
+      x: GL.LEDGER.board.x, y: GL.LEDGER.board.y - 2, w: GL.LEDGER.board.w, entries: null, rows: GL.LEDGER.boardRows,
+      rowH: GL.LEDGER.boardRowH, header: false, parent: this.right,
     });
     // OPEN / PURE switch for the ledger (hidden for Daily Draft, which has its own board and no tabs). Keys: left =
     // OPEN, right = PURE (pad d-pad too), as in the Title LEADERBOARD view; tapping the button toggles.
-    this.boardBtn = new Button(this, theme, { x: 154, y: 1, w: 58, h: 12, label: 'PURE', color: 'amber', onClick: () => this._toggleBoardView() });
+    const bb = this.compact ? this.GO.toggles.board : GL.LEDGER.boardBtn;
+    this.boardBtn = new Button(this, theme, { x: bb.x, y: bb.y, w: bb.w, h: bb.h, label: 'PURE', color: 'amber', scale: this.compact ? 2 : 1, onClick: () => this._toggleBoardView() });
     this.boardBtn.setVisible(false);
-    this.right.add(this.boardBtn);
+    if (!this.compact) this.right.add(this.boardBtn); // compact: a 32 px button under the panels, not in the 12 px title band
     this.viewBoard = competingBoard(rec);
-    // Must come after this.right exists: the mission block lives in the LEDGER panel, and calling it
-    // from _buildStats() drew nothing at all because the panel was not constructed yet.
+    // Must come after this.right exists: the mission block lives in the LEDGER panel.
     this._buildMissions();
     this._buildButtons();
-    this._buildMontageButton();
-    this._buildLocalRankingsButton();
+    // Secondary tools (postcard, montage, ghosts, ranks, coach, takeover) are built AFTER the takeover hook below.
     this._buildProgression();
     this._buildAchievementToast();
-    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GAME_HEIGHT - 5, RETRY_FOOTER, {
-      color: 'text', anchor: 'center', vAnchor: 0.5,
+    // The ONE control-hint line.
+    this.footer = new NeonText(this, theme, GAME_WIDTH / 2, GL.HINT.y + GL.HINT.h / 2, RETRY_FOOTER, {
+      color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'none',
     });
     this.footer.setAlpha(0.7);
     GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
     addScanlines(this);
-    // End screen permits a soundtrack audition without starting a new run.
-    this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
+    // End screen permits a soundtrack audition without starting a new run. The marquee keeps a long title readable.
+    this.jukebox=new JukeboxHUD(this,theme,{x:GL.JUKEBOX.x,y:GL.JUKEBOX.y,marquee:true});
+    this._offerPlate = this.add.graphics();
+    this._offerPlate.setVisible(false);
+    this.offerKey = null;
 
     // Input is live immediately; nothing below waits on async work.
     // retryAction: Space and pad RB also send 'retry', which retries even from inside the shop (decision 7).
     this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { retryAction: true });
-    installTakeoverHook(this, theme); // #72: T = Replay Takeover (unranked practice / TAS); all of it lives in ui/TakeoverHook.js
+    // #72: T = Replay Takeover (unranked practice / TAS) and #66: C = Crash Coach live in ui/TakeoverHook.js and
+    // ui/CrashCoachHook.js; they own their keys and actions, this scene owns their buttons (the MORE strip).
+    this.toolHooks = installTakeoverHook(this, theme);
+    this._buildMoreStrip();
+    if (this.compact) this._layoutTools();
     this._onPointer = (pointer, over) => {
       // W4.1: a tap is input too, so it also cancels a pending auto-open. While the shop is up the tap
       // belongs to the shop's own rows, not to retry.
-      if (this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView) return;
+      if (this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView || this.toolsOpen) return;
       // Capture the rendered REPORT hit BEFORE skipReveal changes alpha and
       // geometry. A partially revealed visible control must never become a
       // destructive background retry even while still non-activatable.
@@ -309,30 +341,61 @@ export class GameOverScene extends Phaser.Scene {
     const seedLine = dailyLabel
       ? `${dailyLabel}${hasRule ? `  ${ruleLabel(this.rec.dailyRuleId)}` : ''}`
       : hasRule ? `DAILY RULE  ${ruleLabel(this.rec.dailyRuleId)}` : '';
+    // Local-only optional Daily event result rides on the same context line (no new row, no altered RunRecord, no
+    // hidden official payout).
+    let context = seedLine;
+    try {
+      const dailyGoal = dailyEventResult(this.rec);
+      if (dailyGoal.status === 'complete' || dailyGoal.status === 'incomplete') {
+        const feedback = `${dailyGoal.event.name} ${dailyGoal.status === 'complete' ? 'CLEAR' : 'RETRY'}`;
+        context = context ? `${context}  ${feedback}` : feedback;
+        this.dailyGoal = dailyGoal;
+      }
+    } catch (e) { /* cosmetic */ }
     // Readable Chaos phase 3: who killed this run, and how the hop was timed (REG.LAST_CRASH, this run's id only).
-    // With a rule line as well, the title drops to scale 3 so both lines fit above the panels.
+    // Promoted (#495): directly under the headline at scale 2 ("ERASED BY THE BSOD AT 63 M"), the line that tells the
+    // player WHAT HAPPENED. Only an over-long cause drops to scale 1, and only past 452 px is it ellipsized.
     const crashLine = gameOverLine(this.registry.get(REG.LAST_CRASH), this.rec);
-    const both = !!crashLine && !!seedLine;
-    const ts = both ? 3 : 4;
-    const y = 8;
-    this.ghostA = new NeonText(this, theme, GAME_WIDTH / 2 - 2, y, text, { color: 'cyan', scale: ts, anchor: 'center', outline: 'none' });
-    this.ghostB = new NeonText(this, theme, GAME_WIDTH / 2 + 2, y, text, { color: 'lime', scale: ts, anchor: 'center', outline: 'none' });
+    const L = GL.headerLayout({ headline: text, cause: crashLine, context, headlineY: this.GO.HEADLINE_Y, causeY: this.GO.CAUSE_Y, contextY: this.GO.CONTEXT_Y });
+    const cx = GAME_WIDTH / 2;
+    const y = this.GO.HEADLINE_Y;
+    const ts = GL.HEADLINE_SCALE;
+    this.ghostA = new NeonText(this, theme, cx - 2, y, text, { color: 'cyan', scale: ts, anchor: 'center', outline: 'none' });
+    this.ghostB = new NeonText(this, theme, cx + 2, y, text, { color: 'lime', scale: ts, anchor: 'center', outline: 'none' });
     this.ghostA.setAlpha(0.45);
     this.ghostB.setAlpha(0.45);
-    this.title = new NeonText(this, theme, GAME_WIDTH / 2, y, text, { color: 'danger', scale: ts, anchor: 'center', outline: 'dark' });
-    this.rule = new NeonText(this, theme, GAME_WIDTH / 2, both ? 33 : 42, seedLine, { color: 'amber', anchor: 'center', outline: 'none' });
+    this.title = new NeonText(this, theme, cx, y, text, { color: 'danger', scale: ts, anchor: 'center', outline: 'dark' });
+    this.rule = new NeonText(this, theme, cx, this.GO.CONTEXT_Y, ellipsize(context, GL.HEADER_W), { color: 'amber', anchor: 'center', outline: 'none' });
     this.crashLine = crashLine
-      ? new NeonText(this, theme, GAME_WIDTH / 2, both ? 43 : 42, crashLine, { color: 'danger', anchor: 'center', outline: 'dark' })
+      ? new NeonText(this, theme, cx, this.GO.CAUSE_Y, ellipsize(crashLine, Math.floor(GL.HEADER_W / L.causeScale)), {
+        color: 'danger', anchor: 'center', outline: 'dark', scale: L.causeScale,
+      })
       : null;
   }
 
+  /**
+   * RUN REPORT (left panel), two tabs (#495):
+   *   SUMMARY (default)  the score, the chase line and 5 key stats.
+   *   DETAILS            the full stat list, RUN ID, the share seed + COPY, and R REPORT (local evidence export).
+   * Up / Down (or the toggle button) switch; every hotkey works on both tabs.
+   */
   _buildStats() {
     const theme = this.theme;
     const rec = this.rec;
-    const p = (this.left = new Panel(this, theme, { x: 14, y: PANEL_Y, w: 226, h: PANEL_H, color: 'magenta', title: 'RUN REPORT', fillAlpha: 0.9 }));
-    p.add(new NeonText(this, theme, 8, 21, 'SCORE', { color: 'text', outline: 'none' }).setAlpha(0.55));
-    this.scoreText = new NeonText(this, theme, 8, 30, '0', { color: 'amber', scale: 3, outline: 'dark' });
-    p.add(this.scoreText);
+    const L = this.GO.LEFT_PANEL;
+    const p = (this.left = new Panel(this, theme, { x: L.x, y: L.y, w: L.w, h: L.h, color: 'magenta', title: 'RUN REPORT', fillAlpha: 0.9 }));
+    this.tab = 'summary';
+    this.summaryC = new Phaser.GameObjects.Container(this, 0, 0);
+    this.detailsC = new Phaser.GameObjects.Container(this, 0, 0);
+    p.add([this.summaryC, this.detailsC]);
+    this.detailsC.setVisible(false);
+    const sum = this.summaryC;
+    const T = GL.REPORT;
+    sum.add(new NeonText(this, theme, T.scoreLabel.x, T.scoreLabel.y, 'SCORE', { color: 'text', outline: 'none' }).setAlpha(0.55));
+    const scoreStr = fmtInt(rec.score);
+    this.scoreScaleN = GL.scoreScale(scoreStr);
+    this.scoreText = new NeonText(this, theme, T.scoreBox.x, T.scoreBox.y, '0', { color: 'amber', scale: this.scoreScaleN, outline: 'dark' });
+    sum.add(this.scoreText);
     const distPts = Math.floor(rec.distanceM || 0) * SCORING.pointsPerMeter;
     const trickCount = Object.values(rec.tricks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const shards = Number(rec.shards) || 0;
@@ -345,45 +408,49 @@ export class GameOverScene extends Phaser.Scene {
     const penalty = Math.max(0, Math.round(distPts + (Number(rec.trickPoints) || 0) + bonus - (Number(rec.score) || 0)));
     const chase = this._chase(rec);
     this.chase = chase;
-    // Report rows in display order with a priority (lower = kept first). At most MAX_ROWS fit above the ledger hash line,
-    // so the lowest priorities are dropped rather than overlapping anything. Point rows (right column) come first.
-    const cand = [
-      { pri: 0, row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
-      { pri: 1, row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
-      // Run Glitch Mods: the mod this run rode (a modded run is OPEN-board only); kept ahead of the lower-priority rows.
-      glitchMod(rec.glitchMod) && { pri: 1.5, row: ['GLITCH MOD', glitchMod(rec.glitchMod).name, ''] },
-      bonus > 0 && { pri: 2, row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
-      penalty > 0 && { pri: 3, row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
-      { pri: 4, row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
-      { pri: 5, row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
-      chase.streak > 0 && { pri: 6, row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
-      shards > 0 && { pri: 7, row: ['SHARDS', fmtInt(shards), ''] },
-      dividend > 0 && { pri: 7, row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
-      near > 0 && { pri: 8, row: ['NEAR MISSES', fmtInt(near), ''] },
-      { pri: 9, row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
-      { pri: 10, row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
-    ].filter(Boolean);
-    const keep = new Set(cand.slice().sort((a, b) => a.pri - b.pri).slice(0, MAX_ROWS));
-    const rows = cand.filter((c) => keep.has(c));
+    const mod = glitchMod(rec.glitchMod);
+    // Every stat of the run, keyed by name. The SUMMARY tab shows the first SUMMARY_ROWS of SUMMARY_ORDER; the DETAILS tab
+    // lists the rest in DETAILS_ORDER (the point rows first: they add up to the score), packed two per line when short.
+    const all = {
+      'DISTANCE': { row: ['DISTANCE', `${fmtInt(rec.distanceM)} M`, `+${fmtInt(distPts)}`] },
+      'TRICKS': { row: ['TRICKS', `${fmtInt(trickCount)} DONE`, `+${fmtInt(rec.trickPoints)}`] },
+      // Run Glitch Mods: the mod this run rode (a modded run is OPEN-board only).
+      'GLITCH MOD': mod && { row: ['GLITCH MOD', mod.name, ''] },
+      'BONUSES': bonus > 0 && { row: ['BONUSES', '', `+${fmtInt(bonus)}`] },
+      'RESET PENALTY': penalty > 0 && { row: ['RESET PENALTY', '', `-${fmtInt(penalty)}`], negative: true },
+      'BEST COMBO': { row: ['BEST COMBO', fmtMult(rec.bestCombo || 1), ''] },
+      'BEST FLOW': { row: ['BEST FLOW', fmtMult(Math.max(1, Number(rec.bestFlow) || 1)).replace(/(\.\d)0$/, '$1'), ''] },
+      'DAILY STREAK': chase.streak > 0 && { row: ['DAILY STREAK', `${chase.streak} ${chase.streak === 1 ? 'DAY' : 'DAYS'}`, ''] },
+      'SHARDS': shards > 0 && { row: ['SHARDS', fmtInt(shards), ''] },
+      'STYLE DIVIDEND': dividend > 0 && { row: ['STYLE DIVIDEND', `+${fmtInt(dividend)}`, ''] },
+      'NEAR MISSES': near > 0 && { row: ['NEAR MISSES', fmtInt(near), ''] },
+      'BEST AIR': { row: ['BEST AIR', `${fmtSec(rec.maxAirtimeMs)} S`, ''] },
+      'RUN TIME': { row: ['RUN TIME', fmtClock(rec.durationMs), ''] },
+    };
+    const pick = (order) => order.map((k) => all[k]).filter(Boolean);
+    const summary = pick(SUMMARY_ORDER).slice(0, SUMMARY_ROWS);
+    const inSummary = new Set(summary.map((d) => d.row[0]));
+    const detail = DETAILS_ORDER.filter((k) => !inSummary.has(k) || (k === 'SHARDS' && dividend > 0)).map((k) => all[k]).filter(Boolean);
     this.tallies = [];
     this.statRows = [];
-    rows.forEach(({ row: [k, v, pts], negative }, i) => {
-      const y = 56 + i * ROW_H;
+    const geom = GL.summaryRows(summary.length);
+    summary.forEach(({ row: [k, v, pts], negative }, i) => {
+      const g = geom[i];
       const group = [];
-      const kt = new NeonText(this, theme, 8, y, k, { color: 'text', outline: 'none' }).setAlpha(0.7);
-      p.add(kt);
+      const kt = new NeonText(this, theme, g.key.x, g.key.y, k, { color: 'text', outline: 'none' }).setAlpha(0.7);
+      sum.add(kt);
       group.push(kt);
       if (v) {
-        const vt = new NeonText(this, theme, 106, y, v, { color: 'cyan', outline: 'none' });
-        p.add(vt);
+        const vt = new NeonText(this, theme, g.value.x, g.value.y, ellipsize(v, (pts ? g.value : g.valueWide).w), { color: 'cyan', outline: 'none' });
+        sum.add(vt);
         group.push(vt);
         // DISTANCE and TRICKS tally up with the score; the final text is what is built here.
         if (k === 'DISTANCE') this.tallies.push({ obj: vt, to: Math.floor(Number(rec.distanceM) || 0), fmt: (n) => `${fmtInt(n)} M` });
         else if (k === 'TRICKS') this.tallies.push({ obj: vt, to: trickCount, fmt: (n) => `${fmtInt(n)} DONE` });
       }
       if (pts) {
-        const pt = new NeonText(this, theme, 218, y, pts, { color: negative ? 'danger' : 'lime', anchor: 'right', outline: 'none' });
-        p.add(pt);
+        const pt = new NeonText(this, theme, g.pts.x + g.pts.w, g.pts.y, pts, { color: negative ? 'danger' : 'lime', anchor: 'right', outline: 'none' });
+        sum.add(pt);
         group.push(pt);
         const sign = pts.charAt(0);
         const n = Number(String(pts).replace(/[^0-9]/g, '')) || 0;
@@ -391,105 +458,150 @@ export class GameOverScene extends Phaser.Scene {
       }
       this.statRows.push(group);
     });
-    this._buildChaseLines(p, chase);
-    p.add(new NeonText(this, theme, 8, 132, 'LEDGER HASH', { color: 'text', outline: 'none' }).setAlpha(0.7));
-    p.add(new NeonText(this, theme, 106, 132, String(rec.ledgerHash || '--------').toUpperCase(), { color: 'magenta', outline: 'none' }));
-    p.add(new NeonText(this, theme, 8, 144, 'SHARE SEED', { color: 'text', outline: 'none' }).setAlpha(0.7));
+    this._buildChaseLines(sum, chase);
+    this._buildDetails(rec, detail);
+    // Tab toggle in the title band, right of the tab.
+    const tg = this.compact ? this.GO.toggles.report : T.toggle;
+    this.tabBtn = new Button(this, theme, {
+      x: tg.x, y: tg.y, w: tg.w, h: tg.h, label: TAB_TO_DETAILS, color: 'magenta', scale: this.compact ? 2 : 1, onClick: () => this._setTab(this.tab === 'summary' ? 'details' : 'summary'),
+    });
+    if (!this.compact) p.add(this.tabBtn); // compact: under the panels (a 12 px title-band button is not tappable on a phone)
+    // The score is built at its final value; _startReveal() counts it up from zero (and shows the final
+    // value at once under reduced motion or when the player skips).
+    this.scoreText.setText(scoreStr);
+  }
+
+  /** DETAILS tab content (hidden until selected): remaining stats, RUN ID, SHARE SEED + COPY, R REPORT. */
+  _buildDetails(rec, detail) {
+    const theme = this.theme;
+    const dc = this.detailsC;
+    const packed = GL.packDetails(detail.map(({ row: [k, v, pts] }) => ({ key: k, value: v, pts })));
+    const byKey = new Map(detail.map((d) => [d.row[0], d]));
+    this.detailTexts = [];
+    for (const line of packed.lines) {
+      for (const { item, cell, full } of line) {
+        const d = byKey.get(item.key);
+        const kt = new NeonText(this, theme, cell.x, cell.y, item.key, { color: 'text', outline: 'none' }).setAlpha(0.7);
+        dc.add(kt);
+        this.detailTexts.push(kt);
+        if (full) {
+          if (item.value) {
+            const vt = new NeonText(this, theme, 106, cell.y, ellipsize(item.value, 68), { color: 'cyan', outline: 'none' });
+            dc.add(vt);
+            this.detailTexts.push(vt);
+          }
+          if (item.pts) {
+            const pt = new NeonText(this, theme, cell.x + cell.w, cell.y, item.pts, { color: d && d.negative ? 'danger' : 'lime', anchor: 'right', outline: 'none' });
+            dc.add(pt);
+            this.detailTexts.push(pt);
+          }
+        } else {
+          const vt = new NeonText(this, theme, cell.x + cell.w, cell.y, item.value, { color: 'cyan', anchor: 'right', outline: 'none' });
+          dc.add(vt);
+          this.detailTexts.push(vt);
+        }
+      }
+    }
+    const F = GL.detailsFixed();
+    dc.add(new NeonText(this, theme, F.idLabel.x, F.idLabel.y, 'RUN ID', { color: 'text', outline: 'none' }).setAlpha(0.7));
+    dc.add(new NeonText(this, theme, F.idValue.x, F.idValue.y, String(rec.ledgerHash || '--------').toUpperCase(), { color: 'magenta', outline: 'none' }));
+    dc.add(new NeonText(this, theme, F.seedLabel.x, F.seedLabel.y, 'SHARE SEED', { color: 'text', outline: 'none' }).setAlpha(0.7));
     // The mask is part of the run's identity: replaying a mask-31 run on the bare seed would drop the
     // player into a different world, so the shareable seed carries the same @mask suffix the entry
     // field accepts (W3 spec). Mask 0 stays suffix-free so every existing seed string is unchanged.
     const seedShown = shareableSeed(rec);
-    this.seedText = new NeonText(this, theme, 106, 144, ellipsize(seedShown.toUpperCase(), 70), { color: 'lime', outline: 'none' });
-    p.add(this.seedText);
+    this.seedText = new NeonText(this, theme, F.seedValue.x, F.seedValue.y, ellipsize(seedShown.toUpperCase(), F.seedValue.w), { color: 'lime', outline: 'none' });
+    dc.add(this.seedText);
     this.copyBtn = new Button(this, theme, {
-      x: 182, y: 140, w: 36, h: 14, label: 'COPY', color: 'lime', onClick: () => this._copySeed(),
+      x: F.copy.x, y: F.copy.y, w: F.copy.w, h: this.compact ? GL.COMPACT_MIN : F.copy.h, label: this.compact ? 'COPY SEED' : 'COPY', color: 'lime',
+      onClick: this.compact ? () => { this._closeTools(); this._copySeed(); } : () => this._copySeed(),
     });
-    p.add(this.copyBtn);
-    // Issue #56: pin this run as a ghost favorite. In the panel's title row (right of the tab), the only
-    // free band of a full report; shown only when this run actually recorded a ghost tape.
+    if (this.compact) this._addTool('copy', this.copyBtn); else dc.add(this.copyBtn);
+    // #78: direct entry to the existing explicit, local-only evidence export for this exact run (only when the run
+    // recorded a ghost tape). The player must still choose EXPORT; nothing is uploaded. R works from either tab.
     const tape = this.registry.get(REG.LAST_GHOST_TAPE);
     if (tape && tape.runId === rec.id) {
-      // #78: direct entry to the existing explicit, local-only evidence
-      // export. Player must still choose EXPORT; nothing is uploaded.
-      // The title-tab gap ends at x155, where GHOST FAV begins.
-      this.reportBtn = new Button(this, theme, { x: 92, y: 1, w: 63, h: 12,
-        label: 'REPORT R/RT', color: 'amber', onClick: () => this._openLocalReport() });
+      this.reportBtn = new Button(this, theme, { x: F.evidence.x, y: F.evidence.y, w: F.evidence.w, h: this.compact ? GL.COMPACT_MIN : F.evidence.h,
+        label: 'R REPORT', color: 'amber', onClick: this.compact ? () => { this._closeTools(); this._openLocalReport(); } : () => this._openLocalReport() });
       this.reportBtn.setDisabled(true); // asynchronous qualification must resolve first
-      p.add(this.reportBtn);
-      if (this.registry.get(REG.GHOSTS)) {
-        this.ghostBtn = new Button(this, theme, { x: 156, y: 1, w: 62, h: 12, label: 'GHOST FAV', color: 'magenta', onClick: () => this._openGhosts() });
-        p.add(this.ghostBtn);
-      }
+      if (this.compact) this._addTool('report', this.reportBtn); else dc.add(this.reportBtn);
     }
-    // The score is built at its final value; _startReveal() counts it up from zero (and shows the final
-    // value at once under reduced motion or when the player skips).
-    this.scoreText.setText(fmtInt(rec.score));
   }
 
   /**
-   * W2: the three missions with their standing progress.
+   * Switch the RUN REPORT tab. Never touches the ledger, the entry or the run; blocked while a modal owns input.
+   * @param {'summary'|'details'} tab
+   */
+  _setTab(tab) {
+    if (tab !== 'summary' && tab !== 'details') return;
+    if (this.entry || this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView || this.leaving || !this.summaryC) return;
+    if (typeof this.skipReveal === 'function') this.skipReveal();
+    this.tab = tab;
+    this.summaryC.setVisible(tab === 'summary');
+    this.detailsC.setVisible(tab === 'details');
+    this.left.setTitle?.(tab === 'summary' ? 'RUN REPORT' : 'RUN DETAILS');
+    this.tabBtn?.setLabel(tab === 'summary' ? TAB_TO_DETAILS : TAB_TO_SUMMARY);
+    uiSfx(this, 'uiSelect');
+  }
+
+  /**
+   * W2: the three missions with their standing progress, in the LEDGER panel's bottom band (GL.LEDGER.missionsY..).
    *
-   * They live in the LEDGER panel's unused bottom band (local y 104..160), NOT in RUN REPORT: that
-   * panel is full to its floor (8 report rows to local 128, then the ledger hash at 132, seed at 144
-   * and the COPY button ending at 154, with the panel floor at 160). Luna's round-2 audit caught the
-   * first attempt doing exactly that — it hung the rows past the panel, through the retry buttons at
-   * screen y 220..244 and the XP line at 246. The board ends at local 103, so this band is the only
-   * one on the screen that is genuinely empty; the geometry is asserted in
-   * tests/src/missionslayout.test.js against the real panel and button bands.
+   * Consistent rows (#495): ALL CAPS title on the left, one right cell that is either the progress bar (still active) or
+   * the payout text (completed: "+60 XP +4"), never both. Titles are never ellipsized in practice: the widest real
+   * title upper-cased is 138 px and the title cell is 138 px (guarded by a test); a pathological title is cut with "..".
+   * Completed missions come first, then the fresh actives for context; a mission cannot be both.
    */
   _buildMissions() {
+    this.missionObjs = [];
     try {
       const view = this.registry.get(REG.MISSIONS);
-      // What this run actually earned, not what was handed out for the next one. The panel previously
-      // drew only the freshly dealt actives, so a run that completed a mission and paid 60 XP showed
-      // the player three missions they had never seen and no word about the one they had just cleared
-      // (CC Friday, W2). Completed comes from the same roll the awards were credited from.
+      // What this run actually earned, not what was handed out for the next one (CC Friday, W2): completed comes from
+      // the same roll the awards were credited from.
       const completed = (view && Array.isArray(view.completed)) ? view.completed : [];
       const rows = (view && view.active) || [];
       if (!rows.length && !completed.length) return;
-      // No soft `if (!p) return` here: that is what let the block silently draw nothing when it ran
-      // before the LEDGER panel existed. A missing panel is a construction-order bug and must be loud.
       const p = this.right;
-      if (!p) throw new Error('GameOverScene._buildMissions: LEDGER panel missing — call after this.right exists');
-      // The band fits exactly three rows and there is no spare pixel, so the rows are repurposed
-      // rather than a line being appended: completed missions first (with their payout), then the
-      // fresh actives for context. A mission cannot be both, so the two lists never double up.
-      // Payout FIRST, title after: the row is 166 px of glyphs and "Grab 15 shards in a run  +60 XP +4"
-      // measures 172, so ellipsizing from the end silently ate the shard reward - the exact number the
-      // block exists to show. Leading with the payout means a long title is what gets clipped.
-      const doneRows = completed.slice(0, 3).map((c) => ({
-        label: `${c.xp ? `+${c.xp} XP ` : ''}${c.shards ? `+${c.shards} ` : ''}${c.title}`,
+      if (!p) throw new Error('GameOverScene._buildMissions: LEDGER panel missing - call after this.right exists');
+      const doneRows = completed.slice(0, GL.LEDGER.missionRows).map((c) => ({
+        title: String(c.title || '').toUpperCase(),
+        reward: `${c.xp ? `+${c.xp} XP` : ''}${c.xp && c.shards ? ' ' : ''}${c.shards ? `+${c.shards}` : ''}`,
         color: 'lime',
         done: true,
-        // A completed mission has nothing left to progress toward; the bar would be a lie at 0 or a
-        // tautology at 100, so it is omitted entirely.
-        fraction: null,
       }));
-      const activeRows = rows.slice(0, Math.max(0, 3 - doneRows.length)).map((row) => ({
-        label: ellipsize(row.title, 200 - 30 - 4),
+      const activeRows = rows.slice(0, Math.max(0, GL.LEDGER.missionRows - doneRows.length)).map((row) => ({
+        title: String(row.title || '').toUpperCase(),
         color: row.done ? 'lime' : 'text',
         done: Boolean(row.done),
         fraction: Math.max(0, Math.min(1, row.fraction || 0)),
       }));
       const listed = doneRows.concat(activeRows);
-      const geom = columnRows({ x: 8, y: GAMEOVER_MISSIONS_Y, w: 200, count: listed.length, rowH: GAMEOVER_ROW_H, barH: 2 });
-      // A separator rule instead of a "MISSIONS" heading: with ten truthful leaderboard rows there is
-      // no vertical room for a heading line, and a rule marks the group without claiming a row of its
-      // own. The progress bars under each label carry the rest of the grouping.
+      const geom = GL.missionRows(listed.length);
+      // A separator rule marks the group; the right-hand cells carry the rest of the grouping.
       const rule = this.add.graphics();
       rule.fillStyle(this.theme.color('cyan'), 0.35);
-      rule.fillRect(8, GAMEOVER_MISSIONS_RULE_Y, 200, 1);
+      rule.fillRect(GL.LEDGER.rule.x, GL.LEDGER.rule.y, GL.LEDGER.rule.w, GL.LEDGER.rule.h);
       p.add(rule);
+      this.missionObjs.push(rule);
       listed.forEach((row, i) => {
-        const r = geom.rows[i];
-        const b = geom.bars[i];
-        if (!r || !b) return;
-        const label = new NeonText(this, this.theme, r.x, r.y, ellipsize(row.label, geom.textW), {
+        const r = geom[i];
+        if (!r) return;
+        const label = new NeonText(this, this.theme, r.title.x, r.title.y, ellipsize(row.title, r.title.w), {
           color: row.color, outline: 'none',
         });
         label.setAlpha(0.9);
         p.add(label);
-        if (row.fraction === null) return; // completed: no bar (see doneRows)
+        this.missionObjs.push(label);
+        if (row.done && row.reward !== undefined && row.fraction === undefined) {
+          // completed: the payout replaces the bar (a bar would be a lie at 0 or a tautology at 100)
+          const pay = new NeonText(this, this.theme, r.cell.x + r.cell.w, r.cell.y, ellipsize(row.reward, r.cell.w), {
+            color: 'lime', anchor: 'right', outline: 'none',
+          });
+          p.add(pay);
+          this.missionObjs.push(pay);
+          return;
+        }
+        const b = r.bar;
         const g = this.add.graphics();
         g.fillStyle(0x1a2b3a, 1);
         g.fillRect(b.x, b.y, b.w, b.h);
@@ -499,6 +611,7 @@ export class GameOverScene extends Phaser.Scene {
           g.fillRect(b.x, b.y, Math.max(1, Math.round(b.w * frac)), b.h);
         }
         p.add(g);
+        this.missionObjs.push(g);
       });
     } catch (e) { /* cosmetic */ }
   }
@@ -549,7 +662,7 @@ export class GameOverScene extends Phaser.Scene {
 
   _buildChaseLines(panel, chase) {
     if (!chase.seedLine) return;
-    const t = new NeonText(this, this.theme, 218, 22, chase.seedLine, { color: chase.seedKey, anchor: 'right', outline: 'none' });
+    const t = new NeonText(this, this.theme, GL.REPORT.chase.x + GL.REPORT.chase.w, GL.REPORT.chase.y, ellipsize(chase.seedLine, GL.REPORT.chase.w), { color: chase.seedKey, anchor: 'right', outline: 'none' });
     panel.add(t);
     if (chase.seedKey === 'lime') this.tweens.add({ targets: t, alpha: { from: 1, to: 0.5 }, duration: 320, yoyo: true, repeat: -1 });
   }
@@ -565,28 +678,21 @@ export class GameOverScene extends Phaser.Scene {
     const theme = this.theme;
     const awards = this.registry.get(REG.LAST_AWARDS) || null;
     if (!awards || !awards.xp || !awards.xp.total) return;
-    // Keep the 4px bar above the footer's measured ink bounds at the 480x270 virtual size.
-    const y = 246;
+    // The XP / Sync band (GL.XP): one text row, then a full-width 2 px bar; nothing else shares it.
+    const XPL = this.GO.XP;
+    const y = XPL.textY;
     const xp = awards.xp;
     const prog = awards.progress || { level: 1, ratio: 0, xpToNext: 0 };
     const label = awards.leveledTo ? `SYNC LEVEL ${awards.leveledTo}` : `SYNC LEVEL ${prog.level}`;
-    this.xpText = new NeonText(this, theme, 14, y, `+${fmtInt(xp.total)} XP`, { color: 'amber', outline: 'none' });
-    this.levelText = new NeonText(this, theme, 96, y, label, { color: awards.leveledTo ? 'lime' : 'cyan', outline: 'none' });
-    this.rewardsText = new NeonText(this, theme, GAME_WIDTH - 14, y, this._rewardsLine(awards), {
+    this.xpText = new NeonText(this, theme, XPL.xp.x, y, `+${fmtInt(xp.total)} XP`, { color: 'amber', outline: 'none' });
+    this.levelText = new NeonText(this, theme, XPL.level.x, y, label, { color: awards.leveledTo ? 'lime' : 'cyan', outline: 'none' });
+    this.rewardsText = new NeonText(this, theme, XPL.rewards.x + XPL.rewards.w, y, this._rewardsLine(awards), {
       color: awards.leveledTo ? 'lime' : 'text', anchor: 'right', outline: 'none',
     });
     if (!awards.leveledTo) this.rewardsText.setAlpha(0.7);
 
-    // Resonance bar between the XP figure and the rewards line; fills with the level ratio.
-    //
-    // Measured from the shipped PNGs, not from the nominal values: the XP text row inks y 246..252 and
-    // the footer hint inks from y 261, so the whole free band is 253..260. The bar was at 256..260 —
-    // flush against the footer, which is CC Friday's PR #17 finding (worst in the initials-entry state,
-    // whose footer string is longer and reaches further left). A 2 px bar at 255..256 leaves 2 clear rows
-    // above and 4 below in the worst (level-up / initials) state. A 3 px bar could not: the band only
-    // admits 2+3+2, so the extra pixel has to come out of the bar, not out of the clearance.
-    // Verified in all three Game Over shots by pixel-check.py, both gaps.
-    const barX = 96, barY = y + 10, barW = 150, barH = 2;
+    // Resonance bar: full width under the text row; fills with the level ratio.
+    const barX = XPL.bar.x, barY = XPL.bar.y, barW = XPL.bar.w, barH = XPL.bar.h;
     this.resonance = this.add.graphics();
     const paint = (pal) => {
       if (!this.resonance) return;
@@ -623,8 +729,11 @@ export class GameOverScene extends Phaser.Scene {
     const awards = this.registry.get(REG.LAST_AWARDS) || null;
     const layout = toastLayout(awards ? awards.achievements : null, { ellipsize });
     if (!layout) return;
+    // AchievementsLayout's box starts at y 14 (shared with other screens); Game Over lifts it by 10 so it ends above the
+    // promoted crash-cause line (GL.TOAST).
+    const lift = 14 - GL.TOAST.y;
     this.toast = layout.lines.map((it) => {
-      return new NeonText(this, this.theme, it.x, it.y, it.text, { color: it.color, outline: 'dark', alpha: it.alpha });
+      return new NeonText(this, this.theme, it.x, it.y - lift, it.text, { color: it.color, outline: 'dark', alpha: it.alpha });
     });
     // 6.5 s: long enough to read a name and its description on the screen a player stares at after a
     // crash, short enough that it is gone before they pick a button.
@@ -682,20 +791,128 @@ export class GameOverScene extends Phaser.Scene {
     return `${fmtInt(toNext)} XP TO NEXT`;
   }
 
+  /**
+   * RETRY (dominant: 232 px wide, 28 px tall, a scale-2 label on the bright primary face) with the two quiet exits.
+   * No per-button key hints: the one control-hint line (RETRY_FOOTER) names the keys.
+   */
   _buildButtons() {
     const theme = this.theme;
-    const y = 220;
+    const P = this.GO.PRIMARY;
     const defs = [
-      { w: 150, label: 'RETRY', hint: 'SPACE / ENTER / A', color: 'lime', fn: () => this.retry() },
-      { w: 130, label: 'NEW SEED', hint: 'N / X', color: 'cyan', fn: () => this.newSeed() },
-      { w: 110, label: 'TITLE', hint: 'ESC', color: 'magenta', fn: () => this.toTitle() },
+      { r: P.retry, label: 'RETRY', color: 'lime', fn: () => this.retry(), primary: true },
+      { r: P.newSeed, label: 'NEW SEED', color: 'cyan', fn: () => this.newSeed() },
+      { r: P.title, label: 'TITLE', color: 'magenta', fn: () => this.toTitle() },
     ];
-    let x = Math.round((GAME_WIDTH - (150 + 130 + 110 + 24)) / 2);
-    this.buttons = defs.map((d) => {
-      const b = new Button(this, theme, { x, y, w: d.w, h: 24, label: d.label, hint: d.hint, color: d.color, onClick: d.fn });
-      x += d.w + 12;
-      return b;
+    this.buttons = defs.map((d) => new Button(this, theme, {
+      x: d.r.x, y: d.r.y, w: d.r.w, h: d.r.h, label: d.label, color: d.color, onClick: d.fn,
+      scale: d.primary || this.compact ? GL.RETRY_LABEL_SCALE : 1, primary: d.primary === true,
+    }));
+  }
+
+  /**
+   * The MORE strip: the secondary tools in one row, every label "KEY NAME" so the hotkey is on the button
+   * (H POSTCARD, M MONTAGE, G GHOSTS, L LOCAL RANKS, C CRASH COACH, T TAKEOVER). Each button only exists when its tool
+   * does (ghost / replay tools need this run's tape). All hotkeys are owned by MenuInput / the tool hooks and keep
+   * working whether or not the strip is drawn; the strip hides during initials entry (those keys are letters there).
+   */
+  _buildMoreStrip() {
+    const theme = this.theme;
+    const tape = this.registry.get(REG.LAST_GHOST_TAPE);
+    const hasTape = Boolean(tape && tape.runId === this.rec.id);
+    const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
+    this.montageBest = false;
+    const hooks = this.toolHooks || null;
+    // [id, label, size label (widest variant), colour, action, exists]
+    const defs = [
+      ['highlight', 'H POSTCARD', 'H POSTCARD', 'lime', () => hooks && hooks.share && hooks.share(), Boolean(hooks)],
+      ['montage', 'M MONTAGE', 'M NEW BEST', 'lime', () => this._openMontage(), hasTape && style !== 'off'],
+      ['ghost', 'G GHOSTS', 'G GHOSTS', 'magenta', () => this._openGhosts(), hasTape && Boolean(this.registry.get(REG.GHOSTS))],
+      ['localRanks', 'L LOCAL RANKS', 'L LOCAL RANKS', 'cyan', () => this._openLocalRankings(), true],
+      ['coach', 'C CRASH COACH', 'C CRASH COACH', 'amber', () => hooks && hooks.coach && hooks.coach.open(), Boolean(hooks && hooks.coach)],
+      ['takeover', 'T TAKEOVER', 'T TAKEOVER', 'amber', () => hooks && hooks.open && hooks.open(), Boolean(hooks)],
+    ].filter((d) => d[5]);
+    const strip = this.compact ? null : GL.moreStrip(defs.map((d) => d[2]));
+    this.moreBtns = [];
+    defs.forEach((d, i) => {
+      // Compact (#496): the tools live in the TOOLS overlay grid (32 px cells, positioned by _layoutTools).
+      const r = strip ? strip[i].rect : { x: 0, y: 0, w: 100, h: GL.COMPACT_MIN };
+      const b = new Button(this, theme, { x: r.x, y: r.y, w: r.w, h: r.h, label: d[1], color: d[3], onClick: this.compact ? () => { this._closeTools(); d[4](); } : d[4] });
+      this.moreBtns.push({ id: d[0], btn: b });
+      if (this.compact) this._addTool(d[0], b);
+      if (d[0] === 'highlight') this.highlightBtn = b;
+      else if (d[0] === 'montage') this.montageBtn = b;
+      else if (d[0] === 'ghost') this.ghostBtn = b;
+      else if (d[0] === 'localRanks') this.localRanksBtn = b;
+      else if (d[0] === 'coach') this.coachBtn = b;
+      else if (d[0] === 'takeover') this.takeoverBtn = b;
     });
+    this._syncMoreStrip();
+  }
+
+  /** Strip buttons follow the same gates as their hotkeys: hidden during initials entry, dimmed while a modal is open. */
+  _syncMoreStrip() {
+    if (!this.moreBtns) return;
+    const typing = Boolean(this.entry);
+    if (this.toolsBtn && this.toolsBtn.scene && this.toolsBtn.visible === typing) this.toolsBtn.setVisible(!typing);
+    if (typing) this._closeTools();
+    for (const { id, btn } of this.moreBtns) {
+      if (!btn || !btn.scene) continue;
+      if (btn.visible === typing) btn.setVisible(!typing);
+      if (id === 'highlight') {
+        const dis = !highlightShareAllowed(this);
+        if (btn.disabled !== dis) btn.setDisabled(dis);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ compact TOOLS overlay (#496)
+
+  /** The hidden layer that holds the TOOLS grid: a dim that closes on tap, then (added later) the panel and 32 px buttons. */
+  _initToolsLayer() {
+    this.toolLayer = this.add.container(0, 0).setDepth(420).setVisible(false);
+    this.toolDim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, this.theme.color('bg'), 0.78).setOrigin(0, 0).setInteractive();
+    this.toolDim.on('pointerdown', () => this._closeTools());
+    this.toolLayer.add(this.toolDim);
+  }
+
+  /** Register a tool button (already built at any size) in the overlay layer. */
+  _addTool(id, btn) {
+    if (!this.toolLayer) return;
+    this.toolLayer.add(btn);
+    this.toolBtns.push({ id, btn });
+  }
+
+  /** Build SHOP + BACK + the TOOLS toggle, then pack every tool button into the 3-column grid. */
+  _layoutTools() {
+    const theme = this.theme;
+    if (this.rec && this.rec.dailyMode !== 'draft') {
+      const shop = new Button(this, theme, { x: 0, y: 0, w: 100, h: GL.COMPACT_MIN, label: 'B SHOP', color: 'amber', onClick: () => { this._closeTools(); this._openShop({ requested: true }); } });
+      this._addTool('shop', shop);
+    }
+    const ORDER = ['highlight', 'montage', 'ghost', 'localRanks', 'coach', 'takeover', 'copy', 'report', 'shop'];
+    const tools = this.toolBtns.slice().sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+    const T = GL.compactToolsLayout(tools.length);
+    this.toolPanel = new Panel(this, theme, { x: T.panel.x, y: T.panel.y, w: T.panel.w, h: T.panel.h, color: 'cyan', title: 'TOOLS', fillAlpha: 1 });
+    this.toolLayer.add(this.toolPanel);
+    this.toolLayer.sendToBack(this.toolPanel);
+    this.toolLayer.sendToBack(this.toolDim);
+    tools.forEach((t, i) => { const r = T.cells[i]; t.btn.setPosition(r.x, r.y).resize(r.w); });
+    const back = new Button(this, theme, { x: T.back.x, y: T.back.y, w: T.back.w, h: T.back.h, label: 'BACK', color: 'magenta', scale: 2, onClick: () => this._closeTools() });
+    this.toolLayer.add(back);
+    const tg = this.GO.toggles.tools;
+    this.toolsBtn = new Button(this, theme, { x: tg.x, y: tg.y, w: tg.w, h: tg.h, label: 'TOOLS', color: 'cyan', scale: 2, onClick: () => this._openTools() });
+  }
+
+  _openTools() {
+    if (!this.toolLayer || this.toolsOpen || this.entry || this.shopOpen || this.ghostView || this.takeoverPicker || this.coachView || this.leaving || !this.alive) return;
+    this.toolsOpen = true;
+    this.toolLayer.setVisible(true);
+  }
+
+  _closeTools() {
+    if (!this.toolsOpen) return;
+    this.toolsOpen = false;
+    if (this.toolLayer && this.toolLayer.scene) this.toolLayer.setVisible(false);
   }
 
   // ------------------------------------------------------------ leaderboard / entry
@@ -768,10 +985,11 @@ export class GameOverScene extends Phaser.Scene {
         l2 = 'DISTANCE BEST';
         key = 'amber';
       }
-      const a = new NeonText(this, this.theme, 218, 32, l1, { color: key, anchor: 'right', outline: 'none' });
-      const b = new NeonText(this, this.theme, 218, 42, l2, { color: 'text', anchor: 'right', outline: 'none' });
+      const B = GL.REPORT;
+      const a = new NeonText(this, this.theme, B.best1.x + B.best1.w, B.best1.y, ellipsize(l1, B.best1.w), { color: key, anchor: 'right', outline: 'none' });
+      const b = new NeonText(this, this.theme, B.best2.x + B.best2.w, B.best2.y, ellipsize(l2, B.best2.w), { color: 'text', anchor: 'right', outline: 'none' });
       b.setAlpha(0.7);
-      this.left.add([a, b]);
+      this.summaryC.add([a, b]);
       if (key === 'lime') {
         if (m > bestM) this._montageBest();
         this.tweens.add({ targets: a, alpha: { from: 1, to: 0.4 }, duration: 260, yoyo: true, repeat: -1 });
@@ -783,37 +1001,35 @@ export class GameOverScene extends Phaser.Scene {
 
   _showEntry() {
     const theme = this.theme;
+    // The details tab (R REPORT, COPY) is not reachable while typing; the summary is the tab that stays up.
+    if (this.tab && this.tab !== 'summary') this._setTab('summary');
     this.board.setVisible(false);
     this.boardBtn?.setVisible(false);
+    // The entry needs the ledger's whole body: the missions step aside until it closes (GL.LEDGER.entry).
+    for (const o of this.missionObjs || []) { try { if (o.scene) o.setVisible(false); } catch (e) { /* cosmetic */ } }
     // A boosted run only ever qualifies for the MODDED board (see _resolveBoard), so say so.
     this.right.setColorKey('lime').setTitle(boardsModded(this.rec) ? 'NEW OPEN TOP 10!' : 'NEW PURE TOP 10!');
     const last = (this.registry.get(REG.SETTINGS) || {}).lastInitials || '';
-    // Every y here comes from MissionsLayout.entryLayout(), where SAVE and the hint rects are asserted
-    // disjoint. Hand-tuning these numbers is what put the SAVE button on top of both hint lines: the
-    // entry widget draws its own SAVE at local 88..104, so hints at 84/96 were underneath it.
-    const EL = entryLayout();
-    const cx = Math.round(EL.title.x + EL.title.w / 2);
+    const E = GL.LEDGER;
+    const cx = Math.round(E.entryLabel.x + E.entryLabel.w / 2);
     this.entryGroup = [];
-    const t1 = new NeonText(this, theme, cx, EL.title.y, 'ENTER YOUR INITIALS', { color: 'lime', anchor: 'center', outline: 'none' });
+    const t1 = new NeonText(this, theme, cx, E.entryLabel.y, 'ENTER YOUR INITIALS', { color: 'lime', anchor: 'center', outline: 'none' });
     this.right.add(t1);
     this.entry = new InitialsEntry(this, theme, {
-      x: 0, y: EL.entryY, w: EL.panelW, length: INITIALS_LENGTH, initial: last, color: 'lime', onSubmit: (v) => this.saveEntry(v),
+      x: E.entry.x, y: E.entry.y, w: E.entry.w, length: INITIALS_LENGTH, initial: last, color: 'lime', compact: this.compact, onSubmit: (v) => this.saveEntry(v),
     });
     this.right.add(this.entry);
-    const hint = new NeonText(this, theme, cx, EL.hints[0].y, 'TYPE / ARROWS / TAP  -  ENTER SAVES', { color: 'text', anchor: 'center', outline: 'none' });
-    const hint2 = new NeonText(this, theme, cx, EL.hints[1].y, 'SPACE = SAVE + RETRY   ESC = SKIP', { color: 'text', anchor: 'center', outline: 'none' });
-    hint.setAlpha(0.6);
-    hint2.setAlpha(0.6);
-    this.right.add([hint, hint2]);
-    this.entryGroup = [t1, hint, hint2];
+    this.entryGroup = [t1];
     this.input_.rawKeyHandler = (e) => this._rawKey(e);
     this.reportBtn?.setDisabled(true); // never route report hotkeys through initials entry
     // While typing, keyboard B is a letter, not the shop key, so the hint would be a lie (audit UI-A).
-    // _leaveEntry() puts it back once the entry is saved or skipped.
+    // _leaveEntry() puts it back once the entry is saved or skipped. The offer slot is empty during entry.
     this._hideShopHint();
     if (typeof this._hideNudge === 'function') this._hideNudge();
-    this.footer.setText('TYPE INITIALS - ENTER SAVE - SPACE SAVE + RETRY');
-    this._retryHint('SPACE = SAVE + RETRY');
+    this._syncMoreStrip();
+    // ONE hint line, and RETRY itself says what Space does here (it saves first).
+    this.footer.setText(ENTRY_FOOTER);
+    this._retryHint('SAVE + RETRY');
     uiSfx(this, 'combo');
     if (typeof this._fanfare === 'function') this._fanfare('rank');
   }
@@ -849,14 +1065,17 @@ export class GameOverScene extends Phaser.Scene {
     this.entryGroup = [];
     this.input_.rawKeyHandler = null;
     this.footer.setText(RETRY_FOOTER);
-    this._retryHint('SPACE / ENTER / A');
+    this._retryHint('RETRY');
+    for (const o of this.missionObjs || []) { try { if (o.scene) o.setVisible(true); } catch (e) { /* cosmetic */ } }
     if (this._anythingAffordable()) this._buildShopHint();
     if (typeof this._syncNudge === 'function') this._syncNudge();
+    this._syncMoreStrip();
   }
 
+  /** RETRY's own label (it says SAVE + RETRY while the initials entry is open). */
   _retryHint(text) {
     const b = this.buttons && this.buttons[0];
-    if (b && b.hintText) b.hintText.setText(text);
+    if (b && typeof b.setLabel === 'function') b.setLabel(text);
   }
 
   skipEntry() {
@@ -923,7 +1142,14 @@ export class GameOverScene extends Phaser.Scene {
    */
   _showBoard(highlightId, modded) {
     this.board.setVisible(true);
-    this.board.setEntries(this.rows, highlightId);
+    // The ledger panel shows GL.LEDGER.boardRows rows: the top of the board, or - when this run ranks lower - the
+    // window around it, numbered with its true ranks.
+    const n = GL.LEDGER.boardRows;
+    const all = Array.isArray(this.rows) ? this.rows : [];
+    const at = highlightId === undefined ? -1 : all.findIndex((r) => r && r.id === highlightId);
+    const start = at < n ? 0 : Math.min(at - 2, Math.max(0, all.length - n));
+    this.board.rankBase = start;
+    this.board.setEntries(all.slice(start, start + n), highlightId);
     const draftRun = this.rec?.dailyMode === 'draft';
     this.viewBoard = draftRun ? null : (modded ? BOARD_OPEN : BOARD_PURE);
     if (this.boardBtn) {
@@ -1033,48 +1259,48 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   /**
-   * The quiet "SHOP: B / LB" line, right-aligned on the footer row.
+   * The quiet "B / LB SHOP" line, centred in the ONE reserved offer slot (GL.OFFER).
    *
-   * The footer already carries the retry hint centred, and the awards line sits at y 246. Rather than
-   * invent a third row (there is no free band at 480x270), the hint is drawn on the same y as the footer,
-   * anchored right, and the geometry is asserted in tests against the footer's measured ink width.
+   * Exactly one contextual offer ever occupies the slot: the autoprompt popup (which hides the slot), the upgrade nudge,
+   * or this hint - and later Teach-it / double Shards. `_syncNudge` replaces the hint with the nudge; neither shows
+   * during initials entry or while the shop is open.
    */
   _buildShopHint() {
     // Never during initials entry: B types a letter there (audit UI-A).
-    if (this.shopHint || this.entry) return;
-    this.shopHint = new NeonText(this, this.theme, GAME_WIDTH - 4, GAME_HEIGHT - 5, SHOP_HINT, {
-      color: 'amber', anchor: 'right', vAnchor: 0.5, outline: 'none',
+    if (this.shopHint || this.entry || this.compact) return; // compact: no 12 px offer slot, SHOP is a tool
+    this.shopHint = new NeonText(this, this.theme, GAME_WIDTH / 2, GL.OFFER.y + GL.OFFER.h / 2, SHOP_HINT, {
+      color: 'amber', anchor: 'center', vAnchor: 0.5, outline: 'none',
     });
-    this.shopHint.setAlpha(0.75);
+    this.shopHint.setAlpha(0.85);
+    if (typeof this._syncOfferPlate === 'function') this._syncOfferPlate();
   }
 
   /**
-   * The Game Over upgrade nudge (UpgradeNudge.js): ONE line on the footer row, right-aligned where the
-   * SHOP hint sits, which it replaces while shown. It is not modal and never touches retry: the footer's
-   * retry text just shrinks to its compact form on the left, Space / Enter / A are unchanged, and a click on
-   * the line (or B / LB, as for the hint) opens the shop. Hidden during initials entry and while the shop is
-   * open, and never shown when the autoprompt popup fires (`nudgeSuppressed`).
+   * The Game Over upgrade nudge (UpgradeNudge.js): ONE line in the offer slot, which it replaces the SHOP hint in
+   * while shown. It is not modal and never touches retry. A click on the slot (or B / LB, as for the hint) opens the
+   * shop. Hidden during initials entry and while the shop is open, and never shown when the autoprompt popup fires
+   * (`nudgeSuppressed`).
    * @returns {void}
    */
   _syncNudge() {
     this._hideNudge();
+    if (this.compact) return; // compact: SHOP lives in the TOOLS grid (a 12 px offer line is not a touch target)
     if (this.nudgeSuppressed || this.entry || this.shopOpen || !this.alive || this.leaving || !this.footer) return;
     let nudge = null;
     try { nudge = upgradeNudge(this.registry.get(REG.PROFILE)); } catch (e) { nudge = null; }
     if (!nudge) return;
-    const footerW = measureText(RETRY_FOOTER_COMPACT);
-    const room = GAME_WIDTH - 4 - (4 + footerW + 12);
-    const text = ellipsize(nudge.text, room);
+    // The slot carries the offer AND its key (B / LB), so the one control-hint line need not.
+    const room = GL.OFFER.w - 16 - measureText(`  ${SHOP_HINT}`);
+    const text = `${ellipsize(nudge.text, room)}  ${SHOP_HINT}`;
     this._hideShopHint(); // the nudge is the shop offer now; B / LB still opens it
-    this.footer.setText(RETRY_FOOTER_COMPACT);
-    if (this.footer.setX) this.footer.setX(4 + Math.round(footerW / 2));
-    this.nudgeText = new NeonText(this, this.theme, GAME_WIDTH - 4, GAME_HEIGHT - 5, text, {
-      color: nudge.kind === 'next' ? 'lime' : 'amber', anchor: 'right', vAnchor: 0.5, outline: 'none',
+    this.nudgeText = new NeonText(this, this.theme, GAME_WIDTH / 2, GL.OFFER.y + GL.OFFER.h / 2, text, {
+      color: nudge.kind === 'next' ? 'lime' : 'amber', anchor: 'center', vAnchor: 0.5, outline: 'none',
     });
-    this.nudgeZone = this.add.zone(GAME_WIDTH - 2, GAME_HEIGHT - 5, measureText(text) + 8, 12).setOrigin(1, 0.5)
+    this.nudgeZone = this.add.zone(GL.OFFER.x, GL.OFFER.y, GL.OFFER.w, GL.OFFER.h).setOrigin(0, 0)
       .setInteractive({ useHandCursor: true });
     this.nudgeZone.on('pointerdown', () => { if (this.alive && !this.leaving && !this.entry) this._openShop({ requested: true }); });
     this.nudge = nudge;
+    if (typeof this._syncOfferPlate === 'function') this._syncOfferPlate();
   }
 
   /** @returns {void} */
@@ -1086,10 +1312,7 @@ export class GameOverScene extends Phaser.Scene {
     this.nudgeText = null;
     this.nudgeZone = null;
     this.nudge = null;
-    if (this.footer && this.footer.main && this.footer.main.text === RETRY_FOOTER_COMPACT) {
-      this.footer.setText(RETRY_FOOTER);
-      if (this.footer.setX) this.footer.setX(GAME_WIDTH / 2);
-    }
+    if (typeof this._syncOfferPlate === 'function') this._syncOfferPlate();
   }
 
   /** @returns {void} */
@@ -1097,6 +1320,23 @@ export class GameOverScene extends Phaser.Scene {
     if (!this.shopHint) return;
     this.shopHint.destroy();
     this.shopHint = null;
+    if (typeof this._syncOfferPlate === 'function') this._syncOfferPlate();
+  }
+
+  /** The dark-glass plate behind the offer slot: drawn only while an offer is in it (an empty slot stays empty). */
+  _syncOfferPlate() {
+    const g = this._offerPlate;
+    if (!g || !g.scene) return;
+    const on = Boolean(this.shopHint || this.nudgeText);
+    g.setVisible(on);
+    g.clear();
+    if (!on) return;
+    const pal = this.theme.pal;
+    const O = GL.OFFER;
+    g.fillStyle(pal.bg, 0.7);
+    g.fillRect(O.x, O.y, O.w, O.h);
+    g.lineStyle(1, this.nudge && this.nudge.kind === 'next' ? pal.lime : pal.amber, 0.45);
+    g.strokeRect(O.x + 0.5, O.y + 0.5, O.w - 1, O.h - 1);
   }
 
   /**
@@ -1172,7 +1412,9 @@ export class GameOverScene extends Phaser.Scene {
   /** Partially unfolded panel: consume a hit, but do not yet activate it. */
   _reportButtonRendered() {
     const panel=this.left;
+    // R REPORT lives on the DETAILS tab: on the summary tab it is not a rendered target (a tap there is not a REPORT hit).
     return Boolean(this.reportBtn?.zone?.scene && panel?.scene &&
+      this.detailsC?.visible!==false &&
       panel.visible!==false && panel.alpha>0.02 &&
       this.reportBtn.visible!==false && this.reportBtn.alpha>0.02);
   }
@@ -1221,25 +1463,12 @@ export class GameOverScene extends Phaser.Scene {
     this.ghostView=new GhostFavoritesView(this,this.theme,{library,tape,onClose:()=>this._closeGhosts(),onEvidence:()=>this._openEvidenceView()});
   }
 
-  /**
-   * Issue #68: Cemetery Montage entry point, above the RUN REPORT panel (the only free band at every board state:
-   * the LEDGER title row grows to 'LEDGER // YOU ARE ON THE BOARD'). Shown when this run recorded a ghost tape and
-   * the montage is not switched off; never opens by itself.
-   */
-  _buildMontageButton() {
-    const tape = this.registry.get(REG.LAST_GHOST_TAPE);
-    const style = sanitizeMontageStyle((this.registry.get(REG.SETTINGS) || {}).cemeteryMontage);
-    this.montageBest = false;
-    if (style === 'off' || !tape || tape.runId !== this.rec.id) return;
-    this.montageBtn = new Button(this, this.theme, { x: 326, y: 36, w: 50, h: 14, label: 'MONT M', color: 'lime', onClick: () => this._openMontage() });
-  }
-
   /** A new distance best: the montage is the celebration, so its button says so (static under reduced motion). */
   _montageBest() {
     this.montageBest = true;
     const b = this.montageBtn;
     if (!b || !this.alive) return;
-    try { b.setLabel?.('NEW BEST  M'); } catch (e) { /* label is cosmetic */ }
+    try { b.setLabel?.('M NEW BEST'); } catch (e) { /* label is cosmetic */ }
     if (!isReducedMotion(this) && this.tweens) this.tweens.add({ targets: b, alpha: { from: 1, to: 0.55 }, duration: 420, yoyo: true, repeat: 5 });
   }
 
@@ -1253,14 +1482,6 @@ export class GameOverScene extends Phaser.Scene {
     this.ghostView = new CemeteryMontageView(this, this.theme, {
       history: this.registry.get(ATTEMPT_HISTORY_KEY) || null, library: this.registry.get(REG.GHOSTS) || null,
       tape, heroIsBest: this.montageBest === true, onClose: () => this._closeGhosts(),
-    });
-  }
-
-  /** #82: the local-only readout reuses the existing modal slot/teardown. */
-  _buildLocalRankingsButton() {
-    this.localRanksBtn = new Button(this,this.theme,{
-      x:378,y:36,w:89,h:14,label:'RANKS L/VIEW',color:'cyan',
-      onClick:()=>this._openLocalRankings(),
     });
   }
 
@@ -1392,8 +1613,8 @@ export class GameOverScene extends Phaser.Scene {
     this.reduced = isReducedMotion(this);
     const rec = this.rec;
     const aw = this.registry.get(REG.LAST_AWARDS) || null;
-    const quiet = [this.rule, this.crashLine, this.footer, this.shopHint, this.xpText, this.levelText, this.rewardsText, this.resonance,
-      ...(this.buttons || [])].filter(Boolean);
+    const quiet = [this.rule, this.crashLine, this.footer, this.shopHint, this.nudgeText, this._offerPlate, this.xpText, this.levelText, this.rewardsText, this.resonance,
+      ...(this.buttons || []), ...(this.moreBtns || []).map((m) => m.btn)].filter(Boolean);
     for (const o of quiet) o._a = o === this.rewardsText ? (aw && aw.leveledTo ? 1 : 0.7) : o.alpha;
     const panels = [this.left, this.right];
     if (this.reduced) {
@@ -1454,7 +1675,8 @@ export class GameOverScene extends Phaser.Scene {
     this._fadeIn(this.crashLine, 200, 300);
     this._openPanel(this.left, 330, 'magenta');
     this._openPanel(this.right, 470, 'cyan');
-    for (const o of [...(this.buttons || []), this.footer, this.shopHint, this.xpText, this.levelText, this.rewardsText, this.resonance]) this._fadeIn(o, 240, 760);
+    for (const o of [...(this.buttons || []), ...(this.moreBtns || []).map((m) => m.btn), this.footer, this.shopHint, this.nudgeText, this._offerPlate,
+      this.xpText, this.levelText, this.rewardsText, this.resonance]) this._fadeIn(o, 240, 760);
     // 560: rows slide in, score and row tallies count up with ticks
     stat.forEach((g, i) => g.forEach((o) => this._fadeIn(o, 160, 560 + i * 55)));
     this._tally(560);
@@ -1487,8 +1709,8 @@ export class GameOverScene extends Phaser.Scene {
         // score punch
         this._tw({
           duration: 260,
-          onUpdate: (_p, raw) => { if (this.scoreText.scene) this.scoreText.setScale(3 * (1 + 0.08 * Math.sin(Math.PI * raw))); },
-          onComplete: () => { if (this.scoreText.scene) this.scoreText.setScale(3); this._finishReveal(); },
+          onUpdate: (_p, raw) => { if (this.scoreText.scene) this.scoreText.setScale(this.scoreScaleN * (1 + 0.08 * Math.sin(Math.PI * raw))); },
+          onComplete: () => { if (this.scoreText.scene) this.scoreText.setScale(this.scoreScaleN); this._finishReveal(); },
         });
       },
     });
@@ -1511,7 +1733,7 @@ export class GameOverScene extends Phaser.Scene {
     for (const t of list) { try { t.stop(); } catch (e) { /* already finished */ } }
     this._skipping = false;
     this._slam = false;
-    if (this.scoreText && this.scoreText.scene) this.scoreText.setScale(3);
+    if (this.scoreText && this.scoreText.scene) this.scoreText.setScale(this.scoreScaleN || 3);
     this._finishReveal();
   }
 
@@ -1523,7 +1745,7 @@ export class GameOverScene extends Phaser.Scene {
   /** A hard horizontal line blown out from the header's centre. */
   _shockwave() {
     const g = this.add.graphics().setDepth(9000);
-    const y = 8 + Math.round((this.title.scaleY * 8) / 2) + 2;
+    const y = this.GO.HEADLINE_Y + Math.round((this.title.scaleY * 8) / 2) + 2;
     const col = this.theme.color('danger');
     this._tw({
       duration: 300,
@@ -1624,6 +1846,8 @@ export class GameOverScene extends Phaser.Scene {
     // Typing in the initials entry is not "the player is already playing": it must not drop a pending popup.
     if (!this.entry && typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
     if (this.leaving) return;
+    // Compact TOOLS overlay: any input closes it; Esc / B only closes (a hotkey still does its own thing).
+    if (this.toolsOpen) { this._closeTools(); if (action === 'cancel') return; }
     // Decision 7: Space / pad RB ('retry') retry from every state in one press: shop open or not, armed or
     // not, and during initials entry (where it saves first, like Space does there).
     if (action === 'retry') {
@@ -1681,6 +1905,7 @@ export class GameOverScene extends Phaser.Scene {
     else if (action === 'alt') this.newSeed();
     else if (action === 'cancel') this.toTitle();
     else if (action === 'left' || action === 'right') this._toggleBoardView(action === 'right' ? BOARD_PURE : BOARD_OPEN);
+    else if (action === 'up' || action === 'down') this._setTab(action === 'down' ? 'details' : 'summary');
   }
 
   _commitPending() {
@@ -1738,8 +1963,10 @@ export class GameOverScene extends Phaser.Scene {
     if (typeof this._cancelShopAutoprompt === 'function') this._cancelShopAutoprompt();
     this._commitPending();
     uiSfx(this, 'uiBack');
-    this.scene.stop(SCENES.UI);
-    this.scene.start(SCENES.TITLE);
+    sceneTransition(this, () => {
+      this.scene.stop(SCENES.UI);
+      this.scene.start(SCENES.TITLE);
+    }, { duration: 300 });
   }
 
   async _copySeed() {
@@ -1754,7 +1981,7 @@ export class GameOverScene extends Phaser.Scene {
       this.copyBtn.setLabel('COPY');
       this.seedText.setColorKey('lime');
     });
-    if (!ok) this.footer.setText(`CLIPBOARD BLOCKED - SEED: ${String(shareableSeed(this.rec) || '').toUpperCase()}`);
+    if (!ok) this.footer.setText(ellipsize(`CLIPBOARD BLOCKED - SEED: ${String(shareableSeed(this.rec) || '').toUpperCase()}`, GL.HINT.w));
   }
 
   /** Drop presentation-only shake; do not apply an OLD camera's saved scroll
@@ -1783,6 +2010,7 @@ export class GameOverScene extends Phaser.Scene {
       } else this._seededShake = null;
     }
     this.backdrop.update(time);
+    this._syncMoreStrip();
     if (this.board && this.board.visible) this.board.tick(delta);
     // glitchy header (held still while the slam plays, and under reduced motion)
     if (this._slam || isReducedMotion(this)) return;

@@ -6,6 +6,7 @@
  * Classic keeps its original wording. Valley push hints for the Trick Deck are fixed strings: they must never name
  * the BSOD close-escape trick (see UIScene.onHint).
  */
+import { hasOverrides, actionKeyLabel } from '../systems/KeyBindings.js';
 import { CONTROL_LAYOUTS, TRICK_KEYS_RIGHT, TRICK_KEYS_LEFT, normalizeControlLayout } from '../systems/ControlLayouts.js';
 
 const CLASSIC_HINTS = {
@@ -72,8 +73,17 @@ const VALLEY_OTHER = 'STALLED? HOP + SAIL';
  * touch, `layout` is a control layout (unknown or missing values fall back to the Trick Deck default).
  * Returns '' when there is no label.
  */
-export function hintLabel(id, mode, layout) {
+export function hintLabel(id, mode, layout, keyBindings) {
   const lay = normalizeControlLayout(layout);
+  if (mode === 'keyboard' && hasOverrides(keyBindings, lay)) {
+    // Player remaps (Settings > KEYBOARD REMAP): name the keys they actually set.
+    const k = (a) => actionKeyLabel(lay, keyBindings, a);
+    if (id === 'hop') return `${k('hop')}  HOP`;
+    if (id === 'push' && lay === CONTROL_LAYOUTS.CLASSIC) return `${k('push')}  PUSH`;
+    if (id === 'push') return `STALLED? HOP + ${k('parachute')} SAIL`;
+    if (id === 'flip') return lay === CONTROL_LAYOUTS.CLASSIC ? `IN AIR  HOLD ${k('tiltBack')} / ${k('tiltForward')}  FLIP` : `IN AIR  ${k('tiltForward')} / ${k('tiltBack')}  FLIP`;
+    if (id === 'tuck') return lay === CONTROL_LAYOUTS.CLASSIC ? `${k('tiltBack')}+${k('tiltForward')}  TUCK` : `${k('tuck')}  TUCK`;
+  }
   if (id === 'push' && lay !== CONTROL_LAYOUTS.CLASSIC) {
     return mode === 'keyboard' ? VALLEY_KEYBOARD[lay] : VALLEY_OTHER;
   }

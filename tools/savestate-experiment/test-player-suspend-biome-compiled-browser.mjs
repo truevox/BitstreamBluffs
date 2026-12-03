@@ -40,6 +40,9 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
  '.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2',
  '.webmanifest':'application/manifest+json','.bin':'application/octet-stream'};
 const errors=[],outbound=[],actions=[];
+// v2.31.0 polish: Pause shows player-language failure text and logs the code as `[savestate] suspend failed: <code>`
+// (it used to print `SUSPEND FAILED: SLOT OCCUPIED`). Keep the probe's intent by checking the logged code as well.
+const failureCodes=[];
 let browser,server;
 const slotRead=async page=>page.evaluate(async()=>{
  const req=indexedDB.open('bb-single-use-suspend-v1',1);
@@ -151,7 +154,8 @@ try{
   outbound.push(route.request().method()+':'+url);
   return route.abort();
  });
- const watch=p=>p.on('pageerror',error=>errors.push(String(error.message)));
+ const watch=p=>{p.on('pageerror',error=>errors.push(String(error.message)));
+   p.on('console',m=>{const k=/^\[savestate\] suspend failed: (.+)$/.exec(m.text());if(k)failureCodes.push(k[1]);});};
  const p=await context.newPage();watch(p);
  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.__bbGame?.scene.isActive('TitleScene'),null,{timeout:60000});
@@ -285,8 +289,8 @@ try{
   assert(evidence[deny]===true,'nonstock scenario failed '+JSON.stringify(evidence));
   assert(evidence.paused&&!evidence.canSuspend&&evidence.suspendRows===0&&evidence.resumeRows===1,
    'unsafe nonstock suspend affordance '+JSON.stringify(evidence));
-  const reason={magnet:'MAGNETS ENABLED',kodiak:'KODIAKS ENABLED'}[deny];
-  assert(evidence.suspendNotice===`SUSPEND OFF: ${reason}`,
+  const reason={magnet:"CAN'T SUSPEND WITH MAGNETS ON",kodiak:"CAN'T SUSPEND WITH KODIAKS ON"}[deny];
+  assert(evidence.suspendNotice===reason,
    'Pause did not explain unavailable save '+JSON.stringify(evidence));
   assert.deepEqual(await slotRead(p),originalReady,
    'unsupported run changed existing READY slot (or created phantom slot)');
@@ -316,13 +320,14 @@ try{
   await clickGame(p,before.point);actions.push('physical-occupied-stock-suspend');
   await p.waitForFunction(()=>{
    const g=window.__bbGame,pause=g.scene.getScene('PauseScene');
-   return g.scene.isActive('PauseScene')&&pause.suspendStatus?.main?.text?.includes('SUSPEND FAILED: SLOT OCCUPIED');
+   return g.scene.isActive('PauseScene')&&pause.suspendStatus?.main?.text==="COULDN'T SAVE. TRY AGAIN";
   },null,{timeout:30000});
   const denied=await p.evaluate(()=>{
    const g=window.__bbGame,pause=g.scene.getScene('PauseScene'),r=g.scene.getScene('RunScene');
    return {pauseSceneActive:g.scene.isActive('PauseScene'),paused:g.scene.isPaused('RunScene'),
     runId:r.runId,tick:r.simClock.tick,leaving:pause.leaving,status:pause.suspendStatus.main.text};
   });
+  assert.equal(failureCodes.at(-1),'slot-occupied','occupied-slot refusal must be the slot-occupied failure');
   assert(denied.pauseSceneActive&&denied.paused&&!denied.leaving&&denied.runId===before.runId&&
    denied.tick===before.tick,'occupied slot damaged second paused source '+JSON.stringify(denied));
   assert.deepEqual(await slotRead(p),originalReady,'occupied stock overwritten original READY');

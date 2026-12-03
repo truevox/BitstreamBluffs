@@ -18,7 +18,7 @@ describe('#244 explicit local Keep/Unpin/Export/Import controls (no network or p
   test('byte-exact import inspection accepts archive only, never claims a legitimate public score',()=>{
     const result=inspectLocalEvidenceImport(bytes(),{expectedDigest:digest()});
     expect(result).toMatchObject({ok:true,digest:digest(),buildIdentityVerified:false,replayVerified:false,
-      publicRankEligible:false,status:'LOCAL ARCHIVE ONLY — UNVERIFIED',rulesetRelation:'legacy-no-ruleset'});
+      publicRankEligible:false,status:'LOCAL ARCHIVE ONLY - UNVERIFIED',rulesetRelation:'legacy-no-ruleset'});
     expect(result.seed).toBe(legacyTape().seed);
     expect(Object.isFrozen(result)).toBe(true);
   });

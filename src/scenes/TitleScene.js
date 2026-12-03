@@ -4,17 +4,17 @@
  *
  *   - the chrome SVG wordmark top-centre, over the retro sun (chromatic-split outline layers, a gentle wave,
  *     a passing glint and periodic glitch slices; all motion off under reduce motion);
- *   - the six-item menu on a glass panel on the grid floor, left (START RUN, DAILY RUN with today's rule as
- *     its sub label, ENTER SEED, PROFILE, LEADERBOARD, SETTINGS);
- *   - a "cabinet card" on the right: level badge and title, BEST, the Daily Patch (rule, countdown, streak /
- *     today's best) and the three active missions;
- *   - the compact jukebox top-right, the HOW TO PLAY chip and the control hint at the foot;
+ *   - one tagline and one status line (level, title, best) under it;
+ *   - the menu on a glass panel on the grid floor, left: START RUN (the primary action, RESUME / BACKUP SAVE directly
+ *     above it), DAILY RUN, AI LAB (after the first manual run, NEW tag), SHOP and MORE (seed / ghost link, leaderboard,
+ *     profile, postcard, how to play, settings, museum in dev builds);
+ *   - the TODAY card on the right: the daily challenge, its countdown and streak, and the mission pips;
+ *   - the compact jukebox top-right and the control hint at the foot;
  *   - the sun, ranges, rider and grid left open in the centre column.
  *
- * Every rectangle comes from MissionsLayout (TITLE_BANDS, TITLE_CARD, titleMenuLayout) and ProfileLayout
- * (titleBadgeLayout), which are overlap-tested in Jest.
+ * Every rectangle comes from TitleLayout / TitleMoreLayout (overlap-tested in Jest; spec docs/ui/issue-494-title-hierarchy-final.md).
  *
- * Operable by keyboard, gamepad and touch/mouse. HOW TO PLAY: H, pad X/Y or SELECT, or the chip. After
+ * Operable by keyboard, gamepad and touch/mouse. HOW TO PLAY: H, pad X/Y or SELECT, or MORE. After
  * ATTRACT_MS without input the cabinet goes into attract mode (panels dim, PRESS START blinks, the rider
  * throws tricks); any input restores it and is swallowed, so waking the cabinet never also fires a menu item.
  *
@@ -27,6 +27,7 @@ import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
+import { maybeShowTelemetryNotice } from '../ui/TelemetryNotice.js';
 import { onBoard, competingBoard } from '../systems/Ranking.js';
 import { upgradeLoadoutForRun } from '../systems/PermanentUpgrades.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -38,11 +39,12 @@ import { Button } from '../ui/Button.js';
 import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { Backdrop } from '../ui/Backdrop.js';
-import { buildTitleMissionList } from '../ui/MissionsUi.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
-import { missionListLayout } from '../ui/MissionsLayout.js';
-import { TITLE_BEST_X, TITLE_BEST_Y, TITLE_BANDS, TITLE_CARD, TITLE_CARD_INNER_W, TITLE_HORIZON, TITLE_SAVE_ACTIONS, titleMenuLayout, titleMenuTextLayout, overlaps, titleBestText, titleChaseText } from '../ui/MissionsLayout.js';
+import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TitleMoreView } from '../ui/TitleMoreView.js';
+import { useCompactLayout } from '../ui/TouchProfile.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
 import { addScanlines, playCrtPowerOn } from '../ui/Scanlines.js';
 import { openDim, closeDim, sceneTransition, isReducedMotion, tweenProgress, Ease, clamp01 } from '../ui/Motion.js';
@@ -59,22 +61,24 @@ import { JukeboxHUD } from '../ui/JukeboxHUD.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { guestPracticeLaunch } from '../systems/ghost/GuestPractice.js';
 import { showTakeoverNotice } from '../ui/TakeoverNotice.js';
-import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
+import { PostcardOpenView } from '../ui/PostcardOpenView.js';
 import {consumePostcardLink} from '../systems/replay/PostcardLink.js';
 import { POSTCARD_AUTO_SHARE_KEY } from '../systems/replay/PostcardAutoShare.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
-import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
+// Savestate tooling is lazy: it is only needed once the resume chip / pause menu is used, not to reach the Title.
+const suspendController=()=>import('../systems/savestate/manualSuspendController.js');
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
+import { hintRow, PRESS_AGAIN } from '../ui/HintGrammar.js';
+import {suspendFailureText} from '../systems/savestate/suspendText.js';
 import physicsAttractReel from '../data/attractPhysicsReel.json';
 import attractDemoTape from '../data/attractDemoTape.json';
 import { buildAttractDemoDescriptor, canLaunchAttractDemo } from '../systems/replay/AttractDemo.js';
 
-/** Safe save actions now sit beside START RUN in the left cabinet column,
- * rather than blocking the animated rider in the centre. Readonly peek NEVER
+/** Safe save actions sit directly above START RUN (TitleLayout.saveSpot): one full chip, or BACKUP SAVE + CLEAR OLD SAVE
+ * side by side for an incompatible save. They never block the animated rider in the centre. Readonly peek NEVER
  * claims a save or exposes stored bytes.
  */
-const RESUME_CHIP=TITLE_SAVE_ACTIONS.resume;
-const BACKUP_CHIP=TITLE_SAVE_ACTIONS.backup;
+const SAVE_FULL=titleSaveChips(false).full;
 const hasPendingAttractIntent = (registry) => Boolean(
 	registry?.get?.(REG.GUEST_PRACTICE) || registry?.get?.(REG.GHOST_REPLAY) ||
 	registry?.get?.(REG.TAKEOVER) || registry?.get?.(POSTCARD_AUTO_SHARE_KEY)
@@ -89,10 +93,10 @@ const BLEND_ADD = 1;
 /** Logo depth: above the backdrop and the panels' glow, below views and the dim. */
 const LOGO_DEPTH = 5;
 
-const HINT_TEXT = '↑↓ SELECT   ENTER / A CONFIRM   H / X HOW TO PLAY';
+const HINT_TEXT = hintRow([{ keys: ['↑↓'], label: 'SELECT' }, { keys: ['ENTER', 'A'], label: 'CONFIRM' }, { keys: ['H', 'X'], label: 'HOW TO PLAY' }]);
 // #85 limited Museum preview: no saved-data reads or physics execution.
-export const MUSEUM_CHIP = Object.freeze({x:226,y:204,w:80,h:14});
 export const MUSEUM_GALLERY_PATH = 'tools/museum-of-bad-physics.html';
+import { showStorageNotices } from '../ui/StorageNotice.js';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -101,6 +105,8 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     this.starting = false;
+    this.compact = useCompactLayout(this); // #496: phone landscape gets the 32 px compact Title
+    this._compactLayout = null;
     this.view = null;
     this.dim = null;
     this.attract = false;
@@ -118,9 +124,11 @@ export class TitleScene extends Phaser.Scene {
     this.daily = DailyPatch.getDailyInfo();
 
     this._buildLogo();
+    this._buildPlayerLine();
     this._buildMenu();
     this._buildCard();
     this._buildFooter();
+    showStorageNotices(this, theme); // unreadable save / memory-only storage
     void this._refreshSuspendHint();
     // the rolling band is a menu-only flourish; the power-on plays once per page load (Scanlines.js)
     GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
@@ -147,6 +155,7 @@ export class TitleScene extends Phaser.Scene {
       this._closeView();
     });
     this.cameras.main.fadeIn(180, 5, 6, 15);
+    maybeShowTelemetryNotice(this, theme); // first-run playtest-telemetry notice (non-blocking)
     showTakeoverNotice(this, theme); // #72: why a takeover was refused or aborted, shown once
     // #74: both cold links and same-tab fragment navigations open a PREVIEW.
     // Neither runs a replay until the player explicitly presses OPEN.
@@ -170,7 +179,7 @@ export class TitleScene extends Phaser.Scene {
     } else {
       this._buildLogoFallback();
     }
-    this.sub = new NeonText(this, theme, GAME_WIDTH / 2, TITLE_BANDS.tagline.y, 'A DOWNHILL NEON TRICK RACE', {
+    this.sub = new NeonText(this, theme, GAME_WIDTH / 2, TITLE_BAND.tagline.y, TITLE_TAGLINE, {
       color: 'cyan', anchor: 'center', outline: 'dark',
     }).setDepth(LOGO_DEPTH);
     this._initLogoFx();
@@ -359,153 +368,110 @@ export class TitleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ menu
 
+  /** The Lab scene ships separately; its row exists only when the scene is registered (never a dead row). */
+  _labAvailable() {
+    try { return !!(this.scene.manager && this.scene.manager.keys && this.scene.manager.keys.LabScene); } catch (e) { return false; }
+  }
+
   _buildMenu() {
     const theme = this.theme;
-    // Panel height is DERIVED from the row count (MissionsLayout.titleMenuLayout), not hard-coded, so a future
-    // row cannot be silently clipped. Six rows fill the band on the grid floor at a 16 px pitch; the seventh
-    // (SHOP) tightens the pitch to 14 px, and an eighth would not fit. ACHIEVEMENTS stays in PROFILE (as does
-    // PROFILE -> SHOP), and the controls reference is HOW TO PLAY (hotkey / chip / Settings), not a row.
-    const items = [
-      { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
-      { kind: 'action', label: 'DAILY RUN', color: 'magenta', sub: ellipsize(dailyEventForDateKey(this.daily.dateKey)?.name || (this.daily.rule ? this.daily.rule.name.toUpperCase() : ''), 76), onSelect: () => this._openDailyModes() },
-      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: () => this._openSeed() },
-      {
-        kind: 'action',
-        label: 'PROFILE',
-        color: 'lime',
-        onSelect: () => {
-          // The shop is opened FROM the profile and returns TO it. Closing the shop straight to Title
-          // would make Escape a two-screen jump — the player pressed back once and lost their place,
-          // and a keys-only player had no way to tell what had happened.
-          const openProfile = () => this._openView(new ProfileView(this, theme, {
-            // SHOP-2: a title equipped inside Profile -> TITLES changes the badge, so redraw it on the way out.
-            onClose: () => { this._closeView(); this._refreshLevelBadge(); },
-            onShop: () => this._openView(new ShopView(this, theme, { onClose: () => { openProfile(); } })),
-          }));
-          openProfile();
-        },
-      },
+    const profile = this.registry.get(REG.PROFILE) || {};
+    const lab = labRowVisible({ runs: profile.lifetime && profile.lifetime.runs, labAvailable: this._labAvailable() });
+    // #494 final: one primary action and four calm rows (five once the Lab unlocks). Everything else lives under MORE
+    // (TitleMoreView). Daily has this one launch row; the TODAY card is its read-out and also opens it.
+    const defs = {
+      start: { kind: 'action', label: 'START RUN', color: 'lime', primary: true, onSelect: () => this.startRun(randomSeed()) },
+      daily: { kind: 'action', label: 'DAILY RUN', color: 'magenta', onSelect: () => this._openDailyModes() },
+      lab: { kind: 'action', label: 'AI LAB', color: 'cyan', sub: this.registry.get('labVisited') ? undefined : 'NEW', subColor: 'lime', subAlpha: 1, onSelect: () => this._openLab() },
       // Top-level SHOP (2026-12-02): the same ShopView as PROFILE -> SHOP, closing straight back to this menu.
-      { kind: 'action', label: 'SHOP', color: 'amber', onSelect: () => this._openView(new ShopView(this, theme, { onClose: () => this._closeView() })) },
-      { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: () => this._openView(new LeaderboardView(this, theme, { onClose: () => this._closeView() })) },
-      { kind: 'action', label: 'SETTINGS', color: 'cyan', onSelect: () => this._openView(new SettingsView(this, theme, { onClose: () => this._closeView() })) },
-    ];
-    // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the
-    // whole Title screen at boot.
-    const geo = titleMenuLayout(items.length);
-    const copy = titleMenuTextLayout(items);
+      shop: { kind: 'action', label: 'SHOP', color: 'amber', onSelect: () => this._openView(new ShopView(this, theme, { onClose: () => this._closeView() })) },
+      more: { kind: 'action', label: 'MORE', color: 'cyan', onSelect: () => this._openMore() },
+    };
+    const items = titleRowIds({ lab }).map((id) => defs[id]);
+    // Declared AFTER `items`: reading it first was a temporal-dead-zone ReferenceError that blanked the whole Title.
+    const compactL = this.compact ? compactTitleLayout({ rows: items.length }) : null;
+    this._compactLayout = compactL;
+    const geo = compactL ? compactL.menu : titleMenuGeometry(items.length);
+    const copy = compactL ? [] : titleMenuTextRects(items);
     if (copy.some(r => r.sub && overlaps(r.label, r.sub, 5))) {
       throw new Error('Title menu label overlaps its sub-label');
     }
-    if (!geo.fits) {
-      // Fail visibly in development rather than shipping a row under the hint: the menu is full.
-      console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}, band ends at ${TITLE_BANDS.menu.y + TITLE_BANDS.menu.h}`);
+    if (!compactL && !geo.fits) {
+      console.warn(`Title menu does not fit: ${items.length} rows reach y${geo.lastRowBottom}`);
     }
     // Translucent glass: the grid floor shows through, so the panel reads as a cabinet bezel, not a wall.
     this.menuPanel = new Panel(this, theme, {
       x: geo.x, y: geo.y, w: geo.w, h: geo.h, color: 'cyan', fillAlpha: 0.62,
     });
-    this.menu = new MenuList(this, theme, { x: 4, y: geo.inset, w: geo.w - 8, rowH: geo.rowH, items, scale: geo.scale, parent: this.menuPanel });
+    this.menu = new MenuList(this, theme, { x: 4, y: geo.inset, w: geo.w - 8, rowH: geo.rowH, items, scale: geo.scale, parent: this.menuPanel,
+      ...(compactL ? { columns: geo.columns, rowsPerColumn: geo.rowsPerColumn } : {}) });
   }
 
-  // ------------------------------------------------------------------ cabinet card
+  /** Open the AI Lab (scene registered only in builds that ship it). */
+  _openLab() {
+    if (this.starting || this.view || !this._labAvailable()) return;
+    this.registry.set('labVisited', true);
+    this.starting = true; // the wipe takes a moment: no second tap may open it twice
+    sceneTransition(this, () => this.scene.start('LabScene'), { duration: 300 });
+  }
 
-  /** The right-hand card: player section, Daily Patch, missions. */
-  _buildCard() {
+  /** MORE: supporting features, one tap away. Sub-screens opened from here return to it on back. */
+  _openMore() {
+    if (this.starting) return;
+    const sel = (fn) => () => { this._pendingFromMore = true; fn(); };
+    const items = [
+      { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: sel(() => this._openSeed()) },
+      { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: sel(() => this._openView(new LeaderboardView(this, this.theme, { onClose: () => this._backFromView() }))) },
+      { kind: 'action', label: 'PROFILE', color: 'lime', onSelect: sel(() => this._openProfile()) },
+      { kind: 'action', label: 'POSTCARD', color: 'magenta', sub: 'O', onSelect: sel(() => this._openPostcard(true)) },
+      { kind: 'action', label: 'HOW TO PLAY', color: 'amber', sub: 'H', onSelect: sel(() => this._openHelp(true)) },
+      { kind: 'action', label: 'SETTINGS', color: 'cyan', onSelect: sel(() => this._openView(new SettingsView(this, this.theme, { onClose: () => this._backFromView() }))) },
+    ];
+    // The Museum of Bad Physics is a public page that ships in production: shown to everyone (M also opens it).
+    items.push({ kind: 'action', label: 'BAD PHYSICS', color: 'amber', sub: 'MUSEUM  NEW TAB', onSelect: sel(() => this._openMuseum(true)) });
+    this._openView(new TitleMoreView(this, this.theme, { items, onClose: () => this._closeView() }));
+  }
+
+  /** Back out of a sub-screen: to MORE when it was opened from there, else to the Title. */
+  _backFromView() {
+    const toMore = this._fromMore === true;
+    this._closeView();
+    if (toMore) this._openMore();
+  }
+
+  _openProfile() {
     const theme = this.theme;
-    const C = TITLE_CARD;
-    const S = C.sections;
-    this.cardPanel = new Panel(this, theme, { x: C.x, y: C.y, w: C.w, h: C.h, color: 'magenta', fillAlpha: 0.66 });
-    const card = this.cardPanel;
-    // decoration under the text: player-section wash, section rules, the MISSIONS rule
-    this.cardG = new Phaser.GameObjects.Graphics(this);
-    card.add(this.cardG);
-    this.cardDecoUnbind = theme.bind((pal) => this._paintCard(pal));
-    card.once('destroy', () => this.cardDecoUnbind && this.cardDecoUnbind());
-    const txt = (x, y, text, opts) => {
-      const t = new NeonText(this, theme, x, y, text, { outline: 'none', ...opts });
-      card.add(t);
-      return t;
-    };
-    // the cabinet label: "1UP", right of the badge
-    txt(C.w - C.pad, S.level, '1UP', { color: 'amber', anchor: 'right', outline: 'glow' });
-    this._buildLevelBadge();
-    this.bestText = txt(TITLE_BEST_X - C.x, TITLE_BEST_Y - C.y, 'BEST --', { color: 'lime' });
+    // The shop is opened FROM the profile and returns TO it. Closing the shop straight to Title
+    // would make Escape a two-screen jump, and a keys-only player had no way to tell what had happened.
+    const openProfile = () => this._openView(new ProfileView(this, theme, {
+      // SHOP-2: a title equipped inside Profile -> TITLES changes the badge, so redraw it on the way out.
+      onClose: () => { this._backFromView(); this._refreshPlayerLine(); },
+      onShop: () => this._openView(new ShopView(this, theme, { onClose: () => { openProfile(); } })),
+    }));
+    openProfile();
+  }
+
+  // ------------------------------------------------------------------ status line, TODAY card
+
+  /** Level, title and best: one line under the logo. Tapping it opens the profile. */
+  _buildPlayerLine() {
+    const P = TITLE_BAND.player;
+    this.playerText = new NeonText(this, this.theme, P.x + P.w / 2, P.y, '', { color: 'lime', anchor: 'center', outline: 'dark' }).setDepth(LOGO_DEPTH);
+    this._bestM = '';
+    this._refreshPlayerLine();
     this._loadBest();
-    this._buildDailyCard(txt);
-    this._buildMissions();
+    // Compact (#496): a 12 px strip is not a touch target; PROFILE is one tap away under MORE.
+    if (this.compact) return;
+    this.playerZone = this.add.zone(P.x, P.y - 2, P.w, P.h + 4).setOrigin(0, 0).setInteractive({ useHandCursor: true }).setDepth(LOGO_DEPTH);
+    this.playerZone.on('pointerup', () => { if (!this.starting && !this.view && !this.attract) { uiSfx(this, 'uiSelect'); this._pendingFromMore = false; this._openProfile(); } });
   }
 
-  _paintCard(pal) {
-    const g = this.cardG;
-    if (!g || !g.scene) return;
-    const C = TITLE_CARD;
-    const S = C.sections;
-    g.clear();
-    // player section: a lime wash fading down, like a lit marquee
-    for (let i = 0; i < 6; i++) {
-      g.fillStyle(pal.lime, 0.07 * (1 - i / 6));
-      g.fillRect(3, 3 + i * 5, C.w - 6, 5);
-    }
-    const rule = (y, color) => {
-      const steps = 10;
-      const x0 = C.pad;
-      const w = C.w - C.pad * 2;
-      for (let i = 0; i < steps; i++) {
-        g.fillStyle(color, 0.75 * (1 - Math.abs(i - steps / 2) / (steps / 2 + 1)));
-        g.fillRect(x0 + Math.round((i * w) / steps), y, Math.ceil(w / steps), 1);
-      }
-    };
-    rule(S.rule1, pal.magenta);
-    // MISSIONS header rule, right of the label
-    const mx = C.pad + measureText('MISSIONS') + 5;
-    g.fillStyle(pal.cyan, 0.45);
-    g.fillRect(mx, S.missionsHead + 4, C.w - C.pad - mx, 1);
-    g.fillStyle(pal.cyan, 1);
-    g.fillRect(mx, S.missionsHead + 3, 2, 3);
-    // the Daily Patch date chip frame
-    if (this.dailyDateText && this.dailyDateText.scene) {
-      const w = this.dailyDateText.textWidth + 6;
-      const x = C.w - C.pad - w + 3;
-      g.fillStyle(pal.amber, 0.14);
-      g.fillRect(x, S.dailyHead - 1, w, 10);
-      g.fillStyle(pal.amber, 0.6);
-      g.fillRect(x, S.dailyHead + 9, w, 1);
-    }
-  }
-
-  /**
-   * The level badge, at the top of the card. Geometry comes from ProfileLayout.titleBadgeLayout (screen
-   * coordinates, overlap-tested); inside the card it is drawn card-local. Works without the card too (tests
-   * build only the menu).
-   */
-  _buildLevelBadge() {
-    const theme = this.theme;
-    const layout = titleBadgeLayout({
-      profile: this.registry.get(REG.PROFILE),
-      levels: (this.registry.get(REG.CONTENT) || {}).progression,
-    });
-    if (!layout) return;
-    this.levelBadge = [];
-    const card = this.cardPanel && this.cardPanel.scene ? this.cardPanel : null;
-    layout.items.forEach((it, i) => {
-      const x = card ? it.x - card.x : it.x;
-      const y = card ? it.y - card.y : it.y;
-      // the first line shares its row with the card's 1UP label
-      const room = TITLE_CARD_INNER_W - (i === 0 ? 22 : 0);
-      const t = new NeonText(this, theme, x, y, ellipsize(it.text, room), { color: it.color, outline: it.outline, alpha: it.alpha });
-      if (card) card.add(t);
-      this.levelBadge.push(t);
-    });
-  }
-
-  /** Redraw the level badge from the current profile (SHOP-2: the equipped title replaces the level title). */
-  _refreshLevelBadge() {
-    for (const t of this.levelBadge || []) {
-      try { t.destroy(); } catch (e) { /* already gone */ }
-    }
-    this.levelBadge = [];
-    this._buildLevelBadge();
+  _refreshPlayerLine() {
+    if (!this.playerText || !this.playerText.scene) return;
+    const badge = titleBadgeLayout({ profile: this.registry.get(REG.PROFILE), levels: (this.registry.get(REG.CONTENT) || {}).progression });
+    const level = badge ? badge.level : 1;
+    const title = badge && badge.items[1] ? badge.items[1].text : '';
+    this.playerText.setText(playerLineText(level, title, this._bestM));
   }
 
   _loadBest() {
@@ -517,79 +483,137 @@ export class TitleScene extends Phaser.Scene {
         // chase. Boost selection is made later on the pre-run screen and is not predicted here.
         const upgraded = upgradeLoadoutForRun(this.registry.get(REG.PROFILE)).enabled;
         const runs = (Array.isArray(all) ? all : []).filter((r) => onBoard(r, competingBoard({ modded: upgraded })));
-        if (!runs.length || !this.bestText.scene) return;
+        if (!runs.length || !this.playerText || !this.playerText.scene) return;
         const m = Math.max(...runs.map((r) => r.distanceM || 0));
-        const sc = Math.max(...runs.map((r) => r.score || 0));
-        if (m > 0) this.bestText.setText(titleBestText(fmtInt(m), fmtInt(sc)));
+        if (m > 0) { this._bestM = fmtInt(m); this._refreshPlayerLine(); }
       }).catch(() => {});
     } catch (e) { /* cosmetic */ }
   }
 
-  /** The three active missions, in the card's last section. Geometry is unit-tested in MissionsLayout. */
-  _buildMissions() {
+  /** The right-hand TODAY card: the daily challenge, its countdown and the mission pips. */
+  _buildCard() {
+    const theme = this.theme;
+    const C = TITLE_BAND.card;
+    this.cardPanel = new Panel(this, theme, { x: C.x, y: C.y, w: C.w, h: C.h, color: 'magenta', fillAlpha: 0.66 });
+    const card = this.cardPanel;
+    this.cardG = new Phaser.GameObjects.Graphics(this);
+    card.add(this.cardG);
+    this.cardDecoUnbind = theme.bind((pal) => this._paintCard(pal));
+    card.once('destroy', () => this.cardDecoUnbind && this.cardDecoUnbind());
+    const txt = (x, y, text, opts) => {
+      const t = new NeonText(this, theme, x, y, text, { outline: 'none', ...opts });
+      card.add(t);
+      return t;
+    };
+    this._buildDailyCard(txt);
+    this._buildMissions(txt);
+    // The card above the missions block opens Daily (the same screen as the DAILY RUN row).
+    const z = todayCardLayout().dailyZone;
+    const zone = this.add.zone(z.x - C.x, z.y - C.y, z.w, z.h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => { if (!this.starting && !this.view && !this.attract) { uiSfx(this, 'uiSelect'); this._openDailyModes(); } });
+    card.add(zone);
+    // missions zone is added after (on top) in _buildMissions, so it wins its own band
+    if (this.missionsZone) card.bringToTop(this.missionsZone);
+  }
+
+  _paintCard(pal) {
+    const g = this.cardG;
+    if (!g || !g.scene) return;
+    const C = TITLE_BAND.card;
+    const T = TODAY;
+    g.clear();
+    // a magenta wash fading down from the header, like a lit marquee
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle(pal.magenta, 0.09 * (1 - i / 6));
+      g.fillRect(3, 3 + i * 3, C.w - 6, 3);
+    }
+    const rule = (y, color) => {
+      const steps = 10;
+      const w = C.w - T.pad * 2;
+      for (let i = 0; i < steps; i++) {
+        g.fillStyle(color, 0.75 * (1 - Math.abs(i - steps / 2) / (steps / 2 + 1)));
+        g.fillRect(T.pad + Math.round((i * w) / steps), y, Math.ceil(w / steps), 1);
+      }
+    };
+    rule(T.rule1, pal.magenta);
+    rule(T.rule2, pal.cyan);
+    if (this.dailyDateText && this.dailyDateText.scene) {
+      const w = this.dailyDateText.textWidth + 6;
+      const x = C.w - T.pad - w + 3;
+      g.fillStyle(pal.amber, 0.14);
+      g.fillRect(x, T.head - 1, w, 10);
+      g.fillStyle(pal.amber, 0.6);
+      g.fillRect(x, T.head + 9, w, 1);
+    }
+    // mission pips: lime filled = done, cyan outline = open
+    const pips = missionPips(this._missionRows());
+    pips.forEach((done, i) => {
+      const x = T.pad + i * (T.pipW + T.pipGap);
+      if (done) {
+        g.fillStyle(pal.lime, 1);
+        g.fillRect(x, T.pips, T.pipW, T.pipH);
+      } else {
+        g.fillStyle(pal.cyan, 0.16);
+        g.fillRect(x, T.pips, T.pipW, T.pipH);
+        g.fillStyle(pal.cyan, 0.75);
+        g.fillRect(x, T.pips, T.pipW, 1);
+        g.fillRect(x, T.pips + T.pipH - 1, T.pipW, 1);
+        g.fillRect(x, T.pips, 1, T.pipH);
+        g.fillRect(x + T.pipW - 1, T.pips, 1, T.pipH);
+      }
+    });
+  }
+
+  _missionRows() {
+    const view = this.registry.get(REG.MISSIONS);
+    return ((view && view.active) || []).slice(0, 3);
+  }
+
+  /** Mission block: header, count, X REROLL hint, three pips and the first open mission. Geometry: TitleLayout. */
+  _buildMissions(txt) {
     try {
-      const view = this.registry.get(REG.MISSIONS);
-      const rows = (view && view.active) || [];
-      const card = this.cardPanel;
-      if (card) {
-        const S = TITLE_CARD.sections;
-        const done = rows.filter((r) => r && r.done).length;
-        card.add(new NeonText(this, this.theme, TITLE_CARD.pad, S.missionsHead, 'MISSIONS', { color: 'cyan', outline: 'none' }));
-        if (rows.length) {
-          const doneText = `${done}/${Math.min(3, rows.length)}`;
-          card.add(new NeonText(this, this.theme, TITLE_CARD.w - TITLE_CARD.pad, S.missionsHead, doneText, {
-            color: done ? 'lime' : 'text', anchor: 'right', outline: 'none', alpha: 0.8,
-          }));
-          // Reroll hint (X), shown only when it fits beside the MISSIONS label and the done count.
-          const hint = 'X REROLL';
-          const hintRight = TITLE_CARD.w - TITLE_CARD.pad - measureText(doneText) - 8;
-          if (measureText('MISSIONS') + 8 + measureText(hint) <= hintRight - TITLE_CARD.pad) {
-            card.add(new NeonText(this, this.theme, hintRight, S.missionsHead, hint, {
-              color: 'cyan', anchor: 'right', outline: 'none', alpha: 0.7,
-            }));
-          }
-        }
-      }
-      if (!rows.length) {
-        if (card) {
-          card.add(new NeonText(this, this.theme, TITLE_CARD.pad, TITLE_CARD.sections.missions, 'NO ACTIVE MISSIONS', { color: 'text', outline: 'none', alpha: 0.5 }));
-        }
-        return;
-      }
-      this.missionsPanel = buildTitleMissionList(this, this.theme, rows);
-      if (this.missionsPanel && card) {
-        this.missionsPanel.setPosition(this.missionsPanel.x - card.x, this.missionsPanel.y - card.y);
-        card.add(this.missionsPanel);
-        this._addMissionTapZone(rows.length);
-      }
+      const T = TODAY;
+      const rows = this._missionRows();
+      const C = TITLE_BAND.card;
+      txt(T.pad, T.missionsHead, 'MISSIONS', { color: 'cyan' });
+      this.missionCountText = txt(C.w - T.pad, T.missionsHead, '', { color: 'text', anchor: 'right', alpha: 0.8 });
+      this.missionHintText = txt(0, T.missionsHead, '', { color: 'cyan', anchor: 'right', alpha: 0.7 });
+      this.missionLineText = txt(T.pad, T.missionLine, '', { color: 'text', alpha: 0.9 });
+      this._refreshMissionList();
+      const L = todayCardLayout().missionsZone;
+      const zone = this.add.zone(L.x - C.x, L.y - C.y, L.w, L.h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      zone.on('pointerup', () => this._openReroll());
+      this.cardPanel.add(zone);
+      this.missionsZone = zone;
+      void rows;
     } catch (e) { /* cosmetic: a missing mission service must never block the Title screen */ }
   }
 
-  /** A tap anywhere on the mission list opens the reroll view (touch and mouse; keyboard X and pad RT too). */
-  _addMissionTapZone(count) {
-    const card = this.cardPanel;
-    if (!card) return;
-    const L = missionListLayout(count);
-    const zone = this.add.zone(L.panel.x - card.x, L.panel.y - card.y, L.panel.w, L.panel.h).setOrigin(0, 0).setInteractive();
-    zone.on('pointerup', () => this._openReroll());
-    card.add(zone);
-    this.missionsZone = zone;
-  }
-
-  /** Rebuild only the mission rows (after a reroll); the card's header stays as it was. */
+  /** Redraw count, pips and the first open mission (after a reroll). */
   _refreshMissionList() {
     try {
-      const card = this.cardPanel;
-      if (this.missionsZone) { this.missionsZone.destroy(); this.missionsZone = null; }
-      if (this.missionsPanel) { this.missionsPanel.destroy(); this.missionsPanel = null; }
-      const rows = ((this.registry.get(REG.MISSIONS) || {}).active) || [];
-      if (!card || !rows.length) return;
-      this.missionsPanel = buildTitleMissionList(this, this.theme, rows);
-      if (this.missionsPanel) {
-        this.missionsPanel.setPosition(this.missionsPanel.x - card.x, this.missionsPanel.y - card.y);
-        card.add(this.missionsPanel);
-        this._addMissionTapZone(rows.length);
+      const rows = this._missionRows();
+      const T = TODAY;
+      const C = TITLE_BAND.card;
+      const done = rows.filter((r) => r && r.done).length;
+      if (!this.missionCountText || !this.missionCountText.scene) return;
+      if (!rows.length) {
+        this.missionCountText.setText('');
+        this.missionHintText.setText('');
+        this.missionLineText.setText('NO ACTIVE MISSIONS').setAlpha(0.5);
+        if (this.cardG) this._paintCard(this.theme.pal);
+        return;
       }
+      const countText = `${done}/${Math.min(3, rows.length)}`;
+      this.missionCountText.setText(countText).setColorKey(done ? 'lime' : 'text');
+      const hint = 'X REROLL';
+      const hintRight = C.w - T.pad - measureText(countText) - 8;
+      this.missionHintText.x = hintRight;
+      this.missionHintText.setText(measureText('MISSIONS') + 8 + measureText(hint) <= hintRight - T.pad ? hint : '');
+      const open = rows.find((r) => r && !r.done);
+      const line = open ? String(open.title || '').toUpperCase() : 'ALL DONE - NEW SET TOMORROW';
+      this.missionLineText.setText(ellipsize(line, TODAY_INNER_W)).setAlpha(open ? 0.9 : 0.6);
+      if (this.cardG) this._paintCard(this.theme.pal);
     } catch (e) { /* cosmetic */ }
   }
 
@@ -624,43 +648,41 @@ export class TitleScene extends Phaser.Scene {
   }
 
   _buildDailyCard(txt) {
-    const C = TITLE_CARD;
-    const S = C.sections;
-    this.dailyHeadText = txt(C.pad, S.dailyHead, 'DAILY PATCH', { color: 'amber', outline: 'glow' });
-    this.dailyDateText = txt(C.w - C.pad, S.dailyHead, '', { color: 'amber', anchor: 'right' });
-    this.dailyRuleText = txt(C.pad, S.ruleName, '', { color: 'magenta', outline: 'glow', scale: 2 });
-    this.dailyDescText = txt(C.pad, S.desc1, '', { color: 'text', alpha: 0.82 });
-    this.nextPatchText = txt(C.pad, S.next, '', { color: 'cyan' });
-    this.chaseText = txt(C.pad, S.chase, '', { color: 'lime' });
+    const T = TODAY;
+    const C = TITLE_BAND.card;
+    this.dailyHeadText = txt(T.pad, T.head, 'TODAY', { color: 'amber', outline: 'glow' });
+    this.dailyDateText = txt(C.w - T.pad, T.head, '', { color: 'amber', anchor: 'right' });
+    this.dailyRuleText = txt(T.pad, T.ruleName, '', { color: 'magenta', outline: 'glow', scale: 2 });
+    this.dailyDescText = txt(T.pad, T.desc1, '', { color: 'text', alpha: 0.82 });
+    this.nextPatchText = txt(T.pad, T.next, '', { color: 'cyan' });
+    this.chaseText = txt(T.pad, T.chase, '', { color: 'lime' });
     this._applyDaily();
     this._refreshDaily();
     // slow refresh (countdown minutes, midnight rollover); the scene clock stops with the scene
     this.time.addEvent({ delay: 15000, loop: true, callback: () => this._refreshDaily() });
   }
 
-  /** Rebuild everything that shows this.daily: card header, rule, description and the DAILY RUN sub label. */
+  /** Rebuild everything that shows this.daily: the TODAY card header, rule and description. */
   _applyDaily() {
     const rule = this.daily.rule || { name: '-', description: '', id: '' };
-    const name = rule.name.toUpperCase();
-    // Personal goals are an additive presentation only: today's original
-    // rule, biome mask, seed and competitive lanes NEVER change.
     const event = dailyEventForDateKey(this.daily.dateKey);
-    if (this.dailyHeadText) this.dailyHeadText.setText(event ? 'DAILY EVENT' : 'DAILY PATCH');
+    // Personal goals are an additive presentation only: today's original rule, biome mask, seed and competitive
+    // lanes NEVER change. An event shows its own name and goal.
+    const name = (event ? event.name : rule.name).toUpperCase();
+    if (this.dailyHeadText) this.dailyHeadText.setText(event ? 'DAILY EVENT' : 'TODAY');
     if (this.dailyDateText) {
       // MM-DD: the year is noise on a daily card, and the full key is on the DAILY RUN screen
       this.dailyDateText.setText(`${String(this.daily.dateKey).slice(5)} UTC`);
     }
     if (this.dailyRuleText) {
       // 2x when it fits the card, else 1x centred in the same 16 px band
-      const big = measureText(name) * 2 <= TITLE_CARD_INNER_W;
-      this.dailyRuleText.setText(big ? name : ellipsize(name, TITLE_CARD_INNER_W));
+      const big = measureText(name) * 2 <= TODAY_INNER_W;
+      this.dailyRuleText.setText(big ? name : ellipsize(name, TODAY_INNER_W));
       this.dailyRuleText.setScale(big ? 2 : 1);
-      this.dailyRuleText.y = TITLE_CARD.sections.ruleName + (big ? 0 : 4);
+      this.dailyRuleText.y = TODAY.ruleName + (big ? 0 : 4);
     }
     this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
-    if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TITLE_CARD_INNER_W, 2));
-    const row = this.menu && this.menu.rows[1];
-    if (row && row.sub) row.sub.setText(ellipsize(event ? event.name : name, 76));
+    if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TODAY_INNER_W, 2));
     if (this.cardG) this._paintCard(this.theme.pal);
   }
 
@@ -685,7 +707,7 @@ export class TitleScene extends Phaser.Scene {
       chase = titleChaseText(st && st.streak > 0 ? st.streak : 0, played ? fmtInt(today.bestScore) : null);
       if (played) key = 'lime';
     } catch (e) { /* cosmetic: leave the default */ }
-    this.chaseText.setText(ellipsize(chase, TITLE_CARD_INNER_W)).setColorKey(key);
+    this.chaseText.setText(ellipsize(chase, TODAY_INNER_W)).setColorKey(key);
   }
 
   // ------------------------------------------------------------------ footer, help
@@ -696,20 +718,12 @@ export class TitleScene extends Phaser.Scene {
       color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'dark',
     });
     this.hint.setAlpha(0.72);
-    const h = TITLE_BANDS.help;
-    // The touch / mouse route to HOW TO PLAY (keyboard: H; pad: X / Y or SELECT).
-    this.helpButton = new Button(this, theme, { x: h.x, y: h.y, w: h.w, h: h.h, label: '? HOW TO PLAY', color: 'amber', onClick: () => this._openHelp(true) });
-    // #67: open a postcard (keyboard: O). The title menu is full, so it is a chip above HOW TO PLAY.
-    const pc = POSTCARD_CHIP;
-    this.postcardButton = new Button(this, theme, { x: pc.x, y: pc.y, w: pc.w, h: pc.h, label: 'O POSTCARD', color: 'magenta', onClick: () => this._openPostcard(true) });
-    // A public, local-file-only static pose gallery, NOT a real old-physics runner.
-    // A separate route avoids adding a seventh main-menu row or loading tapes automatically.
-    const m = MUSEUM_CHIP;
-    this.museumButton = new Button(this, theme, { x:m.x, y:m.y, w:m.w, h:m.h, label:'M MUSEUM', color:'amber', onClick: () => this._openMuseum(true) });
-    this.suspendButton=new Button(this,theme,{...RESUME_CHIP,label:'R RESUME SAVE',color:'lime',
+    const saveFull=this._compactLayout?this._compactLayout.chips.full:SAVE_FULL;
+    const saveHalfW=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:'split'}).chips.left.w:titleSaveChips(true).left.w;
+    this.suspendButton=new Button(this,theme,{...saveFull,label:'R RESUME SAVE',color:'lime',
       onClick:()=>this._handleSuspendChip()});
     this.suspendButton.setVisible(false);
-    this.suspendBackupButton=new Button(this,theme,{...BACKUP_CHIP,label:'BACKUP SAVE',color:'cyan',
+    this.suspendBackupButton=new Button(this,theme,{...saveFull,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
       onClick:()=>this._handleSuspendBackup()});
     this.suspendBackupButton.setVisible(false);
   }
@@ -719,12 +733,13 @@ export class TitleScene extends Phaser.Scene {
    */
   async _refreshSuspendHint(){
     const generation=this._suspendPeekGeneration=(this._suspendPeekGeneration||0)+1;
-    const hint=await peekManualSuspend();
+    const hint=await (await suspendController()).peekManualSuspend();
     if(this._suspendPeekGeneration!==generation||
       !this.scene?.isActive?.(SCENES.TITLE)||!this.suspendButton?.scene)return;
     this._suspendStatus=hint.status;
     this._suspendConfirm=false;
     this._suspendBackupBytes=null;
+    this._placeSaveChips(hint.status==='incompatible');
     this.suspendBackupButton?.setLabel('BACKUP SAVE').setVisible(hint.status==='incompatible');
     if(hint.status==='empty'){
       this._suspendReady=false;this.suspendButton.setVisible(false);return;
@@ -740,6 +755,13 @@ export class TitleScene extends Phaser.Scene {
     this.suspendButton.setLabel(label).setDisabled(!canAct).setVisible(true);
   }
 
+  /** One full-width chip above START RUN, or BACKUP SAVE + CLEAR OLD SAVE side by side (TitleLayout.titleSaveChips). */
+  _placeSaveChips(split){
+    const c=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:split?'split':'full'}).chips:titleSaveChips(split);
+    this.suspendButton.setPosition(c.right.x,c.right.y).resize(c.right.w);
+    this.suspendBackupButton.setPosition(c.left.x,c.left.y).resize(c.left.w);
+  }
+
   /** Two distinct user gestures: first read old bytes, second download those
    * unmodified bytes. Neither gesture claims or clears the old READY slot.
    */
@@ -751,24 +773,24 @@ export class TitleScene extends Phaser.Scene {
       if(result.ok){
         this._suspendBackupBytes=null;
         this.suspendBackupButton.setLabel('BACKUP SAVE');
-        this.hint?.setText('BACKUP DOWNLOAD REQUESTED — ORIGINAL SAVE UNCHANGED');
-      }else this.hint?.setText('DOWNLOAD BLOCKED — CLICK AGAIN TO RETRY');
+        this.hint?.setText('BACKUP DOWNLOADING - ORIGINAL SAVE UNCHANGED');
+      }else this.hint?.setText('DOWNLOAD BLOCKED - ' + PRESS_AGAIN.replace('CONFIRM', 'RETRY'));
       return;
     }
     this.starting=true;
     this.suspendBackupButton.setDisabled(true).setLabel('READING SAVE');
-    const copied=await prepareIncompatibleManualBackup();
+    const copied=await (await suspendController()).prepareIncompatibleManualBackup();
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this.suspendBackupButton.setDisabled(false);
     if(!copied.ok){
-      this.hint?.setText('BACKUP REFUSED: '+copied.code.toUpperCase().replace(/-/g,' '));
+      this.hint?.setText(suspendFailureText(copied.code,'backup'));
       void this._refreshSuspendHint();
       return;
     }
     this._suspendBackupBytes=copied.bytes;
     this.suspendBackupButton.setLabel('DOWNLOAD SAVE');
-    this.hint?.setText('SAVE COPY READY — CLICK DOWNLOAD SAVE');
+    this.hint?.setText('SAVE COPY READY - SELECT DOWNLOAD SAVE');
   }
 
   /** Never erase silently when a build update makes a READY slot unusable.
@@ -780,14 +802,14 @@ export class TitleScene extends Phaser.Scene {
     if(this._suspendClaimCheckable){
       if(this.attract){this._exitAttract();return;}
       this.starting=true;this.suspendButton.setDisabled(true).setLabel('CHECKING...');
-      const checked=await recoverInterruptedManualSuspend();
+      const checked=await (await suspendController()).recoverInterruptedManualSuspend();
       this.starting=false;
       if(!this.scene?.isActive?.(SCENES.TITLE))return;
       this.hint?.setText(checked.recovered
-       ?'INTERRUPTED SAVE RELEASED — SELECT RESUME'
+       ?'INTERRUPTED SAVE RELEASED - SELECT RESUME'
        :checked.code==='resume-active-other-tab'
-        ?'SAVE ACTIVE IN ANOTHER TAB — NO CHANGE MADE'
-        :'SAVE HELD — RECOVERY NOT AVAILABLE');
+        ?'SAVE OPEN IN ANOTHER TAB - NO CHANGE MADE'
+        :'SAVE HELD - RECOVERY NOT AVAILABLE');
       void this._refreshSuspendHint();
       return;
     }
@@ -796,15 +818,15 @@ export class TitleScene extends Phaser.Scene {
     if(!this._suspendConfirm){
       this._suspendConfirm=true;
       this.suspendButton.setLabel('CONFIRM ERASE');
-      this.hint?.setText('CLICK AGAIN TO DISCARD THE UNUSABLE SAVE');
+      this.hint?.setText('DISCARD THE UNUSABLE SAVE? ' + PRESS_AGAIN);
       return;
     }
     this.starting=true;this.suspendButton.setDisabled(true);
-    const cleared=await discardManualSuspend();
+    const cleared=await (await suspendController()).discardManualSuspend();
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this._suspendConfirm=false;
-    this.hint?.setText(cleared.ok?'SAVE DISCARDED BY REQUEST':'SAVE BUSY — CLOSE OTHER TAB');
+    this.hint?.setText(cleared.ok?'SAVE DISCARDED BY REQUEST':'SAVE BUSY - CLOSE OTHER TABS');
     void this._refreshSuspendHint();
   }
 
@@ -813,19 +835,26 @@ export class TitleScene extends Phaser.Scene {
     if(!this._suspendReady||this.starting||this.view)return;
     if(fromButton&&this.attract){this._exitAttract();return;}
     this.starting=true;this.suspendButton.setDisabled(true).setLabel('RESTORING...');
-    const resumed=await resumeManualRun(this,Phaser);
+    const resumed=await (await suspendController()).resumeManualRun(this,Phaser);
     if(resumed.ok)return resumed; // Title was stopped only after a successful consume.
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
-    this.hint?.setText('RESUME REFUSED: '+resumed.code.replace(/-/g,' ').toUpperCase()+' — ORIGINAL SAVE KEPT IF POSSIBLE');
+    this.hint?.setText(suspendFailureText(resumed.code,'resume'));
     void this._refreshSuspendHint();
   }
 
+  /** An open view blocks the H/O/M openers, except MORE itself when one of its rows is the caller. */
+  _viewBlocks() { return !!this.view && this._pendingFromMore !== true; }
+
   /** #85: leave Title for the local-file-only Museum page, never mid-run. */
   _openMuseum(fromButton = false) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
+    // No screen opens here to consume the MORE origin, so drop it rather than leak it into the next view.
+    this._pendingFromMore = false;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
+    // A public page in its own tab, so the game (and any open save) is left untouched.
+    try { if (window.open(MUSEUM_GALLERY_PATH, '_blank', 'noopener')) return; } catch (e) { /* popup blocked */ }
     window.location.assign(MUSEUM_GALLERY_PATH);
   }
 
@@ -846,11 +875,11 @@ export class TitleScene extends Phaser.Scene {
 
   /** #67/#74: never start gameplay merely because a link was received. */
   _openPostcard(fromButton, incoming = null) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
     if (!fromButton && !incoming) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
     this._openView(new PostcardOpenView(this, this.theme, {
-      onClose: () => this._closeView(), onOpen: (d) => this._launchPostcard(d),
+      onClose: () => this._backFromView(), onOpen: (d) => this._launchPostcard(d),
       initialCode: incoming?.ok ? incoming.code : '',
       linkError: incoming && !incoming.ok ? incoming.reason : null,
     }));
@@ -867,15 +896,15 @@ export class TitleScene extends Phaser.Scene {
 
   /** @param {boolean} [fromButton] the chip already played its own click */
   _openHelp(fromButton) {
-    if (this.starting || this.view) return;
+    if (this.starting || this._viewBlocks()) return;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
-    this._openView(new HowToPlayView(this, this.theme, { onClose: () => this._closeView() }));
+    this._openView(new HowToPlayView(this, this.theme, { onClose: () => this._backFromView() }));
   }
 
   _openSeed() {
     this._openView(new SeedView(this, this.theme, {
-      onClose: () => this._closeView(),
+      onClose: () => this._backFromView(),
       onSubmit: (seed) => this.startRun(seed || randomSeed()),
       onGhostLink: () => this._openGhostLink(),
     }));
@@ -895,15 +924,20 @@ export class TitleScene extends Phaser.Scene {
   _openView(view) {
     // The dim survives a view-to-view hop (Profile -> Shop) so it does not flash; Motion fades it otherwise.
     const keepDim = this.dim;
+    // MORE-origin: set by a MORE row just before it opens its screen, and kept across hops inside that screen
+    const fromMore = this._pendingFromMore === true || (!!this.view && this._fromMore === true);
+    this._pendingFromMore = false;
     this.dim = null;
     this._closeView();
     this.dim = openDim(this, keepDim, 0.8);
     this.view = view;
+    this._fromMore = fromMore;
   }
 
   _closeView() {
     if (this.view) this.view.destroy();
     this.view = null;
+    this._fromMore = false;
     closeDim(this, this.dim);
     this.dim = null;
     this.lastInputAt = this.time ? this.time.now : 0;
@@ -999,7 +1033,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** The things attract mode dims. */
   _attractTargets() {
-    return [this.menuPanel, this.cardPanel, this.jukebox && this.jukebox.panel, this.hint, this.helpButton, this.postcardButton, this.museumButton, this.suspendButton, this.suspendBackupButton, this.sub].filter((o) => o && o.scene);
+    return [this.menuPanel, this.cardPanel, this.jukebox && this.jukebox.panel, this.hint, this.suspendButton, this.suspendBackupButton, this.sub, this.playerText].filter((o) => o && o.scene);
   }
 
   _isAttractDemoButtonPointer(pointer) {
@@ -1025,7 +1059,7 @@ export class TitleScene extends Phaser.Scene {
     if (!built.ok) {
       this.attractDemoButton?.setDisabled(true);
       this.attractDemoButton?.setLabel('UNAVAILABLE');
-      this.hint?.setText('DEMO UNAVAILABLE — RULESET OR TAPE VERIFICATION FAILED');
+      this.hint?.setText('DEMO UNAVAILABLE - UPDATE THE GAME AND TRY AGAIN');
       return false;
     }
     this.starting = true;
@@ -1041,7 +1075,9 @@ export class TitleScene extends Phaser.Scene {
     const reduced = isReducedMotion(this);
     const targets = this._attractTargets();
     this.attractBase = targets.map((o) => o.alpha);
-    this._fadeTargets(targets, this.attractBase.map((a) => a * 0.22), reduced ? 0 : 600);
+    // Compact (#496): the menu and save chips share the centre with PRESS START / PLAY DEMO, so they vanish (alpha 0, restored on exit).
+    const hide = new Set(this.compact ? [this.menuPanel, this.suspendButton, this.suspendBackupButton] : []);
+    this._fadeTargets(targets, this.attractBase.map((a, i) => (hide.has(targets[i]) ? 0 : a * 0.22)), reduced ? 0 : 600);
     // A full-screen catcher above the menu and jukebox: taps outside PLAY DEMO only wake the cabinet;
     // the explicit demo target is layered above it and can never activate a menu row underneath.
     this.attractCatcher = this.add.zone(0, 0, GAME_WIDTH, GAME_HEIGHT).setOrigin(0, 0).setDepth(450).setInteractive();
@@ -1049,7 +1085,7 @@ export class TitleScene extends Phaser.Scene {
       if (this._isAttractDemoButtonPointer(pointer)) return;
       this._wakeGate();
     });
-    const A = TITLE_BANDS.attract;
+    const A = TITLE_BAND.attract;
     this.attractPrompt = new NeonText(this, this.theme, GAME_WIDTH / 2, A.y, 'PRESS START', {
       color: 'text', anchor: 'center', scale: 2, outline: 'dark',
     }).setDepth(30);
@@ -1064,8 +1100,9 @@ export class TitleScene extends Phaser.Scene {
     });
     const demo = demoAllowed ? buildAttractDemoDescriptor(attractDemoTape) : { ok: false };
     if (demo.ok) {
+      const D = this.compact ? this._compactLayout.attract.demo : { x: 200, y: A.y + 16, w: 80, h: 14 };
       this.attractDemoButton = new Button(this, this.theme, {
-        x: 200, y: A.y + 16, w: 80, h: 14, label: 'PLAY DEMO', color: 'cyan',
+        x: D.x, y: D.y, w: D.w, h: D.h, label: 'PLAY DEMO', color: 'cyan', scale: this.compact ? 2 : 1,
         onClick: () => { if (!this._launchAttractDemo(true)) this._wakeGate(); },
       }).setDepth(460);
       this.attractSub = null;
@@ -1260,5 +1297,5 @@ function launchFx(scene, ms) {
   };
   slide(scene.menuPanel, -240);
   slide(scene.cardPanel, 180);
-  for (const o of [scene.hint, scene.helpButton, scene.postcardButton, scene.museumButton, scene.jukebox && scene.jukebox.panel, scene.sub]) slide(o, 0);
+  for (const o of [scene.hint, scene.playerText, scene.jukebox && scene.jukebox.panel, scene.sub]) slide(o, 0);
 }

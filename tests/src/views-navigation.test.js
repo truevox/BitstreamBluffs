@@ -152,6 +152,7 @@ const Views = await import('../../src/ui/Views.js');
 const { ProfileView, AchievementsView, ShopView, LeaderboardView, TitlesView, SongLibraryView } = Views;
 const { MenuList } = await import('../../src/ui/MenuList.js');
 const { TitleScene } = await import('../../src/scenes/TitleScene.js');
+const { TitleMoreView } = await import('../../src/ui/TitleMoreView.js');
 const { copyText } = await import('../../src/ui/Clipboard.js');
 const { measureText } = await import('../../src/ui/PixelFont.js');
 const { DailyPatch } = await import('../../src/systems/DailyPatch.js');
@@ -218,7 +219,11 @@ function titleHost(values = {}) {
   t._buildMenu();
   return t;
 }
-const item = (t, label) => t.menu.items.find((i) => String(i.label).toUpperCase() === label);
+// #494: supporting rows (PROFILE, LEADERBOARD, SETTINGS, ENTER SEED...) live under MORE; a returned item opens MORE then picks the row.
+const byLabel = (items, label) => items.find((i) => String(i.label).toUpperCase() === label);
+const item = (t, label) => byLabel(t.menu.items, label) || {
+  onSelect: () => { byLabel(t.menu.items, 'MORE').onSelect(); byLabel(t.view.menu.items, label).onSelect(); },
+};
 const openProfile = (t) => { item(t, 'PROFILE').onSelect(); return t.view; };
 
 /** Every BitmapText string under a game object. */
@@ -307,7 +312,9 @@ describe('U1: Profile -> ACHIEVEMENTS -> BACK', () => {
     const achPanel = ach.panel;
     t._onAction('cancel'); // grid -> profile
     expect(t.view).toBeInstanceOf(ProfileView);
-    t._onAction('cancel'); // profile -> title
+    t._onAction('cancel'); // profile -> MORE (it was opened from there), then -> title
+    expect(t.view).toBeInstanceOf(TitleMoreView);
+    t._onAction('cancel');
     expect(t.view).toBeNull();
     // Correct: nothing of the grid survives.
     expect(achPanel.destroyed).toBe(true);
@@ -361,10 +368,10 @@ describe('U2: ACHIEVEMENTS is reachable without a pointer', () => {
 // ================================================================== top-level SHOP row (2026-12-02)
 
 describe('the Title menu has a top-level SHOP row', () => {
-  test('SHOP sits between PROFILE and LEADERBOARD and opens the existing ShopView', () => {
+  test('SHOP stays a top-level row (START, DAILY, SHOP, MORE) and opens the existing ShopView', () => {
     const t = titleHost();
     const labels = t.menu.items.map((i) => String(i.label).toUpperCase());
-    expect(labels).toEqual(['START RUN', 'DAILY RUN', 'ENTER SEED', 'PROFILE', 'SHOP', 'LEADERBOARD', 'SETTINGS']);
+    expect(labels).toEqual(['START RUN', 'DAILY RUN', 'SHOP', 'MORE']);
     item(t, 'SHOP').onSelect();
     expect(t.view).toBeInstanceOf(ShopView);
   });
@@ -445,6 +452,8 @@ describe('U3: leaderboard tabs and empty state', () => {
     t._onAction('down');
     expect(ring()[1]).toBeCloseTo(view.back.x - 1.5);
     t._onAction('confirm');
+    expect(t.view).toBeInstanceOf(TitleMoreView); // BACK returns to MORE, where the leaderboard was opened
+    t._onAction('cancel');
     expect(t.view).toBeNull();
   });
 
@@ -843,17 +852,20 @@ describe('SHOP-2: TITLES opens from Profile and buys / equips by keys', () => {
 
   test('the Title badge redraws with the equipped title when Profile closes', () => {
     const t = titleHost({ [REG.PROFILE]: lvl3() });
-    t._buildLevelBadge();
-    const badge = () => t.levelBadge.map((b) => texts(b)[0]); // NeonText draws shadow + fill: read one
-    expect(badge()).toContain(LEVELS.levels[2].title.toUpperCase());
+    t.add.zone = () => { const z = { setOrigin: () => z, setInteractive: () => z, setDepth: () => z, on() {} }; return z; };
+    t._buildPlayerLine();
+    const badge = () => [texts(t.playerText)[0]]; // NeonText draws shadow + fill: read one
+    const has = (list, title) => list.some((x) => x.includes(title));
+    expect(has(badge(), LEVELS.levels[2].title.toUpperCase())).toBe(true);
     const prof = openProfile(t);
     prof.titlesButton.zone.emit('pointerdown');
     t.view._choose('title-static');
     t.view.handleAction('cancel'); // back to Profile
+    t.view.handleAction('cancel'); // back to MORE, where Profile was opened
     t.view.handleAction('cancel'); // back to Title
     expect(t.view).toBe(null);
-    expect(badge()).toContain('STATIC RIDER');
-    expect(badge()).not.toContain(LEVELS.levels[2].title.toUpperCase());
+    expect(has(badge(), 'STATIC RIDER')).toBe(true);
+    expect(has(badge(), LEVELS.levels[2].title.toUpperCase())).toBe(false);
   });
 
   test('a locked achievement title cannot be equipped by any key', () => {

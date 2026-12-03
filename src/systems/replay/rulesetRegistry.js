@@ -416,6 +416,7 @@ export const SOURCE_EXTRACTS = Object.freeze([
  * that exports a constant.
  */
 export const NON_CAUSAL_MODULES = Object.freeze([
+  { file: 'src/systems/KeyBindings.js', reason: 'input: keyboard remap at the key -> pad-button layer only; tapes and the sim read the pad, never key codes' },
   { file: 'src/systems/MissionReroll.js', reason: 'meta: Title-screen mission reroll (free daily, then shards); touches the profile mission block only, never the run or its seed' },
   { file: 'src/systems/NextUnlock.js', reason: 'meta UI text: Game Over NEXT UNLOCK teaser line selection and cut; reads level data, writes nothing' },
   { file: 'src/ui/MissionRerollView.js', reason: 'UI: Title mission reroll view; draw and input only, delegates the rule and save to MissionReroll and ProfileStore' },

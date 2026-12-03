@@ -290,6 +290,14 @@ try{
    g.registry.set('profile',prof);
    try{localStorage.setItem('bb.profile',JSON.stringify(prof));}catch{}
   });
+  // A cold Title that booted slowly (a shared / loaded machine) can already be in its 20 s idle ATTRACT mode, where a
+  // full-screen catcher turns the first tap into a wake-up only. A player would tap once to wake it; do the same, away from
+  // PLAY DEMO, then wait out the 600 ms fade-back before aiming at R RESUME SAVE.
+  if(await cold.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').attract===true)){
+   await cold.mouse.click(480,500);
+   await cold.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').attract!==true,null,{timeout:10000});
+   await cold.waitForTimeout(900);
+  }
   const rpt=await cold.evaluate(()=>{
    const g=window.__bbGame,b=g.scene.getScene('TitleScene').suspendButton,
     m=b.getWorldTransformMatrix(),q=m.transformPoint(b.w/2,b.h/2),rect=g.canvas.getBoundingClientRect();

@@ -222,7 +222,7 @@ try{
  assert.equal(refused.resumed,true);
  assert.equal(refused.records,null);
  assert.equal(refused.ghost,null);
- assert.equal(refused.status,'PATCH REFUSED / RESUME');
+ assert.equal(refused.status,'PATCH NOT ALLOWED / RESUME');
  assert.deepEqual(errors,[]);
  console.log('ROLLBACK_PATCH_REAL_CHROMIUM_CORRUPTED_SOURCE_REFUSAL_ORIGINAL_RUN_RESUMES_WITHOUT_ABORT_PASS',
   JSON.stringify({tick:refused.tick,sourcePaused:refused.sourcePaused,

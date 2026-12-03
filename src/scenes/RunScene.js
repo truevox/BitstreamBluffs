@@ -44,6 +44,7 @@ import { resolveCosmetics } from '../systems/Cosmetics.js';
 import { PhysicsTuner, stepWorld, TUNING, BASE_STEP_MS, pxPerSecToStep } from '../systems/PhysicsTuner.js';
 import { runRandomStreams } from '../systems/RunRandom.js';
 import { SimClock } from '../systems/SimClock.js';
+import { bindAutoPause } from '../systems/AutoPause.js';
 import { GhostRecorder, TapePlayer, quantizeTilt, TRACE_EVERY } from '../systems/ghost/GhostTape.js';
 import { runRandomState } from '../systems/RunRandom.js';
 import { GhostRider } from '../entities/GhostRider.js';
@@ -51,7 +52,7 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { validateTakeoverDescriptor, takeoverEligible, createTakeoverRecorder, seekStep, traceOf, SEEK_MAX_TICKS_PER_FRAME, SEEK_BUDGET_MS, COVERAGE_FINGERPRINT_ONLY, REFUSALS as TAKEOVER_REFUSALS } from '../systems/replay/Takeover.js';
 import { liveFingerprint } from '../systems/replay/PostcardChallenge.js';
 import { BlackHole } from '../entities/BlackHole.js';
-import { isReducedMotion } from '../ui/Motion.js';
+import { isReducedMotion, sceneTransition } from '../ui/Motion.js';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { resolveReplaySetup } from '../systems/replay/manifest.js';
 import { scheduleRunEvidence, RULESET_KEY, BUILD_ID_KEY } from '../systems/replay/evidenceCapture.js';
@@ -639,6 +640,9 @@ export class RunScene extends Phaser.Scene {
     this.game.events.on(EVT.SETTINGS_CHANGED, this._onSettings);
     this.game.events.on(EVT.GAME_RESUME, this._onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
+    // #635 P3: tab hidden / window blur / pad disconnect open the normal Pause (presentation only; AutoPause decides).
+    if (this._unbindAutoPause) this._unbindAutoPause();
+    this._unbindAutoPause = bindAutoPause(this);
 
     // post-FX + HUD + go
     GlitchPipeline.install(this);
@@ -809,6 +813,7 @@ export class RunScene extends Phaser.Scene {
 
   /** Remove every listener / pooled object / body (runs on scene shutdown). @returns {void} */
   teardown() {
+    if (this._unbindAutoPause) { this._unbindAutoPause(); this._unbindAutoPause = null; }
     this.gymBeatSnapshot = null;
     this.gymBeatWaitMs = 0;
     try {
@@ -3442,13 +3447,23 @@ export class RunScene extends Phaser.Scene {
       if (this.takeover) { this._leaveTakeover(this.takeover.cause || 'crash'); return; }
       if(this.guestPractice){
         this.game.events.emit(EVT.RUN_ABORT,{runId:this.runId,reason:'guest-practice-ended',practice:true});
-        this.scene.stop(SCENES.UI);
-        this.scene.start(SCENES.TITLE);
+        this._handoffWipe(() => { this.scene.stop(SCENES.UI); this.scene.start(SCENES.TITLE); });
         return;
       }
-      this.scene.stop(SCENES.UI);
-      this.scene.start(SCENES.GAME_OVER);
+      this._handoffWipe(() => { this.scene.stop(SCENES.UI); this.scene.start(SCENES.GAME_OVER); });
     }
+  }
+
+  /**
+   * #635 P3: the end-of-run hand-off is a presentation wipe; the sim ended (and the record was written) before this point.
+   * It is drawn by the HUD scene (a fixed camera): this scene's camera scrolls and zooms with the world. No active HUD
+   * (or no tween manager) means `go` runs at once, exactly as before. CRASH_TO_GAMEOVER_MS + the wipe stays <= TIMING.crashToGameOverMs.
+   * @param {function():void} go
+   */
+  _handoffWipe(go) {
+    const hud = this.scene.get(SCENES.UI);
+    if (hud && hud.sys && hud.sys.isActive()) sceneTransition(hud, go, { duration: 220, accent: this.palette && this.palette.magenta });
+    else go();
   }
 
   // ------------------------------------------------------------------ pause
@@ -3704,8 +3719,10 @@ export class RunScene extends Phaser.Scene {
       // reached at tick N is exactly the state of an uninterrupted replay at N, however long the player waits.
     } else if (this.shakeAmp > 0.15) {
       // per-pixel RNG jitter, decaying
-      ox = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);
-      oy = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp);
+      // SHAKE INTENSITY (Settings > ACCESSIBILITY) scales only the drawn camera offset; the RNG draws and decay are untouched.
+      const shakeScale = Number.isFinite(this.settings?.shakeScale) ? this.settings.shakeScale : 1;
+      ox = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp * shakeScale);
+      oy = Math.round(((this.runRandom?.visualCamera || cosmeticRandom('visual/camera')).next() * 2 - 1) * this.shakeAmp * shakeScale);
       this.shakeAmp *= pmath.exp(-dt / 140);
     } else {
       this.shakeAmp = 0;

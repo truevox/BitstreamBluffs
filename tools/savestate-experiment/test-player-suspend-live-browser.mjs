@@ -168,8 +168,9 @@ try{
    const t=window.__bbGame.scene.getScene('TitleScene');
    return {slot:await peekManualSuspend(),text:t.hint?.main?.text};
   });
+  // v2.31.0 wording: 'SAVE OPEN IN ANOTHER TAB - NO CHANGE MADE' (was 'SAVE ACTIVE IN ANOTHER TAB')
   assert(whileActive.slot.status==='claimed'&&
-   whileActive.text?.includes('ACTIVE IN ANOTHER TAB'),JSON.stringify(whileActive));
+   whileActive.text?.includes('OPEN IN ANOTHER TAB'),JSON.stringify(whileActive));
   await page.close(); // harsh renderer close, no release/consume callback!
   await rival.bringToFront(); // the player switches back to the surviving tab
   await rival.waitForFunction(()=>!document.hidden&&
