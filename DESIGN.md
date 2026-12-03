@@ -187,19 +187,29 @@ Rules for this group:
   `HudLayout`, `HowToPlayLayout`, `AchievementsLayout`, ...), never from numbers scattered in a scene.
 - **Bands are asserted pairwise-disjoint in tests** (for example `tests/src/missionslayout.test.js`).
   A new screen gets its own layout module and overlap tests in the same PR.
-- **Row counts are computed, not assumed:** `titleMenuLayout` derives geometry from the row count and
-  warns if a menu doesn't fit, after an added seventh row once overlapped SETTINGS.
+- **Row counts are computed, not assumed:** `titleMenuGeometry` (`src/ui/TitleLayout.js`) derives the Title menu from its row
+  count and reports `fits`; the scene warns if it does not. Tests cover the worst case (save present, Lab unlocked).
 - **Spec at 1x before code.** Every new or redesigned screen gets a native 480x270 layout spec first:
   exact rectangles, text scale per string, maximum character counts and truncation rules, and the
   pixel size of every non-text graphic (sprite, primitive or glyph).
-- **The title menu panel fits 7 rows** (2026-12-02: SHOP joined PROFILE, LEADERBOARD, SETTINGS, ...). Six rows use the
-  roomy 16 px pitch; the seventh tightens it to 15 px by borrowing 2 px above and 3 px below the band, and an eighth
-  does not fit (`titleMenuLayout(8).fits === false`), so a new row must replace one, not squeeze. The title is being reworked to fewer
-  top-level rows (design review, outside-voice round): Resume sits directly beside Start when a save
-  exists, Daily appears in exactly one place, Autopilot gets a row once unlocked, and supporting
-  features live under MORE.
-- **Title screen bands** (`TITLE_BANDS`): logo y 2–94, tagline y 96, horizon y 192, menu panel x 8–216
-  at y 154–254, cabinet card x 316–472 at y 94–254, control hint y 258–266.
+- **Title hierarchy (final, #494; spec `docs/ui/issue-494-title-hierarchy-final.md`, geometry `TitleLayout.js` + `TitleMoreLayout.js`).**
+  One primary action, nothing competing:
+  - Under the logo: a tagline (y 96) and ONE status line (y 108): `LV n TITLE  BEST m M`. Tapping it opens the profile.
+  - Menu panel x 8-216 from y 170, 2x labels at a 16 px pitch: START RUN (lime, primary), DAILY RUN, AI LAB (only after the
+    first manual run and only when the Lab scene exists; a lime `NEW` tag until first opened), SHOP, MORE. Four rows by
+    default, five at most (`MAX_MENU_ROWS`); a sixth does not fit, so a new row must replace one or go under MORE.
+  - RESUME SAVE sits directly above START RUN (y 152-168). An incompatible old save uses the same spot for BACKUP SAVE and
+    CLEAR OLD SAVE side by side. Hotkeys R, B, D are unchanged.
+  - The TODAY card (x 316-472, y 120-250) is the one place the daily challenge is shown: rule, goal, NEXT PATCH countdown,
+    streak or today's best, and three mission pips plus the first open mission (tap or X to reroll). Tapping the card above
+    the missions opens Daily; DAILY RUN is the only launch row.
+  - MORE (`TitleMoreView`, its own layout module) holds ENTER SEED / GHOST LINK, LEADERBOARD, PROFILE, POSTCARD (O),
+    HOW TO PLAY (H), SETTINGS and BAD PHYSICS (the public Museum of Bad Physics, M, opens in a new tab). Sub-screens opened
+    from MORE return to MORE on back. Every item works by keyboard, pad, mouse and touch; every old hotkey still works.
+  - The centre column x 216-316, y 118-258 stays empty so the sun, ranges and rider read. PRESS START and PLAY DEMO exist
+    only in true idle attract mode (y 118-148). Logo y 2-94, jukebox top-right, control hint y 258-266 are unchanged.
+  - `MissionsLayout`'s older `TITLE_BANDS`/`TITLE_CARD`/`titleMenuLayout` remain only for the logo, jukebox and hint bands
+    and legacy tests; the Title no longer reads the rest.
 
 ## 7. Motion
 

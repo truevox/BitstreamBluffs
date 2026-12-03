@@ -234,5 +234,5 @@
     return meta;
   };
 
-  window.__gallery = { run: (name, o) => sc[name](o || {}), BIOMES };
+  window.__gallery = { run: (name, o) => sc[name](o || {}), step, BIOMES };
 })();
