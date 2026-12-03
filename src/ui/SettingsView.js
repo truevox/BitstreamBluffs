@@ -19,7 +19,7 @@ import { NeonText, strokeRectPx } from './Neon.js';
 import { paintRule, paintFocusRing } from './ViewChrome.js';
 import { uiSfx } from './Sound.js';
 import { settingsLayout, settingsTabs } from './SettingsLayout.js';
-import { useTouchLayout } from './TouchProfile.js';
+import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
 import { SettingsDialog, HOLD_MS } from './SettingsDialog.js';
 import { RemapView } from './RemapView.js';
 import { AboutView, PrivacyView } from './AboutView.js';
@@ -46,13 +46,15 @@ const onOff = (a = 'ON', b = 'OFF') => [{ value: true, label: a }, { value: fals
 
 export class SettingsView extends View {
   constructor(scene, theme, o) {
-    const touch = useTouchLayout(scene);
+    const compact = useCompactLayout(scene); // #496 phone landscape: 32 px targets, two columns
+    const touch = useTouchLayout(scene) || compact;
     const dev = isDevMode();
     const tabs = settingsTabs(dev);
-    const L = settingsLayout({ touch, tabs });
+    const L = settingsLayout({ touch, compact, tabs });
     super(scene, theme, { w: L.panel.w, h: L.panel.h, y: L.panel.y, title: 'SETTINGS', color: 'amber', onClose: o.onClose,
       hints: [{ keys: ['Q', 'E'], label: 'TAB' }, { keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['←', '→'], label: 'CHANGE' }] });
     this.touch = touch;
+    this.compact = compact;
     this.tabs = tabs;
     this.L = L;
     this.tabIdx = 0;
@@ -65,7 +67,7 @@ export class SettingsView extends View {
     this.noteUntil = 0;
     // BACK becomes DONE at the layout rect
     this.back.destroy();
-    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'DONE', color: 'magenta', onClick: () => this.close() });
+    this.back = new Button(scene, theme, { x: L.back.x, y: L.back.y, w: L.back.w, h: L.back.h, label: 'DONE', color: 'magenta', scale: compact ? 2 : 1, onClick: () => this.close() });
     this.panel.add(this.back);
     this.tabG = new Phaser.GameObjects.Graphics(scene);
     this.panel.add(this.tabG);
@@ -126,6 +128,7 @@ export class SettingsView extends View {
       z.on('pointerdown', () => this._gotoTab(i));
     });
     for (const [rect, label, dir] of [[L.prev, 'Q', -1], [L.next, 'E', 1]]) {
+      if (!rect) continue; // compact: tabs span the bar, Q / E stay as keys
       add(new NeonText(scene, theme, rect.x + rect.w / 2, rect.y + rect.h / 2, label, { color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'none', alpha: 0.7 }));
       const z = add(new Phaser.GameObjects.Zone(scene, rect.x, rect.y, rect.w, rect.h).setOrigin(0, 0).setInteractive({ useHandCursor: true }));
       z.on('pointerdown', () => this._gotoTab(this.tabIdx + dir));
@@ -150,7 +153,7 @@ export class SettingsView extends View {
       label.setAlpha(on ? 1 : 0.6);
       label.setColorKey(on ? 'amber' : 'text');
     });
-    for (const r of [L.prev, L.next]) strokeRectPx(g, r.x, r.y + 1, r.w, r.h - 2, pal.amber, 0.35);
+    for (const r of [L.prev, L.next]) if (r) strokeRectPx(g, r.x, r.y + 1, r.w, r.h - 2, pal.amber, 0.35);
     if (this.focusTabs) paintFocusRing(g, pal, L.tabs[this.tabIdx], 'amber');
   }
 
@@ -169,7 +172,7 @@ export class SettingsView extends View {
     if (this.tabs.some((t) => t.id === 'dev')) return;
     const cur = this.tabs[this.tabIdx].id;
     this.tabs = settingsTabs(true);
-    this.L = settingsLayout({ touch: this.touch, tabs: this.tabs });
+    this.L = settingsLayout({ touch: this.touch, compact: this.compact, tabs: this.tabs });
     this._buildTabBar();
     this._showTab(Math.max(0, this.tabs.findIndex((t) => t.id === cur)));
   }
@@ -192,7 +195,8 @@ export class SettingsView extends View {
     const L = this.L;
     if (items.length > L.capacity) throw new Error(`Settings tab ${id} has ${items.length} rows; capacity is ${L.capacity}`);
     this.items = items;
-    this.menu = new MenuList(this.scene, this.theme, { x: L.list.x, y: L.list.y, w: L.list.w, rowH: L.rowH, items, color: 'amber', parent: this.panel });
+    this.menu = new MenuList(this.scene, this.theme, { x: L.list.x, y: L.list.y, w: L.list.w, rowH: L.rowH, items, color: 'amber', parent: this.panel,
+      ...(L.columns ? { columns: L.columns, rowsPerColumn: L.rowsPerColumn } : {}) });
     const setSelected = this.menu.setSelected.bind(this.menu);
     this.menu.setSelected = (n, silent) => { this.note = ''; setSelected(n, silent); this._syncDesc(); };
     const refresh = this.menu.refresh.bind(this.menu);
@@ -361,7 +365,7 @@ export class SettingsView extends View {
 
   _openDialog(opts) {
     if (this.dialog || this.sub) return;
-    this.dialog = new SettingsDialog(this.scene, this.theme, this.panel, { touch: this.touch, ...opts, onClose: () => { this.dialog = null; } });
+    this.dialog = new SettingsDialog(this.scene, this.theme, this.panel, { touch: this.touch, compact: this.compact, ...opts, onClose: () => { this.dialog = null; } });
   }
 
   _confirmReset() {

@@ -148,7 +148,8 @@ export class MenuList extends Phaser.GameObjects.Container {
   }
 
   _sliderRange() {
-    return { x0: this.w - 8 - SLIDER_W - 26, x1: this.w - 8 - 26 };
+    // cell-local (a multi-column list: the zone's own x), so a slider sits in ITS column, not at the list's far edge
+    return { x0: this.colW - 8 - SLIDER_W - 26, x1: this.colW - 8 - 26 };
   }
 
   _onPointerDown(i, lx) {
@@ -159,7 +160,7 @@ export class MenuList extends Phaser.GameObjects.Container {
       this.dragging = i;
       this._setSliderFromX(i, lx);
     } else if (item.kind === 'choice') {
-      this._adjust(i, lx < this.w * 0.6 && lx < this.w - 90 ? -1 : 1);
+      this._adjust(i, lx < this.colW * 0.6 && lx < this.colW - 90 ? -1 : 1);
     } else {
       this.activate(i);
     }
@@ -299,17 +300,19 @@ export class MenuList extends Phaser.GameObjects.Container {
         row.value.setColorKey(item.color || this.colorKey);
       } else if (item.kind === 'slider') {
         const v = item.get();
-        const { x0, x1 } = this._sliderRange();
+        const range = this._sliderRange();
+        const sx0 = x0 + range.x0; // x0 here is the column's left edge
+        const sx1 = x0 + range.x1;
         const cy = y + this.rowH / 2;
         g.fillStyle(pal.bgAlt, 1);
-        g.fillRect(x0, cy - 2, x1 - x0, 5);
+        g.fillRect(sx0, cy - 2, sx1 - sx0, 5);
         g.fillStyle(c, sel ? 0.5 : 0.3);
-        g.fillRect(x0, cy - 2, x1 - x0, 1);
-        g.fillRect(x0, cy + 2, x1 - x0, 1);
+        g.fillRect(sx0, cy - 2, sx1 - sx0, 1);
+        g.fillRect(sx0, cy + 2, sx1 - sx0, 1);
         g.fillStyle(c, 1);
-        g.fillRect(x0, cy - 1, Math.round((x1 - x0) * v), 3);
+        g.fillRect(sx0, cy - 1, Math.round((sx1 - sx0) * v), 3);
         g.fillStyle(pal.text, 1);
-        g.fillRect(x0 + Math.round((x1 - x0) * v) - 1, cy - 4, 2, 9);
+        g.fillRect(sx0 + Math.round((sx1 - sx0) * v) - 1, cy - 4, 2, 9);
         row.value.setText(`${Math.round(v * 100)}%`);
         row.value.setColorKey(item.color || this.colorKey);
       }
