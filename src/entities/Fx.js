@@ -6,8 +6,21 @@
 import Phaser from 'phaser';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 import { auraTier, AURA_TOKENS } from '../systems/JuiceCurves.js';
+import { fxTier, tierAtLeast } from '../ui/FxGate.js';
 
 const POOL = 160;
+/** Shard pickup colour ladder (palette keys): climbs across a quick chain. Index = min(LADDER.length - 1, step). */
+export const SHARD_LADDER = Object.freeze(['cyan', 'lime', 'amber', 'magenta']);
+/** Chain length at which each rung starts (chain 1-2 cyan, 3-5 lime, 6-9 amber, 10+ magenta). */
+export const SHARD_LADDER_AT = Object.freeze([1, 3, 6, 10]);
+const MAX_SUCTION = 28;
+
+/** Pure: ladder rung (0..3) for a shard chain count. */
+export function shardRung(chain) {
+  let r = 0;
+  for (let i = 0; i < SHARD_LADDER_AT.length; i++) if (chain >= SHARD_LADDER_AT[i]) r = i;
+  return r;
+}
 
 export class Fx {
   /**
@@ -25,6 +38,11 @@ export class Fx {
     // Speed-tier aura around the sled: its own Graphics, redrawn each frame (no allocation).
     this.auraGfx = scene.add.graphics().setDepth(29).setBlendMode(Phaser.BlendModes.ADD);
     this.auraK = 0; // eased 0..1 visibility
+    // Overlays (#636): hazard scanline shimmer (just over the hazards, depth 8) and magnet suction lines (over the shards).
+    this.shimGfx = scene.add.graphics().setDepth(8.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.suctionGfx = scene.add.graphics().setDepth(9.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tier = fxTier(scene);
+    this._tierAt = 0;
     this.auraTier = 0; // last non-zero tier, kept while fading out
     this.items = [];
     for (let i = 0; i < POOL; i++) {
@@ -168,6 +186,135 @@ export class Fx {
     }
   }
 
+  /** Effects tier, re-read at most twice a second (settings can change mid-run). */
+  _tier(nowMs) {
+    if (nowMs - this._tierAt > 500 || nowMs < this._tierAt) {
+      this._tierAt = nowMs;
+      this.tier = fxTier(this.scene);
+    }
+    return this.tier;
+  }
+
+  /**
+   * Shard pickup pop that climbs a colour ladder across a quick chain (cyan, lime, amber, magenta): a stepped bloom diamond
+   * burst (pixel-stepped outlines, integer widths) plus a few tick sparks. `off` keeps the classic lime ring and sparks.
+   * @param {number} x @param {number} y @param {number} chain 1-based chain count
+   * @returns {void}
+   */
+  shardPop(x, y, chain) {
+    if (!tierAtLeast(this.tier, 'reduced')) {
+      this.ring(x, y, this.palette.lime, 16 + Math.min(14, chain * 2), 260);
+      this.sparks(x, y, this.palette.lime, 6 + Math.min(8, chain), 150);
+      return;
+    }
+    const rung = shardRung(chain);
+    const col = this.palette[SHARD_LADDER[rung]];
+    const it = this._take();
+    if (it) {
+      it.kind = 4;
+      it.x = Math.round(x);
+      it.y = Math.round(y);
+      it.vx = it.vy = 0;
+      it.life = it.max = 300 + rung * 40;
+      it.size = 12 + rung * 4 + Math.min(8, chain); // final half-diagonal
+      it.color = col;
+      it.rot = rung;
+      it.grav = 0;
+    }
+    this.sparks(x, y, col, 5 + Math.min(8, chain) + rung * 2, 150 + rung * 30);
+    if (rung >= 2) this.ring(x, y, col, 20 + rung * 6, 280);
+  }
+
+  /**
+   * Magnet suction: thin 1 px dashed pixel lines from the shards inside the pull radius to the hole, dashes marching toward the hole.
+   * Call every rendered frame; pass `field = null` (or call clear) when the magnet is off.
+   * @param {{byChunk?:Map<number,{x:number,y:number}[]>}|null} field the ShardField (read only)
+   * @param {{x:number,y:number}|null} hole @param {number} radius px @param {number} nowMs clock
+   * @param {boolean} [still=false] reduced motion: no marching
+   * @returns {void}
+   */
+  suction(field, hole, radius, nowMs, still = false) {
+    const g = this.suctionGfx;
+    if (!g) return;
+    g.clear();
+    if (!field || !hole || !field.byChunk || !tierAtLeast(this._tier(nowMs), 'reduced')) return;
+    const col = this.palette.lime;
+    const r2 = radius * radius;
+    const hx = Math.round(hole.x);
+    const hy = Math.round(hole.y);
+    let n = 0;
+    for (const list of field.byChunk.values()) {
+      for (const s of list) {
+        const dx = hx - s.x;
+        const dy = hy - s.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > r2 || d2 < 100) continue;
+        if (++n > MAX_SUCTION) return;
+        const d = Math.sqrt(d2);
+        const near = 1 - d / radius; // 0 at the rim, 1 at the hole: lines strengthen as the shard falls in
+        const ux = dx / d;
+        const uy = dy / d;
+        // dashes: 6 px long every 14 px, marching toward the hole
+        const march = still ? 0 : ((nowMs * 0.06) % 14);
+        const span = Math.min(d, 70); // only the first 70 px from the shard, so a big magnet stays readable
+        g.lineStyle(1, col, 0.2 + 0.4 * near);
+        for (let k = -14 + march; k < span; k += 14) {
+          const a = Math.max(0, k);
+          const b = Math.min(span, k + 6);
+          if (b <= a) continue;
+          g.lineBetween(Math.round(s.x + ux * a), Math.round(s.y + uy * a), Math.round(s.x + ux * b), Math.round(s.y + uy * b));
+        }
+        g.fillStyle(col, 0.5 * near + 0.15);
+        g.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2);
+      }
+    }
+  }
+
+  /**
+   * Hazard idle shimmer: a 1 px scanline sweeping down each hazard's box (and a faint trailing row), drawn as an overlay in the
+   * hazard's own colour. Never changes the hazard, its colour or its telegraph; skips anything already hit or shattered.
+   * @param {Map<number, any[]>} hazards RunScene.hazards (read only) @param {number} nowMs @param {number} left @param {number} right
+   * @returns {void}
+   */
+  shimmer(hazards, nowMs, left, right) {
+    const g = this.shimGfx;
+    if (!g) return;
+    g.clear();
+    if (!hazards || !tierAtLeast(this._tier(nowMs), 'full')) return;
+    let n = 0;
+    for (const list of hazards.values()) {
+      for (const h of list) {
+        if (!h || h.hit || h.shattered || h.destroyed || !h.gfx) continue;
+        if (h.cx < left - 40 || h.cx > right + 40) continue;
+        if (++n > 24) return;
+        const w = Math.round(h.w);
+        const hh = Math.round(h.h);
+        if (w < 6 || hh < 6) continue;
+        const rot = h.gfx.rotation || 0;
+        const c = Math.cos(rot);
+        const sn = Math.sin(rot);
+        const period = 1700 + (Math.round(h.seed * 97) % 5) * 130;
+        const u = ((nowMs + Math.round(h.seed * 1000)) % period) / period; // 0..1 down the box
+        // the sweep rests for the last 35% of the cycle so it reads as an occasional glint, not a strobe
+        if (u > 0.65) continue;
+        const f = u / 0.65;
+        const ly = Math.round(-hh / 2 + f * hh);
+        const fade = Math.sin(f * Math.PI); // 0 at the edges, 1 mid-box
+        const x0 = -w / 2;
+        const x1 = w / 2;
+        const P = (lx, ly2) => [Math.round(h.cx + lx * c - ly2 * sn), Math.round(h.cy + lx * sn + ly2 * c)];
+        g.lineStyle(1, h.color, 0.5 * fade);
+        let a = P(x0, ly);
+        let b = P(x1, ly);
+        g.lineBetween(a[0], a[1], b[0], b[1]);
+        g.lineStyle(1, h.color, 0.2 * fade);
+        a = P(x0, ly - 2);
+        b = P(x1, ly - 2);
+        g.lineBetween(a[0], a[1], b[0], b[1]);
+      }
+    }
+  }
+
   /**
    * Expanding ring.
    * @param {number} x
@@ -217,8 +364,10 @@ export class Fx {
    */
   update(dtMs, groundY) {
     const g = this.gfx;
+    this._tier((this._clock = (this._clock || 0) + dtMs));
     g.clear();
     if (this.active === 0) return;
+    const bloom = tierAtLeast(this.tier, 'reduced');
     const dt = dtMs / 1000;
     for (let i = 0; i < POOL; i++) {
       const it = this.items[i];
@@ -264,8 +413,43 @@ export class Fx {
       }
       if (it.kind === 2) {
         const r = it.size * (1 - t);
+        if (bloom) {
+          // pixel-crisp bloom: two extra rings just outside, alpha falling off, integer widths and radii
+          const rr = Math.round(r);
+          g.lineStyle(1, it.color, 0.38 * t);
+          g.strokeCircle(it.x, it.y, rr + 1);
+          g.lineStyle(1, it.color, 0.18 * t);
+          g.strokeCircle(it.x, it.y, rr + 2);
+        }
         g.lineStyle(2, it.color, 0.9 * t);
         g.strokeCircle(it.x, it.y, r);
+        continue;
+      }
+      if (it.kind === 4) {
+        // stepped diamond burst: radius climbs in 3 px steps, an inner echo lags one step, pixel-straight edges
+        const e = 1 - t;
+        const step = 3;
+        const rad = Math.max(step, Math.round((it.size * (1 - t * t)) / step) * step);
+        const rad2 = Math.max(0, rad - step * 2);
+        const cx = it.x;
+        const cy = it.y;
+        const dia = (r, w, a) => {
+          g.lineStyle(w, it.color, a);
+          g.beginPath();
+          g.moveTo(cx, cy - r);
+          g.lineTo(cx + r, cy);
+          g.lineTo(cx, cy + r);
+          g.lineTo(cx - r, cy);
+          g.closePath();
+          g.strokePath();
+        };
+        dia(rad + 2, 1, 0.16 * t);
+        dia(rad + 1, 1, 0.34 * t);
+        dia(rad, 2, 0.95 * t);
+        if (rad2 >= step) dia(rad2, 1, 0.55 * t);
+        g.fillStyle(0xffffff, Math.min(1, t * 2.4) * (e < 0.35 ? 1 : 0.5));
+        const cs = e < 0.2 ? 4 : e < 0.45 ? 2 : 0; // white core flash, shrinks in steps
+        if (cs) g.fillRect(cx - cs / 2, cy - cs / 2, cs, cs);
         continue;
       }
       it.vy += it.grav * dt;
@@ -292,11 +476,23 @@ export class Fx {
         ];
         g.fillStyle(it.color, 0.35 * Math.min(1, t * 2));
         g.fillPoints(pts, true);
+        if (bloom) {
+          g.lineStyle(3, it.color, 0.16 * Math.min(1, t * 2)); // crisp glow: a wide faint stroke under the 1 px edge
+          g.strokePoints(pts, true, true);
+        }
         g.lineStyle(1, it.color, Math.min(1, t * 2));
         g.strokePoints(pts, true, true);
       } else {
+        const sz = bloom ? Math.max(1, Math.round(it.size)) : it.size;
+        const px = bloom ? Math.round(it.x) : it.x;
+        const py = bloom ? Math.round(it.y) : it.y;
+        if (bloom) {
+          // 1 px offset additive halo around the spark core
+          g.fillStyle(it.color, 0.3 * Math.min(1, t * 1.5));
+          g.fillRect(Math.round(px - sz / 2) - 1, Math.round(py - sz / 2) - 1, sz + 2, sz + 2);
+        }
         g.fillStyle(it.color, Math.min(1, t * 1.5));
-        g.fillRect(it.x - it.size / 2, it.y - it.size / 2, it.size, it.size);
+        g.fillRect(Math.round(px - sz / 2), Math.round(py - sz / 2), sz, sz);
       }
     }
   }
@@ -305,6 +501,9 @@ export class Fx {
   destroy() {
     if (this.gfx) this.gfx.destroy();
     if (this.auraGfx) this.auraGfx.destroy();
+    if (this.shimGfx) this.shimGfx.destroy();
+    if (this.suctionGfx) this.suctionGfx.destroy();
+    this.shimGfx = this.suctionGfx = null;
     this.auraGfx = null;
     this.gfx = null;
     this.items.length = 0;

@@ -79,6 +79,7 @@ import { BiomeFx } from '../entities/BiomeFx.js';
 import { bridgeLook, bridgeProgress } from '../systems/BiomeTransition.js';
 import { WorldDanceEnvelope, worldDanceMotionAllowed, readWorldDanceAudio } from '../systems/WorldDance.js';
 import { SongBillboard } from '../entities/SongBillboard.js';
+import { SledEchoes } from '../entities/SledEchoes.js';
 import { Fx } from '../entities/Fx.js';
 import { ShardField } from '../entities/Shard.js';
 import { BestMarker } from '../entities/BestMarker.js';
@@ -490,6 +491,7 @@ export class RunScene extends Phaser.Scene {
     this.markerHeightFn = (x) => joinedMarkerHeight(x, this.mesh.chunks);
     this.fx = new Fx(this, this.palette);
     this.trail = new TrailParticles(this, this.palette, this.look && this.look.trail);
+    this.echoes = new SledEchoes(this, this.palette); // #636 presentation: fading pose afterimages during flips
     this.shardField = new ShardField(this, this.palette);
     this.airTelegraph = new AirTelegraph(this, this.palette);
     this.groundTelegraph = new GroundTelegraph(this, this.palette);
@@ -820,6 +822,7 @@ export class RunScene extends Phaser.Scene {
     safe(this.sled);
     safe(this.mesh);
     safe(this.trail);
+    safe(this.echoes);
     safe(this.fx);
     safe(this.bg);
     safe(this.biomeFx);
@@ -851,7 +854,7 @@ export class RunScene extends Phaser.Scene {
     this.bsod = null;
     this.bsodEdge = this.windPom = null;
     this.shardField = this.bestMarker = this.streaks = this.airTelegraph = null;
-    this.sled = this.mesh = this.trail = this.fx = this.bg = null;
+    this.sled = this.mesh = this.trail = this.echoes = this.fx = this.bg = null;
     this.terrain = null;
     this.tricks = null;
     this.glitch = null;
@@ -1900,7 +1903,11 @@ export class RunScene extends Phaser.Scene {
       const s = pmath.sin(a);
       this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed, this.score ? this.score.flow : 1, dt);
       this.fx.aura?.(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
-    } else if (this.fx.auraGfx) this.fx.auraGfx.clear();
+      this.echoes?.update(sled, dt);
+    } else {
+      if (this.fx.auraGfx) this.fx.auraGfx.clear();
+      this.echoes?.reset();
+    }
     // the crash beat (CrashReport.crashBeat): hit-stop, then 400 ms of FX at 0.25x; visual only, the run clock is stopped
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
     this.updateCamera(dt);
@@ -1911,6 +1918,7 @@ export class RunScene extends Phaser.Scene {
     for (const list of this.hazards.values()) for (const h of list) h.update(t, left, right);
     for (const list of this.powerups.values()) for (const p of list) p.update(t, left, right);
     this.fx.update(fxDt, this.heightFn);
+    this.fx.shimmer?.(this.hazards, t, left, right); // #636 presentation: scanline sweep overlay on hazards
     if (this.shardField) this.shardField.update(t, left, right);
     if (this.kodiaks?.length || this.kodiakRider) {
       if (!this.kodiakRider) this.kodiakRider = new KodiakRider(this, this.palette);
@@ -1919,7 +1927,8 @@ export class RunScene extends Phaser.Scene {
     if (this.magnetMs > 0 && !this.crashed) {
       if (!this.blackHole) this.blackHole = new BlackHole(this, this.palette);
       this.blackHole.update(t, magnetHolePos(sled.x, sled.y), magnetStrength(this.magnetEff, this.upgradeFx?.magnetMul), this.magnetMs, isReducedMotion(this));
-    } else this.blackHole?.update(t, null, null, 0);
+      this.fx.suction?.(this.shardField, magnetHolePos(sled.x, sled.y), magnetStrength(this.magnetEff, this.upgradeFx?.magnetMul).radius, t, isReducedMotion(this));
+    } else { this.blackHole?.update(t, null, null, 0); this.fx.suction?.(null); }
     if (this.bestMarker) this.bestMarker.update(t, sled.x, this.markerHeightFn);
     if (this.deathMarker) this.deathMarker.update(t, sled.x, this.markerHeightFn);
     if (this.bestMarker && this.deathMarker) {
@@ -2635,8 +2644,7 @@ export class RunScene extends Phaser.Scene {
         this.shardTotal += points;
         this.shardCount = (this.shardCount || 0) + 1;
         this.emitIf(EVT.SHARD_COLLECTED, { chain: this.shardChain, points, total: this.shardTotal, count: this.shardCount, x: sh.x, y: sh.y });
-        this.fx.ring(sh.x, sh.y, this.palette.lime, 16 + Math.min(14, this.shardChain * 2), 260);
-        this.fx.sparks(sh.x, sh.y, this.palette.lime, 6 + Math.min(8, this.shardChain), 150);
+        this.fx.shardPop(sh.x, sh.y, this.shardChain); // #636: colour ladder + stepped diamond burst (classic ring/sparks when effects are off)
         if (this.magnetMs > 0) this.onMagnetShardCollected();
       }
     }
@@ -3502,6 +3510,7 @@ export class RunScene extends Phaser.Scene {
       this.biomeFx.setLook(biomeDef ? biomeDef.id : null);
     }
     this.fx.palette = this.palette;
+    if (this.echoes) this.echoes.setPalette(this.palette);
     if (this.airTelegraph) this.airTelegraph.setPalette(this.palette);
     if (this.groundTelegraph) this.groundTelegraph.setPalette(this.palette);
     this.mesh.setPalette(this.palette);
