@@ -48,6 +48,8 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
+        // Keep the historical `assets/main-<hash>.js` entry name (PWA update tools match it); tool pages keep their own names.
+        entryFileNames: (c) => (c.name === 'game' ? 'assets/main-[hash].js' : 'assets/[name]-[hash].js'),
         manualChunks(id) { if (id.includes('/node_modules/phaser/')) return 'phaser'; },
       },
       input: { game: rel('./index.html'), ...TOOL_INPUTS },

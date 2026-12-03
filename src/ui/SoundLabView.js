@@ -11,7 +11,7 @@ import { StemMusicDirector } from '../systems/music/StemMusicDirector.js';
 import { ScoreInspectorView } from './ScoreInspectorView.js';
 import { StemMixerView } from './StemMixerView.js';
 import { freshLabLevels, applyLabStemLevels, LAB_STEMS } from '../systems/music/LabStemMix.js';
-import { HOME_BIOME } from '../systems/music/BiomeVoices.js';
+import { BIOME_IDS, HOME_BIOME } from '../systems/music/BiomeVoices.js';
 import { resolveMusicAsset } from '../systems/music/MusicPack.js';
 import { validateMusicReviewQueue } from '../systems/music/MusicReviewQueue.js';
 import { validatePerformanceScore, validateExperimentalPerformanceScore, nearbyPerformanceEvents, makeIssueMarker, PERFORMANCE_ROLES } from '../systems/music/PerformanceScore.js';
