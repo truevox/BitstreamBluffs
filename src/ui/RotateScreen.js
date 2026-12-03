@@ -149,7 +149,9 @@ export function installRotateScreen(game, o = {}) {
   };
   const reduced = () => { try { return isReducedMotion(game, win); } catch { return false; } };
   const paint = () => {
-    const ctx = canvas.getContext && canvas.getContext('2d');
+    // willReadFrequently keeps this tiny canvas on the CPU. A GPU-backed 2D canvas repainted every 350 ms forced a
+    // blocking GL sync per paint, which dropped a software-GL (SwiftShader) portrait page from ~15 to ~2 frames/s.
+    const ctx = canvas.getContext && canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     drawRotate(ctx, palette(), rotateFrame((win.performance ? win.performance.now() : 0) - t0, reduced()));
   };
