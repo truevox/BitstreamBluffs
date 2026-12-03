@@ -1487,15 +1487,17 @@ async function main() {
           else {
             await page.keyboard.press('Enter');
             await sleep(600);
-            // Same assertion as before #494. (PROFILE is now reached from MORE, but ProfileView._openShop() calls close() -> onClose
-            // -> _backFromView() before opening the shop, which drops the MORE origin, so after the Profile -> Shop -> Profile
-            // round trip BACK lands on the bare Title; a game-side nit reported separately, not asserted either way here.)
-            const gone = await page.evaluate(() => {
+            // #494: PROFILE is reached from MORE, so BACK closes PROFILE and returns to MORE (the Profile -> Shop -> Profile hop
+            // keeps that origin since ProfileView._openShop became a hop). Before #494 it closed straight to the Title.
+            const back = await page.evaluate(() => {
               const t = window.__bbGame.scene.getScene('TitleScene');
-              return !t.view;
+              const v = t.view;
+              const labels = v && v.menu && v.menu.items ? v.menu.items.map((i) => String(i.label || '')) : [];
+              return { profileOpen: Boolean(v && v.sigMenu), onMore: labels.includes('PROFILE') && labels.includes('LEADERBOARD'), labels };
             });
-            if (!gone) fail('keys: ENTER on BACK closes PROFILE', 'view still open');
-            else pass('keys: BACK stays reachable by keys and closes the view', 'ArrowDown -> Enter');
+            if (back.profileOpen) fail('keys: ENTER on BACK closes PROFILE', 'PROFILE still open');
+            else if (!back.onMore) fail('keys: BACK from PROFILE returns to MORE', `view rows ${JSON.stringify(back.labels)}`);
+            else pass('keys: BACK stays reachable by keys, closes PROFILE and returns to MORE', 'ArrowDown -> Enter');
           }
         }
         if (errors.length) fail('keys: no page errors', errors.join(' | '));
