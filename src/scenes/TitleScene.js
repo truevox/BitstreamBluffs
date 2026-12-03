@@ -111,7 +111,7 @@ export class TitleScene extends Phaser.Scene {
     this.dim = null;
     this.attract = false;
     this.attractExitAt = -Infinity;
-    this.lastInputAt = this.time.now;
+    this._resetIdleClock();
     this.glitchUntil = 0;
     this.nextGlitch = 2600;
     this.nextGlint = 1800;
@@ -189,11 +189,11 @@ export class TitleScene extends Phaser.Scene {
   _initLogoFx() {
     const reduced = isReducedMotion(this);
     const tier = fxTier(this);
-    this.logoIntro = { on: !reduced && tier === 'full' && !!this.logoWords, startAt: this.time.now + 260, skipped: false };
+    this.logoIntro = { on: !reduced && tier === 'full' && !!this.logoWords, startAt: this._clockNow() + 260, skipped: false };
     this.lastGlintAt = -1e9;
     this.beatPrev = 0;
     this.beatLiveAt = -1e9;
-    this.rebootAt = this.time.now + 14000 + cosmeticRandom('title/fx').next() * 14000; // first reboot no sooner than 14 s
+    this.rebootAt = this._clockNow() + 14000 + cosmeticRandom('title/fx').next() * 14000; // first reboot no sooner than 14 s
     this.rebootStart = -1;
     if (this.logoIntro.on) {
       const skip = () => { if (this.logoIntro) this.logoIntro.skipped = true; };
@@ -944,6 +944,18 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ input, idle / attract
+
+  /**
+   * The game loop's clock: what update() is handed. In create() the scene clock has not ticked yet (0, or stale after a
+   * restart), so timers set there must use this or a slow boot looks ATTRACT_MS idle on its very first frame.
+   */
+  _clockNow() {
+    const loop = this.game && this.game.loop;
+    return loop && Number.isFinite(loop.time) ? loop.time : (this.time ? this.time.now : 0);
+  }
+
+  /** Start the idle (attract) countdown from now. */
+  _resetIdleClock() { this.lastInputAt = this._clockNow(); }
 
   /** True (and the input is consumed) when this input should only wake the cabinet. */
   _wakeGate() {
