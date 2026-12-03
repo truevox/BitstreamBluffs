@@ -88,9 +88,9 @@ describe('the single-helper rule', () => {
             || /\.\.\.\(.*\.modded.*\{.*modded:/.test(t)
             || /\bif \(raw\.modded === true\)/.test(t);
           if (isWrite) continue;
-          // Labelling a paused run candidate (savestate admission copy) is display text, not a board decision.
+          // Labelling a paused run candidate (savestate admission copy, now a reason code mapped to text in suspendText.js) is display text, not a board decision.
           // This already failed on main before the two-board change; allow-listed here so the gate guards ranking.
-          if (rel === path.join('systems', 'savestate', 'pausedCandidate.js') && /return 'MODDED RUN'/.test(t)) continue;
+          if (rel === path.join('systems', 'savestate', 'pausedCandidate.js') && /return '(MODDED RUN|modded-run)'/.test(t)) continue;
           offenders.push(`${rel}: ${t}`);
         }
       }

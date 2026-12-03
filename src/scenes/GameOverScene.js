@@ -63,8 +63,8 @@ import { cosmeticRandom } from '../systems/CosmeticRandom.js';
 /** Key stats on the default RUN REPORT tab (the rest, with RUN ID and the share seed, are one tab deeper). */
 const SUMMARY_ROWS = GL.REPORT.maxRows;
 const SUMMARY_ORDER = ['DISTANCE', 'TRICKS', 'GLITCH MOD', 'BEST COMBO', 'SHARDS', 'BEST AIR', 'RUN TIME'];
-const DETAILS_ORDER = ['DISTANCE', 'TRICKS', 'BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'BEST AIR',
-  'RUN TIME', 'NEAR MISSES', 'STYLE DIVIDEND', 'DAILY STREAK'];
+const DETAILS_ORDER = ['DISTANCE', 'TRICKS', 'BONUSES', 'RESET PENALTY', 'GLITCH MOD', 'BEST COMBO', 'BEST FLOW', 'SHARDS', 'STYLE DIVIDEND',
+  'BEST AIR', 'RUN TIME', 'NEAR MISSES', 'DAILY STREAK'];
 /**
  * W4.1: how long Game Over waits before deciding to open the shop by itself.
  *
