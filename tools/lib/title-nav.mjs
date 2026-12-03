@@ -48,3 +48,28 @@ export async function openTitleRow(page, label, { viaMore = false, settleMs = 70
   if (!r || r.fatal) throw new Error(`openTitleRow(${label}): ${r && r.fatal}`);
   return r;
 }
+
+/**
+ * Title > MORE > SETTINGS > AUDIO tab > MANAGE MUSIC, the way a player gets to the sound manager (P6 tabbed Settings; the row was
+ * MANAGE SOUND on the old flat Settings). The sound manager is then `TitleScene.view.sub` (its `.menu`, and `.offlineView` once
+ * OFFLINE MUSIC is opened). Throws if any step is missing.
+ */
+export async function openSoundManager(page, { settleMs = 400 } = {}) {
+  await openTitleRow(page, 'SETTINGS', { viaMore: true, settleMs: 300 });
+  const r = await page.evaluate(async ({ settleMs }) => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const sv = window.__bbGame.scene.getScene('TitleScene').view;
+    if (!sv || sv.constructor.name !== 'SettingsView') return { fatal: `expected SettingsView, got ${sv && sv.constructor.name}` };
+    const tab = sv.tabs.findIndex((t) => t.id === 'audio');
+    if (tab < 0) return { fatal: 'no AUDIO tab' };
+    sv._gotoTab(tab);
+    const i = sv.menu.items.findIndex((x) => x.label === 'MANAGE MUSIC');
+    if (i < 0) return { fatal: 'no MANAGE MUSIC row' };
+    sv.menu.setSelected(i, true);
+    sv.menu.handleAction('confirm');
+    await wait(settleMs);
+    return sv.sub ? { ok: true } : { fatal: 'MANAGE MUSIC opened no sub-screen' };
+  }, { settleMs });
+  if (!r || r.fatal) throw new Error(`openSoundManager: ${r && r.fatal}`);
+  return r;
+}
