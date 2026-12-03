@@ -21,13 +21,14 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 | wip/gallery | both | DONE, merged into both pass branches. Run: `node tools/qa/gallery.mjs <out> [--only=..] [--reduced]`; contact sheet: `node tools/qa/gallery-sheet.mjs <before> <after>` | tools/qa/gallery*.mjs |
 | wip/p-safety | A | DONE+MERGED (e2ac1d78) P1+P2 safety net and boot | index.html, main.js (error handling), PreloadScene, services.js, ProfileStore, SaveStore backend flag, PwaUpdater, new crash/boot screens |
 | wip/p-strings | A | DONE+MERGED (b5de81d8) P8 language, glyphs, hint grammar, lint test | string literals across ui/scenes, pausedCandidate.js, Neon.js normalizer, tests/src/ui-strings-lint.test.js |
-| wip/p-perf | A | P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
+| wip/p-perf | A | DONE+MERGED (f787ca92) P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
 | wip/c-shader | B | C0 EFFECTS/FLASHES settings + EffectsLevel.js, C2 threat shader, C4 speed vignette, C5 crash shader kind, C9 CRT everywhere | glitch.frag, GlitchPipeline, GlitchDirector, Scanlines, SaveStore (2 keys), Views (2 rows) |
 | wip/c-bsod | B | C1 blue-screen BSOD wall, C5 crash FX, C12 crash snapshot Game Over backdrop | new BsodWall.js, CrashFx.js, CrashSnapshot.js, RunScene/GameOver hooks |
 | wip/c-sky | B | C3 sky/sun/grid, C4 radial speed lines, C7 per-biome atmosphere | Background.js, BiomeFx.js, GroundStyles decor, new Atmosphere.js |
 | wip/p-title | A | P4 Title #494 (RUNNING) | TitleScene, Title layout, docs/ui/issue-494-*, title tests |
 | wip/p-gameover | A | P5 Game Over #495 (RUNNING) | GameOverScene, new GameOverLayout.js, docs/ui/issue-495-*, gameover tests |
-| wip/c-fx | B | C8 bloom + sled echoes, C11 shards/magnet/hazard shimmer, C6 biome arrival card, C10 title logo intro | Fx.js, TrailParticles, SledEchoes.js, BiomeCard.js, TitleScene logo fns, Backdrop |
+| wip/p-settings | A | P6 Settings tabs/remap/data + P10 About (RUNNING) | Views.js SettingsView, new SettingsLayout.js, SaveStore, InputRouter/ControlLayouts, index.html meta |
+| wip/c-fx | B | DONE+MERGED (618250aa) C8 bloom + sled echoes, C11 shards/magnet/hazard shimmer, C6 biome arrival card, C10 title logo intro | Fx.js, TrailParticles, SledEchoes.js, BiomeCard.js, TitleScene logo fns, Backdrop |
 
 ## Waves
 - **Polish wave 1:** p-safety, p-strings, p-perf. RUNNING.
@@ -74,3 +75,12 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - wip/p-title: P4, #494.
   - wip/p-gameover: P5, #495.
   - P6 Settings plus About waits for p-perf, because both touch Views.js.
+- p-perf merged into polish (f787ca92).
+  - Conflicts in main.js, PauseScene.js and services.js resolved.
+  - **Decision: the Museum of Bad Physics stays public.** It always ships in the prod build and appears for everyone in the Title MORE menu.
+  - Main chunk: 3.22 MB -> 1.49 MB, plus a 1.56 MB Phaser vendor chunk.
+  - **Open item for Marvin:** `__bbGame` is hidden only when built with `BB_HIDE_QA_HOOK=1`. Netlify sets it; Pages and itch don't yet, because their QA tools rely on the hook.
+- c-fx merged into cosmetic (618250aa).
+  - FxGate.js is a temporary effects reader. Swap it to EffectsLevel.js when c-shader lands.
+- P6+P10 started on wip/p-settings.
+- The push sweep is restarted. Every background loop is capped at 2 h; restart it if it's needed.
