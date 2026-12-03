@@ -22,7 +22,7 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 | wip/p-safety | A | DONE+MERGED (e2ac1d78) P1+P2 safety net and boot | index.html, main.js (error handling), PreloadScene, services.js, ProfileStore, SaveStore backend flag, PwaUpdater, new crash/boot screens |
 | wip/p-strings | A | DONE+MERGED (b5de81d8) P8 language, glyphs, hint grammar, lint test | string literals across ui/scenes, pausedCandidate.js, Neon.js normalizer, tests/src/ui-strings-lint.test.js |
 | wip/p-perf | A | DONE+MERGED (f787ca92) P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
-| wip/c-shader | B | C0 EFFECTS/FLASHES settings + EffectsLevel.js, C2 threat shader, C4 speed vignette, C5 crash shader kind, C9 CRT everywhere | glitch.frag, GlitchPipeline, GlitchDirector, Scanlines, SaveStore (2 keys), Views (2 rows) |
+| wip/c-shader | B | DONE+MERGED (5b970264) C0 EFFECTS/FLASHES settings + EffectsLevel.js, C2 threat shader, C4 speed vignette, C5 crash shader kind, C9 CRT everywhere | glitch.frag, GlitchPipeline, GlitchDirector, Scanlines, SaveStore (2 keys), Views (2 rows) |
 | wip/c-bsod | B | C1 blue-screen BSOD wall, C5 crash FX, C12 crash snapshot Game Over backdrop | new BsodWall.js, CrashFx.js, CrashSnapshot.js, RunScene/GameOver hooks |
 | wip/c-sky | B | C3 sky/sun/grid, C4 radial speed lines, C7 per-biome atmosphere | Background.js, BiomeFx.js, GroundStyles decor, new Atmosphere.js |
 | wip/p-title | A | P4 Title #494 (RUNNING) | TitleScene, Title layout, docs/ui/issue-494-*, title tests |
@@ -84,3 +84,8 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - FxGate.js is a temporary effects reader. Swap it to EffectsLevel.js when c-shader lands.
 - P6+P10 started on wip/p-settings.
 - The push sweep is restarted. Every background loop is capped at 2 h; restart it if it's needed.
+- c-shader merged into cosmetic (5b970264). FxGate now delegates to EffectsLevel (e8167985). Cosmetic branch builds; ruleset check and identity pass.
+  - **Real bug found:** before this, GlitchPipeline's always-on CRT layer never ran, because `this.active` clashed with Phaser's pipeline flag.
+  - Now that it runs, the tube is visible everywhere.
+  - **Perf to verify:** a rough swiftshader probe showed effects off 17.2 ms/frame vs full 24.8 ms/frame. That is noisy, but swiftshader is CPU rendering, so check it on real GPU-class numbers before the PR.
+- A Haiku agent is running the full Jest triage on the polish branch. Log: scratchpad/polish-full-jest.log
