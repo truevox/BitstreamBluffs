@@ -993,7 +993,7 @@ export class Background {
     at.drawShootingStar(g, p, timeMs, reduced, look.shoot > 0 && sky.stars > 0);
     // sun: striped (default), a moon, a plain glow, rays, or none. It sways slowly with the camera (pure function).
     const sunX = Math.round(GAME_WIDTH * 0.7 + Math.sin(scrollX * 0.0006) * 22);
-    const sunY = HORIZON_Y - 22;
+    const sunY = HORIZON_Y - 22 + (look.sunDy || 0);
     const R = 42;
     // Real-sound-transient response, NOT a verified beat grid: width/height squish around the same centre.
     const {widthRadius:rx,heightRadius:ry}=sunDanceGeometry(dance.sun,R);

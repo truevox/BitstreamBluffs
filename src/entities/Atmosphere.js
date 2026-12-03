@@ -42,7 +42,7 @@ export function effectsLevelOf(scene, reducedMotion = false) {
 export const SKY_LOOK_DEFAULT = Object.freeze({ sunTop: 'amber', sunBot: 'magenta', grid: 'cyan', gridA: 1, hero: null, ambient: null, shoot: 1 });
 export const SKY_LOOKS = Object.freeze({
   drift: Object.freeze({ sunTop: 'amber', sunBot: 'cyan', grid: 'lime', gridA: 0.8, hero: null, ambient: null, shoot: 1 }),
-  terraces: Object.freeze({ sunTop: 'amber', sunBot: 'amber', grid: 'amber', gridA: 0.8, hero: 'heat', ambient: 'sand', shoot: 0 }),
+  terraces: Object.freeze({ sunDy: -34, sunTop: 'amber', sunBot: 'amber', grid: 'amber', gridA: 0.8, hero: 'heat', ambient: 'sand', shoot: 0 }),
   currents: Object.freeze({ skyKey: 'cyan', sunTop: 'cyan', sunBot: 'cyan', grid: null, gridA: 0, hero: 'shafts', ambient: 'bubbles', shoot: 0 }),
   facets: Object.freeze({ sunTop: 'cyan', sunBot: 'magenta', grid: null, gridA: 0, hero: 'crystal', ambient: 'glints', shoot: 0 }),
   stars: Object.freeze({ sunTop: 'text', sunBot: 'cyan', grid: 'cyan', gridA: 0.55, hero: null, ambient: 'dust', shoot: 3 }),
@@ -470,8 +470,8 @@ export function drawCrystalGlow(g, p, scrollX, timeMs, reduced, pulse) {
   for (let i = 0; i < 6; i++) {
     const f = 0.04 + 0.03 * (i % 3);
     const x = wrap(i * 96 + h01(i, 5) * 40 - scrollX * f, W + 120) - 60;
-    const hgt = 56 + h01(i, 6) * 54;
-    const base = H * 0.74;
+    const hgt = 70 + h01(i, 6) * 60;
+    const base = H * 0.64;
     const w = 14 + h01(i, 7) * 12;
     const key = i % 2 ? p.magenta : p.cyan;
     const br = Math.floor(wrap(t * 0.8 + i * 0.9, 3)); // 0..2 glow step
