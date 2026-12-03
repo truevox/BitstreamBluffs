@@ -21,7 +21,7 @@
 import Phaser from 'phaser';
 import {
   SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, PHYSICS, STORAGE, TIMING,
-  TERRAIN, SCORING,
+  TERRAIN, SCORING, OVERCLOCK,
 } from '../constants.js';
 import { EVT } from '../events.js';
 import { SaveStore, LEDGER_HASH_V, UPGRADE_LEDGER_HASH_V,DRAFT_LEDGER_HASH_V } from '../systems/SaveStore.js';
@@ -30,6 +30,11 @@ import {DRAFT_RULES_VERSION,DRAFT_BUDGET,validDraftRanks,draftActiveRanks} from 
 import { TerrainGenerator } from '../systems/TerrainGenerator.js';
 import { detectBiomeVisits } from '../systems/BiomeDiscovery.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
+import { composeEffects, sanitizeGlitchModId, glitchMod as glitchModOf, glitchDraftEligible, scoreOptionsFor, overclockOptionsFor } from '../systems/GlitchMods.js';
+import {
+  createOverclock, onLanding as overclockLanding, tick as overclockTick, onCrash as overclockCrash, boostMuls as overclockBoostMuls,
+  dragMul as overclockDragMul, selectShatterTargets, shatterKick,
+} from '../systems/Overclock.js';
 import { TrickTracker } from '../systems/TrickTracker.js';
 import { GlitchDirector } from '../systems/GlitchDirector.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
@@ -83,7 +88,8 @@ import { layoutMarkerLabels, joinedMarkerHeight } from '../systems/MarkerLayout.
 import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
 import { planTelegraphMarks as planTelegraph, TelegraphTracker } from '../systems/HazardTelegraph.js';
-import { speedZoom, ZOOM_FLOOR } from '../systems/CameraZoom.js';
+import { speedZoom, ZOOM_FLOOR, airZoomTarget, easeAirZoom, airZoomMul, punchInMul, qualifiesForPunch, PUNCH_MS } from '../systems/CameraZoom.js';
+import { burstScale, sprayCount } from '../systems/JuiceCurves.js';
 import {droneCameraIntent,effectivePulpLevel,PULP_SAFE} from '../systems/PulpCameraIntent.js';
 import { installTerrainContactFix } from '../systems/TerrainContact.js';
 import { installPortableMatter } from '../systems/MatterPortable.js';
@@ -323,6 +329,14 @@ export class RunScene extends Phaser.Scene {
       const ranks=draftActiveRanks(validDraftRanks(proposed)?proposed:{});
       this.upgradeRun={enabled:Object.keys(ranks).length>0,ranks,effects:upgradeEffects(ranks)};
     }
+    // #424 Resume: the suspended run's own upgrade ranks and Glitch Mod (from the SAVE), never the live profile / registry pick.
+    // Read-and-clear like the draft pick; a replay or coach simulation never takes it.
+    const resumeLoadout = replay || this.coachSim ? undefined : reg.get(REG.RESUME_LOADOUT);
+    if (!this.coachSim) reg.remove(REG.RESUME_LOADOUT);
+    const resumed = resumeLoadout && typeof resumeLoadout === 'object' ? resumeLoadout : null;
+    // Through the SAME loadout function as a fresh start (UPGRADE MODE forced on for the saved ranks): identical tree / economy filtering AND
+    // identical catalogue key order (the saved header is canonical-JSON, key-sorted), so the CONFIG digest compare sees byte-equal JSON.
+    if (resumed) this.upgradeRun = upgradeLoadoutForRun({ upgrades: resumed.upgradeRanks, upgradesEnabled: true });
     if (replay) {
       // The recorded upgrade ranks and boosts, exactly; nothing from the live profile.
       const ranks = replay.upgradeRanks && typeof replay.upgradeRanks === 'object' ? { ...replay.upgradeRanks } : {};
@@ -332,7 +346,18 @@ export class RunScene extends Phaser.Scene {
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };
       this.unlockedBoosts = Object.fromEntries(boosts.map((id) => [id, true]));
     }
-    this.upgradeFx = this.upgradeRun.effects;
+    // RUN GLITCH MOD (GlitchMods.js): the pre-run draft pick, a run constant frozen here exactly like the loadout. Read-and-clear of
+    // the one-shot registry key keeps a later start that skips the draft (Daily, a start that bypasses the draft) stock; Pause RESTART re-sets it to keep the run's mod. Only an ELIGIBLE run may carry
+    // one (the boost / upgrade exclusions mirrored); a replay restores the RECORDED mod from its tape, never the live registry or profile.
+    const draftPick = reg.get(REG.GLITCH_MOD);
+    if (!this.coachSim) reg.remove(REG.GLITCH_MOD);
+    this.glitchModId = replay ? sanitizeGlitchModId(rp.glitchMod)
+      : resumed ? sanitizeGlitchModId(resumed.glitchMod)
+      : glitchDraftEligible({
+        upgradesEnabled: prof.upgradesEnabled === true, dailyOfficial: this.dailyOfficial, dailyMode: this.dailyMode,
+        bsodGym: this.bsodGym, guest: this.guestPractice, practice: this.unrankedPractice,
+      }) ? sanitizeGlitchModId(draftPick) : null;
+    this.upgradeFx = composeEffects(this.upgradeRun.effects, this.glitchModId);
     // Shard Magnets drop from Sync Level 5, and on every Daily (equal pickups on an official board).
     // A ghost replay restores the recorded choice so the course matches.
     this.magnetsDrop = rp ? rp.magnetsDrop
@@ -367,6 +392,8 @@ export class RunScene extends Phaser.Scene {
       flowSloppyKeep: this.upgradeFx?.sloppyFlowKeep ?? SCORING.flowSloppyKeep,
       // KICKFLIP (R5 airbrake): the AirBrake kick counts as a combo-step trick. Config, not saved run state.
       extraComboStepTypes: this.upgradeFx?.kickflip ? ['airBrake'] : [],
+      // Glitch Mods (LINE LORD bank time / cap, trick points x, no Style Shield): only the non-default keys, so a stock run is unchanged.
+      ...scoreOptionsFor(this.upgradeFx),
     });
     this.score.reset();
     this.tricks = new TrickTracker();
@@ -413,7 +440,11 @@ export class RunScene extends Phaser.Scene {
     this.blinkMs = 0;
     this._zoom = 1;
     this._zoomKick = 0;
+    this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
+    this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
+    // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. OVERCLOCKED (Glitch Mods) passes startTier / decayMul.
+    this.overclock = createOverclock(overclockOptionsFor(this.upgradeFx));
     this.shardChain = 0;
     this.shardChainAt = -1e9;
     this.shardTotal = 0;
@@ -504,7 +535,7 @@ export class RunScene extends Phaser.Scene {
     const isDaily = this.dailyOfficial;
     const boostOpts = { daily: isDaily, unlocked: this.unlockedBoosts };
     this.boostFx = boostEffects(this.loadout, boostOpts);
-    this.modded = this.dailyMode==='draft'||this.boostFx.modded || this.upgradeRun.enabled;
+    this.modded = this.dailyMode==='draft'||this.boostFx.modded || this.upgradeRun.enabled || this.glitchModId !== null;
     // The ids that actually applied, written onto the record (and so into the v2 ledger hash).
     const applied = loadoutForRun(this.loadout, boostOpts).boosts;
     this.appliedBoosts = Object.keys(applied).filter((id) => applied[id]).sort();
@@ -621,6 +652,7 @@ export class RunScene extends Phaser.Scene {
       dailyMode:this.dailyMode,
       gym: this.bsodGym === true, // Gym READY remains an independent mode
       practice: this.unrankedPractice === true, // explicitly unranked: suppress mission/award toasts
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // additive: the run's Glitch Mod
       ...(this.takeover ? { takeover: true } : {}), // #72: UNRANKED PRACTICE / TAS
     });
   }
@@ -685,6 +717,7 @@ export class RunScene extends Phaser.Scene {
       controlLayout: this.settings?.controlLayout || 'tricksRight',
       boosts: [...(this.appliedBoosts || [])],
       upgradeRanks: this.upgradeRun?.enabled ? { ...this.upgradeRun.ranks } : null,
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // Run Glitch Mods: only when a mod was picked (stock headers unchanged)
       magnetsDrop: this.magnetsDrop === true,
       kodiaksOn: this.kodiaksOn === true,
       kodiakPackMode: this.kodiakPackMode,
@@ -1251,7 +1284,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   onHazard(h) {
-    if (h.hit || this.crashed) return;
+    if (h.hit || h.shattered || this.crashed) return; // shattered by a Landing Shockwave: also `hit`, listed for clarity
     if (this.sled.invulnerableMs > 0) return;
     if (h.isPassable && h.isPassable(this.runTimeMs)) return; // B3: an open Gear Gate is passed (stays armed)
     h.hit = true;
@@ -1351,7 +1384,8 @@ export class RunScene extends Phaser.Scene {
       // Shard Magnet: pulls shards in for durationMs. Strength = def x MAGNET PULL upgrade (never time).
       // MAGNET MEASURE stretches the duration.
       durationMs = this.magnetDurationFor(eff);
-      this.magnetMs = durationMs;
+      // LODESTONE glitch mod: the all-run magnet is never shortened by a pickup (the pickup's own chip still runs its course).
+      this.magnetMs = this.upgradeFx?.lodestoneAllRun === true ? Math.max(this.magnetMs, durationMs) : durationMs;
       this.magnetEff = eff;
       this.magnetId = def.id;
     } else if (eff.kind === 'stabilize') {
@@ -1591,11 +1625,13 @@ export class RunScene extends Phaser.Scene {
       this.game.events.emit(HUD_SPEED_EVENT, {
         speedPxS: this.sled.speed, vxPxS: this.sled.vx, flow: this.score.getFlow(), flowFrac: this.score.getFlowTimeoutFraction(),
         flowTimeoutMs: this.score.options.flowTimeoutMs, // non-causal HUD sync: FLOW KEEPER lengthens the drain
+        ...this.lineHudFields(), // THE LINE pot / multiplier / bank-timer ring (rev 13)
       });
     }
 
     // timers (real time)
     this.tickEffects(dt);
+    this.tickOverclock(dt);
     this.resetCooldownMs = Math.max(0, this.resetCooldownMs - dt);
     if (pad.pressed.reset && this.resetCooldownMs <= 0) this.manualReset();
 
@@ -1658,7 +1694,7 @@ export class RunScene extends Phaser.Scene {
         stepElapsedMs+=stepMs;
         // Preserve Flow expiry before the matching landing in the ledger;
         // yaw was already advanced before Matter resolved the contact.
-        landingLedger.entries.push({ stepMs });
+        landingLedger.entries.push({ stepMs, grounded: !!sled.grounded });
         const paidKick=!!sled.airBrakeKickPulse;
         if (paidKick) kickSinceTouchdown=true;
         sled.airBrakeKickPulse=0; // retain actual event in local ordered tick evidence
@@ -1862,8 +1898,9 @@ export class RunScene extends Phaser.Scene {
       const a = sled.body.angle;
       const c = pmath.cos(a);
       const s = pmath.sin(a);
-      this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed);
-    }
+      this.trail.update(sled.x + c * -16 - s * 6, sled.y + s * -16 + c * 6, sled.speed, this.score ? this.score.flow : 1, dt);
+      this.fx.aura?.(sled.x, sled.y, a, sled.speed, dt, this.runTimeMs, isReducedMotion(this));
+    } else if (this.fx.auraGfx) this.fx.auraGfx.clear();
     // the crash beat (CrashReport.crashBeat): hit-stop, then 400 ms of FX at 0.25x; visual only, the run clock is stopped
     const fxDt = this.hitStopMs > 0 ? dt * 0.08 : this.crashed ? dt * crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).fxScale : dt;
     this.updateCamera(dt);
@@ -1986,6 +2023,7 @@ export class RunScene extends Phaser.Scene {
       wards: this.wards,
       glideFrictionMul: this.glideMs > 0 ? this.glideMul : 1,
       stabilizeBounceMul: this.stabilizeMs > 0 ? this.stabilizeBounce : 1,
+      overclockDragMul: overclockDragMul(this.overclockTier()),
     };
   }
 
@@ -2026,10 +2064,14 @@ export class RunScene extends Phaser.Scene {
   grantLodestone() {
     const def = this.content?.powerups?.shardMagnet;
     const ms = this.upgradeFx?.lodestoneMs;
-    if (!(ms > 0) || this.magnetsDrop !== true || !def?.effect) return null;
+    // LODESTONE glitch mod (`lodestoneAllRun`): a magnet for the whole run, granted even where magnets do not drop; it never ticks
+    // down (tickBiomeEffects) and is not announced as a pickup (its mod chip says so). The rank-5 perk stays drop-gated and timed.
+    const allRun = this.upgradeFx?.lodestoneAllRun === true;
+    if (!(ms > 0) || (this.magnetsDrop !== true && !allRun) || !def?.effect) return null;
     this.magnetMs = ms;
     this.magnetEff = def.effect;
     this.magnetId = def.id;
+    if (allRun) return null;
     // `granted`: a perk, not a pickup. The HUD and SFX treat it like one; missions must not count it (MissionsService).
     return { id: def.id, durationMs: ms, charges: 0, granted: true };
   }
@@ -2064,7 +2106,7 @@ export class RunScene extends Phaser.Scene {
       this.stabilizeMs -= dt;
       if (this.stabilizeMs <= 0) { this.stabilizeMs = 0; this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.stabilizeId, reason: 'timeout' }); }
     }
-    if (this.magnetMs > 0) {
+    if (this.magnetMs > 0 && this.upgradeFx?.lodestoneAllRun !== true) {
       this.magnetMs -= dt;
       if (this.magnetMs <= 0) { this.magnetMs = 0; this.game.events.emit(EVT.POWERUP_EXPIRED, { id: this.magnetId, reason: 'timeout' }); }
     }
@@ -2214,8 +2256,11 @@ export class RunScene extends Phaser.Scene {
     let boostEvent;
     if (l) {
       const types = [...ledger.combo];
+      // perfect-with-trick streak AFTER this landing (the score commit later reproduces the same value)
+      if (ledger.streak === undefined) ledger.streak = this.score.perfectStreak || 0;
+      ledger.streak = this._nextPerfectStreak(ledger.streak, l.quality, types);
       boostEvent = this.applyLandingPhysics(l, this.score.getMultiplier(types),
-        Math.max(ledger.airTricks, types.length), fs, false);
+        Math.max(ledger.airTricks, types.length), fs, false, ledger.streak, types);
       ledger.combo.clear();
       ledger.airTricks = 0;
     }
@@ -2231,7 +2276,7 @@ export class RunScene extends Phaser.Scene {
    */
   commitTouchdownLedger(ledger, survived) {
     for (const entry of ledger.entries) {
-      if (entry.stepMs !== undefined) this.emitFlow(this.score.tick(entry.stepMs));
+      if (entry.stepMs !== undefined) this.emitFlow(this.score.tick(entry.stepMs, { grounded: entry.grounded }));
       else if (survived && entry.upd) this.handleTricksAndLanding(entry.upd, entry.fs, entry.options);
       else if (entry.crashLanding && this.pendingCrash?.cause === 'badLanding') {
         this.emitCrashLanding(entry.crashLanding, entry.fs);
@@ -2252,6 +2297,7 @@ export class RunScene extends Phaser.Scene {
     this.lastTotal = total;
     this.game.events.emit(EVT.SCORE_CHANGED, {
       total, distancePoints: this.score.getDistancePoints(), trickPoints: this.score.trickPoints, delta,
+      ...this.lineHudFields(),
     });
   }
 
@@ -2260,12 +2306,31 @@ export class RunScene extends Phaser.Scene {
     this.bestCombo = Math.max(this.bestCombo, snap.multiplier);
     this.game.events.emit(EVT.COMBO_CHANGED, {
       multiplier: snap.multiplier, tricks: snap.comboTricks, pendingPoints: snap.pendingPoints, reason,
+      linePot: snap.linePot, lineMul: snap.lineMul, lineBankFrac: snap.lineBankFrac, overclockTier: this.overclock ? this.overclock.tier : 0,
     });
+  }
+
+  /** THE LINE HUD fields + the Overclock tier (UIScene merges them through TrickHud.mergeExtras from any score / combo / speed payload). */
+  lineHudFields() {
+    const sc = this.score;
+    return { linePot: sc.linePot, lineMul: sc.getLineMul(), lineBankFrac: sc.getLineBankFrac(), overclockTier: this.overclock ? this.overclock.tier : 0 };
+  }
+
+  /** Pure: the perfect-with-trick streak after a landing (mirrors ScoreManager.onLanding for the physics-time boost). */
+  _nextPerfectStreak(streak, quality, comboTypes) {
+    if (quality === 'perfect') {
+      const hadStep = (comboTypes || []).some((t) => this.score._isComboStep(t));
+      return hadStep ? streak + 1 : streak;
+    }
+    return 0;
   }
 
   /** Publish a ScoreManager FlowChange: FLOW_LOST when cleared, else FLOW_CHANGED when the value moved. */
   emitFlow(fc) {
     if (!fc) return;
+    if (fc.lineBanked) this.game.events.emit(EVT.LINE_BANKED, { ...fc.lineBanked, x: this.sled ? this.sled.x : 0, y: this.sled ? this.sled.y : 0 });
+    if (fc.lineLost) this.game.events.emit(EVT.LINE_LOST, { ...fc.lineLost });
+    if (fc.lineBanked || fc.lineLost) this.emitScore();
     if (fc.lost) {
       this.game.events.emit(EVT.FLOW_LOST, { previous: fc.previous, reason: fc.reason });
     } else if (fc.changed) {
@@ -2279,7 +2344,7 @@ export class RunScene extends Phaser.Scene {
     for (const t of upd.tricks || []) {
       // VELOCITY BONUS: horizontal speed at the moment the trick event fires (no bonus when the state has no vx)
       const speedPxS = fs && Number.isFinite(fs.vx) ? Math.abs(fs.vx) : undefined;
-      const r = this.score.addTrick({ ...t, speedPxS });
+      const r = this.score.addTrick({ ...t, speedPxS, timeMs: fs && Number.isFinite(fs.timeMs) ? fs.timeMs : undefined });
       const n = Math.max(1, t.count || 1);
       // THERMAL (R5 canopy): each rotation TrickEvent that arrives while airborne with the chute closed refunds canopy
       // fuel (clamped to full). Events are consumed exactly once here (the ledger path commits through this loop too);
@@ -2293,6 +2358,7 @@ export class RunScene extends Phaser.Scene {
       this.game.events.emit(EVT.TRICK, {
         type: t.type, count: n, value: r.value, isNew: r.isNew, airtimeMs: t.airtimeMs != null ? t.airtimeMs : upd.airtimeMs || 0,
         speedTier: r.speedTier,
+        ...(t.holdMs !== undefined ? { holdMs: Math.round(t.holdMs) } : {}),
       });
       this._airTricks += n;
       if (/flip$/i.test(t.type)) this.tutDoneId('flip');
@@ -2312,13 +2378,17 @@ export class RunScene extends Phaser.Scene {
     const pre = this.score.getSnapshot();
     const mult = pre.multiplier || 1;
     const nTricks = Math.max(airTricks, (pre.comboTricks || []).length);
-    const r = this.score.onLanding(l, { zoneScoreMul: options.zoneScoreMul ?? this._zoneScoreMulAt(fs.x) });
+    const r = this.score.onLanding(l, { zoneScoreMul: options.zoneScoreMul ?? this._zoneScoreMulAt(fs.x), timeMs: fs && Number.isFinite(fs.timeMs) ? fs.timeMs : undefined });
     this.game.events.emit(EVT.LANDING, {
       quality: l.quality, angleDeg: l.angleDeg || 0, impactSpeedPxS: l.impactSpeedPxS || 0, airtimeMs: l.airtimeMs || 0,
       bonusPoints: r.bonus, bankedPoints: r.banked, hard: !!l.hard, x: fs.x, y: fs.y,
       // additive (HUD): named combo, the multipliers applied, and whether an unfinished helicopter spin cost a grade
       comboName: r.comboName || '', comboMult: r.multiplierUsed, flowUsed: r.flowUsed, midSpin: !!l.midSpin,
+      // additive (rev 13): style layer + THE LINE
+      styleMix: !!r.styleMix, lastSecond: r.lastSecond || 0, perfectStreak: r.perfectStreak || 0,
+      grabDowngrade: !!l.grabDowngrade, linePot: r.linePot, lineMul: r.lineMul, lineLandings: r.lineLandings,
     });
+    if (r.styleShield && !this.upgradeFx?.noStyleShield) this.grantStyleShield(fs);
     this.emitFlow(r.flowChange);
     this.emitCombo('landing');
     this.emitScore();
@@ -2326,26 +2396,132 @@ export class RunScene extends Phaser.Scene {
     const imp = l.impactSpeedPxS || 0;
     this.fx.sparks(fs.x, fs.y + 8, col, Math.round(clamp(6 + imp / 45, 6, 28)), clamp(110 + imp * 0.25, 110, 280), 90);
     if (l.quality === 'perfect') this.fx.ring(fs.x, fs.y + 10, this.palette.lime, 30, 360);
+    // Juice (cosmetic): ring burst + snow spray scaled on a log scale of the banked points; punch-in on a big perfect landing.
+    if (l.quality === 'perfect' || l.quality === 'good') {
+      const bk = burstScale(r.banked);
+      const reduced = isReducedMotion(this);
+      if (l.quality === 'perfect') {
+        this.fx.ring(fs.x, fs.y + 10, this.palette.cyan, 44 + 40 * bk, 480);
+        if (bk > 0.55) this.fx.ring(fs.x, fs.y + 10, this.palette.amber, 60 + 50 * bk, 620);
+      }
+      this.fx.snowSpray?.(fs.x, fs.y + 6, fs.vx || 0, bk, this.palette.text, Math.round(sprayCount(bk) * (reduced ? 0.5 : 1) * (l.quality === 'perfect' ? 1 : 0.6)));
+    }
+    if (qualifiesForPunch(l.quality, r.multiplierUsed)) this._punchAgeMs = 0;
     if (l.hard) this.shake(TUNING.shakeHardLanding);
     if (l.quality === 'perfect' || l.hard) {
-      this.hitStopMs = Math.max(this.hitStopMs, TUNING.hitStopLandingMs);
+      const streakStop = l.quality === 'perfect' && (r.perfectStreak || 0) >= SCORING.perfectStreakHitStopMin;
+      this.hitStopMs = Math.max(this.hitStopMs, streakStop ? TUNING.hitStopStreakMs : TUNING.hitStopLandingMs);
       this.sled.squash = l.hard ? 1 : 0.6;
     } else if (imp > 250) this.sled.squash = 0.35;
     this._landings += 1;
     if (options.physicalApplied) {
       if (options.boostEvent) this.emitIf(EVT.LANDING_BOOST, options.boostEvent);
-    } else this.applyLandingPhysics(l, mult, nTricks, fs);
+    } else this.applyLandingPhysics(l, mult, nTricks, fs, true, r.perfectStreak || 0, pre.comboTricks || []);
   }
 
-  applyLandingPhysics(l, mult, nTricks, fs, publish = true) {
+  /**
+   * STYLE SHIELD: every SCORING.styleShieldEvery-th perfect-with-trick landing grants one shield charge through the same pool as
+   * a shield pickup (source 'styleShield'), at most one held from this source. BSOD still ignores shields.
+   */
+  grantStyleShield(fs) {
+    if (shieldChargesFor(this.shieldSources, 'styleShield', this.shieldCharges) > 0) return;
+    this.shieldCharges += 1;
+    this.shieldSources = addShieldSource(this.shieldSources, 'styleShield', 1);
+    this.game.events.emit(EVT.POWERUP_COLLECTED, { id: 'styleShield', durationMs: 0, charges: 1 });
+    this.game.events.emit(EVT.STYLE_SHIELD, { charges: 1, x: fs ? fs.x : 0, y: fs ? fs.y : 0 });
+    if (fs) this.fx.ring(fs.x, fs.y - 10, this.palette.cyan, 54, 520);
+  }
+
+  applyLandingPhysics(l, mult, nTricks, fs, publish = true, streak = 0, types = []) {
     if (l.shortAirBrakeTouchdown) {
       // Micro-touches cannot manufacture boost/rebound, but still pay wobble.
       if (l.quality === 'sloppy') this.sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
-    const event = this.applyLandingBoost(l, mult, nTricks, fs, publish);
+    // Momentum Overclock first: the boost below uses the tier AFTER this landing; the shockwave fires after the boost.
+    const oc = this.applyOverclockLanding(l, types, fs);
+    const event = this.applyLandingBoost(l, mult, nTricks, fs, publish, streak);
     this.applySpringRebound(l, fs);
+    if (oc.shockwave) this.fireShockwave(fs, oc);
     return event;
+  }
+
+  // ------------------------------------------------------------------ Momentum Overclock + Landing Shockwave (Overclock.js)
+
+  /** Grade a landing into the Overclock state (tier / timer / family memory) and publish a tier change. @returns {ReturnType<typeof overclockLanding>} */
+  applyOverclockLanding(l, types, fs) {
+    if (!this.overclock) return { shockwave: false };
+    const r = overclockLanding(this.overclock, { quality: l.quality, families: types });
+    if (r.changed) this.emitOverclock(r.previousTier, r.reason, fs);
+    return r;
+  }
+
+  /** Current Overclock tier (0 when the scene has no Overclock state, e.g. a bare test stub). */
+  overclockTier() {
+    return this.overclock ? this.overclock.tier : 0;
+  }
+
+  /** Run-clock decay (one tier per decayMs without a refreshing landing). */
+  tickOverclock(dt) {
+    if (!this.overclock) return;
+    const prev = this.overclock.tier;
+    const r = overclockTick(this.overclock, dt);
+    if (r.changed) this.emitOverclock(prev, r.reason);
+  }
+
+  /** Any crash path (real, shield-absorbed, opening grace, bad landing under grace, Shift reset, Gym retry): tier 0. */
+  resetOverclock() {
+    if (!this.overclock) return;
+    const prev = this.overclock.tier;
+    overclockCrash(this.overclock);
+    if (prev !== 0) this.emitOverclock(prev, 'crash');
+  }
+
+  emitOverclock(previousTier, reason, fs) {
+    const s = this.sled;
+    this.emitIf(EVT.OVERCLOCK_CHANGED, {
+      tier: this.overclock.tier, previousTier, reason, x: fs ? fs.x : s ? s.x : 0, y: fs ? fs.y : s ? s.y : 0,
+      overclockTier: this.overclock.tier, // HUD extras field (TrickHud.mergeExtras)
+    });
+  }
+
+  /**
+   * LANDING SHOCKWAVE: a PERFECT family landing at tier >= 1 sends a ground-hugging wave from the landing x to x + reach. Every
+   * whitelisted ground hazard inside it (Overclock.selectShatterTargets) is flagged `shattered` + `hit` (no Matter body is touched: the
+   * sensor stays, every consumer already skips a `hit` hazard) and pays OVERCLOCK.shatterPoints ('shatter' bonus), shatterShards run
+   * shards (credited like pickups; no RNG) and a capped forward speed kick for the whole wave.
+   */
+  fireShockwave(fs, oc) {
+    const live = [];
+    const byId = new Map();
+    for (const list of this.hazards.values()) for (const h of list) { live.push(h); byId.set(h.hid, h); }
+    const ids = selectShatterTargets(live, fs.x, oc.reach);
+    const sled = this.sled;
+    const col = this.palette[oc.tier >= 3 ? 'magenta' : oc.tier === 2 ? 'amber' : 'cyan'];
+    let points = 0;
+    let shards = 0;
+    for (const id of ids) {
+      const h = byId.get(id);
+      h.shattered = true;
+      h.hit = true;
+      this.score.addBonus(OVERCLOCK.shatterPoints, 'shatter');
+      points += OVERCLOCK.shatterPoints;
+      for (let k = 0; k < OVERCLOCK.shatterShards; k++) {
+        this.shardCount = (this.shardCount || 0) + 1;
+        shards += 1;
+        this.emitIf(EVT.SHARD_COLLECTED, { chain: 0, points: 0, total: this.shardTotal, count: this.shardCount, x: h.cx, y: h.cy });
+      }
+      this.fx.shards(h.cx, h.cy - h.h / 2, sled.vx * 0.3, -60, [col, this.palette.text, h.color], 14);
+      this.fx.sparks(h.cx, h.cy, col, 12, 240, 80);
+    }
+    const kick = shatterKick(ids.length);
+    if (kick > 0) sled.addForwardSpeed(kick);
+    if (points > 0) this.emitScore();
+    this.fx.wave?.(fs.x, fs.y + 6, oc.reach, col, 340 + 40 * oc.tier);
+    this.fx.ring(fs.x, fs.y + 8, col, 50 + 14 * oc.tier, 460);
+    this._zoomKick = Math.max(this._zoomKick, 0.03 + 0.012 * oc.tier);
+    this.shake(1.2 + 0.5 * oc.tier);
+    this.emitIf(EVT.SHOCKWAVE, { x: fs.x, y: fs.y, reach: oc.reach, tier: oc.tier, shattered: ids, points, shards, kickPxS: kick });
   }
 
   /**
@@ -2365,15 +2541,17 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** Trick -> speed loop (TUNING.boost*): a clean landing after tricks gives a forward burst and a stretch of low drag. */
-  applyLandingBoost(l, mult, nTricks, fs, publish = true) {
+  applyLandingBoost(l, mult, nTricks, fs, publish = true, streak = 0) {
     const sled = this.sled;
     if (l.quality === 'sloppy') {
       sled.wobble(TUNING.sloppySpeedKeep);
       return;
     }
     // AFTERBURNER scales the burst AND its cap; NITRO TAIL (R5) stretches the low-drag window.
-    const boostMul = this.upgradeFx?.landingBoostMul || 1;
-    const boostCap = TUNING.boostCapPxS * boostMul;
+    // MOMENTUM OVERCLOCK: amount x (1 + 0.12 tier), cap x (1 + 0.15 tier), on top of the upgrade multiplier.
+    const ocMul = overclockBoostMuls(this.overclockTier());
+    const boostMul = (this.upgradeFx?.landingBoostMul || 1) * ocMul.amount;
+    const boostCap = TUNING.boostCapPxS * (this.upgradeFx?.landingBoostMul || 1) * ocMul.cap;
     // METEOR (R5 divebomb): a clean landing with divebomb held at touchdown boosts as if one trick was landed. The held
     // state is the sled's last applied pad (fingerprinted/saved input), never UI.
     if (this.upgradeFx?.meteor && sled._lastPad?.divebomb && (l.quality === 'good' || l.quality === 'perfect')) {
@@ -2382,7 +2560,10 @@ export class RunScene extends Phaser.Scene {
     let amt = 0;
     if (nTricks > 0) {
       amt = TUNING.boostBasePxS * mult * (1 + TUNING.boostTrickCountBonus * (nTricks - 1));
-      if (l.quality === 'perfect') amt *= TUNING.boostPerfectMul;
+      if (l.quality === 'perfect') {
+        // perfect streak: each extra consecutive perfect-with-trick landing adds to the perfect multiplier (capped)
+        amt *= Math.min(SCORING.perfectStreakBoostMax, TUNING.boostPerfectMul + SCORING.perfectStreakBoostStep * Math.max(0, streak - 1));
+      }
       amt = Math.min(boostCap, amt * boostMul);
     } else if (l.quality === 'perfect') {
       amt = TUNING.boostPerfectNoTrickPxS * boostMul;
@@ -2391,7 +2572,7 @@ export class RunScene extends Phaser.Scene {
     sled.addForwardSpeed(amt);
     sled.boostMs = TUNING.boostDragMs * (this.upgradeFx?.boostDragMul || 1);
     this.lastBoost = { amountPxS: Math.round(amt), t: this.runTimeMs };
-    const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks };
+    const event = { amountPxS: Math.round(amt), quality: l.quality, comboMult: mult, tricks: nTricks, perfectStreak: streak };
     if (publish) this.emitIf(EVT.LANDING_BOOST, event);
     const k = Math.min(1, amt / boostCap);
     const sp = sled.speed || 1;
@@ -2714,6 +2895,7 @@ export class RunScene extends Phaser.Scene {
     s.setPose(x, y - 4, ang, dirx * along, diry * along);
     s.invulnerableMs = TUNING.invulnerableMs;
     this._airTricks = 0;
+    this.resetOverclock(); // manual Shift reset, opening-grace recovery, shield-absorbed wreck: Overclock back to tier 0
     this.tricks.reset();
     this.trail.reset();
     this.safeSamples.length = 0;
@@ -2767,6 +2949,7 @@ export class RunScene extends Phaser.Scene {
       // Its provisional combo belongs to the ended flight, never a later one.
       if (c.cause === 'badLanding') {
         this._airTricks = 0;
+        this.resetOverclock();
         this.tricks.reset();
         this.emitFlow(this.score.onCrash());
         this.emitCombo('crash');
@@ -2775,7 +2958,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     const distM = (fs.x - this.startX) / PIXELS_PER_METER;
-    if (c.cause !== 'hazard' && c.cause !== 'chasm' && distM < TUNING.openingGraceM && this.openingGraces < TUNING.openingGraceMax) {
+    if (c.cause !== 'hazard' && c.cause !== 'chasm' && distM < TUNING.openingGraceM && this.openingGraces < TUNING.openingGraceMax && !this.upgradeFx?.noOpeningGrace) {
       // opening grace: recover instead of ending the run (no Hashed Backup charge used)
       this.openingGraces += 1;
       this.sled.invulnerableMs = Math.max(this.sled.invulnerableMs, 1200);
@@ -2792,6 +2975,7 @@ export class RunScene extends Phaser.Scene {
     }
     if (this.shieldCharges > 0) {
       this.shieldCharges -= 1;
+      this.resetOverclock(); // a shield-absorbed hit still ends the momentum (a body wreck also respawns below)
       const spent = spendShieldSource(this.shieldSources); // B2: expire the chip of the pickup whose charge this was
       this.shieldSources = spent.sources;
       this.game.events.emit(EVT.CRASH, {
@@ -2858,6 +3042,7 @@ export class RunScene extends Phaser.Scene {
     placeGymWall(this.bsod, sledLeftCollisionEdge(sled), setup);
     this.bsodBluffs?.reset?.();
     this._airTricks = 0;
+    if (this.overclock) overclockCrash(this.overclock);
     this._landings = 0;
     this._steepMs = 0;
     this._lastHopMs = null;
@@ -2901,6 +3086,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.crashed = true;
+    this.resetOverclock();
     this.crashInfo = { cause: c.cause, hazardId: c.hazardId || null }; // #66: what the coach reads through seekTo({stopOnCrash})
     this.deactivateBsod();
     this.crashTimerMs = 0;
@@ -2954,8 +3140,10 @@ export class RunScene extends Phaser.Scene {
       // W4: set only when a boost was actually active. Ranking keeps it off clean boards; since decision 6
       // the v2 ledger hash covers it, with the ids of the boosts that applied.
       ...(this.modded ? { modded: true, boosts: [...(this.appliedBoosts || [])] } : {}),
-      ...(this.upgradeRun?.enabled || this.dailyMode==='draft'
+      ...(this.upgradeRun?.enabled || this.dailyMode==='draft' || this.glitchModId
         ? { upgradeRanks: { ...this.upgradeRun.ranks } } : {}),
+      ...(this.glitchModId ? { glitchMod: this.glitchModId } : {}), // hashed by ledger v3
+
       ...(this.dailyMode==='draft'?{
         dailyMode:'draft',draftRulesVersion:DRAFT_RULES_VERSION,draftBudget:DRAFT_BUDGET,
       }:{}),
@@ -2967,7 +3155,7 @@ export class RunScene extends Phaser.Scene {
       bonusPoints: Math.round(snap.bonusPoints || 0),
       // Decision 6: new records are ledger-hash v2 (every gameplay and result field).
       hashV: this.dailyMode==='draft'?DRAFT_LEDGER_HASH_V:
-        this.upgradeRun?.enabled ? UPGRADE_LEDGER_HASH_V : LEDGER_HASH_V,
+        this.upgradeRun?.enabled || this.glitchModId ? UPGRADE_LEDGER_HASH_V : LEDGER_HASH_V,
       ledgerHash: '',
     };
     record.ledgerHash = SaveStore.computeLedgerHash(record);
@@ -3105,7 +3293,7 @@ export class RunScene extends Phaser.Scene {
     for (const w of (this.wards && this.wards.wards) || []) add(w.id, w.msLeft);
     if (this.glideMs > 0) add(this.glideId, this.glideMs);
     if (this.stabilizeMs > 0) add(this.stabilizeId, this.stabilizeMs);
-    if (this.magnetMs > 0) add(this.magnetId, this.magnetMs);
+    if (this.magnetMs > 0 && this.upgradeFx?.lodestoneAllRun !== true) add(this.magnetId, this.magnetMs);
     const effects = [];
     if (this.slowMs > 0) effects.push({ effect: 'slow', remainingMs: Math.round(this.slowMs) });
     if (this.scrambleMs > 0) effects.push({ effect: 'scramble', remainingMs: Math.round(this.scrambleMs) });
@@ -3175,6 +3363,7 @@ export class RunScene extends Phaser.Scene {
     const rec = this.ghostRecorder;
     this.ghostRecorder = null;
     if (!this.takeover) return;
+    if (cause !== 'crash') this.emitFlow({ lineBanked: this.score.bankLine() }); // a non-crash end banks THE LINE before the score is read
     this.takeover.cause = cause || 'crash';
     this._recordPostcardOutcome(this.takeover.cause);
     if (!rec) return;
@@ -3512,7 +3701,19 @@ export class RunScene extends Phaser.Scene {
     this._zoom += (zt - this._zoom) * (1 - pmath.exp((-TUNING.zoomLerp * dt) / 1000));
     this._zoomKick = Math.max(0, this._zoomKick - dt / 260 * 0.05);
     const crashZoom = this.crashed ? crashBeat(this.crashTimerMs, TUNING.hitStopCrashMs).zoomMul : 1; // crash beat zoom-in
-    const z = Math.round(clamp((this._zoom - this._zoomKick) * crashZoom, ZOOM_FLOOR, 1.2) * 200) / 200;
+    // Juice (presentation only; reads sim state, writes only the two camera envelopes): the camera breathes out with airtime /
+    // height above the terrain (up to 12 %) and punches in ~6 % for 180 ms on a perfect landing with a >= 1.5x combo. Reduced
+    // motion halves both amplitudes. (Pulp 'less' returned above with the zoom pinned to 1; drone owns its own zoom.)
+    const juiceAmp = isReducedMotion(this) ? 0.5 : 1;
+    let airTarget = 0;
+    if (!this.crashed && s.grounded === false) {
+      const gy = this.heightFn ? this.heightFn(s.x) : null;
+      airTarget = airZoomTarget(s.airtimeMs, Number.isFinite(gy) ? gy - s.y : 0);
+    }
+    this._airZoomK = easeAirZoom(this._airZoomK || 0, airTarget, dt);
+    if (this._punchAgeMs < PUNCH_MS) this._punchAgeMs += dt;
+    const juiceZoom = airZoomMul(this._airZoomK, juiceAmp) * punchInMul(this._punchAgeMs, juiceAmp);
+    const z = Math.round(clamp((this._zoom - this._zoomKick) * crashZoom * juiceZoom, ZOOM_FLOOR, 1.2) * 200) / 200;
     if (z !== cam.zoom) {
       cam.setZoom(z);
       this.applyZoomCompensation(z);

@@ -73,9 +73,14 @@ describe('the catalogue', () => {
   test('rewards name a real cosmetic or a non-empty title', () => {
     for (const a of ACHIEVEMENTS.filter((x) => x.reward)) {
       const r = a.reward;
-      const ok = (typeof r.cosmetic === 'string' && r.cosmetic.length > 0)
-        || (typeof r.title === 'string' && r.title.length > 0);
-      expect({ id: a.id, ok }).toEqual({ id: a.id, ok: true });
+      const kinds = ['cosmetic', 'title', 'shards'].filter((k) => r[k] !== undefined);
+      // Exactly one reward kind, each well-formed: a shards amount is a positive integer, never 0, a fraction or a string.
+      const valid = kinds.length === 1 && ({
+        cosmetic: typeof r.cosmetic === 'string' && r.cosmetic.length > 0,
+        title: typeof r.title === 'string' && r.title.length > 0,
+        shards: Number.isSafeInteger(r.shards) && r.shards > 0,
+      })[kinds[0]];
+      expect({ id: a.id, kinds, valid }).toEqual({ id: a.id, kinds, valid: true });
     }
   });
 });

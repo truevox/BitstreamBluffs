@@ -6,6 +6,18 @@
     "expectedDailyRuleId": "featherweight",
     "courses": [
       {
+        "id": "bsod",
+        "seed": "steam-store-0008",
+        "biomeMask": 8,
+        "policy": "hazard-aware-qa-hop",
+        "frames": 5760,
+        "speedTargetAfterFrame": 5640,
+        "speedTargetPxS": 240,
+        "captureAt": [
+          5700
+        ]
+      },
+      {
         "id": "backflip",
         "seed": "steam-store-0008-mask16",
         "biomeMask": 16,
@@ -34,18 +46,6 @@
         "frames": 6060,
         "captureAt": [
           5700
-        ]
-      },
-      {
-        "id": "bsod",
-        "seed": "steam-store-0008",
-        "biomeMask": 8,
-        "policy": "hazard-aware-qa-hop",
-        "frames": 6270,
-        "speedTargetAfterFrame": 5640,
-        "speedTargetPxS": 240,
-        "captureAt": [
-          6030
         ]
       },
       {

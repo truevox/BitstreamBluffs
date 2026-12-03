@@ -48,6 +48,11 @@ export const NON_SIM_KEYS = Object.freeze({
   upgradeCatalog: Object.freeze({
     label: 'shop label',
   }),
+  glitchMods: Object.freeze({
+    name: 'draft card title',
+    desc: 'draft card one-line description',
+    color: 'draft card / HUD chip palette key; the simulation reads `effects` only',
+  }),
   upgradeMilestones: Object.freeze({
     label: 'shop/UI milestone name',
     desc: 'shop one-line milestone description',
@@ -123,6 +128,7 @@ export const RULESET_SOURCES = Object.freeze([
     exports: {
       PHYSICS: inc('constants.physics'),
       SCORING: inc('constants.scoring'),
+      OVERCLOCK: inc('constants.overclock'),
       TERRAIN: inc('constants.terrain'),
       PIXELS_PER_METER: inc('constants.pixelsPerMeter'),
       MAX_PHYSICS_STEP_MS: inc('engine.maxPhysicsStepMs'),
@@ -139,10 +145,7 @@ export const RULESET_SOURCES = Object.freeze([
       REG: exc('registry keys, application plumbing'),
       STORAGE: exc('persistence names, application plumbing'),
     },
-    // Matched by pattern, not by name: tests/src/modded-ranking.test.js forbids naming the ranking constant outside Ranking.js.
-    excludePatterns: [
-      { pattern: /^MODDED_RUNS_/, reason: 'ranking policy read only through Ranking.js; eligibility is a scoreboard concern, never replay' },
-    ],
+    // (2026-12-02: the MODDED_RUNS_RANKED exclusion pattern was removed with the constant; board membership is Ranking.js only.)
   },
   {
     id: 'physicsTuner',
@@ -242,6 +245,18 @@ export const RULESET_SOURCES = Object.freeze([
     },
   },
   {
+    id: 'glitchMods',
+    file: 'src/systems/GlitchMods.js',
+    exports: {
+      GLITCH_MODS: inc('tables.glitchMods', { omit: omitKeysFor('glitchMods') }),
+      LODESTONE_ALL_RUN_MS: inc('constants.glitchMods.LODESTONE_ALL_RUN_MS'),
+      GLITCH_MOD_IDS: exc('derived: the ids of GLITCH_MODS in table order'),
+      GLITCH_DRAFT_SIZE: exc('how many cards the pre-run draft offers: a menu concern, the pick is the run constant (recorded on the run record / replay header)'),
+      GLITCH_DRAFT_SALT: exc('card selection salt: decides which cards are OFFERED before a run starts; the simulation only ever sees the chosen mod id'),
+      GLITCH_MOD_NONE: exc('registry sentinel for an explicit NO MOD choice (draft UI)'),
+    },
+  },
+  {
     id: 'boosts',
     file: 'src/systems/Boosts.js',
     exports: {
@@ -319,6 +334,7 @@ export const RULESET_SOURCES = Object.freeze([
   { id: 'bsodAerodynamics', file: 'src/systems/BsodAerodynamics.js', exports: {} },
   { id: 'rng', file: 'src/systems/Rng.js', exports: {} },
   { id: 'scoreManager', file: 'src/systems/ScoreManager.js', exports: {} },
+  { id: 'overclock', file: 'src/systems/Overclock.js', exports: {} }, // rev 13: tier / shockwave logic; its data lives in constants.OVERCLOCK
   { id: 'terrainContact', file: 'src/systems/TerrainContact.js', exports: {} },
   // #121 portable math: causal CODE with no data (like terrainContact). pmath is a facade over the pinned @stdlib packages (their identity is the tripwire file
   // src/systems/pmath-stdlib-lock.json, derived from the lockfile); MatterPortable replaces nine Matter functions. Their exports are functions or identifiers.
@@ -400,6 +416,9 @@ export const SOURCE_EXTRACTS = Object.freeze([
  * that exports a constant.
  */
 export const NON_CAUSAL_MODULES = Object.freeze([
+  { file: 'src/systems/MissionReroll.js', reason: 'meta: Title-screen mission reroll (free daily, then shards); touches the profile mission block only, never the run or its seed' },
+  { file: 'src/systems/NextUnlock.js', reason: 'meta UI text: Game Over NEXT UNLOCK teaser line selection and cut; reads level data, writes nothing' },
+  { file: 'src/ui/MissionRerollView.js', reason: 'UI: Title mission reroll view; draw and input only, delegates the rule and save to MissionReroll and ProfileStore' },
   { file: 'src/entities/Background.js', reason: 'background motifs: draw-only' },
   { file: 'src/entities/BillboardArt.js', reason: 'billboard artwork catalogue/URLs: draw-only' },
   { file: 'src/entities/GhostRider.js', reason: 'ghost sprite alpha/depth: draw-only' },
@@ -410,6 +429,10 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/BiomeTransition.js', reason: 'arcade bridge dissolve look model (#65): a pure function of the sled x that only drives the veil and palette; nothing here reaches terrain, physics, hazards or score' },
   { file: 'src/systems/BiomeDiscovery.js', reason: 'profile progression bookkeeping (which biomes were seen); the run records the resulting biomeMask' },
   { file: 'src/systems/BsodGym.js', reason: 'Gym mode setup and pricing; gym runs are never evidence-eligible (contract 4.3 info.lane)' },
+  { file: 'src/systems/Ranking.js', reason: 'leaderboard board membership (OPEN / PURE) and the board-name constants: a scoreboard concern read by menus, Game Over and the in-run BEST marker; never read by the simulation' },
+  { file: 'src/systems/UpgradeNudge.js', reason: 'Game Over upgrade nudge text selection (2026-12-02): pure display copy over the profile bank and upgrade prices; never read by a run or the simulation' },
+  { file: 'src/systems/JuiceCurves.js', reason: 'juice pass: landing burst scale, speed-tier aura and trail flow scale; draw-only, reads sim values, feeds nothing back' },
+  { file: 'src/systems/TrickVoices.js', reason: 'juice pass: trick/landing -> synth voice mapping and combo pentatonic; audio-only' },
   { file: 'src/systems/CameraZoom.js', reason: 'camera zoom stages: presentation (any sim read of camera view is #140/#155 territory)' },
   { file: 'src/systems/PulpCameraIntent.js', reason: 'renderer-agnostic Pulp camera intent and level bounds: deterministic presentation only; never feeds physics, input, hazards, scoring or replay authority' },
   { file: 'src/systems/ControlLayouts.js', reason: 'input binding layouts; the recorded pad bits are the protocol (bb-pad)' },
@@ -425,6 +448,10 @@ export const NON_CAUSAL_MODULES = Object.freeze([
   { file: 'src/systems/SaveStore.js', reason: 'local ledger and sharecode formats (V1-V4 hashes are not simulation; never rehashed)' },
   { file: 'src/systems/music/MusicPlaylist.js', reason: 'audio playlist: presentation' },
   { file: 'src/systems/music/FullSongRoster.js', reason: 'recorded music source catalog titles and IDs; audio presentation only, never terrain, scoring, physics, RNG, input bits or replay outcomes' },
+  { file: 'src/ui/TrickHud.js', reason: 'HUD trick read-out (landing stamp, AT RISK pot, rotation counter, flow hot-bar): pure presentation helpers over event payloads, read no simulation state and write none' },
+  { file: 'src/ui/ModDraftLayout.js', reason: 'Run Glitch Mod draft UI (card rectangles, auto-pick timing, selection model, launch decision): pure presentation; the pick reaches a run only as the recorded mod id, which GlitchMods.js (causal) turns into effects' },
+  { file: 'src/scenes/ModDraftScene.js', reason: 'Run Glitch Mod draft overlay: presentation only; it writes one registry value (REG.GLITCH_MOD) that RunScene freezes in create(), so the simulation never depends on pick timing' },
+  { file: 'src/ui/HintText.js', reason: 'in-run hint label wording per control layout: presentation text only, reads no simulation state' },
 ]);
 
 /**

@@ -217,6 +217,7 @@ const SCENE_CUSTOM = {
   activeZones: (s) => { s.activeZones.set('zz:0', {}); return () => { s.activeZones.delete('zz:0'); }; },
   shieldSources: (s) => { s.shieldSources.push('zz'); return () => { s.shieldSources.pop(); }; },
   wards: (s) => { s.wards.wards.push({ id: 'zz', msLeft: 1, mods: [], hazards: [], effects: [], speedFactor: 1 }); return () => { s.wards.wards.pop(); }; },
+  overclock: (s) => { s.overclock.tier += 1; return () => { s.overclock.tier -= 1; }; },
   magnetEff: (s) => { const o = s.magnetEff; s.magnetEff = { pullRadiusPx: 5 }; return () => { s.magnetEff = o; }; },
   pendingCrash: (s) => { const o = s.pendingCrash; s.pendingCrash = { cause: 'zz' }; return () => { s.pendingCrash = o; }; },
   safeSamples: (s) => { s.safeSamples.push({ t: 1, x: 1, y: 1, vx: 1, vy: 1, ang: 1 }); return () => { s.safeSamples.pop(); }; },

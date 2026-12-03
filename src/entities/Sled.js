@@ -676,6 +676,7 @@ export class Sled {
         corkscrew: this.corkscrewActive,
         airBrake: this.airBrakeActive,
         parachute: this.parachuteMs > 0,
+        tuck: !!this.tucked, // GRAB: TrickTracker times the airborne hold
       },
       crashed: false,
     };

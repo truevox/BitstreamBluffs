@@ -9,6 +9,8 @@
  * Curated event rows are append-only: changing one after publication would
  * reinterpret a player's historical optional goal. Unlisted or bad rows fall
  * back to the original Daily, without modifying its seed, mask or physics.
+ * Dates AFTER the last curated row get a generated goal (see generatedDailyEventFor);
+ * dates between or before curated rows still have none.
  */
 import {DailyPatch} from './DailyPatch.js';
 import {SCORING} from '../constants.js';
@@ -45,7 +47,8 @@ const SAFE_TEXT=/^[A-Z0-9 .!+\-]+$/;
 // RunRecord.tricks is the authoritative *performed* trick-event ledger,
 // including midair tricks later lost to a crash, so the goal says PERFORM,
 // not LAND or BANK. No extra payout or new scoring rules.
-const STUNT_TYPES=Object.freeze([...SCORING.comboStepTypes, 'corkscrew']);
+// Rotational stunts only (the hold-tuck GRAB is a combo step but not a rotation): keeps the curated ceiling at 5.
+const STUNT_TYPES=Object.freeze(['backflip','frontflip','helicopterCCW','helicopterCW','corkscrew']);
 const isRecord=o=>o&&typeof o==='object'&&!Array.isArray(o)&&
  (Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
 
@@ -75,14 +78,66 @@ export function validateDailyEvent(entry,dateKey){
   kind:entry.kind,target:entry.target,noReward:true,noRankingEffect:true});
 }
 
+/** Goal templates for generated dates. Each kind/target sits inside the validator's ceiling and is an
+ * integer (validateDailyEvent requires safe integers), so best-combo can only ask for 2X. The template
+ * names no course: rule, mask and seed always come from DailyPatch for that date.
+ */
+const GENERATED_TEMPLATES=Object.freeze([
+ Object.freeze({name:'STUNT SPLIT',goal:'PERFORM 2 DISTINCT STUNTS',kind:'trick-types',target:2}),
+ Object.freeze({name:'STUNT MIX',goal:'PERFORM 3 DISTINCT STUNTS',kind:'trick-types',target:3}),
+ Object.freeze({name:'STUNT QUARTET',goal:'PERFORM 4 DISTINCT STUNTS',kind:'trick-types',target:4}),
+ Object.freeze({name:'CLOSE SHAVE',goal:'SURVIVE 3 NEAR MISSES',kind:'near-misses',target:3}),
+ Object.freeze({name:'EDGE WALKER',goal:'SURVIVE 5 NEAR MISSES',kind:'near-misses',target:5}),
+ Object.freeze({name:'STEADY SLIDE',goal:'RIDE 300 METRES',kind:'distance-m',target:300}),
+ Object.freeze({name:'KILOMETRE PUSH',goal:'RIDE 1000 METRES',kind:'distance-m',target:1000}),
+ Object.freeze({name:'LONG RIDE',goal:'RIDE 1500 METRES',kind:'distance-m',target:1500}),
+ Object.freeze({name:'SHORT FLIGHT',goal:'REACH 1.0 SECONDS AIRTIME',kind:'airtime-ms',target:1000}),
+ Object.freeze({name:'HIGH HANG',goal:'REACH 1.6 SECONDS AIRTIME',kind:'airtime-ms',target:1600}),
+ Object.freeze({name:'DOUBLE TAKE',goal:'REACH A 2X COMBO',kind:'best-combo',target:2}),
+]);
+const DATE_KEY_TEXT=/^\d{4}-\d{2}-\d{2}$/;
+
+/** FNV-1a (32-bit) over the date key: the same date picks the same template on every device, forever. */
+function stableHash(text){
+ let h=0x811c9dc5;
+ for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
+ return h>>>0;
+}
+
+/** Latest curated dateKey in `rows`, or null when there are none. Lexicographic order is date order for YYYY-MM-DD. */
+function lastCuratedDateKey(rows){
+ let last=null;
+ for(const e of rows){
+  if(isRecord(e)&&typeof e.dateKey==='string'&&DATE_KEY_TEXT.test(e.dateKey)&&(last===null||e.dateKey>last))last=e.dateKey;
+ }
+ return last;
+}
+
+/** Generated goal for a date strictly AFTER the last curated row. Pure and deterministic: no clock, no
+ * randomness. Every output passes validateDailyEvent unchanged, or it is null (a normal Daily).
+ */
+export function generatedDailyEventFor(dateKey,rows=DAILY_EVENT_ROWS){
+ if(!Array.isArray(rows)||typeof dateKey!=='string')return null;
+ const last=lastCuratedDateKey(rows);
+ if(last===null||!(dateKey>last))return null;
+ const info=DailyPatch.infoForDateKey(dateKey);
+ if(!info)return null;
+ const t=GENERATED_TEMPLATES[stableHash(dateKey)%GENERATED_TEMPLATES.length];
+ return validateDailyEvent({dateKey,id:`gen-${t.kind}-${dateKey.replace(/-/g,'')}`,name:t.name,goal:t.goal,
+  kind:t.kind,target:t.target,ruleId:info.rule.id,biomeMask:info.biomeMask},dateKey);
+}
+
 /** Pure archived lookup; a removed/invalid curation row is a normal Daily.
+ * A curated row for the date always wins (even an invalid one, which then stays a normal Daily).
  * Optional `rows` is for QA of failed curation, not a live user input.
  */
 export function dailyEventForDateKey(dateKey,rows=DAILY_EVENT_ROWS){
  if(!DailyPatch.infoForDateKey(dateKey)||!Array.isArray(rows))return null;
  const candidates=rows.filter(e=>isRecord(e)&&e.dateKey===dateKey);
  // Duplicate editorial entries are ambiguous; fail closed to normal Daily.
- return candidates.length===1?validateDailyEvent(candidates[0],dateKey):null;
+ if(candidates.length>1)return null;
+ if(candidates.length===1)return validateDailyEvent(candidates[0],dateKey);
+ return generatedDailyEventFor(dateKey,rows);
 }
 
 /** Match the visible UTC day, including when Title refreshes at midnight. */

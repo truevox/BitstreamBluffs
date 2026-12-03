@@ -196,7 +196,9 @@ describe('F9: missions carry no daily-rule id', () => {
     const store = new ProfileStore({ levels: LEVELS, storage: memStorage() });
     store.load();
     store.applyMissions({ active: [], counter: 1, progress: {}, xp: 0, shards: 0, ruleId: 'lowGravity' });
-    expect(Object.keys(store.profile.missions).sort()).toEqual(['active', 'counter', 'progress']);
+    // the reroll fields (MissionReroll.js) are part of the block; the rule id still is not stored
+    expect(Object.keys(store.profile.missions).sort()).toEqual(['active', 'counter', 'freeRerollDay', 'progress', 'rerolls']);
+    expect(store.profile.missions.ruleId).toBeUndefined();
   });
 });
 

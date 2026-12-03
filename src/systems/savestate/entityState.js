@@ -50,7 +50,7 @@ const pad=plain({...fields(buttons,B),tilt:F,heli:one(-1,0,1),variableHop:B,noAu
  pressed:plain(fields('hop reset pause airBrake parachute confirm',B)),lastSource:one('keyboard','gamepad','touch')});
 const roll=plain({activeAtMs:nullable(F),...fields('offsetPx vPxS simMs simDist simV',F)});
 const hazard=obj('Hazard',{
- scene,world,def:content('hazards'),spawn:A,palette:visual,hit:B,destroyed:lit(false),color:visual,drawKind:S,
+ scene,world,def:content('hazards'),spawn:A,palette:visual,hit:B,shattered:B,destroyed:lit(false),color:visual,drawKind:S,
  ...fields('w h cx cy seed x0 phase spin _lastDraw',F),_crashy:B,body:body('^hazard:'+chunkPattern+':'+chunkPattern+'$'),gfx:visual,
  motion:nullable(content('hazards','/motion')),roll,rolling:B,rollDir:one(-1,0,1),open:B,alert:B,hid:hazardKey,simStepped:lit(true),
 },{lip:nullable(point),warned:B,_side:one(-1,0,1),nearMissed:B,teleAtMs:F});

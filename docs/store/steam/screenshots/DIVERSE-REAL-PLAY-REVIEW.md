@@ -14,8 +14,8 @@ The QA harness selects biomeMask=2047 before RunScene.create(), representing an 
 | Space Mountain | Space Mountain | 11,404 | 2,159.20 m | 3,774 | Grounded; seed steam-s3-13 |
 | Sky Jellyfish | Sky Jellyfish Mountain | 11,284 | 2,326.50 m | 3,901 | Grounded; seed steam-s3-182 |
 | Vertigo Vents | Vertigo Vents | 11,764 | 2,092.47 m | 3,607 | Airborne; seed steam-s3-7 |
-| Underwater Mountain | Underwater Mountain | 11,404 | 2,110.21 m | 3,655 | Grounded; seed steam-s3-4 |
-| Garbage Dump Glacier | Garbage Dump Glacier | 11,524 | 2,112.92 m | 3,697 | Grounded; seed steam-s3-51 |
+| Underwater Mountain | Underwater Mountain | 11,404 | 2,110.21 m | 4,350 | Grounded; seed steam-s3-4 |
+| Garbage Dump Glacier | Garbage Dump Glacier | 11,524 | 2,202.76 m | 4,032 | Grounded; seed steam-s3-51 |
 
 ## Visual review
 
@@ -69,3 +69,7 @@ SIM12 assigns biomes per 1500 m region, so on mask 2047 every non-Debutmont biom
 - The capture helper now accepts the steamNatural runner's real 7,200-frame cap (it previously stopped at 3,600).
 - The BSOD witness (309 m, Debutmont) replayed exactly equal to its previous capture and was re-recorded from the same source so all six PNGs share one commit.
 - Two independent full-recipe runs produced identical metadata; `check-steam-diverse-natural.mjs --historical` and `verify-steam-diverse-natural-browser.mjs --historical` pass. Still candidate-only and not upload-approved; owner review is required again.
+
+## SIM13 recapture — 2026-12-02 (v2.30.0)
+
+The fun pass (SIM_REVISION 13) changes scoring and the in-run HUD, so all six PNGs were replaced with current-source pixels (source commit `0424f8583a6489093dca077e1f78c63702834fc7`) using `tools/store/recapture-steam-natural.mjs` and the unchanged recipes. The BSOD witness and the Space Mountain, Sky Jellyfish and Vertigo Vents witnesses replayed byte-equal. Two re-recorded witnesses moved: Underwater Mountain (score 3,655 to 4,350) and Garbage Dump Glacier (the rider's line changed: 2,112.92 m to 2,202.76 m, score 4,032, speed 373 px/s, BSOD proximity 0). Still candidate-only and not upload-approved; owner review is required again.

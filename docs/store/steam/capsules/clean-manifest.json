@@ -5,7 +5,7 @@
   "uploadApproved": false,
   "subtitleApproved": false,
   "title": "Bitstream Bluffs",
-  "sourceGitHead": "36e2c2e625d38308f965100cdc7008aeede86935",
+  "sourceGitHead": "0424f8583a6489093dca077e1f78c63702834fc7",
   "inputStatus": "genuine-scripted-run-nonteleported-candidates-NOT-upload-approved",
   "noSyntheticGameplay": true,
   "noNaturalHumanPlayClaim": true,
@@ -56,15 +56,15 @@
     },
     "opening": {
       "path": "docs/store/steam/screenshots/natural-play-candidates/05-real-crystal-cavern.png",
-      "sha256": "16ca4e483c7c25bcaad98e6dfc411673e98fd5b587eba5dbf5e9611ac85fae9d"
+      "sha256": "4b09da55eaff884586542a5b3332dd8c19e450d526470450d1bf316d1003232e"
     },
     "pickup": {
       "path": "docs/store/steam/screenshots/natural-play-candidates/03-real-sky-jellyfish.png",
-      "sha256": "b49a5e02d39e54a9a22c46837eeba53b87a79b8e41b4e5e0a9eb3022cb562b2b"
+      "sha256": "e6f02d319ecc90fcad7568c916b7f9d1d37d0754b662c500574dc9c83559b315"
     },
     "late": {
       "path": "docs/store/steam/screenshots/natural-play-candidates/02-real-candy-cane.png",
-      "sha256": "555d5da8a5edb220f4995e79dcbebc5a7ec60f5a5bba90f56fb26ce6959b5b15"
+      "sha256": "cf8f5fe127a21a0a5009b6444147cd888b93020993e309a3495f20dc1581d01f"
     }
   },
   "outputs": [
@@ -91,8 +91,8 @@
         60,
         428
       ],
-      "sha256": "bf0a9341b6b048c8f1948643a99aab0324fd9bffb815a7a3aa02d99fcd248c44",
-      "bytes": 192160,
+      "sha256": "fe768c4f526bb14c0c7d3999530d5aab010a4d43238814ef0b998d93bb19b3d9",
+      "bytes": 194281,
       "uploadApproved": false
     },
     {
@@ -118,8 +118,8 @@
         11,
         410
       ],
-      "sha256": "6dc1259a82665497e919390b2d375054a3f46de88ebe27d83a2d7c21f6b419f1",
-      "bytes": 58102,
+      "sha256": "540017b6e15341c935005b8591ebd8234928cd052ce105d9da39bc1f0e6cea16",
+      "bytes": 58344,
       "uploadApproved": false
     },
     {
@@ -145,8 +145,8 @@
         118,
         545
       ],
-      "sha256": "ef54f553222022140994b94f0faf5fdf0b18b6479778e337a4dd6ae5412dc115",
-      "bytes": 355747,
+      "sha256": "7af803c3b12fbc661c49a2d81f3ad263c5a849fff29eb962551915bac4a53705",
+      "bytes": 361244,
       "uploadApproved": false
     },
     {
@@ -172,8 +172,8 @@
         42,
         564
       ],
-      "sha256": "2a107c5f39e1ecf3124e495efa913f078071ad799adbb1aa4e24b6b9f9020cc6",
-      "bytes": 114153,
+      "sha256": "1ee4044ff0f3e2097a9fec98c41e7deda4b0316e8a4077d2de3e5374d058fa27",
+      "bytes": 108794,
       "uploadApproved": false
     }
   ],
@@ -185,7 +185,7 @@
     "file": "small-120x45-CLEAN-PREVIEW.png",
     "width": 120,
     "height": 45,
-    "sha256": "559ea0951301c0b08f1872bef266be37e6c59b5de0edd2f750211d728c191a3c",
+    "sha256": "1cbf63735dc624ee38a089887bef871f4383bcfa1832f908374542382e9e1c22",
     "uploadApproved": false
   }
 }

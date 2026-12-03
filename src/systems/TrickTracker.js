@@ -33,6 +33,8 @@ export const CRASH_IMPACT_PX_S = 1500;
  * or the spin key was still held at touchdown. Less than that with the key released is coast / a nudge, not a trick.
  */
 export const MID_SPIN_MIN_DEG = 90;
+/** Sentinel for "tuck not released in this air phase" (finite so it serializes). */
+const NEVER_MS = 1e9;
 /** Default minimum airtime for an air phase to count as a jump. */
 export const DEFAULT_MIN_AIRTIME_MS = 120;
 
@@ -54,7 +56,8 @@ export const DEFAULT_MIN_AIRTIME_MS = 120;
  * @property {boolean} grounded     sled has wheel/runner contact with terrain this frame.
  * @property {number} groundAngleDeg  slope of terrain under/near sled in degrees (clockwise positive = descending right);
  *                                  used for landing alignment. Use last known value while airborne.
- * @property {{heli:-1|0|1, airBrake:boolean, airBrakeKicked?:boolean, parachute:boolean, corkscrew?:boolean}} input  heli: -1 = CCW (left arrow), +1 = CW (right arrow).
+ * @property {{heli:-1|0|1, airBrake:boolean, airBrakeKicked?:boolean, parachute:boolean, corkscrew?:boolean, tuck?:boolean}} input  heli: -1 = CCW (left arrow), +1 = CW (right arrow);
+ *   tuck = tuck held (GRAB: continuous airborne hold >= SCORING.tuckGrabStepMs).
  * @property {number} [heliDeg]     OPTIONAL continuous (unwrapped) helicopter spin phase of the sled drawing, clockwise positive.
  *                                  The helicopter spin is a visual rotation about the sled's vertical axis (the physics body does
  *                                  not rotate), so when this is provided helicopter turns are counted from it, whatever the
@@ -71,7 +74,8 @@ export const DEFAULT_MIN_AIRTIME_MS = 120;
 
 /**
  * @typedef {Object} TrickEvent
- * @property {'backflip'|'frontflip'|'helicopterCCW'|'helicopterCW'|'corkscrew'|'airBrake'|'parachute'} type
+ * @property {'backflip'|'frontflip'|'helicopterCCW'|'helicopterCW'|'corkscrew'|'tuckGrab'|'airBrake'|'parachute'} type
+ *   tuckGrab = tuck held continuously while airborne (count 1/2/3 at 350/700/1050 ms; cumulative, like rotations).
  *   backflip = counter-clockwise body rotation (A / tilt back), frontflip = clockwise; helicopter* only when
  *   rotation was driven by the arrow keys (input.heli != 0), so rotation source separates the two families.
  * @property {number} count         completed rotations so far this air phase (flips/helis; cumulative, 2 = double) or 1.
@@ -88,6 +92,8 @@ export const DEFAULT_MIN_AIRTIME_MS = 120;
  * @property {boolean} hard           hard impact (screen shake worthy).
  * @property {number} [rotationDeg]   net rotation over the whole air phase (additive field).
  * @property {boolean} [midSpin]      additive: true when the grade was dropped one level for an incomplete helicopter.
+ * @property {boolean} [grabDowngrade] additive: true when a GRAB still held (or released < SCORING.tuckGrabReleaseGraceMs
+ *                                    before) touchdown dropped the grade one step (perfect->good, good->sloppy).
  */
 
 /**
@@ -206,6 +212,9 @@ export class TrickTracker {
         this._chuteDone = false;
         this._heliMax = 0;
         this._heliHeld = false;
+        this._tuckMs = 0;
+        this._tuckRelMs = NEVER_MS;
+        this._grabDone = 0;
         if (!this._havePrev) this._prevAngle = angle;
       }
       const airtime = t - this._airStart;
@@ -216,6 +225,7 @@ export class TrickTracker {
       this._emitRotations(tricks, this._tiltNet, '_tiltDone', 'backflip', 'frontflip', airtime);
       this._emitRotations(tricks, this._heliNet, '_heliDone', 'helicopterCCW', 'helicopterCW', airtime);
       this._emitRotations(tricks, this._corkscrewNet, '_corkscrewDone', 'corkscrew', 'corkscrew', airtime);
+      this._trackGrab(tricks, input, dt, airtime);
 
       if (input.airBrake) this._brakeMs += dt;
       if (input.parachute) this._chuteMs += dt;
@@ -256,6 +266,7 @@ export class TrickTracker {
         this._emitRotations(tricks, this._tiltNet, '_tiltDone', 'backflip', 'frontflip', airtime);
         this._emitRotations(tricks, this._heliNet, '_heliDone', 'helicopterCCW', 'helicopterCW', airtime);
         this._emitRotations(tricks, this._corkscrewNet, '_corkscrewDone', 'corkscrew', 'corkscrew', airtime);
+        this._trackGrab(tricks, input, dt, airtime);
         landing = this._makeLanding(state, angle, t, false);
         landing.rotationDeg = rot;
       } else {
@@ -288,6 +299,9 @@ export class TrickTracker {
           this._tiltNet=0;
           this._heliNet=0;
           this._corkscrewNet=0;
+          this._tuckMs=0;
+          this._tuckRelMs=NEVER_MS;
+          this._grabDone=0;
         }
         const measured=this._makeLanding(state,angle,t,false);
         // Very short touches can bank their earned AirBrake trick, but may not
@@ -297,6 +311,10 @@ export class TrickTracker {
           midSpin:measured.midSpin, shortAirBrakeTouchdown:true,
           quality:measured.quality==='perfect'?'good':measured.quality};
     }
+    // the grab state belongs to the finished flight; never leak into a micro-touch or the next air phase
+    this._tuckMs = 0;
+    this._tuckRelMs = NEVER_MS;
+    this._grabDone = 0;
     this._prevAngle = angle;
     this._prevHeli = heli;
     this._havePrev = true;
@@ -319,6 +337,9 @@ export class TrickTracker {
     this._chuteDone = false;
     this._heliMax = 0;
     this._heliHeld = false;
+    this._tuckMs = 0;
+    this._tuckRelMs = NEVER_MS;
+    this._grabDone = 0;
     this._prevAngle = 0;
     this._prevHeli = null;
     this._havePrev = false;
@@ -341,6 +362,26 @@ export class TrickTracker {
     } else if (input.corkscrew) this._corkscrewNet += delta;
     else if (input.heli) this._heliNet += delta;
     else this._tiltNet += delta;
+  }
+
+  /**
+   * GRAB: continuous tuck hold while airborne. count = floor(hold / tuckGrabStepMs) capped at tuckGrabMaxCount; events are
+   * cumulative like rotations (a re-hold after a release only scores once it passes the best count already credited).
+   * Also tracks the time since the last release for the touchdown downgrade.
+   */
+  _trackGrab(out, input, dt, airtime) {
+    if (input.tuck) {
+      this._tuckMs += dt;
+      this._tuckRelMs = 0;
+      const count = Math.min(SCORING.tuckGrabMaxCount, Math.floor(this._tuckMs / SCORING.tuckGrabStepMs));
+      while (this._grabDone < count) {
+        this._grabDone++;
+        out.push({ type: 'tuckGrab', count: this._grabDone, rotationDeg: 0, airtimeMs: airtime, holdMs: this._tuckMs });
+      }
+    } else {
+      this._tuckMs = 0;
+      this._tuckRelMs = this._tuckRelMs >= NEVER_MS ? NEVER_MS : this._tuckRelMs + dt;
+    }
   }
 
   _emitRotations(out, net, doneKey, ccwType, cwType, airtime) {
@@ -375,6 +416,16 @@ export class TrickTracker {
     // Report whether yaw actually degraded the pitch-only landing.
     const base = classifyLanding(diff, impact, false).quality;
     const penalised = quality !== base;
+    // GRAB: a grab still held at touchdown (or released < tuckGrabReleaseGraceMs before) costs one grade, never a crash.
+    let grabDowngrade = false;
+    if (!crashFrame && this._grabDone > 0) {
+      const input = state.input || NO_INPUT;
+      const heldAtTouchdown = !!input.tuck || (this._tuckMs > 0 && this._tuckRelMs === 0);
+      if (heldAtTouchdown || this._tuckRelMs < SCORING.tuckGrabReleaseGraceMs) {
+        if (quality === 'perfect') { quality = 'good'; grabDowngrade = true; }
+        else if (quality === 'good') { quality = 'sloppy'; grabDowngrade = true; }
+      }
+    }
     if (crashFrame) {
       quality = 'crash';
       hard = true;
@@ -387,6 +438,7 @@ export class TrickTracker {
       hard,
       rotationDeg: this._tiltNet + this._heliNet,
       midSpin: penalised && !crashFrame,
+      ...(grabDowngrade ? { grabDowngrade: true } : {}),
     };
   }
 }

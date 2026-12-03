@@ -63,3 +63,11 @@ jobs:
           # uninterrupted run. A perturbed-input control arm must DIVERGE. Default
           # scenarios: two seeds, masks 1 and 3, airborne and deep save ticks.
           node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
+      - name: Resumed UPGRADED + Glitch Mod whole run equals uninterrupted original (real draft overlay)
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Same three-arm comparison on a run with purchased ranks AND a mod picked through the REAL
+          # pre-run draft overlay (card key 1). The profile is changed before the physical Resume, so the
+          # resumed run's ranks / mod must come from the SAVE; tape (header ranks + glitchMod, inputs, every
+          # trace pose and causal checkpoint fingerprint), RunRecord and evidence must equal the original.
+          node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa --modded

@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import { cosmeticRandom } from '../systems/CosmeticRandom.js';
+import { auraTier, AURA_TOKENS } from '../systems/JuiceCurves.js';
 
 const POOL = 160;
 
@@ -19,6 +20,12 @@ export class Fx {
     this.scene = scene;
     this.palette = palette;
     this.gfx = scene.add.graphics().setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
+    // Landing spray draws from its own fork so it never advances the shard/spark stream (fork is independent of consumption).
+    this.sprayRandom = this.random.fork ? this.random.fork('fx/spray') : this.random;
+    // Speed-tier aura around the sled: its own Graphics, redrawn each frame (no allocation).
+    this.auraGfx = scene.add.graphics().setDepth(29).setBlendMode(Phaser.BlendModes.ADD);
+    this.auraK = 0; // eased 0..1 visibility
+    this.auraTier = 0; // last non-zero tier, kept while fading out
     this.items = [];
     for (let i = 0; i < POOL; i++) {
       this.items.push({ on: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, life: 0, max: 1, size: 1, color: 0xffffff, grav: 0 });
@@ -97,6 +104,71 @@ export class Fx {
   }
 
   /**
+   * Snow spray fan for a landing: a pooled burst of bigger, slower, snow-white flecks that arc up and back. `k` 0..1 (log banked points).
+   * Uses a forked cosmetic stream; count is capped by the pool.
+   * @param {number} x @param {number} y
+   * @param {number} vx sled velocity x px/s (flecks trail behind it)
+   * @param {number} k 0..1
+   * @param {number} color
+   * @param {number} count
+   * @returns {void}
+   */
+  snowSpray(x, y, vx, k, color, count) {
+    const r = this.sprayRandom;
+    const dir = vx >= 0 ? -1 : 1; // spray flings backwards, against the travel direction
+    for (let i = 0; i < count; i++) {
+      const it = this._take();
+      if (!it) return;
+      const sp = 90 + k * 170 + r.next() * 110;
+      const a = -Math.PI / 2 + dir * (0.25 + r.next() * 1.0); // up-and-back fan
+      it.kind = 0;
+      it.x = x + (r.next() - 0.5) * 12;
+      it.y = y;
+      it.vx = vx * 0.35 + Math.cos(a) * sp;
+      it.vy = Math.sin(a) * sp;
+      it.life = it.max = 380 + r.next() * 380 + 220 * k;
+      it.size = 1.8 + r.next() * 1.8 + 2 * k;
+      it.color = color;
+      it.grav = 380;
+    }
+  }
+
+  /**
+   * Speed-tier aura: concentric pulsing ellipses around the sled while speed >= FAST (cyan), BLAZING (amber), LUDICROUS (magenta).
+   * Tier thresholds come from SCORING.speedStyle. Call once per rendered frame.
+   * @param {number} x @param {number} y sled world position
+   * @param {number} rot sled angle (rad)
+   * @param {number} speedPxS
+   * @param {number} dtMs render dt
+   * @param {number} timeMs a monotonically increasing clock for the pulse
+   * @param {boolean} [still=false] reduced motion: no pulse
+   * @returns {void}
+   */
+  aura(x, y, rot, speedPxS, dtMs, timeMs, still = false) {
+    const g = this.auraGfx;
+    if (!g) return;
+    const tier = auraTier(speedPxS);
+    if (tier > 0) this.auraTier = tier;
+    const target = tier > 0 ? 1 : 0;
+    this.auraK += (target - this.auraK) * (1 - Math.exp(-(dtMs > 0 ? dtMs : 0) / (target ? 160 : 220)));
+    g.clear();
+    if (this.auraK < 0.02 || !this.auraTier) return;
+    const col = this.palette[AURA_TOKENS[this.auraTier]];
+    const strength = this.auraK * (0.55 + 0.15 * this.auraTier);
+    const pulse = still ? 0 : 0.5 + 0.5 * Math.sin(timeMs * (0.008 + 0.002 * this.auraTier));
+    const w = 30 + 3 * this.auraTier + 3 * pulse;
+    const h = 15 + 2 * this.auraTier + 2 * pulse;
+    g.lineStyle(2, col, 0.5 * strength);
+    g.strokeEllipse(x, y - 2, w, h);
+    g.lineStyle(1, col, 0.3 * strength);
+    g.strokeEllipse(x, y - 2, w * 1.35, h * 1.4);
+    if (this.auraTier >= 2) {
+      g.lineStyle(1, col, 0.18 * strength);
+      g.strokeEllipse(x, y - 2, w * 1.7, h * 1.9);
+    }
+  }
+
+  /**
    * Expanding ring.
    * @param {number} x
    * @param {number} y
@@ -114,6 +186,26 @@ export class Fx {
     it.vx = it.vy = 0;
     it.life = it.max = lifeMs;
     it.size = r1;
+    it.color = color;
+    it.grav = 0;
+  }
+
+  /**
+   * Landing Shockwave: a bright front racing from x to x + reach along the terrain (ground-hugging), with a fading tail.
+   * Drawn in update() by sampling `groundY` (RunScene.heightFn). Presentation only.
+   * @param {number} x landing x @param {number} y landing y (fallback when there is no terrain sampler)
+   * @param {number} reach px @param {number} color @param {number} [lifeMs]
+   * @returns {void}
+   */
+  wave(x, y, reach, color, lifeMs = 560) {
+    const it = this._take();
+    if (!it) return;
+    it.kind = 3;
+    it.x = x;
+    it.y = y;
+    it.vx = it.vy = 0;
+    it.life = it.max = lifeMs;
+    it.size = reach;
     it.color = color;
     it.grav = 0;
   }
@@ -138,6 +230,38 @@ export class Fx {
         continue;
       }
       const t = it.life / it.max; // 1 -> 0
+      if (it.kind === 3) {
+        const e = 1 - t * t; // ease-out: the front starts fast
+        const front = it.x + it.size * e;
+        const tail = Math.max(it.x, front - 90);
+        const step = 10;
+        const yAt = (px) => {
+          const gy = groundY ? groundY(px) : null;
+          return (gy != null && Number.isFinite(gy) ? gy : it.y) - 3;
+        };
+        // zoomed-out camera (~0.45x): widths are in world px, so keep them chunky. A ribbon that swells toward the front, then a bright edge.
+        const lift = 30 * Math.min(1, t * 2);
+        const pts = [];
+        const top = [];
+        const span = Math.max(1, front - tail);
+        for (let px = tail; px < front; px += step) {
+          const y = yAt(px);
+          pts.push({ x: px, y });
+          top.push({ x: px, y: y - lift * ((px - tail) / span) });
+        }
+        const yf = yAt(front);
+        pts.push({ x: front, y: yf });
+        top.push({ x: front, y: yf - lift });
+        g.fillStyle(it.color, 0.5 * Math.min(1, t * 2));
+        g.fillPoints(top.concat(pts.slice().reverse()), true);
+        g.lineStyle(10, it.color, 0.5 * Math.min(1, t * 2.2));
+        g.strokePoints(pts, false, false);
+        g.lineStyle(3, 0xffffff, 0.55 * Math.min(1, t * 2.2));
+        g.strokePoints(pts, false, false);
+        g.fillStyle(it.color, 0.95 * Math.min(1, t * 2.2));
+        g.fillCircle(front, yf - 4, 7 + 5 * t);
+        continue;
+      }
       if (it.kind === 2) {
         const r = it.size * (1 - t);
         g.lineStyle(2, it.color, 0.9 * t);
@@ -180,6 +304,8 @@ export class Fx {
   /** @returns {void} */
   destroy() {
     if (this.gfx) this.gfx.destroy();
+    if (this.auraGfx) this.auraGfx.destroy();
+    this.auraGfx = null;
     this.gfx = null;
     this.items.length = 0;
   }

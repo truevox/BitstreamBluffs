@@ -70,6 +70,9 @@ describe('styleDividendShards', () => {
   });
 });
 
+// Achievement shard rewards ride the same credit (bank-shop spec W4); count them from the awards.
+const achShards = (res) => (res.awards.achievements || []).reduce((n, a) => n + ((a.reward && a.reward.shards) || 0), 0);
+
 describe('creditRun pays the dividend', () => {
   test('pays on the profile tree-valid rank, once; a duplicate record pays nothing', () => {
     const base = sanitizeProfile(withRanks({ ...OWNER, styleDividend: 10 }), levels);
@@ -78,7 +81,7 @@ describe('creditRun pays the dividend', () => {
     const dividend = styleDividendShards(10, 4200);
     expect(dividend).toBeGreaterThan(0);
     expect(a.awards.styleDividend).toBe(dividend);
-    expect(a.profile.bank).toBe(base.bank + 70 + dividend);
+    expect(a.profile.bank).toBe(base.bank + 70 + dividend + achShards(a));
     expect(a.profile.lifetime.shards).toBe(70);
     expect(a.profile.lifetime.styleDividend).toBe(dividend);
     expect(creditRun(a.profile, r, levels)).toBeNull();
@@ -88,7 +91,7 @@ describe('creditRun pays the dividend', () => {
     expect(treeRanks(orphan.upgrades).styleDividend).toBe(0);
     const a = creditRun(orphan, rec(), levels);
     expect(a.awards.styleDividend).toBe(0);
-    expect(a.profile.bank).toBe(orphan.bank + 70);
+    expect(a.profile.bank).toBe(orphan.bank + 70 + achShards(a));
     expect(creditRun(sanitizeProfile(defaultProfile(), levels), rec(), levels).awards.styleDividend).toBe(0);
   });
   test('it is an economy perk: it pays on Daily and Draft runs, and does not need UPGRADE MODE', () => {

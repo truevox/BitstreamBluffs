@@ -15,13 +15,22 @@ const preexistingReady=process.argv.includes('--preexisting-ready');
 const occupiedStock=process.argv.includes('--occupied-stock');
 const contactMatter=process.argv.includes('--contact-matter');
 const hazardEffect=process.argv.includes('--hazard-effect');
-assert(!deny||['upgrade','magnet','kodiak'].includes(deny),'unsupported denial scenario');
+assert(!deny||['magnet','kodiak'].includes(deny),'unsupported denial scenario (upgraded and Glitch Mod runs are SUSPENDABLE: use --upgraded=nomod|mod)');
+// v2.30.0 rule (owner decision): an UPGRADED run, with or without a drafted Glitch Mod, CAN Suspend and Resumes exactly. The run's ranks and
+// mod are restored from the SAVE; a profile change between Suspend and Resume (a purchase / UPGRADE MODE off) must not alter the resumed run.
+const upgradedArg=process.argv.find(x=>x.startsWith('--upgraded'));
+const upgraded=upgradedArg?(upgradedArg.split('=')[1]||'mod'):'';
+assert(!upgraded||['nomod','mod'].includes(upgraded),'--upgraded must be nomod or mod');
+assert(!upgraded||!deny&&!preexistingReady&&!occupiedStock&&!contactMatter&&!hazardEffect,
+ 'upgraded resume probe runs on its own, without denial/slot/contact/hazard modes');
 assert(!occupiedStock||preexistingReady&&!deny,'occupied stock requires a preexisting READY slot and no denial');
 assert(!preexistingReady||occupiedStock||deny,'preexisting READY must be exercised against an existing-mode denial');
 assert(!contactMatter||!preexistingReady&&!occupiedStock&&!deny,
  'contact Matter check requires an independent, eligible stock run');
 assert(!hazardEffect||!contactMatter&&!preexistingReady&&!occupiedStock&&!deny,
  'hazard effect witness requires an independent stock run without other probe modes');
+const seedArg=process.argv.find(x=>x.startsWith('--seed='));
+const runSeed=seedArg?seedArg.slice(7):'compiled-biome-mask'; // the seed fixes the draft's three cards (GlitchMods.draftCards)
 const maskArg=process.argv.find(x=>x.startsWith('--mask='));
 const mask=maskArg?Number(maskArg.split('=')[1]):3;
 assert(Number.isSafeInteger(mask)&&mask>0&&mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -75,6 +84,20 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+ // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft. These probes are about a STOCK run (no draft, no mod), so a fresh profile explicitly chooses upgrades off (set only when absent, so persistence checks are untouched).
+ // The upgraded probe instead starts with UPGRADE MODE on and a purchased rank, so START RUN opens the real Glitch Mod draft.
+ await context.addInitScript(up=>{try{if(!localStorage.getItem('bb.profile'))localStorage.setItem('bb.profile',JSON.stringify(up?{v:1,upgradesChosen:true,upgradesEnabled:true,upgrades:{speed:1,hop:2}}:{v:1,upgradesChosen:true,upgradesEnabled:false}));}catch{}},!!upgraded);
+ // Read-only witness of every run constant the saved loadout must reproduce (ranks, mod, composed effects, flags, header).
+ await context.addInitScript(()=>{
+  window.__suspendLoadoutProbe=()=>{
+   const r=window.__bbGame?.scene?.getScene('RunScene');
+   if(!r?.score)return null;
+   return JSON.parse(JSON.stringify({upgradeRun:r.upgradeRun,glitchModId:r.glitchModId,modded:r.modded,
+    upgradeFx:r.upgradeFx,scoreOptions:r.score.options,overclock:r.overclock,magnetMs:r.magnetMs,magnetId:r.magnetId,
+    bsodAccel:r.bsod?.accelerationPxS2,header:{upgradeRanks:r.ghostRecorder?.header?.upgradeRanks??null,
+     glitchMod:r.ghostRecorder?.header?.glitchMod??null}}));
+  };
+ });
  // Independent read-only Matter witness on BOTH PWA pages. It observes the
  // actual active contact cache; no manual simulation step, snapshot edit or
  // synthetic collision is allowed. Resume event is sampled at its source tick
@@ -169,16 +192,31 @@ try{
    originalReady.bytes>60000&&originalReady.sha256?.length===64,
    'original stock READY missing '+JSON.stringify(originalReady));
  }
- await p.evaluate(({mask,deny})=>{
+ await p.evaluate(({mask,deny,seed})=>{
   const g=window.__bbGame,reg=g.registry,prof={...(reg.get('profile')||{})};
-  if(deny==='upgrade')Object.assign(prof,{upgradesEnabled:true,upgrades:{speed:1}});
   if(deny==='magnet')Object.assign(prof,{level:5});
   if(deny==='kodiak')Object.assign(prof,{level:999});
   if(deny)reg.set('profile',prof);
-  g.scene.getScene('TitleScene').startRun('compiled-biome-mask',mask);
- },{mask,deny});
+  g.scene.getScene('TitleScene').startRun(seed,mask);
+ },{mask,deny,seed:runSeed});
+ let sourceLoadout=null;
+ if(upgraded){
+  // The REAL pre-run draft: START RUN opens it for an upgraded profile. Press a card key (or Esc = NO MOD) like a player.
+  await p.waitForFunction(()=>window.__bbGame.scene.isActive('ModDraftScene')&&
+   !window.__bbGame.scene.isActive('RunScene'),null,{timeout:60000});
+  await p.waitForTimeout(400); // past the draft's input grace
+  await p.keyboard.press(upgraded==='mod'?'1':'Escape');actions.push('draft-'+(upgraded==='mod'?'card-1':'no-mod'));
+ }
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('RunScene')&&
   window.__bbGame.scene.getScene('RunScene').simClock?.tick>=180,null,{timeout:80000});
+ if(upgraded){
+  sourceLoadout=await p.evaluate(()=>window.__suspendLoadoutProbe());
+  assert(sourceLoadout?.upgradeRun?.enabled===true&&sourceLoadout.upgradeRun.ranks.speed===1&&sourceLoadout.upgradeRun.ranks.hop===2&&
+   sourceLoadout.modded===true&&sourceLoadout.header.upgradeRanks?.speed===1&&
+   (upgraded==='mod'?typeof sourceLoadout.glitchModId==='string'&&sourceLoadout.header.glitchMod===sourceLoadout.glitchModId
+    :sourceLoadout.glitchModId===null&&sourceLoadout.header.glitchMod===null),
+   'upgraded source run did not carry its ranks/mod '+JSON.stringify(sourceLoadout));
+ }
  if(hazardEffect)await p.evaluate(()=>{
   const g=window.__bbGame;
   g.events.on('bb:hazardHit',payload=>{
@@ -232,20 +270,22 @@ try{
    'no real expected Groomer Cat 900ms slowdown contact before Suspend');
  } else await p.evaluate(()=>window.__bbGame.scene.getScene('RunScene').pauseRun());
  await p.waitForFunction(()=>window.__bbGame.scene.isActive('PauseScene'),null,{timeout:20000});
+ // The source's run constants AND mutable mod state (Overclock tier / idle timer, magnet timer) at the paused tick: Resume must reproduce all.
+ if(upgraded)sourceLoadout=await p.evaluate(()=>window.__suspendLoadoutProbe());
  if(deny){
   const evidence=await p.evaluate(()=>{
    const g=window.__bbGame,r=g.scene.getScene('RunScene'),pause=g.scene.getScene('PauseScene');
    return {runId:r.runId,tick:r.simClock.tick,mask:r.biomeMask,
-    upgrade:r.upgradeRun.enabled,magnet:r.magnetsDrop,kodiak:r.kodiaksOn,
+    magnet:r.magnetsDrop,kodiak:r.kodiaksOn,
     paused:g.scene.isPaused('RunScene'),canSuspend:pause.canSuspend,
     suspendRows:pause.menu.items.filter(x=>x.label==='SUSPEND RUN').length,
     resumeRows:pause.menu.items.filter(x=>x.label==='RESUME').length,
     suspendNotice:pause.suspendNotice?.main?.text};
   });
-  assert(evidence[deny=== 'upgrade'?'upgrade':deny]===true,'nonstock scenario failed '+JSON.stringify(evidence));
+  assert(evidence[deny]===true,'nonstock scenario failed '+JSON.stringify(evidence));
   assert(evidence.paused&&!evidence.canSuspend&&evidence.suspendRows===0&&evidence.resumeRows===1,
    'unsafe nonstock suspend affordance '+JSON.stringify(evidence));
-  const reason={upgrade:'UPGRADED RUN',magnet:'MAGNETS ENABLED',kodiak:'KODIAKS ENABLED'}[deny];
+  const reason={magnet:'MAGNETS ENABLED',kodiak:'KODIAKS ENABLED'}[deny];
   assert(evidence.suspendNotice===`SUSPEND OFF: ${reason}`,
    'Pause did not explain unavailable save '+JSON.stringify(evidence));
   assert.deepEqual(await slotRead(p),originalReady,
@@ -368,7 +408,7 @@ try{
   window.__bbGame.events.on('bb:runStart',payload=>{
    if(payload?.resumed){
     const r=window.__bbGame.scene.getScene('RunScene');
-    window.__offlineResumeEvents.push({runId:payload.runId,tick:r.simClock.tick,
+    window.__offlineResumeEvents.push({runId:payload.runId,tick:r.simClock.tick,loadout:window.__suspendLoadoutProbe(),
      ...(contactMatter?{contact:window.__suspendContactProbe()}:{}),
      ...(hazardEffect?{hazard:window.__suspendHazardProbe()}:{}),
      ...((contactMatter||hazardEffect)?{recorder:window.__suspendRecorderProbe()}:{}),
@@ -376,6 +416,16 @@ try{
    }
   });
  },{contactMatter,hazardEffect});
+ if(upgraded){
+  // The player changes their profile between Suspend and Resume: UPGRADE MODE off, other ranks, a new bank.
+  // The resumed run must keep the SAVED ranks and Glitch Mod (never the live profile or registry).
+  await cold.evaluate(()=>{
+   const g=window.__bbGame,prof={...(g.registry.get('profile')||{}),upgradesEnabled:false,upgrades:{speed:5,flip:3},bank:123456};
+   g.registry.set('profile',prof);
+   try{localStorage.setItem('bb.profile',JSON.stringify(prof));}catch{}
+  });
+  actions.push('profile-changed-before-resume');
+ }
  const resumePoint=await cold.evaluate(()=>{
   const g=window.__bbGame,b=g.scene.getScene('TitleScene').suspendButton,
    m=b.getWorldTransformMatrix(),pt=m.transformPoint(b.w/2,b.h/2),
@@ -397,6 +447,21 @@ try{
  }));
  const finalSlot=await slotRead(cold);
  let postResume=null;
+ if(upgraded){
+  const restored=resumed.events[0]?.loadout;
+  assert.deepEqual(restored,sourceLoadout,'resumed run did not reproduce the SAVED ranks / Glitch Mod / effects / flags');
+  assert(restored.upgradeRun.ranks.speed===1&&restored.modded===true,'profile change leaked into the resumed run '+JSON.stringify(restored));
+  // The resumed run keeps going from the restored world with its original (modded) recorder alive.
+  await cold.waitForFunction(t=>{
+   const r=window.__bbGame?.scene?.getScene('RunScene');
+   return r?.crashed||r?.simClock?.tick>=t+60;
+  },before.tick,{timeout:30000});
+  postResume=await cold.evaluate(()=>({loadout:window.__suspendLoadoutProbe(),
+   tick:window.__bbGame.scene.getScene('RunScene').simClock.tick}));
+  // After 60 more ticks the mutable mod state (Overclock timers, magnet countdown) has legitimately moved; the run constants must not.
+  const constants=({overclock,magnetMs,...rest})=>({...rest,decayMul:overclock?.decayMul});
+  assert.deepEqual(constants(postResume.loadout),constants(sourceLoadout),'run constants drifted after Resume');
+ }
  if(hazardEffect){
   assert.equal(hazardSource.tick,before.tick,'hazard witness tick must match saved source');
   // sourceHazardHit is telemetry only, and is NOT part of the native RunScene.
@@ -494,6 +559,7 @@ try{
  console.log('PASS_COMPILED_PWA_OFFLINE_BIOME_MASK_RESUME',JSON.stringify({
   installed,before:{runId:before.runId,tick:before.tick,biomeMask:before.biomeMask},saved,
   offlineColdOpen:true,resumed:{...resumed,events:resumed.events.map(e=>({...e,recorder:undefined}))},slotEmpty:true,actions,errors,outbound,
+  ...(upgraded?{upgraded,sourceLoadout,loadoutEqualAfterProfileChange:true}:{}),
   ...(contactMatter?{contactSource,contactEqual:true,
    recorderPrefixEqual:true,sourceRecorderRows:{inputs:recorderSource.inputs.length,
     checkpoints:recorderSource.checkpoints.length,fingerprints:recorderSource.fingerprints.length},

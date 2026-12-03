@@ -1,12 +1,11 @@
 /**
- * W4 — modded runs get their own leaderboard tab, decided in Ranking.js and nowhere else.
- *
- * Spec W4: "While the constant is false, modded runs are excluded from the clean top-10, getSeedStats,
- * getDailyStats and the NEW BEST marker; they get their own leaderboard tab". The tab is the part that is
- * easy to skip: excluding a boosted run everywhere it could rank is complete-looking, and it means a
- * player who paid for a boost and scored their best run has nowhere to see it.
+ * Two boards (Marvin, 2026-12-02): OPEN holds every ordinary run, PURE only stock-sled runs. A pure run is on
+ * BOTH boards, a modded run only on OPEN. The rule lives in Ranking.js and nowhere else (modded-ranking.test.js
+ * greps the tree). Replaces the old ranked/unranked-modded split.
  */
-import { isModdedOnly, isRankable, rankableOnly } from '../../src/systems/Ranking.js';
+import {
+  BOARD_OPEN, BOARD_PURE, boardsFor, competingBoard, isModdedOnly, isRankable, onBoard, rankableOnly, sameBoardAs,
+} from '../../src/systems/Ranking.js';
 import { SaveStore } from '../../src/systems/SaveStore.js';
 
 const rec = (o) => ({
@@ -14,56 +13,58 @@ const rec = (o) => ({
   endedAt: 1000, seed: 's', tricks: {}, ...o,
 });
 
-describe('isModdedOnly', () => {
-  test('a boosted run belongs on the modded board', () => {
+describe('board membership', () => {
+  test('a pure run is on BOTH boards; a modded run only on OPEN', () => {
+    expect(boardsFor(rec({}))).toEqual([BOARD_OPEN, BOARD_PURE]);
+    expect(boardsFor(rec({ modded: false }))).toEqual([BOARD_OPEN, BOARD_PURE]);
+    expect(boardsFor(rec({ modded: true }))).toEqual([BOARD_OPEN]);
     expect(isModdedOnly(rec({ modded: true }))).toBe(true);
+    expect(isRankable(rec({ modded: true }))).toBe(false);
   });
 
-  test('a clean run does not', () => {
-    expect(isModdedOnly(rec({}))).toBe(false);
-    expect(isModdedOnly(rec({ modded: false }))).toBe(false);
-  });
-
-  test('a pre-W4 record with no modded field does not', () => {
-    // Absent means clean: W4 must not retroactively move every historical run onto the modded tab.
+  test('legacy entries map without migration: no modded field = pure (both boards), modded:true = OPEN only', () => {
     const old = rec({});
     delete old.modded;
-    expect(isModdedOnly(old)).toBe(false);
+    expect(onBoard(old, BOARD_PURE)).toBe(true);
+    expect(onBoard(old, BOARD_OPEN)).toBe(true);
+    const oldModded = rec({ modded: true, boosts: ['headStart'] });
+    expect(onBoard(oldModded, BOARD_PURE)).toBe(false);
+    expect(onBoard(oldModded, BOARD_OPEN)).toBe(true);
   });
 
-  test('junk is not modded', () => {
-    for (const v of [null, undefined, 42, 'x', []]) expect(isModdedOnly(v)).toBe(false);
+  test('Daily Draft and junk are on neither board; daily (official, pure) is unchanged', () => {
+    for (const v of [null, undefined, 42, 'x', [], rec({ dailyMode: 'draft' }), rec({ hashV: 4 })]) {
+      expect(boardsFor(v)).toEqual([]);
+    }
+    expect(isModdedOnly(rec({ dailyMode: 'draft', modded: true }))).toBe(false);
   });
 
-  test('when the constant is on, a modded run ranks clean and does not also need the tab', () => {
-    // Flipping the constant must move the run onto the clean board, not duplicate it onto both.
-    const r = rec({ modded: true });
-    expect(isRankable(r, { ranked: true })).toBe(true);
-    expect(isModdedOnly(r, { ranked: true })).toBe(false);
+  test('PURE is a strict subset of OPEN', () => {
+    const rows = [rec({ id: 'c' }), rec({ id: 'm', modded: true }), rec({ id: 'm2', modded: true, score: 2000 })];
+    const pure = rows.filter((r) => onBoard(r, BOARD_PURE)).map((r) => r.id);
+    const open = rows.filter((r) => onBoard(r, BOARD_OPEN)).map((r) => r.id);
+    expect(pure).toEqual(['c']);
+    expect(open).toEqual(['c', 'm', 'm2']);
+    expect(rankableOnly(rows).map((r) => r.id)).toEqual(pure);
+  });
+
+  test('an unknown board name holds nothing', () => {
+    expect(onBoard(rec({}), 'modded')).toBe(false);
   });
 });
 
-describe('the two boards are exactly complementary', () => {
-  test('every record lands on exactly one of clean / modded', () => {
-    const rows = [
-      rec({ id: 'clean-1' }),
-      rec({ id: 'clean-old' }),
-      rec({ id: 'mod-1', modded: true }),
-      rec({ id: 'mod-2', modded: true, score: 2000 }),
-    ];
-    const clean = rankableOnly(rows);
-    const modded = rows.filter((r) => isModdedOnly(r));
-    expect(clean.length + modded.length).toBe(rows.length);
-    // No record appears in both: that would double-count a run on two boards.
-    const cleanIds = new Set(clean.map((r) => r.id));
-    expect(modded.some((r) => cleanIds.has(r.id))).toBe(false);
+describe('which board a run competes on (and so which best it chases)', () => {
+  test('a pure run chases PURE, a modded run chases OPEN, a draft run neither', () => {
+    expect(competingBoard({ modded: false })).toBe(BOARD_PURE);
+    expect(competingBoard({})).toBe(BOARD_PURE);
+    expect(competingBoard({ modded: true })).toBe(BOARD_OPEN);
+    expect(competingBoard({ dailyMode: 'draft', modded: true })).toBe(null);
   });
 
-  test('flipping the constant moves the modded runs onto the clean board', () => {
+  test('sameBoardAs: a pure run never chases a modded distance; a modded run chases everything', () => {
     const rows = [rec({ id: 'c' }), rec({ id: 'm', modded: true })];
-    expect(rankableOnly(rows).map((r) => r.id)).toEqual(['c']);
-    expect(rankableOnly(rows, { ranked: true }).map((r) => r.id)).toEqual(['c', 'm']);
-    expect(rows.filter((r) => isModdedOnly(r, { ranked: true }))).toEqual([]);
+    expect(rows.filter(sameBoardAs({ modded: false })).map((r) => r.id)).toEqual(['c']);
+    expect(rows.filter(sameBoardAs({ modded: true })).map((r) => r.id)).toEqual(['c', 'm']);
   });
 });
 
@@ -74,35 +75,51 @@ function makeStore(runs) {
   return s;
 }
 
-describe('qualifiesForModdedTop10 — the board a boosted run can actually enter', () => {
-  test('a boosted score qualifies on the MODDED board, and never on the clean one', async () => {
-    // The defect this closes: Game Over asked qualifiesForTop10 for a boosted run, which either offered
-    // clean-board initials for a run the clean board will never hold, or (with fudged opts) made every
-    // clean run on the board unrankable. A boosted run has its own board, so it gets its own question.
-    const store = makeStore([]);
-    expect(await store.qualifiesForModdedTop10(500)).toBe(true);
-    // qualifiesForTop10's `opts` is the candidate record itself, so the boosted candidate is passed as the
-    // record: that is what makes the helper (not the caller) decide it cannot rank.
+describe('SaveStore boards and qualifiesForTop10', () => {
+  const runs = [
+    rec({ id: 'pure-1', score: 3000, endedAt: 1 }),
+    rec({ id: 'mod-1', score: 5000, endedAt: 2, modded: true }),
+    rec({ id: 'pure-2', score: 1000, endedAt: 3 }),
+  ];
+
+  test('OPEN lists every run by score; PURE only the stock ones (the default board)', async () => {
+    const store = makeStore(runs);
+    expect((await store.getLeaderboard(10, { board: 'open' })).map((r) => r.id)).toEqual(['mod-1', 'pure-1', 'pure-2']);
+    expect((await store.getLeaderboard(10, { board: 'pure' })).map((r) => r.id)).toEqual(['pure-1', 'pure-2']);
+    expect((await store.getLeaderboard(10)).map((r) => r.id)).toEqual(['pure-1', 'pure-2']);
+  });
+
+  test('a run without initials is on no leaderboard (but is never deleted)', async () => {
+    const store = makeStore([rec({ id: 'x', initials: undefined }), ...runs]);
+    expect((await store.getLeaderboard(10, { board: 'open' })).map((r) => r.id)).not.toContain('x');
+    expect(store.runs).toHaveLength(4);
+  });
+
+  test('a modded candidate is judged on OPEN, a pure candidate on PURE', async () => {
+    const full = [];
+    for (let i = 0; i < 10; i++) full.push(rec({ id: `mod-${i}`, score: 1000 + i * 100, endedAt: i + 1, modded: true }));
+    const store = makeStore(full);
+    // OPEN is full of 1000..1900: 500 does not make it, 5000 does.
     expect(await store.qualifiesForTop10(500, { modded: true })).toBe(false);
-    // A clean candidate still qualifies: the boost exclusion must not have broken the normal path.
+    expect(await store.qualifiesForTop10(5000, { modded: true })).toBe(true);
+    // ... but those modded runs are not on PURE, so a pure 500 still has a free PURE slot.
     expect(await store.qualifiesForTop10(500, { modded: false })).toBe(true);
+    expect(await store.qualifiesForTop10(500, {})).toBe(true);
   });
 
-  test('a full modded board only admits a score that beats its last entry', async () => {
-    const runs = [];
-    for (let i = 0; i < 10; i++) {
-      runs.push(rec({ id: `mod-${i}`, score: 1000 + i * 100, endedAt: i + 1, modded: true }));
-    }
-    const store = makeStore(runs);
-    expect(await store.qualifiesForModdedTop10(500)).toBe(false);
-    expect(await store.qualifiesForModdedTop10(5000)).toBe(true);
+  test('a Daily Draft candidate never qualifies for OPEN or PURE', async () => {
+    expect(await makeStore([]).qualifiesForTop10(500, { dailyMode: 'draft', modded: true })).toBe(false);
   });
 
-  test('ten CLEAN runs do not fill the modded board', async () => {
-    // If they did, a boosted player would be denied their own top 10 by runs that are not on it.
-    const runs = [];
-    for (let i = 0; i < 10; i++) runs.push(rec({ id: `clean-${i}`, score: 9000, endedAt: i + 1 }));
-    const store = makeStore(runs);
-    expect(await store.qualifiesForModdedTop10(10)).toBe(true);
+  test('seed best compares within the requested board', () => {
+    const store = makeStore([rec({ id: 'p', score: 100, seed: 'z' }), rec({ id: 'm', score: 900, seed: 'z', modded: true })]);
+    expect(store.getSeedStats('z').bestScore).toBe(100); // default: PURE
+    expect(store.getSeedStats('z', { board: 'pure' }).bestScore).toBe(100);
+    expect(store.getSeedStats('z', { board: 'open' }).bestScore).toBe(900);
+  });
+
+  test('exportSharecode carries the whole OPEN board', async () => {
+    const payload = JSON.parse(Buffer.from((await makeStore(runs).exportSharecode()).replace(/^BB1:/, ''), 'base64').toString('utf8'));
+    expect(payload.runs.map((r) => r.id).sort()).toEqual(['mod-1', 'pure-1', 'pure-2']);
   });
 });

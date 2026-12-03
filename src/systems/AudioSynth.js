@@ -35,6 +35,7 @@ import { RELEASE_BEAT_GRIDS } from './music/BeatGridCatalog.js';
 import { syntheticMeterAt } from './music/SyntheticMeterTiming.js';
 import { cosmeticRandom } from './CosmeticRandom.js';
 import { createOutputPeakGuard } from './music/OutputPeakGuard.js';
+import { trickVoice, pentatonicNote, landingVoice } from './TrickVoices.js';
 
 /** SFX names playSfx() must support (callers outside the engineer's files may use these). */
 export const SFX = Object.freeze([
@@ -42,6 +43,10 @@ export const SFX = Object.freeze([
   'powerup', 'powerupEnd', 'hazardSlow', 'hazardScramble', 'uiMove', 'uiSelect', 'uiBack', 'glitch',
   'boost', 'nearMiss', 'shard', 'milestone', 'newBest', 'flowUp', 'flowLost', 'airWarn',
   'groundWarn', 'hopCue',
+  // juice pass: per-trick voices and graded landings
+  'trickFlip', 'trickHeli', 'trickCork', 'trickBrake', 'trickChute', 'landGood', 'landSloppy',
+  // rev 13: Landing Shockwave (low thump + rising sweep, scaled by tier) and Overclock tier-up chime
+  'shockwave', 'overclockUp',
 ]);
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -205,11 +210,16 @@ export class AudioSynth {
         });
         on(EVT.BSOD_STATE_CHANGED, (p) => this._onBsodState(p));
         on(EVT.LANDING, (p) => this._onLanding(p));
-        on(EVT.TRICK, (p) => this.playSfx('trick', { pitch: 1 + Math.min(0.5, ((p && p.count) || 1) * 0.08 - 0.08) }));
+        on(EVT.TRICK, (p) => {
+          const v = trickVoice(p && p.type);
+          this.playSfx(v.sfx, { pitch: 1 + Math.min(0.5, ((p && p.count) || 1) * 0.08 - 0.08), dir: v.dir });
+        });
         on(EVT.COMBO_CHANGED, (p) => {
           if (this._musicMode === 'run') this._stemMusic?.setCombo(p?.multiplier || 1);
           if (p && p.reason === 'trick' && p.multiplier > 1) {
-            this.playSfx('combo', { pitch: 1 + Math.min(1, (p.multiplier - 1) * 0.25) });
+            // combo steps within one airtime climb a pentatonic scale (step = tricks chained so far, 0-based)
+            const step = Math.max(0, (Array.isArray(p.tricks) ? p.tricks.length : 1) - 1);
+            this.playSfx('combo', { step });
           }
         });
         on(EVT.CRASH, (p) => {
@@ -224,6 +234,8 @@ export class AudioSynth {
           }
         });
         on(EVT.RESPAWN, () => this.playSfx('respawn'));
+        on(EVT.SHOCKWAVE, (p) => this.playSfx('shockwave', { tier: (p && p.tier) || 1 }));
+        on(EVT.OVERCLOCK_CHANGED, (p) => { if (p && p.tier > p.previousTier) this.playSfx('overclockUp', { tier: p.tier }); });
         on(EVT.POWERUP_COLLECTED, () => this.playSfx('powerup'));
         on(EVT.POWERUP_EXPIRED, (p) => { if (p && p.reason === 'timeout') this.playSfx('powerupEnd'); });
         on(EVT.HAZARD_HIT, (p) => {
@@ -282,9 +294,8 @@ export class AudioSynth {
       try { this._stemMusic?.onLanding?.(p); }
       catch { /* optional musical-physics effects must never stop Matter */ }
     }
-    if (p.quality === 'perfect') this.playSfx('landPerfect');
-    else if (p.hard) this.playSfx('landHard');
-    else this.playSfx('land', { pitch: p.quality === 'sloppy' ? 0.8 : 1 });
+    const v = landingVoice(p);
+    if (v) this.playSfx(v.sfx, v.opts);
   }
 
   // ------------------------------------------------------------------------------------------------- context setup
@@ -493,6 +504,34 @@ export class AudioSynth {
     }
   }
 
+  /** Oscillator with amplitude modulation (tremolo). @private */
+  _tremolo(type, f0, f1, t0, dur, vol, dest, rate, depth) {
+    const c = this.ctx;
+    const osc = c.createOscillator();
+    const env = c.createGain();
+    const am = c.createGain();
+    const lfo = c.createOscillator();
+    const lg = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(1, f0), t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    am.gain.value = 1 - depth * 0.5;
+    lfo.frequency.value = rate;
+    lg.gain.value = depth * 0.5;
+    lfo.connect(lg);
+    lg.connect(am.gain);
+    osc.connect(am);
+    am.connect(env);
+    env.connect(dest);
+    osc.start(t0);
+    lfo.start(t0);
+    osc.stop(t0 + dur + 0.03);
+    lfo.stop(t0 + dur + 0.03);
+  }
+
   /** Filtered noise burst. @private */
   _noise(t0, dur, vol, dest, filter = 'lowpass', fa = 2000, fb = fa, q = 0.8) {
     const c = this.ctx;
@@ -558,7 +597,20 @@ export class AudioSynth {
         break;
       case 'landPerfect':
         o('sine', 140, 52, 0.15, 0.4);
-        [72, 76, 79, 84].forEach((n, i) => o('triangle', midi(n), midi(n), 0.28, 0.2, 0.04 * i, { fmRatio: 2, fmIndex: 0.8 }));
+        // bright major-triad arpeggio; the root climbs (0..7 semitones) with the banked combo size
+        [72, 76, 79, 84].forEach((n, i) => o('triangle', midi(n + (opts.semis || 0)), midi(n + (opts.semis || 0)), 0.28, 0.2, 0.04 * i, { fmRatio: 2, fmIndex: 0.8 }));
+        break;
+      case 'landGood':
+        // one clean tone over a soft thud
+        o('sine', 140, 52, 0.15, 0.4);
+        o('triangle', midi(76), midi(76), 0.2, 0.2, 0.01);
+        break;
+      case 'landSloppy':
+        // detuned, flat thud: two square voices a few Hz apart beat against each other
+        o('sine', 120, 42, 0.22, 0.5);
+        o('square', 98, 90, 0.16, 0.1);
+        o('square', 93, 85, 0.16, 0.1);
+        nz(0.12, 0.22, 'lowpass', 700, 200);
         break;
       case 'landHard':
         o('sine', 100, 34, 0.34, 0.8);
@@ -569,9 +621,40 @@ export class AudioSynth {
         o('square', 500, 1400, 0.14, 0.13, 0, { fmRatio: 2, fmIndex: 1.2 });
         o('triangle', 1000, 2000, 0.1, 0.12, 0.04);
         break;
-      case 'combo':
-        o('square', midi(76), midi(76), 0.07, 0.14);
-        o('square', midi(83), midi(83), 0.12, 0.14, 0.07);
+      case 'combo': {
+        const n = opts.step != null ? pentatonicNote(opts.step, 76) : 76;
+        o('square', midi(n), midi(n), 0.07, 0.14);
+        o('square', midi(n + 7), midi(n + 7), 0.12, 0.14, 0.07);
+        break;
+      }
+      case 'trickFlip': {
+        // airy whoosh: two filtered noise bands sweeping up (front flip) or down (back flip)
+        const up = opts.dir !== -1;
+        nz(0.24, 0.2, 'bandpass', up ? 500 : 3200, up ? 3200 : 500);
+        nz(0.18, 0.08, 'highpass', up ? 2000 : 6000, up ? 6000 : 2000, 0.03);
+        break;
+      }
+      case 'trickHeli': {
+        // whirring tremolo: amplitude-modulated saw blades, pitch leaning with spin direction
+        const cw = opts.dir !== -1;
+        this._tremolo('sawtooth', (cw ? 150 : 190) * p, (cw ? 210 : 140) * p, t, 0.34, 0.16 * v, d, 26, 0.85);
+        nz(0.3, 0.06, 'bandpass', 1800, 1200);
+        break;
+      }
+      case 'trickCork':
+        // zippy rising FM chirp
+        o('sine', 500, 2400, 0.16, 0.16, 0, { fmRatio: 3, fmIndex: 1.5 });
+        o('triangle', 1000, 3200, 0.12, 0.1, 0.03);
+        break;
+      case 'trickBrake':
+        // short air puff
+        nz(0.09, 0.2, 'lowpass', 2600, 500);
+        o('sine', 200, 120, 0.07, 0.12);
+        break;
+      case 'trickChute':
+        // soft fabric flutter: staggered filtered pops under a low billow
+        [0, 0.05, 0.11, 0.17].forEach((at, i) => nz(0.07, 0.11 - 0.018 * i, 'bandpass', 900 + 260 * (i % 2), 500, at));
+        o('sine', 95, 70, 0.3, 0.1);
         break;
       case 'crash':
         nz(0.75, 0.8, 'lowpass', 5000, 140);
@@ -632,6 +715,23 @@ export class AudioSynth {
         const n = 84 + Math.min(9, Math.max(0, Math.floor(opts.step || 0))) * 2;
         o('triangle', midi(n), midi(n), 0.12, 0.2);
         o('square', midi(n + 12), midi(n + 12), 0.06, 0.06, 0.03);
+        break;
+      }
+      case 'shockwave': {
+        // low thump + a rising sweep; tier 1..3 lowers the thump, lengthens the sweep and adds a top shimmer
+        const k = clamp01(((Number(opts.tier) || 1) - 1) / 2);
+        o('sine', 120 - 30 * k, 36, 0.3 + 0.12 * k, 0.55 + 0.15 * k);
+        nz(0.16 + 0.06 * k, 0.3, 'lowpass', 1400, 180);
+        o('sawtooth', 150, 700 + 900 * k, 0.32 + 0.14 * k, 0.16 + 0.06 * k, 0.03);
+        if (k > 0.4) o('triangle', midi(84), midi(91), 0.18, 0.14, 0.14);
+        if (k > 0.9) o('triangle', midi(91), midi(96), 0.2, 0.14, 0.2);
+        break;
+      }
+      case 'overclockUp': {
+        const n = 72 + 4 * (Math.max(1, Math.min(3, Number(opts.tier) || 1)) - 1);
+        o('square', midi(n), midi(n), 0.08, 0.12);
+        o('square', midi(n + 7), midi(n + 7), 0.08, 0.12, 0.07);
+        o('triangle', midi(n + 12), midi(n + 12), 0.16, 0.16, 0.14);
         break;
       }
       case 'flowUp': {

@@ -102,6 +102,16 @@ export const EVT = Object.freeze({
   FLOW_CHANGED: 'bb:flowChanged',
   /** Emitter: RunScene (from a ScoreManager FlowChange with lost). Payload: FlowLostPayload. */
   FLOW_LOST: 'bb:flowLost',
+  /** Emitter: RunScene (rev 13, from a ScoreManager line bank: grounded 1.5 s / sloppy landing / shield-absorbed hit). Payload: LineBankedPayload. */
+  LINE_BANKED: 'bb:lineBanked',
+  /** Emitter: RunScene (rev 13, crash / wreck / Shift reset with an unbanked pot). Payload: LineLostPayload. */
+  LINE_LOST: 'bb:lineLost',
+  /** Emitter: RunScene (rev 13): every 6th perfect-with-trick landing granted a STYLE SHIELD charge. Payload: { charges, x, y }. */
+  STYLE_SHIELD: 'bb:styleShield',
+  /** Emitter: RunScene (rev 13): the Momentum Overclock tier changed. Payload: { tier, previousTier, reason: 'family'|'sloppy'|'decay'|'crash'|'start', x, y }. */
+  OVERCLOCK_CHANGED: 'bb:overclockChanged',
+  /** Emitter: RunScene (rev 13): a PERFECT family landing at tier >= 1 fired a Landing Shockwave. Payload: { x, y, reach, tier, shattered: string[] (stable hazard ids), points, shards, kickPxS }. */
+  SHOCKWAVE: 'bb:shockwave',
 
   /** W2: a mission's target was met mid-run (payload {id,title,xp,shards}). Additive. */
   MISSION_COMPLETED: 'bb:missionCompleted',
@@ -255,11 +265,33 @@ export const EVT = Object.freeze({
  * @property {number} [comboMult]   additive: combo multiplier applied to the bank.
  * @property {number} [flowUsed]    additive: flow multiplier applied to the bank (after this landing's gain).
  * @property {boolean} [midSpin]    additive: true when an unfinished helicopter spin cost the landing a grade.
+ * @property {boolean} [styleMix]   additive (rev 13): the jump's combo spanned >= 3 trick families (extra +0.25 step).
+ * @property {number} [lastSecond]  additive: extra pending points LAST SECOND added (final rotation <= 150 ms before a clean landing).
+ * @property {number} [perfectStreak] additive: consecutive perfect-with-trick landings after this one.
+ * @property {boolean} [grabDowngrade] additive: a GRAB still held at touchdown cost the landing one grade.
+ * @property {number} [linePot]     additive: unbanked THE LINE pot after this landing (`bankedPoints` went into it, not the total).
+ * @property {number} [lineMul]     additive: line multiplier after this landing.
+ * @property {number} [lineLandings] additive: clean landings in the current line.
+ */
+
+/**
+ * @typedef {Object} LineBankedPayload
+ * @property {number} points   points added to the total (pot x lineMul).
+ * @property {number} lineMul
+ * @property {number} landings clean landings the line carried.
+ * @property {number} x
+ * @property {number} y
+ */
+
+/**
+ * @typedef {Object} LineLostPayload
+ * @property {number} points   pot forfeited.
+ * @property {number} landings
  */
 
 /**
  * @typedef {Object} TrickPayload
- * @property {'backflip'|'frontflip'|'helicopterCCW'|'helicopterCW'|'corkscrew'|'airBrake'|'parachute'} type
+ * @property {'backflip'|'frontflip'|'helicopterCCW'|'helicopterCW'|'corkscrew'|'tuckGrab'|'airBrake'|'parachute'} type
  * @property {number} count        completed repetitions inside this event (e.g. 2 for a double flip).
  * @property {number} value        provisional (unbanked) points for this trick, before combo multiplier.
  * @property {boolean} isNew       true if this trick type is new in the current combo (raised the multiplier).

@@ -27,7 +27,7 @@
     'stabilizeId', 'blindMs', 'blindTotalMs', 'blindVis', 'magnetMs', 'magnetEff', 'magnetId', '_hopped', '_pushed',
     '_lastHopMs', '_despawn', '_biomeId', 'gymAttemptStartTimeMs', 'gymAttemptStartX', 'gymReadyMs',
     'gymBeatWaitMs', 'gymBeatSnapshot', '_manualPausePending', '_manualPauseSeq', '_leaving', '_teleMarks',
-    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost'];
+    'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost', 'overclock'];
   // PRESENTATION_READ_BY_SIM: presentation state the tick reads today (issue #155: updateGroundTelegraph reads
   // this._view.right, built from the camera in renderFrame). Required for exact equivalence until #155 lands.
   const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake'];
@@ -37,7 +37,7 @@
   const SERIALIZED_BY_HOOK = ['teleTracker'];
   // CONFIG: rebuilt deterministically at create() from seed + registry + profile; verified equal, never restored.
   const CONFIG = ['seed', 'biomeMask', 'dailyOfficial', 'dailyRuleId', 'dailyMode', 'dailyMods', 'bsodGym', 'loadout',
-    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
+    'unlockedBoosts', 'upgradeRun', 'upgradeFx', 'glitchModId', 'magnetsDrop', 'kodiaksOn', 'kodiakPackMode', 'gymSetup', 'startX',
     'gymStartX', 'boostFx', 'modded', 'appliedBoosts', 'opening', 'content', 'settings', 'bestM', 'tuner',
     // #69: one-shot registry guest mode cannot be reconstructed from seed alone.
     // We explicitly REFUSE guest practice capture/restore below; only false is admitted.
@@ -53,7 +53,7 @@
   // look/palette are re-resolved when the biome sector changes (RunScene ~L2383): derived presentation, not CONFIG.
   const PRESENTATION = ['look', 'palette', 'bg', 'worldDance', 'songBillboard', 'mesh', 'fx', 'trail', 'airTelegraph', 'groundTelegraph',
     'streaks', 'flashRect', 'blindRect', 'bsodEdge', 'windPom', 'startGate', 'bestMarker', 'deathMarker', 'ghostRiders',
-    'kodiakRider', 'blackHole', '_cameraIntent', // #155 immutable presentation intent; recomputed from replay tick/pose, never causal state
+    'kodiakRider', 'blackHole', '_cameraIntent', '_airZoomK', '_punchAgeMs', // v2.29.1 juice envelopes are camera-only; #155 immutable presentation intent; recomputed from replay tick/pose, never causal state
     '_worldDanceMotionQuery', '_frameDt', 'heightFn', 'shake',
     // SIM9: bridge look/veil and cached span are visual; marker height reads joined mesh,
     // not speculative terrain. Matches the shipped RunScene fingerprint exclusions.

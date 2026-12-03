@@ -12,6 +12,7 @@ import {BOOSTS} from '../Boosts.js';
 import {SLED_UPGRADE_IDS as UPGRADE_IDS} from '../PermanentUpgrades.js';
 import {KODIAK_VERSION, KODIAK_PACK_MODES} from '../Kodiaks.js';
 import {CONTROL_LAYOUTS} from '../ControlLayouts.js';
+import {isGlitchModId} from '../GlitchMods.js';
 import {FP_SUBSYSTEMS, PAD_BITS_V1, validateInputRows, resolveReplaySetup} from '../replay/manifest.js';
 import {combineFingerprints} from '../replay/canonicalBinary.js';
 import {canonicalBytes, parseCanonical, f64Encode, f64Decode} from '../replay/canonicalJson.js';
@@ -74,8 +75,11 @@ function numberCodec(value,path,decode){
  need(finite(n),path);
  return decode?n:f64Encode(n);
 }
+// `glitchMod` is an optional header key (present only for a Run Glitch Mod run); everything else is mandatory.
+const headerKeys=value=>value&&typeof value==='object'&&Object.hasOwn(value,'glitchMod')?[...HEADER,'glitchMod']:HEADER;
 function headerCodec(value,decode,ctx){
- const h=fields(value,HEADER,'header');
+ const h=fields(value,headerKeys(value),'header');
+ if(Object.hasOwn(h,'glitchMod'))need(isGlitchModId(h.glitchMod),'header.glitchMod');
  need(h.format===GHOST_TAPE_FORMAT&&h.version===GHOST_TAPE_VERSION&&
   h.physicsVersion===GHOST_PHYSICS_VERSION&&h.simTickHz===SIM_TICK_HZ&&
   h.runRandomVersion===RUN_RANDOM_VERSION&&h.edgeRows==='every-tick','header.protocol');
@@ -195,7 +199,7 @@ export function decodeRecorderState(bytes,expected){
 export function restoreRecorderState(bytes,fresh,expected){
  const ctx=context(expected),saved=decodeRecorderState(bytes,ctx);
  const freshData=nativeData(fresh);
- const freshHeader=fields(freshData.header,HEADER,'fresh.header');
+ const freshHeader=fields(freshData.header,headerKeys(freshData.header),'fresh.header');
  const freshCtx={...ctx,tick:0,runId:freshHeader.startedAt+'-'+freshHeader.seed};
  freshData.header=freshHeader;
  const reference=recorderCodec(freshData,false,freshCtx);

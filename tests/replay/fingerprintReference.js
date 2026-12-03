@@ -41,10 +41,10 @@ export function referenceState() {
     hazards: {
       chunks: [{
         chunk: 1, items: [{
-          defId: 'packetSpike', hit: false, destroyed: false, open: false, rolling: true, nearMissed: false, side: -1, phase: 0.5,
+          defId: 'packetSpike', hit: false, shattered: false, destroyed: false, open: false, rolling: true, nearMissed: false, side: -1, phase: 0.5,
           roll: { activeAtMs: 400, offsetPx: 12.5, vPxS: 30, simMs: 100, simDist: 12.5, simV: 30 },
         }, {
-          defId: 'gearGate', hit: false, destroyed: false, open: true, rolling: false, nearMissed: true, side: null, phase: 0,
+          defId: 'gearGate', hit: false, shattered: false, destroyed: false, open: true, rolling: false, nearMissed: true, side: null, phase: 0,
           roll: { activeAtMs: null, offsetPx: 0, vPxS: 0, simMs: 0, simDist: 0, simV: 0 },
         }],
       }],
@@ -59,6 +59,7 @@ export function referenceState() {
       shieldCharges: 1, openingGraces: 0, shieldSources: ['hashedBackup'],
       wards: [{ id: 'slickWax', msLeft: 4000, mods: ['sticky'], hazards: [], effects: ['slow'], speedFactor: 1.1 }],
       magnetEff: { pullRadiusPx: 96, pullPxS: 360 },
+      overclock: { tier: 2, idleMs: 1500, prevMask: 5, decayMul: 1 },
     },
     bsod: {
       active: true, wallX: -7471.925000000001, wallSpeedPxS: 116.14999999999895, accelerationPxS2: 1.15, caught: false,
@@ -74,8 +75,10 @@ export function referenceState() {
     score: {
       mgr: {
         distanceM: 61.2, trickPoints: 40, penaltyPoints: 0, bonusPoints: 150, bestCombo: 1.25, flow: 1, flowRemainingMs: 0, bestFlow: 1,
-        pending: 12, lastMilestoneSector: 0, bonusCounts: { shard: 3, nearMiss: 0, milestone: 0 },
-        bonusByKind: { shard: 150, nearMiss: 0, milestone: 0 }, comboTricks: ['backflip'], paid: [{ k: 'backflip', v: 12 }], counts: [{ k: 'backflip', v: 1 }],
+        pending: 12, lastMilestoneSector: 0,
+        linePot: 0, lineLandings: 0, lineGroundMs: 0, lineAirMs: 0, lastRotAtMs: -1, lastRotValue: 0, perfectStreak: 0, perfectTrickLandings: 0,
+        bonusCounts: { shard: 3, nearMiss: 0, milestone: 0, shatter: 0 },
+        bonusByKind: { shard: 150, nearMiss: 0, milestone: 0, shatter: 0 }, comboTricks: ['backflip'], paid: [{ k: 'backflip', v: 12 }], counts: [{ k: 'backflip', v: 1 }],
       },
       run: {
         shardChain: 3, shardChainAt: 800, shardTotal: 150, shardCount: 3, nearMissCount: 0, maxAirtimeMs: 900, bestCombo: 1.25,
@@ -86,6 +89,7 @@ export function referenceState() {
       tracker: {
         air: false, airStart: 0, tiltNet: 0, heliNet: 0, tiltDone: 0, heliDone: 0, corkscrewNet: 0, corkscrewDone: 0, brakeMs: 0,
         chuteMs: 0, heliMax: 0, prevAngle: 7.1, brakeDone: false, chuteDone: false, heliHeld: false, havePrev: true, prevHeli: 0,
+        tuckMs: 0, tuckRelMs: 1e9, grabDone: 0,
       },
       airTricks: 0, landings: 1, steepMs: 0,
     },

@@ -10,9 +10,9 @@ test('real Matter title reel is pinned to current SIM and authoritative QA witne
  expect(v.frames).toHaveLength(100);
  expect(v.inputs.length).toBeGreaterThan(10);
  expect(v.checkpoints).toEqual([
-  [120,'xxh32x2:f22b0d993eab049f'],
-  [240,'xxh32x2:b9bcb24e63676321'],
-  [360,'xxh32x2:7d2c7d7b167c7a43'],
+  [120,'xxh32x2:55f018f9abdf5ccb'],
+  [240,'xxh32x2:a6d628bc7a70b36c'],
+  [360,'xxh32x2:d4fd17919b92d943'],
  ]);
 });
 test('pure interpolator loops, bounded in both directions and ignores nonfinite clocks',()=>{

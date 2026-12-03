@@ -84,7 +84,8 @@ test('score and level additions are independently unlockable from existing lifet
 
 test('existing level-11 pilot receives newly added earned milestones at load, just once',()=>{
   const storage=mem();
-  const old=defaultProfile();old.xp=24500;old.level=11;
+  // XP inside level 11 on the shipped curve (derived, so a curve retune keeps this a level-11 pilot)
+  const old=defaultProfile();old.xp=LEVELS.levels.find(l=>l.level===11).xpMin+50;old.level=11;
   old.lifetime.runs=65;old.lifetime.bestScore=275000;
   storage.setItem('bb.profile',JSON.stringify(old));
   const store=new ProfileStore({storage,levels:LEVELS});store.load();

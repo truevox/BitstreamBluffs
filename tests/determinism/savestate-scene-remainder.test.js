@@ -94,3 +94,10 @@ test.each(['slowMs','boostMs','glideMs','_safeTimer'])('clamping timer %s slight
  const d=fresh();d.game[k]=-5.000000000000009;
  expect(()=>decode(encode(d))).toThrow(/timer-range/);
 });
+test('Momentum Overclock state (tier, decay timer, family memory, decay scale) survives Suspend/Resume and is a fixed-schema root',()=>{
+ expect(SCENE_REMAINDER_FIELDS).toContain('overclock');
+ const d=fresh();d.game.overclock.__obj={tier:2,idleMs:1234.5,prevMask:5,decayMul:2};
+ const w=encode(d);expect(decode(w)).toEqual({...d,fingerprint});
+ const bad=fresh();bad.game.overclock.__obj.tier=-1;expect(()=>encode(bad)).toThrow();
+ const extra=fresh();extra.game.overclock.__obj.extra=1;expect(()=>encode(extra)).toThrow();
+});

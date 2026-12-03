@@ -110,12 +110,14 @@ const count=(log,pre)=>log.filter(([,k])=>k.startsWith(pre)).length;
 // SIM12 re-record (2026-12-01, biome regions/feel): was 21071 ticks, score 13453, 5368.505 m, mask 3, biomeEnters 5,
 // perTick 3f17a394..., checkpoints fbd67fda..., final xxh32x2:ad5cc5757d3e2f1c. Merged with main's SIM11 (air-only flips):
 // checkpoint chain a6feb046... -> 3673ec43...; per-tick chain, score and final tick unchanged.
+// SIM13 re-record (2026-12-02, fun pass): checkpoint chain 3673ec43... -> f620506f..., finalCombined 4386b596... -> 9a382b92...;
+// per-tick chain, score, distance, final tick and coverage unchanged (the new causal state enters the fingerprint only).
 const EXPECTED={ticks:18771,simulatedSeconds:18771/120,crashed:true,finalScore:8179,
  finalDistanceM:3599.5774883585304,checkpoints:156,
  coverage:{shieldUses:4,shieldChargesSpent:4,paletteRepaints:5,biomeEnters:3},
  perTickChainSha256:'d4a3c149a96270579d722461d51c191390ae38aa22ee6739aac45c751045878f',
- checkpointChainSha256:'3673ec43cf622e852e1512a00abc0889444bd9ff622d043e486a90a3c6986597',
- finalCombined:'xxh32x2:4386b596b27c217f'};
+ checkpointChainSha256:'f620506f092d6203c298df5f9dca03ee926f30da532cc82ccfd13f913a010bf3',
+ finalCombined:'xxh32x2:9a382b92e03623a4'};
 
 describe('#122 one continuous run: SimWorld headless vs real game path, per tick',()=>{
  test('fixture is one uninterrupted tape at the real 120 Hz fixed step, longer than 150 s',()=>{

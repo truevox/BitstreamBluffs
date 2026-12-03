@@ -626,7 +626,7 @@ describe('daily-rule compatibility (spec gate)', () => {
     // first draft of the template table asked for x3 / x5 / x10 / x15, all impossible because the
     // multiplier tops out at x2 (a real defect the simulator caught, not a hypothetical).
     const maxMultiplier = SCORING.comboStart + SCORING.comboStep * SCORING.comboStepTypes.length;
-    expect(maxMultiplier).toBe(2);
+    expect(maxMultiplier).toBe(2.5); // rev 13: corkscrew + tuckGrab are combo steps
     for (const t of TEMPLATES) {
       if (t.metric !== 'bestCombo') continue;
       if (t.type === 'cumulative') continue;

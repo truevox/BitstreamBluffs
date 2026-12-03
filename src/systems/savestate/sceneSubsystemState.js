@@ -47,8 +47,9 @@ const F='finite-f64',U='uint',R='u32',B='boolean',S='string',N='negative-infinit
 const nullable=item=>({type:'nullable',item});
 const literal=value=>({type:'literal',value});
 const enumeration=values=>({type:'enum',values:[...values]});
-const obj=(classId,fields)=>({type:'object',classId,fields});
-const plain=fields=>obj(null,fields);
+// `optional`: keys that MAY be absent (present only for a Run Glitch Mod run); a key not listed in `fields` or `optional` is still refused.
+const obj=(classId,fields,optional={})=>({type:'object',classId,fields,optional});
+const plain=(fields,optional)=>obj(null,fields,optional);
 const arr=(item,max)=>({type:'array',item,max});
 const set=(item,max)=>({type:'set',item,max});
 const dict=(keys,item)=>({type:'dictionary',keys:[...keys],item});
@@ -59,7 +60,7 @@ const bools=keys=>Object.fromEntries(keys.map(k=>[k,B]));
 const literals=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,literal(v)]));
 const trick=enumeration(TRICK_TYPES),hint=enumeration(Object.keys(HINT_DEFS));
 const trickMap=dict(TRICK_TYPES,U);
-const bonus=plain(ints(['shard','nearMiss','milestone']));
+const bonus=plain(ints(['shard','nearMiss','milestone','shatter']));
 const event=plain({id:S,kind:enumeration(GLITCH.kinds),startMs:U,durationMs:U,intensity:F});
 const schemas={
  trickCounts:trickMap,
@@ -73,14 +74,17 @@ const schemas={
   latched:set(hint,Object.keys(HINT_DEFS).length),shows:dict(Object.keys(HINT_DEFS),U),
  }),
  score:obj('ScoreManager',{
-  options:plain({pxPerMeter:literal(PIXELS_PER_METER),flowTimeoutMs:F,flowSloppyKeep:F,extraComboStepTypes:arr(trick,TRICK_TYPES.length)}),paid:trickMap,distanceM:F,
+  // Glitch Mod ScoreManager options (GlitchMods.scoreOptionsFor): present only for a mod that sets them, so a stock run's bytes are unchanged.
+  options:plain({pxPerMeter:literal(PIXELS_PER_METER),flowTimeoutMs:F,flowSloppyKeep:F,extraComboStepTypes:arr(trick,TRICK_TYPES.length)},
+   {lineBankMs:F,lineMulMax:F,trickPointsMul:F,noStyleShield:literal(true)}),paid:trickMap,distanceM:F,
   ...ints(['trickPoints','penaltyPoints','bonusPoints']),bonusCounts:bonus,bonusByKind:bonus,
   pending:U,comboTricks:arr(trick,TRICK_TYPES.length),bestCombo:F,counts:trickMap,
   flow:F,flowRemainingMs:F,bestFlow:F,lastMilestoneSector:U,
+  ...ints(['linePot','lineLandings','perfectStreak','perfectTrickLandings','lastRotValue']),lineGroundMs:F,lineAirMs:F,lastRotAtMs:F,
  }),
  tricks:obj('TrickTracker',{
   options:plain({}),minAirtimeMs:literal(DEFAULT_MIN_AIRTIME_MS),_noTricks:arr(trick,0),
-  _air:B,...floats(['_airStart','_tiltNet','_heliNet','_tiltDone','_heliDone','_corkscrewNet','_corkscrewDone','_brakeMs','_chuteMs']),
+  _air:B,...floats(['_airStart','_tiltNet','_heliNet','_tiltDone','_heliDone','_corkscrewNet','_corkscrewDone','_brakeMs','_chuteMs','_tuckMs','_tuckRelMs','_grabDone']),
   ...bools(['_brakeDone','_chuteDone']),_heliMax:F,_heliHeld:B,_prevAngle:F,_prevHeli:nullable(F),_havePrev:B,
  }),
  glitch:obj('GlitchDirector',{
@@ -150,11 +154,15 @@ function codec(input,decode){
     return decode?{__alias:n}:n;
    }
    case 'object':{
-    const fields=Object.keys(s.fields),p=decode?exact(v,['id','fields'],path):exact(v,['__id','__c','__obj'],path);
+    const required=Object.keys(s.fields),optional=s.optional||{},p=decode?exact(v,['id','fields'],path):exact(v,['__id','__c','__obj'],path);
     const n=id(decode?p.id:p.__id,path);
     if(!decode)req(p.__c===runtimeName(s.classId),path,'class');
-    const src=exact(decode?p.fields:p.__obj,fields,path+'/fields');
-    const out=Object.fromEntries(fields.map(k=>[k,cv(src[k],s.fields[k],path+'/'+k)]));
+    const shape=props(decode?p.fields:p.__obj,path+'/fields');
+    req(required.every(k=>Object.hasOwn(shape.p,k))&&
+     shape.keys.every(k=>Object.hasOwn(s.fields,k)||Object.hasOwn(optional,k)),path+'/fields','fields');
+    const fields=[...required,...Object.keys(optional).filter(k=>Object.hasOwn(shape.p,k))];
+    const src=Object.fromEntries(fields.map(k=>[k,shape.p[k].value]));
+    const out=Object.fromEntries(fields.map(k=>[k,cv(src[k],s.fields[k]||optional[k],path+'/'+k)]));
     return decode?{__id:n,__c:runtimeName(s.classId),__obj:out}:{id:n,fields:out};
    }
    case 'array':case 'set':{
@@ -199,6 +207,10 @@ function relations(projection,ctx){
  req(Object.keys(paid).length===combo.length&&Object.keys(counts).length===combo.length&&
   combo.every(k=>Object.hasOwn(paid,k)&&Object.hasOwn(counts,k)&&counts[k]>0)&&
   Object.values(paid).reduce((a,b)=>a+b,0)===score.pending,'score','combo-consistency');
+ // Glitch Mod options, when present, keep the ranges GlitchMods.scoreOptionsFor can produce (bank time > 0, line cap >= 1, points x > 0).
+ const so=score.options.__obj;
+ req((!Object.hasOwn(so,'lineBankMs')||number(so.lineBankMs)>0)&&(!Object.hasOwn(so,'lineMulMax')||number(so.lineMulMax)>=1)&&
+  (!Object.hasOwn(so,'trickPointsMul')||number(so.trickPointsMul)>0),'score','mod-options');
  req(number(tricks._brakeMs)>=0&&number(tricks._chuteMs)>=0,'tricks','range');
  const rng=glitch.rng.__obj;
  req(glitch.seed===ctx.seed&&rng.baseSeed===new Rng(ctx.seed).fork('glitch').baseSeed&&glitch._count>=1,'glitch','seed/count');

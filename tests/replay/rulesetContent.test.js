@@ -8,6 +8,7 @@ import { DEFAULT_SOURCES, assembleRuleset, rulesetIdOf } from '../../src/systems
 import { assembleFromDisk, loadContentFromDisk, readEngineVersions, readSourceTexts, repoRoot } from '../../tools/ruleset/lib.mjs';
 import { BOOST_DEFS } from '../../src/systems/Boosts.js';
 import { UPGRADE_CATALOG, UPGRADE_MILESTONES } from '../../src/systems/PermanentUpgrades.js';
+import { GLITCH_MODS } from '../../src/systems/GlitchMods.js';
 import { DailyPatch } from '../../src/systems/DailyPatch.js';
 import { KODIAK_DEFS } from '../../src/systems/Kodiaks.js';
 
@@ -33,6 +34,7 @@ describe('denylist entries are real (none dead) and everything else stays includ
     boostDefs: BOOST_DEFS,
     upgradeCatalog: UPGRADE_CATALOG,
     upgradeMilestones: UPGRADE_MILESTONES,
+    glitchMods: GLITCH_MODS,
     kodiakDefs: KODIAK_DEFS,
   };
   test('every scoped non-sim key matches at least one real key in its own scope (none dead)', () => {

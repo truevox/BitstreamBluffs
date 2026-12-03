@@ -1,7 +1,7 @@
 {
  "format": "bb-title-visual-reel",
  "version": 1,
- "simRevision": 12,
+ "simRevision": 13,
  "source": "real-RunScene-Matter-GhostRecorder",
  "seed": "PHYSICS-WORKER-TRICKS",
  "biomeMask": 3,
@@ -12,15 +12,15 @@
  "checkpoints": [
   [
    120,
-   "xxh32x2:f22b0d993eab049f"
+   "xxh32x2:55f018f9abdf5ccb"
   ],
   [
    240,
-   "xxh32x2:b9bcb24e63676321"
+   "xxh32x2:a6d628bc7a70b36c"
   ],
   [
    360,
-   "xxh32x2:7d2c7d7b167c7a43"
+   "xxh32x2:d4fd17919b92d943"
   ]
  ],
  "inputs": [

@@ -12,7 +12,14 @@
  * stepping after tick K so Pause lands on exactly K. Everything else (Pause, Suspend, IndexedDB slot,
  * Resume, GhostRecorder, terminal RunRecord/evidence) is the production path.
  *
- * usage: node test-resume-whole-run-parity-browser.mjs [dist-dir] [--k=300,900] [--mask=1] [--no-control]
+ * --modded : the same three arms on an UPGRADED run with a drafted Glitch Mod. Every arm starts through the REAL pre-run draft overlay
+ *            (START RUN -> ModDraftScene -> card key '1'), so the run carries purchased ranks AND a mod. Before the physical Resume the
+ *            player's profile is CHANGED (UPGRADE MODE off, other ranks, new bank): the resumed run must still equal the uninterrupted one,
+ *            i.e. its ranks and mod come from the SAVE. The comparison is the same full one: causal GhostTape (header ranks + glitchMod,
+ *            input rows, every trace pose and every 13-channel causal checkpoint fingerprint), the complete RunRecord (modded, ledger
+ *            fields) and the evidence bundle core.
+ *
+ * usage: node test-resume-whole-run-parity-browser.mjs [dist-dir] [--k=300,900] [--mask=1] [--no-control] [--modded]
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -29,7 +36,15 @@ const opt=name=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3);
 // is AIRBORNE) or `lateN` (last sampled tick <= terminal-N). `negN` = first sampled tick >= N where live
 // RunScene.hitStopMs is already negative (spent hit-stop residual; Suspend was refused here before the fix). Defaults differ from #612 (seed compiled-biome-mask,
 // masks 1/3, saves at ticks ~181): other seeds/masks, deep and airborne saves.
-const scenarios=(opt('scenarios')||'whole-run-parity-424:1:air420,air900;whole-run-parity-b:3:air700,neg900,late150')
+const modded=args.includes('--modded');
+// --modded scenarios: the seed fixes the draft's card 1, so each scenario covers a different mod on a long (>=1139 tick) tape run:
+// -e LODESTONE (all-run magnet), -b MOON BOOTS, -line-1 LINE LORD, -h OVERCLOCKED (starts at tier 1). Seeds whose card 1 is GLASS CANNON
+// end at tick ~322 on this tape (no opening grace), too short for a deep save, so they are not used here.
+const scenarios=(opt('scenarios')||(modded?'modded-parity-e:1:air420,late150;modded-parity-b:3:air700;modded-line-1:3:air700;modded-parity-h:1:air700'
+ // SIM13 re-pin (observed reference, 2026-12-02, pinned clock): mask 1 now ends at tick 1217 (SIM12: 1256) and its only airborne
+ // spans at tick >= 900 are the final crash flight (1150-1215), which leaves no >=100-tick suffix, so the deep airborne pick moved
+ // from air900 to air850 (first airborne sample 877, suffix 340). All other tokens still resolve from their own reference run.
+ :'whole-run-parity-424:1:air420,air850;whole-run-parity-b:3:air700,neg900,late150'))
  .split(';').map(x=>{const [seed,mask,k]=x.split(':');return {seed,mask:Number(mask),ks:k.split(',')};});
 const noControl=args.includes('--no-control');
 for(const sc of scenarios)assert(Number.isSafeInteger(sc.mask)&&sc.mask>0&&sc.mask<=0xffffffff,'positive uint32 biome mask needed');
@@ -79,6 +94,9 @@ try{
   headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const newCtx=async()=>{
   const c=await browser.newContext({serviceWorkers:'allow',viewport:{width:960,height:540}});
+ // v2.30.0: upgrades default ON and START RUN then opens the Glitch Mod draft. These probes are about a STOCK run (no draft, no mod), so a fresh profile explicitly chooses upgrades off (set only when absent, so persistence checks are untouched).
+  // --modded: UPGRADE MODE on with purchased ranks, so START RUN opens the real Glitch Mod draft (pressed below).
+  await c.addInitScript(up=>{try{if(!localStorage.getItem('bb.profile'))localStorage.setItem('bb.profile',JSON.stringify(up?{v:1,upgradesChosen:true,upgradesEnabled:true,upgrades:{speed:1,hop:2}}:{v:1,upgradesChosen:true,upgradesEnabled:false}));}catch{}},modded);
   // The scenario seeds carry no date, so RunScene applies TODAY's Daily Rule; the air/neg save
   // picks then moved with the UTC calendar (2026-12-02 'airDancer' left no airborne tick >= 900 on
   // mask 1). Pin the starting wall-clock date (setSystemTime: time keeps flowing, because the
@@ -130,6 +148,13 @@ try{
  },{src:TAPE_SRC,stopAt,perturb,sampleAir});
  const begin=async(p,{seed,mask})=>{
   await p.evaluate(({seed,mask})=>window.__bbGame.scene.getScene('TitleScene').startRun(seed,mask),{seed,mask});
+  if(modded){
+   // The REAL draft overlay, answered like a player: press card key 1 once the draft's input grace has passed.
+   await p.waitForFunction(()=>window.__bbGame.scene.isActive('ModDraftScene')&&!window.__bbGame.scene.isActive('RunScene'),
+    null,{timeout:60000});
+   await p.waitForTimeout(400);
+   await p.keyboard.press('1');
+  }
   await p.waitForFunction(()=>window.__bbGame?.scene.isActive('RunScene')&&
    window.__bbGame.scene.getScene('RunScene').simClock?.tick>=1,null,{timeout:30000});
  };
@@ -185,6 +210,12 @@ try{
  const A=await results(pA);
  const air=await pA.evaluate(()=>window.__air);
  const sumA=summarize(A);
+ if(modded){
+  // The draft really delivered ranks AND a mod (otherwise this would silently degrade to a stock run).
+  assert(typeof A.tape.glitchMod==='string'&&A.tape.upgradeRanks?.speed===1&&A.tape.upgradeRanks?.hop===2&&A.record.modded===true&&
+   A.record.glitchMod===A.tape.glitchMod&&A.record.upgradeRanks?.speed===1,
+   'modded reference did not carry ranks + a drafted mod '+JSON.stringify({mod:A.tape.glitchMod,ranks:A.tape.upgradeRanks,modded:A.record.modded}));
+ }
  await ctxA.close();
  const end=A.tape.endTick;
  const ks=sc.ks.map(tok=>{
@@ -253,6 +284,12 @@ try{
   await cold.waitForFunction(()=>window.__bbGame?.scene.isActive('TitleScene')&&
    window.__bbGame.scene.getScene('TitleScene')._suspendReady&&!!navigator.serviceWorker.controller,null,{timeout:45000});
   await armTape(cold,{stopAt:null,perturb});
+  if(modded)await cold.evaluate(()=>{
+   // The profile changes between Suspend and Resume. The resumed run must keep the SAVED ranks and Glitch Mod.
+   const g=window.__bbGame,prof={...(g.registry.get('profile')||{}),upgradesEnabled:false,upgrades:{speed:5,flip:3},bank:123456};
+   g.registry.set('profile',prof);
+   try{localStorage.setItem('bb.profile',JSON.stringify(prof));}catch{}
+  });
   const rpt=await cold.evaluate(()=>{
    const g=window.__bbGame,b=g.scene.getScene('TitleScene').suspendButton,
     m=b.getWorldTransformMatrix(),q=m.transformPoint(b.w/2,b.h/2),rect=g.canvas.getBoundingClientRect();
@@ -279,6 +316,12 @@ try{
   assert.deepEqual(causalTape(B.R.tape),causalTape(A.tape),`K=${K}: causal GhostTape not deep-equal`);
   assert.deepEqual(causalRecord(B.R.record),causalRecord(A.record),`K=${K}: RunRecord not deep-equal`);
   if(sc.ks[arms.length].startsWith('neg'))assert(B.hitStopAtK<0,'neg arm did not save at hitStopMs<0: '+B.hitStopAtK);
+  if(modded){
+   assert.equal(B.R.tape.glitchMod,A.tape.glitchMod,`K=${K}: resumed tape lost/changed the Glitch Mod`);
+   assert.deepEqual(B.R.tape.upgradeRanks,A.tape.upgradeRanks,`K=${K}: resumed tape ranks differ from the saved run's`);
+   assert.equal(B.R.record.modded,true);assert.equal(B.R.record.glitchMod,A.record.glitchMod);
+   assert.equal(B.R.record.hashV,A.record.hashV,`K=${K}: ledger hash version differs`);
+  }
   assert.equal(B.R.tape.runId,B.before.runId,`K=${K}: final tape runId must be the ORIGINAL (suspended) run id`);
   assert.equal(B.R.record.id,B.before.runId);
   assert.notEqual(B.R.tape.runId,A.tape.runId,'independent arms unexpectedly share a run id');
@@ -300,7 +343,7 @@ try{
  assert(!outbound.some(x=>!x.startsWith('GET:')&&!x.startsWith('HEAD:')),'outbound mutation');
  const idx=await readFile(resolve(root,'index.html'));
  console.log('PASS_P0_424_WHOLE_RUN_RESUME_PARITY',JSON.stringify({
-  build:{indexSha256:sha(idx)},tape:'push+tilt/150t, hop@240/700/1150/1600 (24t), tuck@t%400',scenarios:scenarioRuns,
+  build:{indexSha256:sha(idx)},modded,tape:'push+tilt/150t, hop@240/700/1150/1600 (24t), tuck@t%400',scenarios:scenarioRuns,
   errors,outbound,elapsedSec:Math.round((Date.now()-t0)/1000)}));
 }finally{
  await browser?.close();

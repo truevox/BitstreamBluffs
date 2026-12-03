@@ -53,3 +53,70 @@ export function speedZoom(speedPxS, t = TUNING) {
 export function aheadPx(zoom, riderScreenX) {
   return (GAME_WIDTH - riderScreenX) / zoom;
 }
+
+// ---------------------------------------------------------------------------------------------------- air-time juice
+// Presentation-only (juice pass). The camera breathes out while the sled is airborne and punches in on a big perfect landing.
+// Both are multipliers into the existing zoom; the caller clamps at ZOOM_FLOOR. Pure functions of sim state read-only.
+
+/** Largest extra pull-out while airborne (12 %). */
+export const AIR_ZOOM_MAX = 0.12;
+/** Airtime (ms) at which the airtime term reaches full effect. */
+export const AIR_FULL_MS = 900;
+/** Height above terrain (px) at which the height term reaches full effect. */
+export const AIR_FULL_HEIGHT_PX = 260;
+/** Air-zoom envelope time constant (ms): how quickly the breath follows (in) and recovers (out on landing). */
+export const AIR_ZOOM_TAU_IN_MS = 220;
+export const AIR_ZOOM_TAU_OUT_MS = 140;
+/** Punch-in on a perfect landing with a banked multiplier >= PUNCH_MIN_MULT. */
+export const PUNCH_AMOUNT = 0.06;
+export const PUNCH_MS = 180;
+export const PUNCH_MIN_MULT = 1.5;
+
+/**
+ * 0..1 air-zoom target from time in the air and height above the terrain (whichever is stronger).
+ * @param {number} airMs @param {number} [heightPx]
+ * @returns {number}
+ */
+export function airZoomTarget(airMs, heightPx = 0) {
+  const a = smooth01((Number.isFinite(airMs) ? airMs : 0) / AIR_FULL_MS);
+  const h = smooth01((Number.isFinite(heightPx) ? heightPx : 0) / AIR_FULL_HEIGHT_PX);
+  return Math.max(a, h);
+}
+
+/**
+ * Frame-rate independent ease of the 0..1 air-zoom envelope toward its target.
+ * @param {number} k current envelope @param {number} target 0..1 @param {number} dtMs
+ * @returns {number}
+ */
+export function easeAirZoom(k, target, dtMs) {
+  const tau = target > k ? AIR_ZOOM_TAU_IN_MS : AIR_ZOOM_TAU_OUT_MS;
+  const dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
+  return k + (target - k) * (1 - Math.exp(-dt / tau));
+}
+
+/**
+ * Zoom multiplier (<= 1) for an air-zoom envelope. `amp` scales the amplitude (1 = full, 0.5 = halved).
+ * @param {number} k 0..1 @param {number} [amp=1]
+ * @returns {number}
+ */
+export function airZoomMul(k, amp = 1) {
+  const c = k < 0 ? 0 : k > 1 ? 1 : k;
+  return 1 - AIR_ZOOM_MAX * amp * c;
+}
+
+/**
+ * Punch-in zoom multiplier (>= 1) `ageMs` after a qualifying landing: fast attack (first 25 %), eased release.
+ * @param {number} ageMs @param {number} [amp=1]
+ * @returns {number}
+ */
+export function punchInMul(ageMs, amp = 1) {
+  if (!(ageMs >= 0) || ageMs >= PUNCH_MS) return 1;
+  const t = ageMs / PUNCH_MS;
+  const env = t < 0.25 ? smooth01(t / 0.25) : 1 - smooth01((t - 0.25) / 0.75);
+  return 1 + PUNCH_AMOUNT * amp * env;
+}
+
+/** @param {string} quality @param {number} comboMult multiplier the landing used @returns {boolean} */
+export function qualifiesForPunch(quality, comboMult) {
+  return quality === 'perfect' && Number(comboMult) >= PUNCH_MIN_MULT;
+}

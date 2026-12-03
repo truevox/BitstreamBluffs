@@ -102,10 +102,10 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   hazards: {
-    version: 1,
+    version: 2, // rev 13: + shattered (Landing Shockwave)
     schema: rec(
       ['chunks', list(rec(['chunk', 'i32'], ['items', list(rec(
-        ['defId', 'str'], ['hit', 'bool'], ['destroyed', 'bool'], ['open', 'bool'], ['rolling', 'bool'],
+        ['defId', 'str'], ['hit', 'bool'], ['shattered', 'bool'], ['destroyed', 'bool'], ['open', 'bool'], ['rolling', 'bool'],
         ['nearMissed', 'bool'], ['side', opt('i32')], ['phase', 'f64'],
         ['roll', rec(
           ['activeAtMs', opt('f64')], ['offsetPx', 'f64'], ['vPxS', 'f64'], ['simMs', 'f64'], ['simDist', 'f64'], ['simV', 'f64'],
@@ -127,7 +127,7 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   effects: {
-    version: 1,
+    version: 2, // rev 13: + Momentum Overclock state
     schema: rec(
       ['slowMs', 'f64'], ['slowFactor', 'f64'], ['scrambleMs', 'f64'], ['boostMs', 'f64'], ['boostFactor', 'f64'],
       ['slowmoMs', 'f64'], ['slowmoScale', 'f64'], ['hitStopMs', 'f64'], ['blinkMs', 'f64'], ['resetCooldownMs', 'f64'],
@@ -142,6 +142,8 @@ export const FP_SCHEMAS = Object.freeze({
       ))],
       // The only fields of the active magnet effect the sim reads (ShardMagnet.magnetStrength), defaults resolved.
       ['magnetEff', opt(rec(['pullRadiusPx', 'f64'], ['pullPxS', 'f64']))],
+      // Momentum Overclock (Overclock.js): tier, run-clock ms since the last refreshing landing, previous family mask, decay scale.
+      ['overclock', rec(['tier', 'i32'], ['idleMs', 'f64'], ['prevMask', 'i32'], ['decayMul', 'f64'])],
     ),
   },
 
@@ -169,14 +171,16 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   score: {
-    version: 1,
+    version: 3, // rev 13: + THE LINE pot, LAST SECOND, perfect streak, STYLE SHIELD cadence, 'shatter' bonus kind
     schema: rec(
       ['mgr', rec(
         ['distanceM', 'f64'], ['trickPoints', 'f64'], ['penaltyPoints', 'f64'], ['bonusPoints', 'f64'],
         ['bestCombo', 'f64'], ['flow', 'f64'], ['flowRemainingMs', 'f64'], ['bestFlow', 'f64'], ['pending', 'f64'],
         ['lastMilestoneSector', 'i32'],
-        ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
-        ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'])],
+        ['linePot', 'f64'], ['lineLandings', 'i32'], ['lineGroundMs', 'f64'], ['lineAirMs', 'f64'], ['lastRotAtMs', 'f64'], ['lastRotValue', 'f64'],
+        ['perfectStreak', 'i32'], ['perfectTrickLandings', 'i32'],
+        ['bonusCounts', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'], ['shatter', 'f64'])],
+        ['bonusByKind', rec(['shard', 'f64'], ['nearMiss', 'f64'], ['milestone', 'f64'], ['shatter', 'f64'])],
         ['comboTricks', list('str')], // appended in order; order kept
         ['paid', list(KV)], // sorted by key
         ['counts', list(KV)], // sorted by key
@@ -190,13 +194,13 @@ export const FP_SCHEMAS = Object.freeze({
   },
 
   tricks: {
-    version: 1,
+    version: 2, // rev 13: + GRAB hold timers
     schema: rec(
       ['tracker', rec(
         ['air', 'bool'], ['airStart', 'f64'], ['tiltNet', 'f64'], ['heliNet', 'f64'], ['tiltDone', 'f64'],
         ['heliDone', 'f64'], ['corkscrewNet', 'f64'], ['corkscrewDone', 'f64'], ['brakeMs', 'f64'], ['chuteMs', 'f64'],
         ['heliMax', 'f64'], ['prevAngle', 'f64'], ['brakeDone', 'bool'], ['chuteDone', 'bool'], ['heliHeld', 'bool'],
-        ['havePrev', 'bool'], ['prevHeli', opt('f64')],
+        ['havePrev', 'bool'], ['prevHeli', opt('f64')], ['tuckMs', 'f64'], ['tuckRelMs', 'f64'], ['grabDone', 'i32'],
       )],
       ['airTricks', 'f64'], ['landings', 'f64'], ['steepMs', 'f64'], // RunScene._airTricks (read by the landing boost), _landings, _steepMs (hint inputs, kept per spec 6.3)
     ),
@@ -248,6 +252,9 @@ export const FIELD_SOURCES = Object.freeze({
     lastMilestoneSector: 'score.mgr.lastMilestoneSector', bonusCounts: 'score.mgr.bonusCounts',
     bonusByKind: 'score.mgr.bonusByKind', comboTricks: 'score.mgr.comboTricks', paid: 'score.mgr.paid',
     counts: 'score.mgr.counts',
+    linePot: 'score.mgr.linePot', lineLandings: 'score.mgr.lineLandings', lineGroundMs: 'score.mgr.lineGroundMs', lineAirMs: 'score.mgr.lineAirMs',
+    lastRotAtMs: 'score.mgr.lastRotAtMs', lastRotValue: 'score.mgr.lastRotValue', perfectStreak: 'score.mgr.perfectStreak',
+    perfectTrickLandings: 'score.mgr.perfectTrickLandings',
   }),
   TrickTracker: Object.freeze({
     _air: 'tricks.tracker.air', _airStart: 'tricks.tracker.airStart', _tiltNet: 'tricks.tracker.tiltNet',
@@ -256,6 +263,7 @@ export const FIELD_SOURCES = Object.freeze({
     _brakeMs: 'tricks.tracker.brakeMs', _chuteMs: 'tricks.tracker.chuteMs', _heliMax: 'tricks.tracker.heliMax',
     _prevAngle: 'tricks.tracker.prevAngle', _brakeDone: 'tricks.tracker.brakeDone', _chuteDone: 'tricks.tracker.chuteDone',
     _heliHeld: 'tricks.tracker.heliHeld', _havePrev: 'tricks.tracker.havePrev', _prevHeli: 'tricks.tracker.prevHeli',
+    _tuckMs: 'tricks.tracker.tuckMs', _tuckRelMs: 'tricks.tracker.tuckRelMs', _grabDone: 'tricks.tracker.grabDone',
   }),
   BsodPursuit: Object.freeze({
     active: 'bsod.active', wallX: 'bsod.wallX', wallSpeedPxS: 'bsod.wallSpeedPxS',
@@ -268,7 +276,7 @@ export const FIELD_SOURCES = Object.freeze({
   }),
   // Hazard instance props, including those RunScene attaches to the instance (`_side`, `nearMissed`, ...).
   Hazard: Object.freeze({
-    hit: 'hazards.chunks.items.hit', destroyed: 'hazards.chunks.items.destroyed', open: 'hazards.chunks.items.open',
+    hit: 'hazards.chunks.items.hit', shattered: 'hazards.chunks.items.shattered', destroyed: 'hazards.chunks.items.destroyed', open: 'hazards.chunks.items.open',
     rolling: 'hazards.chunks.items.rolling', nearMissed: 'hazards.chunks.items.nearMissed',
     _side: 'hazards.chunks.items.side', phase: 'hazards.chunks.items.phase',
     roll: 'hazards.chunks.items.roll',
@@ -312,7 +320,7 @@ export const FIELD_SOURCES = Object.freeze({
     resetCooldownMs: 'effects.resetCooldownMs', glideMs: 'effects.glideMs', glideMul: 'effects.glideMul',
     stabilizeMs: 'effects.stabilizeMs', stabilizeDeg: 'effects.stabilizeDeg', stabilizeBounce: 'effects.stabilizeBounce',
     magnetMs: 'effects.magnetMs', shieldCharges: 'effects.shieldCharges', openingGraces: 'effects.openingGraces',
-    shieldSources: 'effects.shieldSources', wards: 'effects.wards', magnetEff: 'effects.magnetEff',
+    shieldSources: 'effects.shieldSources', wards: 'effects.wards', magnetEff: 'effects.magnetEff', overclock: 'effects.overclock',
   }),
 });
 
@@ -417,7 +425,7 @@ export const NON_CAUSAL = Object.freeze({
     _teleMarks: PRESENTATION, streaks: PRESENTATION, flashRect: PRESENTATION, blindRect: PRESENTATION,
     bsodEdge: PRESENTATION, windPom: PRESENTATION, startGate: PRESENTATION, bestMarker: PRESENTATION,
     deathMarker: PRESENTATION, kodiakRider: PRESENTATION, blackHole: PRESENTATION, ghostRiders: PRESENTATION,
-    _camX: PRESENTATION, _camY: PRESENTATION, _zoom: PRESENTATION, _zoomKick: PRESENTATION, shakeAmp: PRESENTATION,
+    _camX: PRESENTATION, _camY: PRESENTATION, _zoom: PRESENTATION, _zoomKick: PRESENTATION, _airZoomK: PRESENTATION, _punchAgeMs: PRESENTATION, shakeAmp: PRESENTATION,
     _cameraIntent: PRESENTATION + ' (#155 immutable, regenerated every render tick; no physics/replay inputs)',
     _suspendStageActive: PRESENTATION + ' (#424 ephemeral pre-commit staging latch: suppresses HUD/observers, not physics)',
     _landingShake: PRESENTATION, _frameDt: PRESENTATION, _hudMs: PRESENTATION + ' (HUD refresh throttle)',
@@ -458,6 +466,7 @@ export const NON_CAUSAL = Object.freeze({
     dailyOfficial: RUN_CONSTANT, dailyMode: RUN_CONSTANT, dailyRuleId: RUN_CONSTANT, dailyMods: RUN_CONSTANT,
     loadout: RUN_CONSTANT, unlockedBoosts: RUN_CONSTANT, upgradeRun: RUN_CONSTANT, upgradeFx: RUN_CONSTANT,
     magnetsDrop: RUN_CONSTANT, kodiakPackMode: RUN_CONSTANT, boostFx: RUN_CONSTANT, modded: RUN_CONSTANT,
+    glitchModId: RUN_CONSTANT + ' (Run Glitch Mod id from the pre-run draft, or null; its effects are folded into upgradeFx)',
     appliedBoosts: RUN_CONSTANT, opening: RUN_CONSTANT + ' (Head Start opening, derived from the loadout)',
     startX: RUN_CONSTANT + ' (spawn x; manifest start pose)', tuner: 'stateless PhysicsTuner (pure function of the context)',
     // Gym only (never evidence-eligible, section 4.3 lane rules)

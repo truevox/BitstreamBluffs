@@ -1,116 +1,137 @@
 /**
- * OWNER: progression engineer. The ONE place that decides whether a modded (boosted) run may rank.
+ * OWNER: progression engineer. The ONE place that decides which leaderboard(s) a run belongs to.
  *
- * Spec W4 requires every ranking decision to route through a single helper that reads
- * `MODDED_RUNS_RANKED`, and that grep shows no other place deciding whether a modded run counts. A run
- * with a boost is a different game — Head Start literally moves the start line — so while the constant is
- * false a boosted run must not enter the clean top-10, seed best, daily best or streak. It still earns
- * Resonance, Data Shards and mission progress: the boosts are not a penalty, they are a separate board.
+ * TWO BOARDS (Marvin, 2026-12-02; replaces the old ranked/unranked-modded split and `MODDED_RUNS_RANKED`):
  *
- * Why a module and not a condition at each call site: this was the one piece of W4 that review could not
- * verify behaviourally. Five inline `!rec.modded` checks pass every test and still mean that turning the
- * constant on requires finding all five, and that a sixth ranking surface added later silently defaults
- * to excluding modded runs. tests/src/modded-ranking.test.js greps the tree to keep it to one place.
+ *   OPEN  every ordinary run: permanent upgrades, boosts (Head Start, Error Correction) and, soon, run
+ *         Glitch Mods are all allowed. This is the board most players are on, because UPGRADE MODE is now
+ *         ON by default.
+ *   PURE  stock sled only: no upgrades, no boosts, no mods. The purist's ladder.
  *
- * Deliberately NOT here: `computeLedgerHash`. Hashing is integrity, not ranking. Since decision 6 the v2
- * hash covers `modded` (so a sharecode cannot strip it), but WHETHER a modded run ranks is still decided
- * only here.
+ * A pure run qualifies for BOTH boards; a modded run (record.modded === true) only for OPEN. So PURE is a
+ * strict subset of OPEN. Existing saved entries need no migration: a record with no `modded` flag is pure
+ * by definition (clean entries appear on both boards) and a `modded: true` record is OPEN-only. Nothing is
+ * ever dropped; it just lands on the board its own flag says.
+ *
+ * WHICH BEST A RUN CHASES. The board a run COMPETES ON (`competingBoard`) is its own: a pure run chases the
+ * PURE best (it is the purist's personal ladder, so a Head Start or upgraded run's distance must never be
+ * the number it is told it fell short of); a modded run chases the OPEN best. The pure run's result is ALSO
+ * entered on OPEN, it simply does not chase it. The in-run BEST marker, NEW SEED BEST, DISTANCE BEST, the
+ * Game Over leaderboard and the Top-10 / initials entry all use `competingBoard`/`sameBoardAs`. (A pure run
+ * that makes the OPEN top 10 necessarily makes the PURE top 10, since PURE is a subset, so the initials
+ * test on its own board never misses an OPEN placement.)
+ *
+ * Daily and Daily Draft are unchanged. The official Daily never takes upgrades or boosts (a PermanentUpgrades
+ * / Boosts daily exclusion), so its runs are always pure and `countsForDailyBest` / `countsForStreak` still
+ * require a pure record. Daily Draft (`dailyMode === 'draft'`, hashV 4) has its own strict board and is on
+ * NEITHER OPEN nor PURE.
+ *
+ * Why a module and not a condition at each call site: five inline `!rec.modded` checks pass every test and
+ * still mean a sixth surface silently picks the wrong board. tests/src/modded-ranking.test.js greps the tree
+ * to keep the decision here.
+ *
+ * Deliberately NOT here: `computeLedgerHash`. Hashing is integrity, not ranking. The v2 hash covers
+ * `modded`, so a sharecode cannot strip it, but WHICH boards a run is on is decided only here.
  *
  * Decisions 1 and 2 (2026-11-14) add the other ranking rule: which runs are OFFICIAL Daily runs
  * (isOfficialDaily). Daily best and the streak count only those.
  */
-import { MODDED_RUNS_RANKED } from '../constants.js';
 import { DailyPatch } from './DailyPatch.js';
 import {DRAFT_BUDGET,DRAFT_RULES_VERSION,validDraftRanks} from './DailyDraft.js';
 
+export const BOARD_OPEN = 'open';
+export const BOARD_PURE = 'pure';
+export const BOARDS = Object.freeze([BOARD_OPEN, BOARD_PURE]);
+
+/** An ordinary (non-Daily-Draft) record object: the only kind that can sit on OPEN or PURE. */
+function ordinary(record) {
+  return Boolean(record) && typeof record === 'object' && !Array.isArray(record) && record.dailyMode !== 'draft' && record.hashV !== 4;
+}
+
 /**
- * Whether this record plays on the MODDED board rather than the clean one.
+ * Whether this record may appear on a PURE surface (PURE top-10, pure seed best, daily best, streak).
  *
- * This exists so a view can label the board it is showing without testing the field itself. Game Over needs
- * the answer twice — which board to load, and whether to say MODDED - UNRANKED instead of announcing a seed
- * best — and both are ranking decisions, so both belong here rather than in the scene.
- *
+ * A missing/unknown `modded` field means a pre-W4 record or an imported one, and those are pure by
+ * definition. `null`/non-object is not rankable at all, which keeps a junk record from poisoning a board.
+ * @param {Object} record
+ * @returns {boolean}
+ */
+export function isRankable(record) {
+  return ordinary(record) && record.modded !== true;
+}
+
+/**
+ * Whether this record is on OPEN ONLY (it used upgrades, boosts or mods, so it is not on PURE).
+ * @param {Object} record
+ * @returns {boolean}
+ */
+export function isModdedOnly(record) {
+  return ordinary(record) && record.modded === true;
+}
+
+/**
+ * Whether this record is listed on `board` ('open' | 'pure').
+ * @param {Object} record
+ * @param {string} board
+ * @returns {boolean}
+ */
+export function onBoard(record, board) {
+  if (board === BOARD_OPEN) return ordinary(record);
+  if (board === BOARD_PURE) return isRankable(record);
+  return false;
+}
+
+/**
+ * Every board this record is listed on: pure runs `['open','pure']`, modded runs `['open']`, Daily Draft and
+ * junk `[]`.
+ * @param {Object} record
+ * @returns {string[]}
+ */
+export function boardsFor(record) {
+  return BOARDS.filter((b) => onBoard(record, b));
+}
+
+/**
+ * The board this run competes on (what it chases and is shown on Game Over): PURE for a pure run, OPEN for
+ * a modded run, null for Daily Draft (which has its own board).
+ * @param {{modded?:boolean, dailyMode?:string}} record any object carrying the run's `modded` flag
+ * @returns {string|null}
+ */
+export function competingBoard(record) {
+  if (!record || typeof record !== 'object' || record.dailyMode === 'draft') return null;
+  return record.modded === true ? BOARD_OPEN : BOARD_PURE;
+}
+
+/**
+ * Whether this run competes on the OPEN board rather than PURE (it is modded). A view can label the board
+ * it shows without testing the field itself.
  * @param {{modded?:boolean}} record
- * @param {{ranked?:boolean}} [o] test override
  * @returns {boolean}
  */
-export function boardsModded(record, o) {
-  if (!record || typeof record !== 'object') return false;
-  if (record.modded !== true||record.dailyMode==='draft') return false;
-  return !ranksModded(o);
+export function boardsModded(record) {
+  return competingBoard(record) === BOARD_OPEN;
 }
 
 /**
- * Whether modded runs are allowed to rank right now.
- * @param {{ranked?:boolean}} [o] test override; production callers pass nothing and read the constant.
- * @returns {boolean}
- */
-export function ranksModded(o) {
-  if (o && typeof o.ranked === 'boolean') return o.ranked;
-  return MODDED_RUNS_RANKED === true;
-}
-
-/**
- * Whether this record may appear on a CLEAN ranking surface (top-10, seed best, daily best, streak).
- *
- * A missing/unknown `modded` field means a pre-W4 record or an imported one, and those are clean by
- * definition: W4 is additive, and treating an absent field as modded would retroactively disqualify every
- * run a player has already set. `null`/non-object is not rankable at all, which keeps a junk record from
- * poisoning a board.
- * @param {Object} record
- * @param {{ranked?:boolean}} [o]
- * @returns {boolean}
- */
-export function isRankable(record, o) {
-  if (!record || typeof record !== 'object') return false;
-  if (record.dailyMode==='draft'||record.hashV===4) return false;
-  if (record.modded !== true) return true;
-  return ranksModded(o);
-}
-
-/**
- * Whether this record belongs on the MODDED board.
- *
- * The complement of `isRankable`, and deliberately defined here rather than at the view: a modded tab that
- * filtered on `r.modded === true` itself would be the sixth scattered decision this module exists to
- * prevent, and would ignore the constant when it flips.
- * @param {Object} record
- * @param {{ranked?:boolean}} [o]
- * @returns {boolean}
- */
-export function isModdedOnly(record, o) {
-  if (!record || typeof record !== 'object') return false;
-  if (record.modded !== true||record.dailyMode==='draft'||record.hashV===4) return false;
-  // When the constant is on, a modded run ranks on the CLEAN board too, so it does not also need a
-  // separate listing to be discoverable.
-  return !ranksModded(o);
-}
-
-/**
- * Filter a list of records down to the ones allowed on a clean surface. Callers use this instead of
- * hand-rolling the predicate, so the rule stays in one place even as surfaces are added.
+ * Filter a list of records down to the PURE ones. Callers use this instead of hand-rolling the predicate.
  * @param {Array<Object>} records
- * @param {{ranked?:boolean}} [o]
  * @returns {Array<Object>}
  */
-export function rankableOnly(records, o) {
-  return (Array.isArray(records) ? records : []).filter((r) => isRankable(r, o));
+export function rankableOnly(records) {
+  return (Array.isArray(records) ? records : []).filter((r) => isRankable(r));
 }
 
 /**
- * A predicate for "on the same board as this record": the modded board when `record` boards modded,
- * otherwise the clean board. A run's in-world BEST marker and its NEW BEST chase the best on the board the
- * run itself will land on, the same split Game Over makes when it picks which list to compare against.
- *
- * While MODDED_RUNS_RANKED is false a clean run never chases a boosted distance and a boosted run chases
- * the modded runs. When the constant is on, every run is on the one clean board.
- * @param {{modded?:boolean}} record the run being played (any object carrying the loadout's `modded`)
- * @param {{ranked?:boolean}} [o]
+ * A predicate for "on the same board as this record": the board the record COMPETES on (see the header: a
+ * pure run chases PURE, a modded run chases OPEN). A run's in-world BEST marker and its NEW BEST chase use
+ * this, the same split Game Over makes when it picks which list to compare against.
+ * @param {{modded?:boolean, dailyMode?:string, seed?:string}} record the run being played
  * @returns {(r:Object) => boolean}
  */
-export function sameBoardAs(record, o) {
+export function sameBoardAs(record) {
   if(record?.dailyMode==='draft')return (r)=>countsForDraftDailyBest(r)&&r.seed===record.seed;
-  return boardsModded(record, o) ? (r) => isModdedOnly(r, o) : (r) => isRankable(r, o);
+  const board = competingBoard(record);
+  return (r) => onBoard(r, board);
 }
 
 /**
@@ -143,11 +164,11 @@ export function isOfficialDaily(record) {
 /**
  * Decision 1: whether this record may set a Daily best (TODAY'S BEST on Title and Game Over). An
  * official Daily run that is allowed on a clean surface.
- * @param {Object} record @param {{ranked?:boolean}} [o]
+ * @param {Object} record
  * @returns {boolean}
  */
-export function countsForDailyBest(record, o) {
-  return record?.dailyMode!=='draft'&&isRankable(record,o)&&isOfficialDaily(record);
+export function countsForDailyBest(record) {
+  return record?.dailyMode!=='draft'&&isRankable(record)&&isOfficialDaily(record);
 }
 
 /** Daily Draft only: strict rules, one original day seed, fixed verified
@@ -163,9 +184,9 @@ export function countsForDraftDailyBest(r){
 /**
  * Decision 1: whether this record holds a day of the Daily streak. Official, clean, and played on THIS
  * device: an imported run (`imported: true`, set by SaveStore.importSharecode) never extends the streak.
- * @param {Object} record @param {{ranked?:boolean}} [o]
+ * @param {Object} record
  * @returns {boolean}
  */
-export function countsForStreak(record, o) {
-  return (countsForDailyBest(record,o)||countsForDraftDailyBest(record)) && record.imported !== true;
+export function countsForStreak(record) {
+  return (countsForDailyBest(record)||countsForDraftDailyBest(record)) && record.imported !== true;
 }

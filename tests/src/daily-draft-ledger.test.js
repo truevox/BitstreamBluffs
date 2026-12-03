@@ -63,7 +63,7 @@ test('Classic and Draft are separate ranked surfaces with independent day bests'
   expect(store.getDailyStats(when,{mode:'classic'}).bestScore).toBe(c.score);
   expect(store.getDailyStats(when,{mode:'draft'}).bestScore).toBe(d.score);
   expect((await store.getLeaderboard(10)).map(r=>r.id)).not.toContain(d.id);
-  expect((await store.getModdedLeaderboard(10)).map(r=>r.id)).not.toContain(d.id);
+  expect((await store.getLeaderboard(10,{board:'open'})).map(r=>r.id)).not.toContain(d.id); // Draft is on neither board
   const draftBoard=await store.getDailyDraftLeaderboard(10,when);
   expect(draftBoard.map(r=>r.id)).toEqual([d.id]);
   expect(await store.qualifiesForDailyDraftTop10(1000,when)).toBe(true);
