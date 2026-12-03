@@ -1,0 +1,46 @@
+// Title navigation for browser harnesses, the way a player walks it (#494 / #635).
+// The Title menu is START RUN / DAILY RUN / [AI LAB] / SHOP / MORE; PROFILE, LEADERBOARD, ENTER SEED, POSTCARD,
+// HOW TO PLAY, SETTINGS and BAD PHYSICS live one level down under MORE (TitleMoreView). Same approach as
+// `window.__gateNav.openRow` in tools/sim/gate-playthrough.mjs: drive the REAL MenuList by label (setSelected +
+// activate, which is what ArrowDown + Enter do), then wait for the sub-screen.
+
+/** Browser-side body. `args` = { label, viaMore, settleMs }. Returns { ok: true } or { fatal }. */
+async function openRowInPage({ label, viaMore, settleMs }) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const press = (menu, name) => {
+    const items = (menu && menu.items) || [];
+    const idx = items.findIndex((i) => String(i.label || '').toUpperCase() === name);
+    if (idx < 0) return { fatal: `no ${name} row: ${JSON.stringify(items.map((i) => i.label))}` };
+    menu.setSelected(idx);
+    menu.activate(idx);
+    return { ok: true };
+  };
+  const t = window.__bbGame.scene.getScene('TitleScene');
+  if (!t || !t.menu) return { fatal: 'TitleScene has no menu' };
+  if (viaMore) {
+    const m = press(t.menu, 'MORE');
+    if (m.fatal) return { fatal: `Title menu: ${m.fatal}` };
+    await wait(500);
+    const more = t.view;
+    if (!more || !more.menu) return { fatal: 'MORE opened no menu view' };
+    const r = press(more.menu, label);
+    if (r.fatal) return { fatal: `MORE menu: ${r.fatal}` };
+  } else {
+    const r = press(t.menu, label);
+    if (r.fatal) return { fatal: `Title menu: ${r.fatal}` };
+  }
+  await wait(settleMs);
+  if (!t.view) return { fatal: `${label} opened no view` };
+  return { ok: true };
+}
+
+/**
+ * Open a Title row by label. `viaMore: true` presses MORE first and then the row of the MORE menu.
+ * Throws when the row is missing (so a harness fails loudly instead of silently testing nothing).
+ * The opened view is then `TitleScene.view`.
+ */
+export async function openTitleRow(page, label, { viaMore = false, settleMs = 700 } = {}) {
+  const r = await page.evaluate(openRowInPage, { label: String(label).toUpperCase(), viaMore, settleMs });
+  if (!r || r.fatal) throw new Error(`openTitleRow(${label}): ${r && r.fatal}`);
+  return r;
+}
