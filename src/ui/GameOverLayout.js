@@ -383,3 +383,148 @@ export function overlapsIn(rects, gap = 0) {
   }
   return bad;
 }
+
+// ---------------------------------------------------------------------------- COMPACT (phone landscape, #496)
+
+/**
+ * The compact Game Over: every TAPPABLE rect is at least 32 native px wide and tall (about 44 CSS px at 667x375).
+ * It keeps the two panels (their panel-local contents are unchanged) but lifts them 10 px, moves the two tab toggles
+ * out of the 15 px title band into a 32 px row under the panels, turns the 14 px MORE strip into ONE "TOOLS" button
+ * that opens a 3x3 grid of 32 px buttons (the six tools plus COPY SEED, R REPORT and SHOP), makes RETRY / NEW SEED /
+ * TITLE 32 px tall, and drops the 12 px offer slot (SHOP is a tool). Reading order is unchanged.
+ * Spec: docs/ui/issue-496-phone-touch.md.
+ */
+export const COMPACT_MIN = 32;
+export const COMPACT_PANEL_Y = 56;
+export const COMPACT_ROW_Y = 172;
+export const COMPACT_PRIMARY_Y = 208;
+export const COMPACT_TOOLS_MAX = 9;
+
+/** @returns {{HEADLINE_Y:number,CAUSE_Y:number,CONTEXT_Y:number,LEFT_PANEL:object,RIGHT_PANEL:object,PRIMARY:object,XP:object,HINT:object,OFFER:null,toggles:object}} */
+export function compactGameOverLayout() {
+  const P = COMPACT_PRIMARY_Y;
+  const xpY = 243;
+  const toggles = {
+    report: rect(MARGIN, COMPACT_ROW_Y, 146, COMPACT_MIN),
+    board: rect(MARGIN + 153, COMPACT_ROW_Y, 146, COMPACT_MIN),
+    tools: rect(MARGIN + 306, COMPACT_ROW_Y, SCREEN.w - MARGIN - (MARGIN + 306), COMPACT_MIN),
+  };
+  return {
+    HEADLINE_Y: 2,
+    CAUSE_Y: 28,
+    CONTEXT_Y: 46,
+    LEFT_PANEL: Object.freeze({ ...LEFT_PANEL, y: COMPACT_PANEL_Y }),
+    RIGHT_PANEL: Object.freeze({ ...RIGHT_PANEL, y: COMPACT_PANEL_Y }),
+    PRIMARY: Object.freeze({
+      retry: rect(MARGIN, P, 232, COMPACT_MIN),
+      newSeed: rect(MARGIN + 240, P, 106, COMPACT_MIN),
+      title: rect(MARGIN + 354, P, SCREEN.w - MARGIN - (MARGIN + 354), COMPACT_MIN),
+    }),
+    XP: Object.freeze({
+      band: rect(MARGIN, xpY, SCREEN.w - 2 * MARGIN, 12),
+      textY: xpY, barY: xpY + 10, barH: 2,
+      xp: rect(MARGIN, xpY, 52, GLYPH),
+      level: rect(MARGIN + 58, xpY, 84, GLYPH),
+      rewards: rect(SCREEN.w - MARGIN - 300, xpY, 300, GLYPH),
+      bar: rect(MARGIN, xpY + 10, SCREEN.w - 2 * MARGIN, 2),
+    }),
+    HINT,
+    OFFER: null,
+    toggles: Object.freeze(toggles),
+  };
+}
+
+/** The default layout in the same shape (the scene reads positions from one object, whichever profile it is in). */
+export function defaultGameOverLayout() {
+  return { HEADLINE_Y, CAUSE_Y, CONTEXT_Y, LEFT_PANEL, RIGHT_PANEL, PRIMARY, XP, HINT, OFFER, toggles: null };
+}
+
+/** @param {boolean} compact */
+export function gameOverLayoutFor(compact) {
+  return compact ? compactGameOverLayout() : defaultGameOverLayout();
+}
+
+/**
+ * The tools overlay (compact): a centred panel with a 3-column grid of 32 px buttons, packed in order, and a 96x32 BACK.
+ * Rects are SCREEN coordinates; `titleBand` is the 15 px panel tab at the top.
+ * @param {number} count how many tool buttons exist (1..COMPACT_TOOLS_MAX)
+ */
+export function compactToolsLayout(count) {
+  const n = Math.max(1, Math.min(COMPACT_TOOLS_MAX, Math.floor(count) || 1));
+  const rows = Math.ceil(n / 3);
+  const W = 440;
+  const inner = W - 24;
+  const gap = 4;
+  const cellW = Math.floor((inner - 2 * gap) / 3);
+  const rowGap = 6;
+  const gridH = rows * COMPACT_MIN + (rows - 1) * rowGap;
+  const h = 22 + gridH + 8 + COMPACT_MIN + 8;
+  const x = Math.round((SCREEN.w - W) / 2);
+  const y = Math.round((SCREEN.h - h) / 2);
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    cells.push(rect(x + 12 + (i % 3) * (cellW + gap), y + 22 + Math.floor(i / 3) * (COMPACT_MIN + rowGap), cellW, COMPACT_MIN));
+  }
+  return {
+    panel: rect(x, y, W, h),
+    cells,
+    back: rect(x + W - 12 - 96, y + 22 + gridH + 8, 96, COMPACT_MIN),
+    titleBand: rect(x, y, W, TAB_H),
+    cellW,
+  };
+}
+
+/**
+ * Compact initials entry, WIDGET-LOCAL coordinates (the entry sits at LEDGER.entry, 200x76): `-` and `+` buttons flank the
+ * slots (32x32 each: cycle the selected letter down / up), every slot is >= 32 wide and 32 tall (tap = select), and SAVE
+ * is 96x32 below. Replaces the 14 px triangle zones, which are not tappable on a phone.
+ * @param {number} slots @param {number} [w=LEDGER.entry.w]
+ */
+export function compactInitialsLayout(slots = 3, w = LEDGER.entry.w) {
+  const n = Math.max(1, Math.floor(slots) || 1);
+  const gap = 4;
+  const btn = COMPACT_MIN;
+  const slotW = Math.max(COMPACT_MIN, Math.min(40, Math.floor((w - 2 * btn - 2 * gap - gap * (n - 1)) / n)));
+  const total = n * slotW + (n - 1) * gap;
+  const x0 = Math.round((w - (2 * btn + 2 * gap + total)) / 2);
+  const out = { down: rect(x0, 0, btn, btn), slots: [], up: null, save: null, slotW, slotH: COMPACT_MIN };
+  for (let i = 0; i < n; i++) out.slots.push(rect(x0 + btn + gap + i * (slotW + gap), 0, slotW, COMPACT_MIN));
+  out.up = rect(x0 + btn + gap + total + gap, 0, btn, btn);
+  out.save = rect(Math.round((w - 96) / 2), COMPACT_MIN + 4, 96, COMPACT_MIN);
+  out.height = COMPACT_MIN + 4 + COMPACT_MIN;
+  return out;
+}
+
+/**
+ * Every tappable rect of the compact Game Over in one named state, SCREEN coordinates (panel contents that are NOT
+ * tappable, such as the stat rows, are not listed). The jukebox keys (JukeboxHUD, a shared widget) are excluded by name.
+ * @param {{tab?:'summary'|'details', entry?:boolean, tools?:number, board?:boolean, toolsOpen?:boolean}} s
+ * @returns {Array<{name:string, rect:object, group:string}>}
+ */
+export function compactTargets(s = {}) {
+  const C = compactGameOverLayout();
+  const out = [];
+  const add = (name, r, group) => { if (r) out.push({ name, rect: r, group }); };
+  if (s.toolsOpen) {
+    const T = compactToolsLayout(s.tools || COMPACT_TOOLS_MAX);
+    T.cells.forEach((r, i) => add(`tool-${i}`, r, 'tools'));
+    add('tools-back', T.back, 'tools');
+    return out;
+  }
+  add('toggle-report', C.toggles.report, 'row');
+  if (s.board !== false && !s.entry) add('toggle-board', C.toggles.board, 'row');
+  add('toggle-tools', C.toggles.tools, 'row');
+  add('retry', C.PRIMARY.retry, 'primary');
+  add('new-seed', C.PRIMARY.newSeed, 'primary');
+  add('title-btn', C.PRIMARY.title, 'primary');
+  if (s.entry) {
+    const E = compactInitialsLayout(3);
+    const o = { x: C.RIGHT_PANEL.x + LEDGER.entry.x, y: C.RIGHT_PANEL.y + LEDGER.entry.y };
+    const at = (r) => rect(o.x + r.x, o.y + r.y, r.w, r.h);
+    add('entry-down', at(E.down), 'entry');
+    E.slots.forEach((r, i) => add(`entry-slot-${i}`, at(r), 'entry'));
+    add('entry-up', at(E.up), 'entry');
+    add('entry-save', at(E.save), 'entry');
+  }
+  return out;
+}

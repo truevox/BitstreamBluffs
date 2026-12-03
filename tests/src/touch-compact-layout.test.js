@@ -177,3 +177,80 @@ describe('Title MORE compact layout', () => {
     expect(MLm.fitMoreSub('BAD PHYSICS', 'MUSEUM  NEW TAB', colW)).toBe('NEW TAB');
   });
 });
+
+// ------------------------------------------------------------------------------------------------ Game Over
+const GOm = await import('../../src/ui/GameOverLayout.js');
+
+describe('Game Over compact layout', () => {
+  const states = [
+    ['summary', { tab: 'summary' }], ['details', { tab: 'details' }], ['entry', { entry: true }],
+    ['no board toggle (daily draft)', { board: false }], ['tools open, all nine', { toolsOpen: true, tools: 9 }], ['tools open, three', { toolsOpen: true, tools: 3 }],
+    ['tools open, one', { toolsOpen: true, tools: 1 }],
+  ];
+  test.each(states)('every target >= 32 native px, disjoint, on screen (%s)', (name, s) => {
+    expectTargets(GOm.compactTargets(s), SCREEN);
+  });
+  test('the stacked bands (header, panels, toggle row, primary row, XP, hint) do not overlap each other', () => {
+    const C = GOm.compactGameOverLayout();
+    const H = GOm.headerLayout({ headline: 'RUN ENDED', cause: 'ERASED BY THE BSOD AT 63 M', context: 'DAILY PRACTICE  RULE NAME  EVENT NAME CLEAR' });
+    const hl = { x: H.headline.x, y: C.HEADLINE_Y, w: H.headline.w, h: H.headline.h };
+    const cause = { x: H.cause.x, y: C.CAUSE_Y, w: H.cause.w, h: H.cause.h };
+    const ctx = { x: H.context.x, y: C.CONTEXT_Y, w: H.context.w, h: H.context.h };
+    const named = [
+      { name: 'headline', rect: hl }, { name: 'cause', rect: cause }, { name: 'context', rect: ctx },
+      { name: 'left-panel', rect: C.LEFT_PANEL }, { name: 'right-panel', rect: C.RIGHT_PANEL },
+      ...GOm.compactTargets({ tab: 'summary' }), { name: 'xp-band', rect: C.XP.band }, { name: 'hint', rect: C.HINT },
+    ];
+    expect(disjoint(named)).toEqual([]);
+    for (const n of named) expect([n.name, GOm.insideScreen(n.rect)]).toEqual([n.name, true]);
+    // reading order: top to bottom
+    expect(ctx.y + ctx.h).toBeLessThanOrEqual(C.LEFT_PANEL.y);
+    expect(C.LEFT_PANEL.y + C.LEFT_PANEL.h).toBeLessThanOrEqual(C.toggles.report.y);
+    expect(C.toggles.report.y + C.toggles.report.h).toBeLessThanOrEqual(C.PRIMARY.retry.y);
+    expect(C.PRIMARY.retry.y + C.PRIMARY.retry.h).toBeLessThanOrEqual(C.XP.band.y);
+    expect(C.XP.band.y + C.XP.band.h).toBeLessThanOrEqual(C.HINT.y);
+  });
+  test('RETRY stays dominant (widest) and its scale-2 label fits', () => {
+    const C = GOm.compactGameOverLayout();
+    expect(C.PRIMARY.retry.w).toBeGreaterThan(C.PRIMARY.newSeed.w);
+    expect(C.PRIMARY.retry.w).toBeGreaterThan(C.PRIMARY.title.w);
+    expect(measureText('SAVE + RETRY') * GOm.RETRY_LABEL_SCALE + 8).toBeLessThanOrEqual(C.PRIMARY.retry.w);
+    expect(C.PRIMARY.retry.h).toBeGreaterThanOrEqual(16 + 8);
+  });
+  test('panel-local contents keep their default geometry, only the panels moved up', () => {
+    const C = GOm.compactGameOverLayout();
+    expect(C.LEFT_PANEL.x).toBe(GOm.LEFT_PANEL.x);
+    expect(C.LEFT_PANEL.h).toBe(GOm.LEFT_PANEL.h);
+    expect(C.LEFT_PANEL.y).toBeLessThan(GOm.LEFT_PANEL.y);
+    expect(C.OFFER).toBeNull();
+  });
+  test('the default profile object is the existing constants, untouched', () => {
+    const D = GOm.defaultGameOverLayout();
+    expect(D.PRIMARY).toBe(GOm.PRIMARY);
+    expect(D.XP).toBe(GOm.XP);
+    expect(D.LEFT_PANEL).toBe(GOm.LEFT_PANEL);
+    expect(D.HEADLINE_Y).toBe(GOm.HEADLINE_Y);
+    expect(GOm.gameOverLayoutFor(false).HINT).toBe(GOm.HINT);
+  });
+  test('the tools overlay holds up to nine buttons, packed, on screen, with a 32 px BACK', () => {
+    for (let n = 1; n <= GOm.COMPACT_TOOLS_MAX; n++) {
+      const T = GOm.compactToolsLayout(n);
+      expect(T.cells).toHaveLength(n);
+      expectTargets([...T.cells.map((rect, i) => ({ name: `c${i}`, rect })), { name: 'back', rect: T.back }], SCREEN);
+      for (const c of T.cells) expect(overlaps(c, T.titleBand)).toBe(false);
+      expect(T.back.y + T.back.h).toBeLessThanOrEqual(T.panel.y + T.panel.h);
+      expect(GOm.insideScreen(T.panel)).toBe(true);
+    }
+    // every real tool label fits its cell at scale 1
+    const T = GOm.compactToolsLayout(9);
+    for (const label of ['H POSTCARD', 'M NEW BEST', 'G GHOSTS', 'L LOCAL RANKS', 'C CRASH COACH', 'T TAKEOVER', 'COPY SEED', 'R REPORT', 'B SHOP']) expect(measureText(label) + 8).toBeLessThanOrEqual(T.cellW);
+  });
+  test('compact initials entry: 32 px slots and +/- buttons, SAVE 96x32, fits the entry body and the panel floor', () => {
+    const E = GOm.compactInitialsLayout(3);
+    const all = [{ name: 'down', rect: E.down }, ...E.slots.map((rect, i) => ({ name: `slot${i}`, rect })), { name: 'up', rect: E.up }, { name: 'save', rect: E.save }];
+    expectTargets(all, { w: GOm.LEDGER.entry.w, h: GOm.LEDGER.entry.h });
+    expect(E.height).toBeLessThanOrEqual(GOm.LEDGER.entry.h);
+    const C = GOm.compactGameOverLayout();
+    expect(C.RIGHT_PANEL.y + GOm.LEDGER.entry.y + E.height).toBeLessThanOrEqual(C.RIGHT_PANEL.y + GOm.PANEL_FLOOR);
+  });
+});
