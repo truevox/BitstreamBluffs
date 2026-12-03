@@ -21,7 +21,10 @@ export class SettingsDialog {
    * @param {Phaser.Scene} scene @param {import('./Theme.js').Theme} theme
    * @param {Phaser.GameObjects.Container} parent panel to draw into
    * @param {{title:string, body:string, touch?:boolean, color?:string, focus?:number,
+   *   layout?:ReturnType<typeof dialogLayout>, dim?:{w:number,h:number},
    *   buttons:Array<{label:string, color?:string, onPress:function():void, holdMs?:number}>, onClose?:function():void}} o
+   * `layout` replaces SettingsLayout.dialogLayout (the Pause RESTART / QUIT confirm centres itself in the Pause panel);
+   * `dim` is the area the backdrop shade covers (default: the 448 px Settings panel).
    */
   constructor(scene, theme, parent, o) {
     this.scene = scene;
@@ -30,7 +33,7 @@ export class SettingsDialog {
     this.alive = true;
     this.focus = o.focus ?? 0;
     this.hold = null; // {index, source, t}
-    const L = this.layout = dialogLayout({ touch: o.touch === true, buttons: o.buttons.length });
+    const L = this.layout = o.layout || dialogLayout({ touch: o.touch === true, buttons: o.buttons.length });
     const root = this.root = scene.add.container(0, 0);
     root.setDepth(50);
     parent.add(root);
@@ -80,7 +83,7 @@ export class SettingsDialog {
     const f = this.layout.frame;
     g.clear();
     g.fillStyle(0x000000, 0.55);
-    g.fillRect(0, 0, 448, 400);
+    g.fillRect(0, 0, this.o.dim ? this.o.dim.w : 448, this.o.dim ? this.o.dim.h : 400);
     glowRectPx(g, f.x, f.y, f.w, f.h, pal[this.colorKey], 1);
     g.fillStyle(pal.bg, 1);
     g.fillRect(f.x, f.y, f.w, f.h);

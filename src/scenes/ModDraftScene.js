@@ -15,7 +15,7 @@ import { NeonText, strokeRectPx, glowRectPx } from '../ui/Neon.js';
 import { wrapText } from '../ui/PixelFont.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { addScanlines } from '../ui/Scanlines.js';
-import { isReducedMotion, approach } from '../ui/Motion.js';
+import { isReducedMotion, approach, sceneTransition } from '../ui/Motion.js';
 import { uiSfx } from '../ui/Sound.js';
 import { GLITCH_MODS, GLITCH_MOD_NONE } from '../systems/GlitchMods.js';
 import { hintRow } from '../ui/HintGrammar.js';
@@ -133,7 +133,7 @@ export class ModDraftScene extends Phaser.Scene {
     const id = selectionId(this.cards, sel);
     commitChoice(this.registry, this.seed, id);
     uiSfx(this, id === GLITCH_MOD_NONE ? 'uiBack' : 'uiSelect', { pitch: 1.3 });
-    this.scene.start(SCENES.RUN);
+    sceneTransition(this, () => this.scene.start(SCENES.RUN), { duration: 260 });
   }
 
   update(time, delta) {

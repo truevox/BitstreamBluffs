@@ -320,7 +320,8 @@ export class TitleScene extends Phaser.Scene {
   _openLab() {
     if (this.starting || this.view || !this._labAvailable()) return;
     this.registry.set('labVisited', true);
-    this.scene.start('LabScene');
+    this.starting = true; // the wipe takes a moment: no second tap may open it twice
+    sceneTransition(this, () => this.scene.start('LabScene'), { duration: 300 });
   }
 
   /** MORE: supporting features, one tap away. Sub-screens opened from here return to it on back. */
