@@ -1,6 +1,7 @@
 /** Real game Chromium visual evidence (no saved settings or actual audio export). */
 import fs from 'node:fs';
 import {chromium} from 'playwright';
+import { enableDevMode } from '../lib/dev-mode.mjs';
 const url=process.env.GAME_URL||'http://127.0.0.1:8249/';
 const output='docs/music-review';
 const mixer=output+'/music-lab-six-role-mixer-final-20261118.png';
@@ -8,6 +9,7 @@ const waveform=output+'/music-lab-score-ogg-waveform-final-20261118.png';
 for(const f of [mixer,waveform])if(fs.existsSync(f))throw Error('Refusing to overwrite existing screenshot: '+f);
 const browser=await chromium.launch({headless:true,args:[
   '--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
+enableDevMode(browser); // developer surfaces are dev-mode gated
 const page=await browser.newPage({viewport:{width:1440,height:810},deviceScaleFactor:1});
 const errors=[];page.on('pageerror',e=>errors.push(String(e)));
 try{

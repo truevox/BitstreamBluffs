@@ -4,10 +4,12 @@
  */
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import { enableDevMode } from '../lib/dev-mode.mjs';
 const url=process.env.GAME_URL||'http://127.0.0.1:8249/';
 const browser=await chromium.launch({headless:true,args:[
   '--no-sandbox','--use-gl=angle','--use-angle=swiftshader',
   '--enable-webgl','--ignore-gpu-blocklist']});
+enableDevMode(browser); // developer surfaces are dev-mode gated
 const page=await browser.newPage({viewport:{width:1280,height:800}});
 const errors=[],httpErrors=[];
 page.on('pageerror',e=>errors.push(String(e)));

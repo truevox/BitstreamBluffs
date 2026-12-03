@@ -1749,7 +1749,7 @@ export class UIScene extends Phaser.Scene {
     this.nowMs += delta;
     // power-up timers
     let dirty = false;
-    for (const [id, p] of [...this.powerups]) {
+    for (const [id, p] of this.powerups) { // Map deletion during iteration is safe: no per-frame snapshot array
       if (p.total > 0) {
         p.remaining -= delta;
         if (p.remaining <= 0) {
@@ -1764,7 +1764,7 @@ export class UIScene extends Phaser.Scene {
     }
     if (dirty) this._paintPowerups();
     // effect timers
-    for (const [key, e] of [...this.effects]) {
+    for (const [key, e] of this.effects) {
       e.remaining -= delta;
       if (e.remaining <= 0) this._removeEffect(key);
       else this._updateEffect(key, e);
@@ -1807,7 +1807,14 @@ export class UIScene extends Phaser.Scene {
     // A passing song billboard only dims the minimap; it never moves it.
     let sign = null;
     try { sign = this.scene.get(SCENES.RUN)?.songBillboard?.screenRect?.() ?? null; } catch { /* run scene gone */ }
-    const occluders = sign ? (this._minimapDimmers || []).concat(sign) : this._minimapDimmers;
+    let occluders = this._minimapDimmers;
+    if (sign) { // reuse one scratch array instead of concat() per frame
+      const buf = this._occluderBuf || (this._occluderBuf = []);
+      buf.length = 0;
+      if (occluders) for (let i = 0; i < occluders.length; i++) buf.push(occluders[i]);
+      buf.push(sign);
+      occluders = buf;
+    }
     this.minimap?.update(delta, { slot: this._minimapSlot, occluders });
     // zone chip pulse
     if (this.zoneText.visible) this.zoneG.setAlpha(0.75 + 0.25 * Math.sin(this.nowMs * 0.008));

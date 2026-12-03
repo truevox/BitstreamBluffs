@@ -4,6 +4,7 @@ import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
+import {enableDevMode} from './lib/dev-mode.mjs';
 import {SIM_REVISION} from '../src/systems/replay/ruleset.js';
 let server,browser;
 const errors=[];
@@ -18,6 +19,7 @@ try {
  const base=process.env.MUSEUM_PREVIEW_BASE||'/';
  if(!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base))throw Error('Invalid test preview base');
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),headless:true,args:['--no-sandbox']});
+ enableDevMode(browser); // the Title MUSEUM chip is dev-mode gated
  const context=await browser.newContext({viewport:{width:960,height:540}});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const museumRequests=[];

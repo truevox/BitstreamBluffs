@@ -29,10 +29,12 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
-import {manualSuspendUnavailableReason} from '../systems/savestate/pausedCandidate.js';
 import { hintRow } from '../ui/HintGrammar.js';
 import {suspendUnavailableText,suspendFailureText} from '../systems/savestate/suspendText.js';
-import {suspendManualRun} from '../systems/savestate/manualSuspendController.js';
+// Savestate tooling is lazy (kept out of the boot chunk). Warmed when this module loads so it is ready long before a run can be paused.
+let pausedCandidateModule=null;
+const loadPausedCandidate=()=>import('../systems/savestate/pausedCandidate.js').then((m)=>(pausedCandidateModule=m),()=>null);
+void loadPausedCandidate();
 
 export class PauseScene extends Phaser.Scene {
   constructor() {
@@ -74,7 +76,7 @@ export class PauseScene extends Phaser.Scene {
     this.canRollback = rollbackPatchAvailable(run).ok;
     this.rollbackArmed = false;
     const py = this.canRollback ? 30 : 36;
-    this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
+    this.suspendUnavailableReason=pausedCandidateModule?pausedCandidateModule.manualSuspendUnavailableReason(run):'tools-loading';
     this.canSuspend=this.suspendUnavailableReason===null;
     const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
     const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "RUN MENU", fillAlpha: 0.96 }));
@@ -336,7 +338,7 @@ export class PauseScene extends Phaser.Scene {
     if(this.leaving||!this.canSuspend)return;
     this.leaving=true;
     this.suspendStatus?.setText('SAVING...');
-    const saved=await suspendManualRun(this,Phaser);
+    const saved=await (await import('../systems/savestate/manualSuspendController.js')).suspendManualRun(this,Phaser);
     if(!saved.ok){
       this.leaving=false;
       this.suspendStatus?.setText(suspendFailureText(saved.code,'suspend'));
