@@ -117,6 +117,26 @@ export function wrapText(str, maxPx, maxLines = 3) {
   return lines.join('\n');
 }
 
+const GLYPH_FALLBACKS = {
+  '\u2014': '-', '\u2013': '-', '\u2212': '-', '\u2022': '*', '\u00b7': '*', '\u2026': '..', '\u00d7': 'x',
+  '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"', '\u00a0': ' ',
+};
+
+/**
+ * Defensive normaliser so a stray typographic char degrades gracefully instead of drawing '?'.
+ * Maps em/en dash and minus to '-', bullets to '*', ellipsis to '..', curly quotes to straight, x-sign to 'x'.
+ * Supported glyphs and unknown chars pass through unchanged. (The string lint still forbids these in source.)
+ * @param {string} str @returns {string}
+ */
+export function normalizeGlyphs(str) {
+  str = String(str);
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x00-\x7f]*$/.test(str)) return str;
+  let out = '';
+  for (const ch of str) out += GLYPH_FALLBACKS[ch] ?? ch;
+  return out;
+}
+
 /** @returns {string} the characters this font can draw (for upper-casing / filtering). */
 export function hasGlyph(ch) {
   return GLYPHS.has(ch);
