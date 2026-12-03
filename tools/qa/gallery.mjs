@@ -37,7 +37,7 @@ const BIOME_IDS = ['debutmont', 'garbage-dump-glacier', 'pyramid-peak', 'underwa
 const SHOTS = [
   { name: '01-title', ctx: DESK, sc: 'title', o: { frames: 260 } },
   // 02: the Title has no overflow/"more" menu in this tree: the 7 rows are all visible. Skipped gracefully (see manifest).
-  { name: '02-title-menu-more', ctx: DESK, skip: 'no overflow menu on the Title (all rows visible in 01-title)' },
+  { name: '02-title-menu-more', ctx: DESK, sc: 'title', o: { frames: 260, more: true } },
   { name: '03-settings', ctx: DESK, sc: 'title', o: { frames: 260, menu: 'SETTINGS' } },
   { name: '04-pause', ctx: DESK, sc: 'pause' },
   ...BIOME_IDS.map((id, i) => ({ name: `${String(5 + i).padStart(2, '0')}-run-${id}`, ctx: DESK, sc: 'biome', o: { id } })),
