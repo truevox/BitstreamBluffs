@@ -10,7 +10,7 @@
   "seed": "CANARY117",
   "biomeMask": 0,
   "hz": 120,
-  "startX": 17900,
+  "startX": 19012,
   "durationMs": 5600,
   "dailyRule": {
     "asOfDate": "2026-11-21",
@@ -23,8 +23,8 @@
   "checkpoints": [
     [
       0,
-      17899.29829401928,
-      6391.504672292976,
+      19011.29829401928,
+      6484.148737433546,
       0.4113025908114473,
       5.333333333332121,
       0,
@@ -32,57 +32,57 @@
     ],
     [
       1000,
-      18251.764191706374,
-      6548.292034851491,
-      0.41188599467073816,
-      6.990798892627936,
-      3.049251823940722,
-      18
+      19363.763725738943,
+      6640.936396629063,
+      0.41166841760016076,
+      6.990790326206479,
+      3.0492480874308967,
+      17
     ],
     [
       2000,
-      18625.883520898664,
-      6618.349009918227,
-      0.9773422539921733,
-      5.157807360985316,
-      4.0002357885859965,
-      52
+      19787.296151174523,
+      6728.304073727409,
+      0.20600386551069852,
+      5.845283415619633,
+      0.705422943130543,
+      69
     ],
     [
       3000,
-      18880.76429518006,
-      6800.296129457811,
-      0.9506228688535721,
-      3.3632880196528276,
-      1.347046552793472,
-      189
+      20069.000184364875,
+      6781.0469183673085,
+      0.9550715163387725,
+      2.021044120352599,
+      -1.100864263229596,
+      478
     ],
     [
       4000,
-      19052.013209380908,
-      7021.673798669289,
-      0.8780117177810549,
-      6.383537563538994,
-      6.402967662470473,
-      521
+      20178.727922284274,
+      7056.959642497981,
+      0.955071988851861,
+      1.606657514028484,
+      9.713263570494746,
+      483
     ],
     [
       5000,
-      19635.367529309537,
-      7437.514468485265,
-      0.38047691716549925,
-      13.264098361018114,
-      5.353133797605551,
-      550
+      20733.38223553775,
+      7522.1016218558825,
+      0.5363105673343216,
+      12.737043516666745,
+      7.5889715592129505,
+      511
     ],
     [
       5600,
-      20121.252162185836,
-      7542.251567856583,
-      0.17266613246409246,
-      12.35272261373757,
-      2.5381665885361144,
-      774
+      21318.886250701824,
+      7694.812385411442,
+      0.15699818323352044,
+      15.634983667288907,
+      2.4763381376287725,
+      830
     ]
   ],
   "result": {
@@ -90,33 +90,33 @@
     "crashTick": null,
     "cause": null,
     "hazardId": null,
-    "score": 774,
-    "distance": 111,
+    "score": 830,
+    "distance": 115,
     "endTick": 672
   },
   "stats": {
     "inputChanges": 8,
-    "airborneTicks": 326,
+    "airborneTicks": 299,
     "timeToFirstInputMs": 8.333,
     "pausedMs": 0,
     "stallCount": 0,
     "stallDeltaMs": 0,
     "ticks": 672,
     "totalSimMs": 5600,
-    "scoreMean": 300.57142857142856,
+    "scoreMean": 341.14285714285717,
     "scoreMin": 0,
-    "scoreMax": 774,
+    "scoreMax": 830,
     "droppedMs": 0
   },
   "origin": {
-    "x": 17900,
-    "y": 6391.5,
+    "x": 19012,
+    "y": 6484.15,
     "ppm": 20
   },
   "verification": {
-    "xReached": 20121,
-    "xMinTick": 17902,
-    "yReached": 7542,
+    "xReached": 21319,
+    "xMinTick": 19014,
+    "yReached": 7695,
     "frames": 672,
     "paused": false,
     "stalled": false,
@@ -127,49 +127,63 @@
       {
         "tick": 45,
         "t": 375,
-        "x": 18014.417061013537,
+        "x": 19125.076823661013,
         "quality": "good",
-        "airtimeMs": 374.99999999999983,
-        "angleDeg": 14.325322039197573,
+        "airtimeMs": 370.8333333333332,
+        "angleDeg": 15.158186622530877,
         "impactSpeedPxS": 114.38967857369661,
         "detail": {
           "quality": "good",
-          "angleDeg": 14.325322039197573,
+          "angleDeg": 15.158186622530877,
           "impactSpeedPxS": 114.38967857369661,
-          "airtimeMs": 374.99999999999983,
+          "airtimeMs": 370.8333333333332,
           "bonusPoints": 0,
           "bankedPoints": 0,
           "hard": false,
-          "x": 18014.417061013537,
-          "y": 6440.58403264592,
+          "x": 19125.076823661013,
+          "y": 6532.429425011529,
           "comboName": "",
           "comboMult": 1,
           "flowUsed": 1,
-          "midSpin": false
+          "midSpin": false,
+          "styleMix": false,
+          "lastSecond": 0,
+          "perfectStreak": 0,
+          "grabDowngrade": false,
+          "linePot": 0,
+          "lineMul": 1,
+          "lineLandings": 0
         }
       },
       {
-        "tick": 478,
-        "t": 3983.333,
-        "x": 19045.616806506063,
+        "tick": 485,
+        "t": 4041.667,
+        "x": 20182.772103066618,
         "quality": "good",
-        "airtimeMs": 2358.333333333365,
-        "angleDeg": 14.167136625219996,
-        "impactSpeedPxS": 289.37221888336285,
+        "airtimeMs": 2129.1666666667015,
+        "angleDeg": 14.999996981121853,
+        "impactSpeedPxS": 400.6942213561669,
         "detail": {
           "quality": "good",
-          "angleDeg": 14.167136625219996,
-          "impactSpeedPxS": 289.37221888336285,
-          "airtimeMs": 2358.333333333365,
+          "angleDeg": 14.999996981121853,
+          "impactSpeedPxS": 400.6942213561669,
+          "airtimeMs": 2129.1666666667015,
           "bonusPoints": 0,
-          "bankedPoints": 323,
+          "bankedPoints": 290,
           "hard": false,
-          "x": 19045.616806506063,
-          "y": 7015.350969319039,
+          "x": 20182.772103066618,
+          "y": 7078.687685334899,
           "comboName": "HELI + AIR BRAKE + PARACHUTE",
           "comboMult": 1.25,
           "flowUsed": 1.15,
-          "midSpin": false
+          "midSpin": false,
+          "styleMix": false,
+          "lastSecond": 0,
+          "perfectStreak": 0,
+          "grabDowngrade": false,
+          "linePot": 290,
+          "lineMul": 1,
+          "lineLandings": 1
         }
       }
     ],
@@ -179,60 +193,68 @@
         "t": 2300,
         "type": "parachute",
         "count": 1,
-        "value": 51,
-        "airtimeMs": 675.0000000000009
+        "value": 46,
+        "airtimeMs": 391.66666666667015
       },
       {
         "tick": 313,
         "t": 2608.333,
         "type": "helicopterCW",
         "count": 1,
-        "value": 111,
-        "airtimeMs": 983.3333333333399
+        "value": 102,
+        "airtimeMs": 700.0000000000091
       },
       {
-        "tick": 366,
-        "t": 3050,
+        "tick": 337,
+        "t": 2808.333,
         "type": "airBrake",
         "count": 1,
-        "value": 63,
-        "airtimeMs": 1425.0000000000146
+        "value": 54,
+        "airtimeMs": 900.0000000000127
       }
     ],
     "hazardHits": [],
     "pads": [],
-    "zones": [],
+    "zones": [
+      {
+        "tick": 556,
+        "t": 4633.333,
+        "modId": "powderFlurry",
+        "x0": 20483,
+        "x1": 21232
+      }
+    ],
     "bsodBluffs": [],
     "airborneEpisodes": [
       {
         "startTick": 1,
         "endTick": 45,
         "startT": 8.333,
-        "x": 17901.961113309586,
+        "x": 19013.961113309586,
         "durationMs": 366.667,
         "airtimeMs": 0
       },
       {
-        "startTick": 196,
-        "endTick": 478,
-        "startT": 1633.333,
-        "x": 18507.220765733528,
-        "durationMs": 2350,
+        "startTick": 230,
+        "endTick": 485,
+        "startT": 1916.667,
+        "x": 19757.74390068797,
+        "durationMs": 2125,
         "airtimeMs": 0
       }
     ],
-    "airborneTotalMs": 2716.667,
-    "maxAirtimeMs": 2346,
-    "maxAirtimeTick": 477,
-    "minBsodGapPx": 25457.52,
+    "airborneTotalMs": 2491.667,
+    "maxAirtimeMs": 2125,
+    "maxAirtimeTick": 484,
+    "minBsodGapPx": 23396.56,
     "bsodCaughtTick": null,
     "startChunk": {
       "index": 10,
-      "biome": null,
+      "biome": "debutmont",
       "sector": 2,
       "breather": false,
-      "startX": 17360,
-      "endX": 20112
+      "startX": 18608,
+      "endX": 21376
     },
     "lips": [
       {
@@ -243,29 +265,36 @@
         "chunk": 0
       },
       {
-        "x": 4464,
-        "y": 1586,
+        "x": 5248,
+        "y": 1678,
         "angleDeg": 12,
-        "airS": 0.66,
+        "airS": 0.69,
         "chunk": 2
       },
       {
-        "x": 8704,
-        "y": 3119,
+        "x": 9728,
+        "y": 3282,
         "angleDeg": 12,
-        "airS": 0.78,
+        "airS": 0.81,
         "chunk": 4
       },
       {
-        "x": 12560,
-        "y": 4576,
+        "x": 13584,
+        "y": 4745,
         "angleDeg": 12,
         "airS": 0.9,
         "chunk": 6
       },
       {
-        "x": 18464,
-        "y": 6595,
+        "x": 17504,
+        "y": 6014,
+        "angleDeg": -2.6,
+        "airS": 1.6,
+        "chunk": 8
+      },
+      {
+        "x": 19712,
+        "y": 6747,
         "angleDeg": 12,
         "airS": 1.02,
         "chunk": 10
@@ -273,13 +302,13 @@
     ],
     "lipCrossings": [
       {
-        "lipX": 18464,
+        "lipX": 19712,
         "lipAngleDeg": 12,
-        "startTick": 196,
-        "endTick": 478,
-        "x": 18507,
-        "durationMs": 2350,
-        "landX": 19046
+        "startTick": 230,
+        "endTick": 485,
+        "x": 19758,
+        "durationMs": 2125,
+        "landX": 20184
       }
     ],
     "slopeKicks": [],
@@ -287,12 +316,12 @@
       {
         "tick": 1,
         "t": 8.333,
-        "x": 17902,
-        "biome": null,
+        "x": 19014,
+        "biome": "debutmont",
         "sector": 2,
         "chunk": 10
       }
     ],
-    "_lastBiomeKey": "base"
+    "_lastBiomeKey": "debutmont"
   }
 }

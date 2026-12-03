@@ -1,9 +1,9 @@
 {
   "id": "long-airborne",
-  "description": "Long airborne run with airbrake / parachute / helicopter input: launch off the generated lip and stay up on the canopy while flying with the helicopter and air brake.",
+  "description": "Long airborne run with airbrake / parachute / helicopter input: launch off the generated lip at x=19712 and stay up on the canopy while flying with the helicopter and air brake.",
   "seed": "CANARY117",
   "biomeMask": 0,
-  "startX": 17900,
+  "startX": 19012,
   "hz": 120,
   "durationMs": 5600,
   "input": {
@@ -16,7 +16,7 @@
       {
         "key": "parachute",
         "from": 2000,
-        "to": 3800
+        "to": 5000
       },
       {
         "key": "heli",
@@ -33,5 +33,5 @@
     "edges": [],
     "events": []
   },
-  "notes": "VERIFIED 2026-11-21. Genuinely long airtime with canopy control off the real lip at x=18464: 2350 ms airborne, and three control tricks register from the tape's own input - parachute@276, helicopterCW@313, airBrake@366 - before a 'good' landing at tick 478 (air 2358 ms). No crash; score 774."
+  "notes": "RE-AUTHORED 2026-12-03 for SIM12/SIM13 terrain (the old startX=17900 teleport gave only ~0.7 s of air and no tricks; startX 17900 -> 19012, lip 18464 -> 19712; the parachute now holds 2000-5000 ms so the canopy stays open through the landing). VERIFIED against the real record: genuinely long airtime with canopy control off the real lip at x=19712: one airborne episode of 2125 ms (ticks 230-485, feature.maxAirtimeMs=2125), and three control tricks register from the tape's own input - parachute@276, helicopterCW@313 (700 ms air), airBrake@337 (900 ms air) - before a 'good' landing at tick 485 (x=20183, 15.0 deg, air 2129 ms). The tick-45 landing is the start drop. No crash; score 830, distance 115 m, endTick 672."
 }
