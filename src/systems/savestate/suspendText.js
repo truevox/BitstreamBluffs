@@ -20,6 +20,7 @@ export const SUSPEND_UNAVAILABLE_TEXT = Object.freeze({
   'invalid-run-tick': "CAN'T SUSPEND: RUN JUST STARTED",
   'no-ghost-recorder': "CAN'T SUSPEND IN THIS MODE",
   'manual-pause-required': 'PAUSE THE RUN TO SUSPEND',
+  'tools-loading': 'SUSPEND IS GETTING READY. TRY AGAIN',
 });
 
 /** @param {string|null} code reason code from manualSuspendUnavailableReason @returns {string} */

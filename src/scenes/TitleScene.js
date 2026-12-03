@@ -27,6 +27,8 @@ import { EVT } from '../events.js';
 import { DailyPatch } from '../systems/DailyPatch.js';
 import {dailyEventForDateKey,dailyEventForDate} from '../systems/DailyEvents.js';
 import { parseSeedMask } from '../systems/SaveStore.js';
+import { isDevMode } from '../systems/DevMode.js';
+import { maybeShowTelemetryNotice } from '../ui/TelemetryNotice.js';
 import { onBoard, competingBoard } from '../systems/Ranking.js';
 import { upgradeLoadoutForRun } from '../systems/PermanentUpgrades.js';
 import { enabledBiomeMask } from '../systems/ProfileStore.js';
@@ -61,7 +63,8 @@ import { PostcardOpenView, POSTCARD_CHIP } from '../ui/PostcardOpenView.js';
 import {consumePostcardLink} from '../systems/replay/PostcardLink.js';
 import { POSTCARD_AUTO_SHARE_KEY } from '../systems/replay/PostcardAutoShare.js';
 import { launchTakeover } from '../ui/TakeoverLauncher.js';
-import {peekManualSuspend,resumeManualRun,discardManualSuspend,recoverInterruptedManualSuspend,prepareIncompatibleManualBackup} from '../systems/savestate/manualSuspendController.js';
+// Savestate tooling is lazy: it is only needed once the resume chip / pause menu is used, not to reach the Title.
+const suspendController=()=>import('../systems/savestate/manualSuspendController.js');
 import {requestSuspendBackupDownload} from '../systems/savestate/suspendBackupDownload.js';
 import { hintRow, PRESS_AGAIN } from '../ui/HintGrammar.js';
 import {suspendFailureText} from '../systems/savestate/suspendText.js';
@@ -148,6 +151,7 @@ export class TitleScene extends Phaser.Scene {
       this._closeView();
     });
     this.cameras.main.fadeIn(180, 5, 6, 15);
+    maybeShowTelemetryNotice(this, theme); // first-run playtest-telemetry notice (non-blocking)
     showTakeoverNotice(this, theme); // #72: why a takeover was refused or aborted, shown once
     // #74: both cold links and same-tab fragment navigations open a PREVIEW.
     // Neither runs a replay until the player explicitly presses OPEN.
@@ -624,7 +628,7 @@ export class TitleScene extends Phaser.Scene {
     // A public, local-file-only static pose gallery, NOT a real old-physics runner.
     // A separate route avoids adding a seventh main-menu row or loading tapes automatically.
     const m = MUSEUM_CHIP;
-    this.museumButton = new Button(this, theme, { x:m.x, y:m.y, w:m.w, h:m.h, label:'M MUSEUM', color:'amber', onClick: () => this._openMuseum(true) });
+    if (isDevMode()) this.museumButton = new Button(this, theme, { x:m.x, y:m.y, w:m.w, h:m.h, label:'M MUSEUM', color:'amber', onClick: () => this._openMuseum(true) });
     this.suspendButton=new Button(this,theme,{...RESUME_CHIP,label:'R RESUME SAVE',color:'lime',
       onClick:()=>this._handleSuspendChip()});
     this.suspendButton.setVisible(false);
@@ -638,7 +642,7 @@ export class TitleScene extends Phaser.Scene {
    */
   async _refreshSuspendHint(){
     const generation=this._suspendPeekGeneration=(this._suspendPeekGeneration||0)+1;
-    const hint=await peekManualSuspend();
+    const hint=await (await suspendController()).peekManualSuspend();
     if(this._suspendPeekGeneration!==generation||
       !this.scene?.isActive?.(SCENES.TITLE)||!this.suspendButton?.scene)return;
     this._suspendStatus=hint.status;
@@ -676,7 +680,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.starting=true;
     this.suspendBackupButton.setDisabled(true).setLabel('READING SAVE');
-    const copied=await prepareIncompatibleManualBackup();
+    const copied=await (await suspendController()).prepareIncompatibleManualBackup();
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this.suspendBackupButton.setDisabled(false);
@@ -699,7 +703,7 @@ export class TitleScene extends Phaser.Scene {
     if(this._suspendClaimCheckable){
       if(this.attract){this._exitAttract();return;}
       this.starting=true;this.suspendButton.setDisabled(true).setLabel('CHECKING...');
-      const checked=await recoverInterruptedManualSuspend();
+      const checked=await (await suspendController()).recoverInterruptedManualSuspend();
       this.starting=false;
       if(!this.scene?.isActive?.(SCENES.TITLE))return;
       this.hint?.setText(checked.recovered
@@ -719,7 +723,7 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     this.starting=true;this.suspendButton.setDisabled(true);
-    const cleared=await discardManualSuspend();
+    const cleared=await (await suspendController()).discardManualSuspend();
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
     this._suspendConfirm=false;
@@ -732,7 +736,7 @@ export class TitleScene extends Phaser.Scene {
     if(!this._suspendReady||this.starting||this.view)return;
     if(fromButton&&this.attract){this._exitAttract();return;}
     this.starting=true;this.suspendButton.setDisabled(true).setLabel('RESTORING...');
-    const resumed=await resumeManualRun(this,Phaser);
+    const resumed=await (await suspendController()).resumeManualRun(this,Phaser);
     if(resumed.ok)return resumed; // Title was stopped only after a successful consume.
     this.starting=false;
     if(!this.scene?.isActive?.(SCENES.TITLE))return;
@@ -742,7 +746,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** #85: leave Title for the local-file-only Museum page, never mid-run. */
   _openMuseum(fromButton = false) {
-    if (this.starting || this.view) return;
+    if (!isDevMode() || this.starting || this.view) return;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
     window.location.assign(MUSEUM_GALLERY_PATH);

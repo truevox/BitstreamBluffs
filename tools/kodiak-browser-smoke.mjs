@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+import { enableDevMode } from './lib/dev-mode.mjs';
 const url = process.env.GAME_URL || 'http://localhost:8293/';
 const shotDir = process.env.SHOT_DIR || null;
 const SEEDS = { kernelPanic: 'BEAR0', bruteForce: 'BEAR5', blackIce: 'BEAR4' };
@@ -103,6 +104,7 @@ async function page(browser) {
 }
 
 const browser = await chromium.launch({ headless: true, args: ARGS });
+enableDevMode(browser); // developer surfaces are dev-mode gated
 const summary = [];
 try {
   for (const mode of ['same', 'mixed']) {
