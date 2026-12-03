@@ -49,6 +49,11 @@ const SHOTS = [
   { name: '20-phone-landscape-title', ctx: LAND, sc: 'title', o: { frames: 260 } },
   { name: '21-phone-portrait', ctx: PORT, sc: 'title', o: { frames: 260 } },
   { name: '22-phone-gameover', ctx: LAND, sc: 'gameover' },
+  // #495: the Game Over hierarchy states (initials entry, the DETAILS tab, the offer slot).
+  { name: '23-gameover-entry', ctx: DESK, sc: 'gameover', o: { entry: true } },
+  { name: '24-gameover-details', ctx: DESK, sc: 'gameover', o: { details: true } },
+  { name: '25-gameover-offer', ctx: DESK, sc: 'gameover', o: { bank: 400 } },
+  { name: '26-phone-gameover-details', ctx: LAND, sc: 'gameover', o: { details: true, bank: 400 } },
 ];
 if (flag('list')) { console.log(SHOTS.map((s) => s.name).join('\n')); process.exit(0); }
 const want = SHOTS.filter((s) => !only || only.some((o) => s.name === o || s.name.startsWith(o + '-') || s.name.startsWith(o)));

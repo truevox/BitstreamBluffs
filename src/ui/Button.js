@@ -18,7 +18,8 @@ export class Button extends Phaser.GameObjects.Container {
    * @param {Phaser.Scene} scene
    * @param {import('./Theme.js').Theme} theme
    * @param {{x:number,y:number,w:number,h?:number,label:string,hint?:string,color?:string,onClick:function():void,parent?:Phaser.GameObjects.Container}} o
-   * x,y = top-left.
+   * x,y = top-left. `scale` (integer, default 1) sizes the label; `primary` paints the brighter dominant-action face
+   * (Game Over RETRY, #495).
    */
   constructor(scene, theme, o) {
     super(scene, o.x, o.y);
@@ -28,11 +29,12 @@ export class Button extends Phaser.GameObjects.Container {
     this.colorKey = o.color || 'cyan';
     this.hover = false;
     this.disabled = false;
+    this.primary = o.primary === true;
     this.flashT = 0; // 1 = press flash at full strength, decays to 0
     this.g = new Phaser.GameObjects.Graphics(scene);
     this.add(this.g);
     this.label = new NeonText(scene, theme, this.w / 2, this.h / 2 + (o.hint ? -3 : 0), o.label, {
-      color: this.colorKey, anchor: 'center', vAnchor: 0.5,
+      color: this.colorKey, anchor: 'center', vAnchor: 0.5, scale: o.scale || 1,
     });
     this.add(this.label);
     this.hintText = null;
@@ -109,7 +111,7 @@ export class Button extends Phaser.GameObjects.Container {
     g.fillStyle(pal.bgAlt, 0.95);
     g.fillRect(0, 0, w, h);
     // face: a hint of the accent at rest, more on hover; a top-half sheen gives it a glass bevel
-    g.fillStyle(c, this.hover ? 0.24 : 0.07);
+    g.fillStyle(c, this.hover ? (this.primary ? 0.4 : 0.24) : this.primary ? 0.26 : 0.07);
     g.fillRect(1, 1, w - 2, h - 2);
     g.fillStyle(pal.text, this.hover ? 0.1 : 0.04);
     g.fillRect(1, 1, w - 2, Math.floor((h - 2) / 2));
@@ -117,7 +119,8 @@ export class Button extends Phaser.GameObjects.Container {
       g.fillStyle(c, 0.75 * this.flashT);
       g.fillRect(1, 1, w - 2, h - 2);
     }
-    strokeRectPx(g, 0, 0, w, h, c, this.hover ? 1 : 0.7);
+    strokeRectPx(g, 0, 0, w, h, c, this.hover || this.primary ? 1 : 0.7);
+    if (this.primary) strokeRectPx(g, 1, 1, w - 2, h - 2, c, 0.45);
     // bright bottom edge on hover: the "lit" key
     if (this.hover) {
       g.fillStyle(c, 1);

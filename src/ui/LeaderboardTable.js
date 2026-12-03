@@ -38,6 +38,11 @@ export class LeaderboardTable extends Phaser.GameObjects.Container {
     // Per-caller pitch. The pitch is a rendering detail; the row COUNT is the contract the panel title
     // advertises, so tightening the pitch must never be used to show fewer entries than promised.
     this.rowH = o.rowH || ROW_H;
+    // Game Over (#495): `header:false` drops the column-heading row so a 5-row board and the missions fit the panel;
+    // `rankBase` numbers a window of the board (rows 4-8 of 10) with their true ranks.
+    this.header = o.header !== false;
+    this.rowTop = this.header ? 14 : 2;
+    this.rankBase = o.rankBase || 0;
     this.wide = o.wide !== undefined ? o.wide : o.w >= 330;
     this.g = new Phaser.GameObjects.Graphics(scene);
     this.add(this.g);
@@ -75,7 +80,7 @@ export class LeaderboardTable extends Phaser.GameObjects.Container {
     this.highlightRow = -1;
     const w = this.w;
     if (entries === null) {
-      this._cell(w / 2, 50, 'READING LEDGER...', 'cyan', 'center');
+      this._cell(w / 2, this.header ? 50 : 18, 'READING LEDGER...', 'cyan', 'center');
       this._paintBars();
       return;
     }
@@ -83,31 +88,34 @@ export class LeaderboardTable extends Phaser.GameObjects.Container {
       ? { rank: 6, ini: 24, score: 108, dist: 160, seed: 172, rule: w - 6 }
       : { rank: 4, ini: 20, score: 100, dist: w - 6 };
     const hy = 0;
-    this._cell(col.rank, hy, '#', 'text').setAlpha(0.5);
-    this._cell(col.ini, hy, 'NAME', 'text').setAlpha(0.5);
-    this._cell(col.score, hy, 'SCORE', 'text', 'right').setAlpha(0.5);
-    this._cell(col.dist, hy, 'DIST', 'text', 'right').setAlpha(0.5);
-    if (this.wide) {
-      this._cell(col.seed, hy, 'SEED', 'text').setAlpha(0.5);
-      this._cell(col.rule, hy, 'RULE', 'text', 'right').setAlpha(0.5);
+    if (this.header) {
+      this._cell(col.rank, hy, '#', 'text').setAlpha(0.5);
+      this._cell(col.ini, hy, 'NAME', 'text').setAlpha(0.5);
+      this._cell(col.score, hy, 'SCORE', 'text', 'right').setAlpha(0.5);
+      this._cell(col.dist, hy, 'DIST', 'text', 'right').setAlpha(0.5);
+      if (this.wide) {
+        this._cell(col.seed, hy, 'SEED', 'text').setAlpha(0.5);
+        this._cell(col.rule, hy, 'RULE', 'text', 'right').setAlpha(0.5);
+      }
     }
     const list = entries.slice(0, this.rows);
     if (list.length === 0) {
       const e = empty && empty.title ? empty : { title: 'NO ENTRIES YET', sub: 'FINISH A TOP-10 RUN TO CLAIM A SPOT' };
-      this._cell(w / 2, 52, e.title, 'amber', 'center');
-      if (e.sub) this._cell(w / 2, 66, e.sub, 'text', 'center').setAlpha(0.6);
+      this._cell(w / 2, this.header ? 52 : 10, e.title, 'amber', 'center');
+      if (e.sub) this._cell(w / 2, this.header ? 66 : 24, e.sub, 'text', 'center').setAlpha(0.6);
     }
     this.rowCount = list.length;
     const groups = [];
     list.forEach((e, i) => {
-      const y = 14 + i * this.rowH;
+      const y = this.rowTop + i * this.rowH;
       const hi = this.highlightId && e.id === this.highlightId;
       if (hi) this.highlightRow = i;
-      const pk = podiumKey(i);
-      const color = hi ? 'lime' : i === 0 ? 'amber' : 'text';
+      const rank = i + this.rankBase;
+      const pk = podiumKey(rank);
+      const color = hi ? 'lime' : rank === 0 ? 'amber' : 'text';
       this._curRow = [];
       // rank: podium rows sit on a filled chip (painted in _paintBars) with the digit knocked out in bg
-      this._cell(col.rank, y, String(i + 1), hi ? 'lime' : pk ? 'bg' : 'cyan');
+      this._cell(col.rank, y, String(rank + 1), hi ? 'lime' : pk ? 'bg' : 'cyan');
       this._cell(col.ini, y, String(e.initials || '---').toUpperCase(), hi ? 'lime' : pk || 'text');
       this._cell(col.score, y, fmtInt(e.score), hi ? 'lime' : 'amber', 'right');
       this._cell(col.dist, y, `${fmtInt(e.distanceM)}m`, color, 'right');
@@ -128,19 +136,19 @@ export class LeaderboardTable extends Phaser.GameObjects.Container {
     const pal = this.theme.pal;
     const g = this.g;
     g.clear();
-    paintRule(g, 0, this.w, 10, pal.cyan, 0.7);
+    if (this.header) paintRule(g, 0, this.w, 10, pal.cyan, 0.7);
     const n = this.rowCount || 0;
     const ch = Math.min(9, this.rowH - 1);
     for (let i = 0; i < n; i++) {
-      const y = 14 + i * this.rowH - 2;
-      const pk = podiumKey(i);
+      const y = this.rowTop + i * this.rowH - 2;
+      const pk = podiumKey(i + this.rankBase);
       // zebra: every other row catches a hair more light
       if (i % 2 === 1) {
         g.fillStyle(pal.text, 0.035);
         g.fillRect(0, y, this.w, this.rowH);
       }
       if (pk && i !== this.highlightRow) {
-        g.fillStyle(pal[pk], 0.08 - i * 0.015);
+        g.fillStyle(pal[pk], 0.08 - (i + this.rankBase) * 0.015);
         g.fillRect(0, y, this.w, this.rowH);
         g.fillStyle(pal[pk], 0.9);
         g.fillRect(0, y, 2, this.rowH);
@@ -153,7 +161,7 @@ export class LeaderboardTable extends Phaser.GameObjects.Container {
       }
     }
     if (this.highlightRow >= 0) {
-      const y = 14 + this.highlightRow * this.rowH - 2;
+      const y = this.rowTop + this.highlightRow * this.rowH - 2;
       const k = 0.12 + 0.1 * Math.sin(this.pulse);
       g.fillStyle(pal.lime, k);
       g.fillRect(0, y, this.w, this.rowH);

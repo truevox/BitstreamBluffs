@@ -208,8 +208,17 @@
     const go = scn('GameOverScene');
     // let the board qualifier resolve (real async work) while stepping the reveal
     for (let i = 0; i < 40 && go._reportBoardPending !== false; i++) { step(10, 0); await sleep(50); }
-    if (go.entry) { go.skipEntry(); step(10, 0); }
+    if (go.entry && !o.entry) { go.skipEntry(); step(10, 0); }
+    // #495 states: o.entry forces the initials entry (a fresh profile has too few runs to qualify), o.bank gives the
+    // player Shards so the single offer slot shows (nudge or SHOP hint), o.details opens the DETAILS tab.
+    if (o.entry && !go.entry) { go._showEntry(); step(10, 0); }
+    if (o.bank) {
+      const prof = go.registry.get('profile') || {};
+      go.registry.set('profile', { ...prof, bank: o.bank });
+      go._syncNudge(); if (!go.nudgeText && go._anythingAffordable()) go._buildShopHint();
+    }
     step(o.frames || 240, 0);
+    if (o.details) { go._setTab('details'); step(4, 0); }
     const meta = { scene: 'GameOverScene', boardPending: go._reportBoardPending, entry: !!go.entry, seed: 'gallery-gameover' };
     if (o.report) {
       go._openLocalReport();

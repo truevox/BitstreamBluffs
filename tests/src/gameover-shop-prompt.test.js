@@ -68,6 +68,7 @@ function scene(o = {}) {
     shopPending: false,
     _closeShop: proto._closeShop,
     _hideShopHint: proto._hideShopHint,
+    _setTab: proto._setTab,
     _buildShopHint() { this.shopHint = { destroy() {} }; },
     _openShop() { this.shopOpen = true; this.shopView = { destroy: jest.fn(), handleAction: jest.fn() }; },
     retry: jest.fn(function retry() { this.retried = true; }),
