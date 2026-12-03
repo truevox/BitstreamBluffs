@@ -230,5 +230,79 @@
     return meta;
   };
 
+  /**
+   * #495 probe: Game Over in a named state, measured from the REAL scene (bounds of every drawn object against the
+   * GameOverLayout rectangles), then an instant retry through that state. o.state: normal | entry | offer | details |
+   * ranks | report | shop | tap. Returns {state, overlaps, outside, retried, scene}.
+   */
+  sc.gameover495 = async (o) => {
+    await init(o);
+    const { ok } = await crashRun('gallery-gameover');
+    if (!ok) throw new Error('never crashed');
+    if (!until(() => active('GameOverScene'), 200)) throw new Error('no GameOverScene');
+    const go = scn('GameOverScene');
+    for (let i = 0; i < 40 && go._reportBoardPending !== false; i++) { step(10, 0); await sleep(50); }
+    if (go.entry) { go.skipEntry(); step(10, 0); }
+    step(240, 0);
+    const st = o.state || 'normal';
+    if (st === 'entry') { go._showEntry(); step(10, 0); }
+    if (st === 'offer') {
+      go.registry.set('profile', { ...(go.registry.get('profile') || {}), bank: 400 });
+      go._syncNudge(); step(4, 0);
+    }
+    if (st === 'details') { go._setTab('details'); step(4, 0); }
+    if (st === 'ranks') { go._openLocalRankings(); step(30, 0); }
+    if (st === 'report') { go._setTab('details'); step(4, 0); go._openLocalReport(); step(60, 0); }
+    if (st === 'shop') { go._openShop({ requested: true }); step(10, 0); }
+    // ---- measure
+    const b = (obj) => { const r = obj.getBounds(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+    const named = [];
+    const push = (name, obj) => { if (obj && obj.scene && obj.visible !== false && obj.alpha > 0) named.push({ name, ...b(obj) }); };
+    push('title', go.title); push('crashLine', go.crashLine); push('rule', go.rule);
+    push('left', go.left); push('right', go.right);
+    go.buttons.forEach((x, i) => push('button' + i, x));
+    (go.moreBtns || []).forEach((m) => push('more-' + m.id, m.btn));
+    push('footer', go.footer); push('xp', go.xpText); push('level', go.levelText); push('rewards', go.rewardsText);
+    push('shopHint', go.shopHint); push('nudge', go.nudgeText);
+    named.push({ name: 'jukebox', ...go.jukebox.bounds });
+    const hit = (a, c) => a.x < c.x + c.w - 0.01 && c.x < a.x + a.w - 0.01 && a.y < c.y + c.h - 0.01 && c.y < a.y + a.h - 0.01;
+    const overlaps = [];
+    for (let i = 0; i < named.length; i++) for (let j = i + 1; j < named.length; j++) {
+      const a = named[i], c = named[j];
+      const pair = [a.name, c.name].sort().join('|');
+      if (hit(a, c)) overlaps.push(`${a.name} x ${c.name}`);
+    }
+    // Text objects inside the panels: none may leave the panel, and no two on the visible tab may overlap.
+    const inner = [];
+    const collect = (panel, c, tag) => {
+      if (!c || c.visible === false) return;
+      for (const ch of c.list || []) {
+        if (ch.visible === false) continue;
+        if (ch.main && typeof ch.main.text === 'string' && ch.main.text !== '' && ch.alpha > 0) inner.push({ tag, text: ch.main.text, ...b(ch) });
+        else if (ch.list && !ch.zone) collect(panel, ch, tag);
+      }
+    };
+    collect(go.left, go.left, 'left'); collect(go.right, go.right, 'right');
+    const outside = [];
+    const P = { left: b(go.left), right: b(go.right) };
+    for (const t of inner) {
+      const p = P[t.tag];
+      if (t.x < p.x - 0.5 || t.x + t.w > p.x + p.w + 0.5 || t.y + t.h > p.y + p.h + 0.5) outside.push(`${t.tag}:${t.text}`);
+    }
+    // Neon text bounds include the 1px dark outline; shrink 1px for the overlap test so adjacent rows do not false-hit.
+    const sh = (t) => ({ ...t, x: t.x + 1, y: t.y + 1, w: t.w - 2, h: t.h - 2 });
+    const innerOver = [];
+    for (let i = 0; i < inner.length; i++) for (let j = i + 1; j < inner.length; j++) {
+      if (inner[i].tag === inner[j].tag && hit(sh(inner[i]), sh(inner[j]))) innerOver.push(`${inner[i].text} x ${inner[j].text}`);
+    }
+    // ---- retry through this state (real key / pointer events)
+    const key = (k, extra) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, ...extra }));
+    const before = { entry: !!go.entry, shopOpen: !!go.shopOpen, modal: !!go.ghostView };
+    if (st === 'tap') go._onPointer({ x: 240, y: 190 }, []); else key(o.press === 'enter' && st !== 'entry' ? 'Enter' : ' ');
+    step(40, 0);
+    const retried = active('RunScene') || active('ModDraftScene');
+    return { scene: 'GameOverScene', state: st, before, overlaps, outside, innerOver, retried, runScene: active('RunScene'), named: named.length, inner: inner.length };
+  };
+
   window.__gallery = { run: (name, o) => sc[name](o || {}), BIOMES };
 })();

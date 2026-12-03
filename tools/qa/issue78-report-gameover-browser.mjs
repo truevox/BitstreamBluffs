@@ -81,6 +81,9 @@ try{
   assert.equal(before.modal,false);
   assert.deepEqual(downloads,[]);
   watchReportTraffic=true; // every HTTP method, including GET and HEAD
+  // #495: R REPORT lives on the DETAILS tab (the R hotkey works from either). Switch tabs like a player (Down).
+  await page.evaluate(()=>window.__bbGame.scene.getScene('GameOverScene')._onAction('down'));
+  await page.waitForFunction(()=>window.__bbGame.scene.getScene('GameOverScene').tab==='details');
   // Actual rendered Button pointer target, not calling the scene action.
   const pos=await page.evaluate(()=>{
     const g=window.__bbGame,z=g.scene.getScene('GameOverScene').reportBtn.zone;
@@ -213,6 +216,7 @@ try{
     s._openLocalReport();
     const noModal=!!s.ghostView===false;
     s.skipEntry();
+    s._setTab('details'); // entry returns the report to its summary tab; REPORT's button is on DETAILS
     const restored=s.reportBtn.disabled===false;
     const savedAlpha=s.left.alpha;
     s.left.setAlpha(0);

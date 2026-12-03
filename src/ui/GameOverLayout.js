@@ -207,10 +207,10 @@ export const LEDGER = Object.freeze({
   missionRows: 3,
   /** Title zone (mission titles never exceed 138 px upper-cased) and the right cell (bar or reward). */
   missionTitleW: 138,
-  missionCellW: 54,
+  missionCellW: 58,
   /** Initials entry stack (the entry widget draws its own SAVE; footer carries the key hints). */
   entryLabel: rect(8, 19, 200, GLYPH),
-  entry: rect(0, 28, 216, 76),
+  entry: rect(8, 28, 200, 76),
 });
 
 /** Mission rows: title cell (left) + right cell (progress bar or reward text). */
