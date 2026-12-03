@@ -41,9 +41,13 @@ export const HEADER_W = SCREEN.w - 2 * MARGIN;
  * Header rectangles. The headline is centred; the cause line sits directly under it at scale 2 (scale 1 when the text
  * cannot fit 452 px at scale 2, where it is ellipsized as a last resort); the context line (daily rule / event) is
  * one scale-1 line under that.
- * @param {{headline?:string, cause?:string, context?:string}} o
+ * The rows default to the desktop ones; the compact layout passes its own (`headlineY`, `causeY`, `contextY`).
+ * @param {{headline?:string, cause?:string, context?:string, headlineY?:number, causeY?:number, contextY?:number}} o
  */
 export function headerLayout(o = {}) {
+  const headlineY = o.headlineY ?? HEADLINE_Y;
+  const causeY = o.causeY ?? CAUSE_Y;
+  const contextY = o.contextY ?? CONTEXT_Y;
   const headline = o.headline || 'CRASHED';
   const hw = measureText(headline) * HEADLINE_SCALE;
   const cause = o.cause || '';
@@ -54,10 +58,10 @@ export function headerLayout(o = {}) {
   const xw = Math.min(HEADER_W, measureText(context));
   const c = (w) => Math.round((SCREEN.w - w) / 2);
   return {
-    headline: rect(c(hw), HEADLINE_Y, hw, GLYPH * HEADLINE_SCALE),
-    cause: cause ? rect(c(cw), CAUSE_Y, cw, GLYPH * causeScale) : null,
+    headline: rect(c(hw), headlineY, hw, GLYPH * HEADLINE_SCALE),
+    cause: cause ? rect(c(cw), causeY, cw, GLYPH * causeScale) : null,
     causeScale,
-    context: context ? rect(c(xw), CONTEXT_Y, xw, GLYPH) : null,
+    context: context ? rect(c(xw), contextY, xw, GLYPH) : null,
   };
 }
 
@@ -140,7 +144,8 @@ export const DETAILS = Object.freeze({
   linesY: 20,
   /**
    * The worst-case list (every stat the summary cut, SHARDS beside STYLE DIVIDEND, and the two rows too wide for a half
-   * cell) is 7 lines. At the font's own 8 px line pitch they end at y 75, clear of R REPORT (y 76): nothing is dropped.
+   * cell) is 7 lines. At an 8 px pitch (one less than FONT_LINE_H: ALL-CAPS ink is rows 0-6, so lines keep a 1 px gap)
+   * they end at y 76, clear of R REPORT (y 76): nothing is dropped.
    */
   lineH: 8,
   maxLines: 7,
@@ -395,9 +400,13 @@ export function overlapsIn(rects, gap = 0) {
  * Spec: docs/ui/issue-496-phone-touch.md.
  */
 export const COMPACT_MIN = 32;
-export const COMPACT_PANEL_Y = 56;
-export const COMPACT_ROW_Y = 172;
-export const COMPACT_PRIMARY_Y = 208;
+/**
+ * The header keeps the desktop rows (cause y 36..52, clear of the jukebox and a 3-line toast, both ending by y 35; context
+ * y 54..62), so the panels start at 62 and the toggle and primary rows sit 2 px apart down to the XP band (y 243).
+ */
+export const COMPACT_PANEL_Y = 62;
+export const COMPACT_ROW_Y = 176;
+export const COMPACT_PRIMARY_Y = 210;
 export const COMPACT_TOOLS_MAX = 9;
 
 /** @returns {{HEADLINE_Y:number,CAUSE_Y:number,CONTEXT_Y:number,LEFT_PANEL:object,RIGHT_PANEL:object,PRIMARY:object,XP:object,HINT:object,OFFER:null,toggles:object}} */
@@ -411,8 +420,9 @@ export function compactGameOverLayout() {
   };
   return {
     HEADLINE_Y: 2,
-    CAUSE_Y: 28,
-    CONTEXT_Y: 46,
+    // the desktop cause / context rows: a cause at y 28 sat inside the jukebox (y 4..35) and a 3-line toast (y 4..31)
+    CAUSE_Y,
+    CONTEXT_Y,
     LEFT_PANEL: Object.freeze({ ...LEFT_PANEL, y: COMPACT_PANEL_Y }),
     RIGHT_PANEL: Object.freeze({ ...RIGHT_PANEL, y: COMPACT_PANEL_Y }),
     PRIMARY: Object.freeze({

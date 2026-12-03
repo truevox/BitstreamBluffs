@@ -351,7 +351,7 @@ export class GameOverScene extends Phaser.Scene {
     // Promoted (#495): directly under the headline at scale 2 ("ERASED BY THE BSOD AT 63 M"), the line that tells the
     // player WHAT HAPPENED. Only an over-long cause drops to scale 1, and only past 452 px is it ellipsized.
     const crashLine = gameOverLine(this.registry.get(REG.LAST_CRASH), this.rec);
-    const L = GL.headerLayout({ headline: text, cause: crashLine, context });
+    const L = GL.headerLayout({ headline: text, cause: crashLine, context, headlineY: this.GO.HEADLINE_Y, causeY: this.GO.CAUSE_Y, contextY: this.GO.CONTEXT_Y });
     const cx = GAME_WIDTH / 2;
     const y = this.GO.HEADLINE_Y;
     const ts = GL.HEADLINE_SCALE;

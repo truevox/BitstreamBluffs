@@ -204,6 +204,23 @@ describe('Title MORE compact layout', () => {
 const GOm = await import('../../src/ui/GameOverLayout.js');
 
 describe('Game Over compact layout', () => {
+  test('header: the worst-case cause line clears the jukebox, a 3-line toast and the panels (QA: jukebox covered the cause)', () => {
+    const C = GOm.compactGameOverLayout();
+    const LONG = 'ERASED BY THE BSOD AT 12,345 M ON SKY JELLYFISH MOUNTAIN, AFTER A VERY LONG FALL INTO THE VOID';
+    for (const cause of ['ERASED BY THE BSOD AT 75 M', 'SPIKED BY A CACTUS AT 9,999 M', LONG]) {
+      const h = GOm.headerLayout({ headline: 'RUN ENDED', cause, context: 'DAILY PRACTICE  RULE NAME  EVENT NAME CLEAR', causeY: C.CAUSE_Y, contextY: C.CONTEXT_Y, headlineY: C.HEADLINE_Y });
+      const named = [
+        { name: 'headline', rect: h.headline }, { name: 'cause', rect: h.cause }, { name: 'context', rect: h.context },
+        { name: 'toast', rect: GOm.toastRect(3) }, { name: 'jukebox', rect: GOm.jukeboxRect() },
+        { name: 'left-panel', rect: GOm.rect(C.LEFT_PANEL.x, C.LEFT_PANEL.y, C.LEFT_PANEL.w, C.LEFT_PANEL.h) },
+        { name: 'right-panel', rect: GOm.rect(C.RIGHT_PANEL.x, C.RIGHT_PANEL.y, C.RIGHT_PANEL.w, C.RIGHT_PANEL.h) },
+        ...Object.entries(C.toggles).map(([k, r]) => ({ name: `toggle-${k}`, rect: r })),
+      ];
+      const pairs = disjoint(named).filter((p) => p !== 'left-panel x right-panel' && p !== 'toast x jukebox');
+      expect(pairs).toEqual([]);
+    }
+  });
+
   const states = [
     ['summary', { tab: 'summary' }], ['details', { tab: 'details' }], ['entry', { entry: true }],
     ['no board toggle (daily draft)', { board: false }], ['tools open, all nine', { toolsOpen: true, tools: 9 }], ['tools open, three', { toolsOpen: true, tools: 3 }],
