@@ -49,12 +49,16 @@ try{
  },null,{timeout:16000});
  const clickAt=which=>page.evaluate(which=>{
   const g=window.__bbGame,o=g.scene.getScene('GameOverScene'),v=o.ghostView;
-  const z=which==='report'?o.reportBtn.zone:v.buttons[1].zone;
+  const z=which==='tab'?o.tabBtn.zone:which==='report'?o.reportBtn.zone:v.buttons[1].zone;
   const pt=z.getWorldTransformMatrix().transformPoint(z.width/2,z.height/2);
   const rect=g.canvas.getBoundingClientRect();
   return {x:rect.left+pt.x/g.scale.gameSize.width*rect.width,
    y:rect.top+pt.y/g.scale.gameSize.height*rect.height};
  },which);
+ // #495: REPORT sits on the DETAILS tab of the Game Over report. Click the real tab button first, as a player does.
+ const tabPoint=await clickAt('tab');
+ await page.mouse.click(tabPoint.x,tabPoint.y);
+ await page.waitForFunction(()=>window.__bbGame.scene.getScene('GameOverScene').tab==='details',null,{timeout:10000});
  const reportPoint=await clickAt('report');
  await page.mouse.click(reportPoint.x,reportPoint.y);
  await page.waitForFunction(()=>{
