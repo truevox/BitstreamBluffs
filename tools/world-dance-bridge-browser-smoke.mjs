@@ -14,7 +14,7 @@ try{
  await page.waitForFunction(()=>window.__bbGame?.scene.getScene('TitleScene')?.sys?.isActive(),null,{timeout:30000});
  await page.keyboard.press('x');
  await page.waitForFunction(()=>{const d=window.__bbGame.registry.get('audioSynth')?._stemMusic;return d?.started&&d.pack&&d.activeNodes.size>=6&&!d._loading;},null,{timeout:45000});
- await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').startRun('beegate0@512'));
+ await page.evaluate(()=>window.__bbGame.scene.getScene('TitleScene').startRun('beegate9@512'));
  await page.waitForFunction(()=>window.__bbGame.scene.getScene('RunScene')?.sys?.isActive(),null,{timeout:30000});
  const span=await page.evaluate(()=>{
   const g=window.__bbGame,r=g.scene.getScene('RunScene');

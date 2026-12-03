@@ -1734,7 +1734,7 @@ bees are ordinary bees, so next to the micro rider they are HUGE.
 
 **Tests and gate.** `tests/src/micro-bees.test.js`, `tests/src/micro-drone-skin.test.js` and
 `tests/src/micro-drone-draw.test.js`. `cosmetics-complete`'s `own()` helper earns a biome grant through a credited
-completing run. The built-game gate adds 6 checks on `beegate0@512` (sector 2 is Micro, sector 3 base):
+completing run. The built-game gate adds 6 checks on `beegate9@512` (since #632's 1500 m biome regions: an arcade bridge at 1518-1892 m, then Micro Mountain at 1892-3110 m, then another bridge and base terrain; originally pinned on `beegate0@512`):
 * bees drawn on Micro, behind the terrain, hazards, pickups and sled;
 * none on a mask-0 run;
 * the drone locked in the real shop;
@@ -1848,7 +1848,7 @@ gust never the killer), `tests/src/biome-b4-presence.test.js` (presence, `flight
 Changed pins: `data.test.js` lists the 11 + 11 biome defs; `biome-b3-content.test.js` counts only the B1-B3 biomes' defs;
 `hazard-telegraph-biomes.test.js` classifies both new air hazards (null: AirTelegraph); `micro-swell-isolation.test.js`
 leaves B4-tagged defs out of its digest. The built-game gate has 5 B4 checks at the end, on real `b4space15@32` and
-`b4jelly54@128` runs (expected counts 70 -> 75 with boosts, 58 -> 63): meteor crash named METEOR; meteor STAY LOW mark
+`b4jelly54@128` runs (expected counts 70 -> 75 with boosts, 58 -> 63; since #632 that seed reaches Sky Jellyfish Mountain only in biome region 6, 9000 m+, and the Stabilizer Rails A/B/C check pins its spring at chunk 132, 14405 m): meteor crash named METEOR; meteor STAY LOW mark
 before the lip plus a hands-off ride under it; gust impulse on the real body, never the killer; each stabilizer saves a
 real landing (same seed, pose, tilt input and frames: about 81 deg crashes without, sloppy with); Rails cut the
 bouncySpring touchdown restitution.

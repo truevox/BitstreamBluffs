@@ -10,7 +10,7 @@
   "seed": "CANARY117",
   "biomeMask": 0,
   "hz": 120,
-  "startX": 17600,
+  "startX": 19012,
   "durationMs": 3600,
   "dailyRule": {
     "asOfDate": "2026-11-21",
@@ -23,8 +23,8 @@
   "checkpoints": [
     [
       0,
-      17599.29829401928,
-      6260.6504507322625,
+      19011.29829401928,
+      6484.148737433546,
       0.4113025908114473,
       5.333333333332121,
       0,
@@ -32,39 +32,39 @@
     ],
     [
       1000,
-      17951.764006650585,
-      6417.437861069667,
-      0.4118300381235711,
-      6.990790123178158,
-      3.0492479988752166,
-      18
+      19363.763725738943,
+      6640.936396629063,
+      0.41166841760016076,
+      6.990790326206479,
+      3.0492480874308967,
+      17
     ],
     [
       2000,
-      18412.012020267695,
-      6593.397976161214,
-      -0.2110305612865352,
-      7.54618605649739,
-      -1.6039913619861181,
-      41
+      19787.296151174523,
+      6728.304073727409,
+      0.20600386551069852,
+      5.845283415619633,
+      0.705422943130543,
+      69
     ],
     [
       3000,
-      18789.219726430165,
-      6753.434993094117,
-      6.197795240703945,
-      5.412020155505161,
-      7.8934714287788665,
-      110
+      20153.703543917014,
+      7059.725617236769,
+      6.976032142246761,
+      9.247085403781966,
+      7.682968929926574,
+      482
     ],
     [
       3600,
-      19085.296639667453,
-      7052.946327359489,
-      6.972338940303197,
-      10.59106315583631,
-      8.721909360425343,
-      312
+      20535.077077514234,
+      7376.590818146199,
+      6.976143410796297,
+      11.861146136638126,
+      9.854869211423647,
+      501
     ]
   ],
   "result": {
@@ -72,33 +72,33 @@
     "crashTick": null,
     "cause": null,
     "hazardId": null,
-    "score": 312,
-    "distance": 74,
+    "score": 501,
+    "distance": 76,
     "endTick": 432
   },
   "stats": {
-    "inputChanges": 6,
-    "airborneTicks": 158,
+    "inputChanges": 4,
+    "airborneTicks": 144,
     "timeToFirstInputMs": 8.333,
     "pausedMs": 0,
     "stallCount": 0,
     "stallDeltaMs": 0,
     "ticks": 432,
     "totalSimMs": 3600.0000000000005,
-    "scoreMean": 96.2,
+    "scoreMean": 213.8,
     "scoreMin": 0,
-    "scoreMax": 312,
+    "scoreMax": 501,
     "droppedMs": 0
   },
   "origin": {
-    "x": 17600,
-    "y": 6260.65,
+    "x": 19012,
+    "y": 6484.15,
     "ppm": 20
   },
   "verification": {
-    "xReached": 19085,
-    "xMinTick": 17602,
-    "yReached": 7053,
+    "xReached": 20535,
+    "xMinTick": 19014,
+    "yReached": 7377,
     "frames": 432,
     "paused": false,
     "stalled": false,
@@ -109,96 +109,118 @@
       {
         "tick": 45,
         "t": 375,
-        "x": 17714.417061013537,
+        "x": 19125.076823661013,
         "quality": "good",
-        "airtimeMs": 374.99999999999983,
-        "angleDeg": 14.325322039197573,
+        "airtimeMs": 370.8333333333332,
+        "angleDeg": 15.158186622530877,
         "impactSpeedPxS": 114.38967857369661,
         "detail": {
           "quality": "good",
-          "angleDeg": 14.325322039197573,
+          "angleDeg": 15.158186622530877,
           "impactSpeedPxS": 114.38967857369661,
-          "airtimeMs": 374.99999999999983,
+          "airtimeMs": 370.8333333333332,
           "bonusPoints": 0,
           "bankedPoints": 0,
           "hard": false,
-          "x": 17714.417061013537,
-          "y": 6309.729811085207,
+          "x": 19125.076823661013,
+          "y": 6532.429425011529,
           "comboName": "",
           "comboMult": 1,
           "flowUsed": 1,
-          "midSpin": false
+          "midSpin": false,
+          "styleMix": false,
+          "lastSecond": 0,
+          "perfectStreak": 0,
+          "grabDowngrade": false,
+          "linePot": 0,
+          "lineMul": 1,
+          "lineLandings": 0
         }
       },
       {
-        "tick": 382,
-        "t": 3183.333,
-        "x": 18847.54024953498,
+        "tick": 330,
+        "t": 2750,
+        "x": 20025.54082926799,
         "quality": "good",
-        "airtimeMs": 958.3333333333508,
-        "angleDeg": 24.357150841874386,
-        "impactSpeedPxS": 246.96576210306517,
+        "airtimeMs": 837.5000000000114,
+        "angleDeg": 24.044368103302077,
+        "impactSpeedPxS": 213.74011639234573,
         "detail": {
           "quality": "good",
-          "angleDeg": 24.357150841874386,
-          "impactSpeedPxS": 246.96576210306517,
-          "airtimeMs": 958.3333333333508,
+          "angleDeg": 24.044368103302077,
+          "impactSpeedPxS": 213.74011639234573,
+          "airtimeMs": 837.5000000000114,
           "bonusPoints": 0,
-          "bankedPoints": 187,
+          "bankedPoints": 183,
           "hard": false,
-          "x": 18847.54024953498,
-          "y": 6849.270272756197,
+          "x": 20025.54082926799,
+          "y": 6945.412361110703,
           "comboName": "FRONTFLIP",
           "comboMult": 1.25,
           "flowUsed": 1.15,
-          "midSpin": false
+          "midSpin": false,
+          "styleMix": false,
+          "lastSecond": 0,
+          "perfectStreak": 0,
+          "grabDowngrade": false,
+          "linePot": 183,
+          "lineMul": 1,
+          "lineLandings": 1
         }
       }
     ],
     "tricks": [
       {
-        "tick": 357,
-        "t": 2975,
+        "tick": 311,
+        "t": 2591.667,
         "type": "frontflip",
         "count": 1,
-        "value": 130,
-        "airtimeMs": 750.0000000000136
+        "value": 127,
+        "airtimeMs": 683.3333333333421
       }
     ],
     "hazardHits": [],
     "pads": [],
-    "zones": [],
+    "zones": [
+      {
+        "tick": 424,
+        "t": 3533.333,
+        "modId": "powderFlurry",
+        "x0": 20483,
+        "x1": 21232
+      }
+    ],
     "bsodBluffs": [],
     "airborneEpisodes": [
       {
         "startTick": 1,
         "endTick": 45,
         "startT": 8.333,
-        "x": 17601.961113309586,
+        "x": 19013.961113309586,
         "durationMs": 366.667,
         "airtimeMs": 0
       },
       {
-        "startTick": 268,
-        "endTick": 382,
-        "startT": 2233.333,
-        "x": 18511.727672814814,
-        "durationMs": 950,
+        "startTick": 230,
+        "endTick": 330,
+        "startT": 1916.667,
+        "x": 19757.74390068797,
+        "durationMs": 833.333,
         "airtimeMs": 0
       }
     ],
-    "airborneTotalMs": 1316.667,
-    "maxAirtimeMs": 950,
-    "maxAirtimeTick": 381,
-    "minBsodGapPx": 25157.52,
+    "airborneTotalMs": 1200,
+    "maxAirtimeMs": 833,
+    "maxAirtimeTick": 329,
+    "minBsodGapPx": 23467.98,
     "bsodCaughtTick": null,
     "startChunk": {
       "index": 10,
-      "biome": null,
+      "biome": "debutmont",
       "sector": 2,
       "breather": false,
-      "startX": 17360,
-      "endX": 20112
+      "startX": 18608,
+      "endX": 21376
     },
     "lips": [
       {
@@ -209,29 +231,36 @@
         "chunk": 0
       },
       {
-        "x": 4464,
-        "y": 1586,
+        "x": 5248,
+        "y": 1678,
         "angleDeg": 12,
-        "airS": 0.66,
+        "airS": 0.69,
         "chunk": 2
       },
       {
-        "x": 8704,
-        "y": 3119,
+        "x": 9728,
+        "y": 3282,
         "angleDeg": 12,
-        "airS": 0.78,
+        "airS": 0.81,
         "chunk": 4
       },
       {
-        "x": 12560,
-        "y": 4576,
+        "x": 13584,
+        "y": 4745,
         "angleDeg": 12,
         "airS": 0.9,
         "chunk": 6
       },
       {
-        "x": 18464,
-        "y": 6595,
+        "x": 17504,
+        "y": 6014,
+        "angleDeg": -2.6,
+        "airS": 1.6,
+        "chunk": 8
+      },
+      {
+        "x": 19712,
+        "y": 6747,
         "angleDeg": 12,
         "airS": 1.02,
         "chunk": 10
@@ -239,13 +268,13 @@
     ],
     "lipCrossings": [
       {
-        "lipX": 18464,
+        "lipX": 19712,
         "lipAngleDeg": 12,
-        "startTick": 268,
-        "endTick": 382,
-        "x": 18512,
-        "durationMs": 950,
-        "landX": 18848
+        "startTick": 230,
+        "endTick": 330,
+        "x": 19758,
+        "durationMs": 833.333,
+        "landX": 20027
       }
     ],
     "slopeKicks": [],
@@ -253,12 +282,12 @@
       {
         "tick": 1,
         "t": 8.333,
-        "x": 17602,
-        "biome": null,
+        "x": 19014,
+        "biome": "debutmont",
         "sector": 2,
         "chunk": 10
       }
     ],
-    "_lastBiomeKey": "base"
+    "_lastBiomeKey": "debutmont"
   }
 }
