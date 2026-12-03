@@ -23,7 +23,7 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
 | wip/p-strings | A | DONE+MERGED (b5de81d8) P8 language, glyphs, hint grammar, lint test | string literals across ui/scenes, pausedCandidate.js, Neon.js normalizer, tests/src/ui-strings-lint.test.js |
 | wip/p-perf | A | DONE+MERGED (f787ca92) P7 dev-mode gating, dist hygiene, telemetry notice + P11 lazy-load/bundle | vite.config.js, src/systems/DevMode.js, PlaytestTelemetry, main.js `__bbGame` lines, tools/** |
 | wip/c-shader | B | DONE+MERGED (5b970264) C0 EFFECTS/FLASHES settings + EffectsLevel.js, C2 threat shader, C4 speed vignette, C5 crash shader kind, C9 CRT everywhere | glitch.frag, GlitchPipeline, GlitchDirector, Scanlines, SaveStore (2 keys), Views (2 rows) |
-| wip/c-bsod | B | C1 blue-screen BSOD wall, C5 crash FX, C12 crash snapshot Game Over backdrop | new BsodWall.js, CrashFx.js, CrashSnapshot.js, RunScene/GameOver hooks |
+| wip/c-bsod | B | DONE+MERGED C1 blue-screen BSOD wall, C5 crash FX, C12 crash snapshot Game Over backdrop | new BsodWall.js, CrashFx.js, CrashSnapshot.js, RunScene/GameOver hooks |
 | wip/c-sky | B | C3 sky/sun/grid, C4 radial speed lines, C7 per-biome atmosphere | Background.js, BiomeFx.js, GroundStyles decor, new Atmosphere.js |
 | wip/p-title | A | P4 Title #494 (RUNNING) | TitleScene, Title layout, docs/ui/issue-494-*, title tests |
 | wip/p-gameover | A | P5 Game Over #495 (RUNNING) | GameOverScene, new GameOverLayout.js, docs/ui/issue-495-*, gameover tests |
@@ -89,3 +89,7 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - Now that it runs, the tube is visible everywhere.
   - **Perf to verify:** a rough swiftshader probe showed effects off 17.2 ms/frame vs full 24.8 ms/frame. That is noisy, but swiftshader is CPU rendering, so check it on real GPU-class numbers before the PR.
 - A Haiku agent is running the full Jest triage on the polish branch. Log: scratchpad/polish-full-jest.log
+- c-bsod merged into cosmetic. Ruleset checks pass.
+  - Integration review TODO: at max threat the RGB split on the sled is very heavy; consider capping it at 2 texels. Also check that the "CLEAN" popup overlaps the SIGNAL LOST stamp.
+  - Heavy renderless replay tests (renderless-aggregate-300s, parity-matrix, simworld-render-readonly, renderGuard) OOM on this shared machine. Re-run them alone, with nothing else running, before the PR.
+- Main is untouched (17d39a2). #634 is still open (head 5f46a38d).
