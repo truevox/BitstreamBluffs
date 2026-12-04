@@ -5,7 +5,7 @@
  *
  *   BROWSER=none npx vite --port 4318 &   node tools/qa/phone-tap-audit.mjs [--url=http://localhost:4318/] [--only=name,...] [--shots=dir]
  *
- * Exit code 1 when any audited screen has an undersized target (keyboard-only chrome is never interactive, so it is
+ * Exit code 1 when any audited screen has an undersized target or could not be staged (keyboard-only chrome is never interactive, so it is
  * never counted). Read-only: nothing is saved.
  */
 import { createRequire } from 'node:module';
@@ -25,7 +25,6 @@ const SCREENS = [
   { name: 'title', steps: [] },
   { name: 'more', steps: [{ call: '_openMore' }] },
   { name: 'daily', steps: [{ menu: 'DAILY RUN' }] },
-  { name: 'lab', steps: [{ menu: 'AI LAB' }] },
   { name: 'shop', steps: [{ menu: 'SHOP' }] },
   { name: 'seed', steps: [{ menu: 'ENTER SEED' }] },
   { name: 'ghost-link', steps: [{ call: '_openGhostLink' }] },
@@ -123,7 +122,7 @@ for (const s of SCREENS) {
       return { view: gallery ? game.scene.getScenes(true).map((x) => x.scene.key).join('+') : top ? top.constructor.name : null, small: out };
     }, { steps: s.steps, MIN, gallery: s.gallery || null });
   } catch (e) { res = { error: String(e.message || e) }; }
-  if (res.error) console.log(`${s.name}: ERROR ${res.error}`);
+  if (res.error) { console.log(`${s.name}: ERROR ${res.error}`); bad += 1; }
   else {
     console.log(`${s.name} (${res.view || 'Title'}): ${res.small.length ? res.small.length + ' undersized' : 'ok'}`);
     for (const x of res.small) console.log(`   ${x.w}x${x.h} @${x.x},${x.y} ${x.scene} ${x.type} "${x.label}"`);

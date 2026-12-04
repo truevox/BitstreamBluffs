@@ -48,7 +48,7 @@ describe('claimRows / wrapText / progressLine / buttons', () => {
     const cause = explainCrash({ lastCrash: CRASH, crashTick: TAPE.endTick + 1, tape: TAPE });
     const rows = M.claimRows(cause);
     expect(rows.length).toBeGreaterThan(1);
-    for (const r of rows) { expect(r.main).toBe(r.main.toUpperCase()); expect(r.sub).toMatch(/^EVIDENCE: (LASTCRASH|TAPE)\./); }
+    for (const r of rows) { expect(r.main).toBe(r.main.toUpperCase()); expect(r.sub).toMatch(/^FROM: (THE CRASH RECORD|YOUR INPUTS ON THE REPLAY|THE SLED AT IMPACT)$/); }
     expect(M.claimRows(cause, 2)).toHaveLength(2);
     expect(M.claimRows(null)).toEqual([]);
   });

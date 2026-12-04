@@ -30,6 +30,7 @@ const DEV_ONLY = new Set([
   'src/ui/StemMixerView.js', // Music Lab stem mixer
   'src/ui/ScoreInspectorView.js', // score inspector
   'src/ui/OfflineMusicView.js', // Music Lab
+  'src/ui/SoundLabView.js', // Music Lab (developer mode only: MANAGE MUSIC shows it behind isDevMode)
   'src/ui/TakeoverHud.js', // takeover TAS tools
   'src/ui/TakeoverLauncher.js',
   'src/ui/TakeoverPicker.js',
@@ -38,11 +39,9 @@ const DEV_ONLY = new Set([
   'src/ui/TakeoverEndView.js',
   'src/scenes/TakeoverEndScene.js',
   'src/ui/RollbackPatchLauncher.js',
-  'src/ui/CrashCoachModel.js',
   'src/ui/CrashCoachView.js',
   'src/ui/CrashCoachHost.js',
   'src/ui/CrashCoachHook.js',
-  'src/ui/ReplayEvidenceView.js', // evidence archive screen (developer / power-user)
   'src/systems/replay/localEvidenceActions.js',
   'src/systems/brain/localBrainCheckpoints.js',
 ]);
@@ -52,6 +51,8 @@ const JARGON = [
   /\bTAS\b/, /SIM_REVISION/, /\bRULESET\b/, /LEDGER HASH/, /\bHASH(ED)?\b/, /PASCAL/, /\bTICKS?\b/, /\bFRIDAY\b/, /\bMARVIN\b/,
   /ISSUE #/, /\bTODO\b/, /\bWIP\b/, /\bDEBUG\b/, /\bE_[A-Z0-9_]{2,}/, /[A-Z]+_REFUSED\b/, /\bREFUSED:/, /\bSIMULATION\b/,
   /\bDETERMINISTIC\b/, /\bSIM\d+\b/,
+  // release audit (2026-12-04): statistics and engine words players met on Game Over and in MANAGE MUSIC
+  /\bPARETO\b/, /\bCOHORT\b/, /%ILE\b/, /\b\d-BIN\b/, /\bSHA-?256\b/, /\bDSP\b/, /\bSTEMS\b/, /\bLASTCRASH\b/,
 ];
 
 function listFiles(dir) {

@@ -14,7 +14,9 @@ const SHIFT_KINDS = new Set(['hop-shift', 'edge-shift', 'lean-shift']);
 export const VERY_SENSITIVE_TICKS = 3;
 export const SENSITIVE_TICKS = 8;
 
-const plural = (n) => `${n} tick${n === 1 ? '' : 's'}`;
+import { SIM_TICK_HZ } from '../SimClock.js';
+// A span of sim ticks in player units (a tick is 1/120 s): '50 ms', never 'ticks'.
+const plural = (n) => `${Math.max(1, Math.round((n * 1000) / SIM_TICK_HZ))} ms`;
 
 /**
  * @param {Array<{id?:string, kind:string, label:string, offsetTicks:number|null, outcome:Outcome, divergenceAt?:number|null}>} results
@@ -41,7 +43,7 @@ export function butterflyData(results, { branchTick } = {}) {
     const n = Math.abs(p.offsetTicks);
     changedAtTicks = n;
     const tier = n <= VERY_SENSITIVE_TICKS ? 'Very sensitive' : n <= SENSITIVE_TICKS ? 'Sensitive' : 'Somewhat sensitive';
-    const thing = `your ${String(p.label).replace(/ \d+ ticks? (earlier|later)$/, '')}`;
+    const thing = `your ${String(p.label).replace(/ \d+ ms (earlier|later)$/, '')}`;
     summary = `${tier}: shifting ${thing} by ${plural(n)} changed the outcome`;
   } else {
     const other = points.find((p) => p.outcome === 'survived');

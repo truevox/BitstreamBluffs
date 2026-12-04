@@ -1,4 +1,4 @@
-/** Game Over local percentile/Pareto comparison; no mutation or remote ranking. */
+/** Game Over local percentile/Pareto comparison (worded for players: SPREAD, PERCENTILE, EVERY STAT AT ONCE); no mutation or remote ranking. */
 import { View } from './View.js';
 import { NeonText } from './Neon.js';
 import { ellipsize } from './PixelFont.js';
@@ -15,8 +15,8 @@ export class LocalRankingsView extends View {
     this.scope = text(14,24,'READING DEVICE HISTORY...','cyan');
     this.summary = text(14,36,'SAME BOARD, COURSE, RULE AND EQUIPMENT.','amber');
     this.hint = text(14,48,'LOCAL RESULTS ONLY. NOT A VERIFIED RANK.');
-    text(14,60,'METRIC');text(160,60,'5-BIN SHAPE');text(265,60,'VALUE','text','right');
-    text(344,60,'LOCAL %ILE','text','right');text(413,60,'N','text','right');
+    text(14,60,'STAT');text(160,60,'SPREAD');text(265,60,'THIS RUN','text','right');
+    text(344,60,'PERCENTILE','text','right');text(413,60,'RUNS','text','right');
     this.cells = Array.from({length:7},(_,i)=>{
       const y=74+i*16;
       return {label:text(14,y,'...','cyan'),value:text(265,y,'...','lime','right'),
@@ -30,7 +30,7 @@ export class LocalRankingsView extends View {
     });
     this.distributions=[];
     this._unbindBars=theme.bind?.(()=>this._paintDistributions());
-    this.frontier = text(14,190,'PARETO: READING...','amber');
+    this.frontier = text(14,190,'EVERY STAT AT ONCE: READING...','amber');
     text(14,207,'SAME DEVICE ONLY. DOES NOT CHANGE SCOREBOARDS.');
   }
 
@@ -40,30 +40,31 @@ export class LocalRankingsView extends View {
     try { data = presentLocalRunRankings(history,this.record); }
     catch { this.showFailure();return; }
     if (data.status !== 'ready') { this.showFailure(data.message);return; }
-    this.scope.setText(ellipsize(`BOARD: ${data.board.toUpperCase()}   SEED: ${data.seed.toUpperCase()}   MASK: ${data.mask}`,395));
+    this.scope.setText(ellipsize(`BOARD: ${data.board.toUpperCase()}   SEED: ${data.seed.toUpperCase()}`,395));
     this.summary.setText(`${data.sampleSize} MATCHING LOCAL RUN${data.sampleSize===1?'':'S'}`);
-    this.hint.setText('5-BIN LOCAL DISTRIBUTION; NOT GLOBAL RANK.');
+    this.hint.setText('BARS: HOW YOUR RUNS SPREAD (LIME = THIS RUN). NOT A GLOBAL RANK.');
     this.distributions=data.distributions;this._paintDistributions();
     for (let i=0;i<this.cells.length;i++) {
       const c=this.cells[i],m=data.metrics[i];
       c.label.setText(m.label);c.value.setText(`${m.value} ${m.unit}`);
       c.percentile.setText(m.percentile);c.count.setText(String(m.sampleSize));
     }
-    this.frontier.setText(data.frontier===null?'PARETO: TOO FEW COMPLETE COMPARABLE RUNS':
-      data.frontier==='nondominated'?`PARETO: FRONTIER (${data.frontierSampleSize} COMPLETE RUNS)`:
-        `PARETO: DOMINATED (${data.frontierSampleSize} COMPLETE RUNS)`);
+    // (a Pareto check, in words: did any finished run beat this one on every stat at once?)
+    this.frontier.setText(data.frontier===null?'EVERY STAT AT ONCE: TOO FEW FINISHED RUNS TO COMPARE':
+      data.frontier==='nondominated'?`EVERY STAT AT ONCE: NO RUN BEAT THIS ONE (${data.frontierSampleSize} FINISHED)`:
+        `EVERY STAT AT ONCE: ANOTHER RUN BEAT THIS ONE (${data.frontierSampleSize} FINISHED)`);
   }
 
   showFailure(message='LOCAL HISTORY UNAVAILABLE; NO RANKING CLAIM') {
     if (!this.alive)return;
     this.scope.setText(ellipsize(message,400));
-    this.summary.setText('NO VALID LOCAL COHORT RESULT TO DISPLAY.');
+    this.summary.setText('NO MATCHING RUNS TO COMPARE YET.');
     this.hint.setText('RETRY AND EXISTING SCOREBOARDS ARE UNAFFECTED.');
     for (const c of this.cells) {
       c.label.setText('');c.value.setText('');c.percentile.setText('');c.count.setText('');
     }
     this.distributions=[];this._paintDistributions();
-    this.frontier.setText('PARETO: UNAVAILABLE');
+    this.frontier.setText('EVERY STAT AT ONCE: UNAVAILABLE');
   }
 
   _paintDistributions() {

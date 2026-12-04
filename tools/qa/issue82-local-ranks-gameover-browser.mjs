@@ -93,7 +93,7 @@ try {
   assert.equal(shown.percentile,'N/A');
   assert.equal(shown.count,'1');
   assert.equal(shown.n,7);
-  assert.match(shown.frontier,/PARETO: TOO FEW/);
+  assert.match(shown.frontier,/EVERY STAT AT ONCE: TOO FEW/);
   assert.equal(shown.runId,before.runId,'opening ranks cannot retry Game Over');
   // #82 closure: the actual visible five-bin chart must reflect two distinct,
   // valid hash-consistent *local-only* runs. Do not mutate SaveStore or rank.

@@ -35,7 +35,7 @@ describe('runCoach', () => {
     const out = await run(fakeSimulator({ winLo: 9000, winHi: 9001 }));
     expect(out.survivors).toEqual([]);
     expect(out.summary).toBe(`Searched ${total} nearby input variations; none survived. This search is not exhaustive.`);
-    expect(out.sensitivity.summary).toMatch(/No shift of up to 12 ticks/);
+    expect(out.sensitivity.summary).toMatch(/No shift of up to 100 ms/);
   });
   it('NEGATIVE CONTROL: a survivor that crashes on re-validation is never reported and counts as unstable', async () => {
     const sim = fakeSimulator({ winLo: 842, winHi: 846, flaky: 'outcome' });
@@ -190,17 +190,17 @@ describe('runCoach: wiring options for the real engine', () => {
 });
 
 describe('butterflyData', () => {
-  const r = (kind, offsetTicks, outcome, label = 'hop 2 ticks earlier', divergenceAt = null) => ({ id: `${kind}:${offsetTicks}`, kind, label, offsetTicks, outcome, divergenceAt });
+  const r = (kind, offsetTicks, outcome, label = 'hop 17 ms earlier', divergenceAt = null) => ({ id: `${kind}:${offsetTicks}`, kind, label, offsetTicks, outcome, divergenceAt });
   it('names the smallest shift that changed the outcome', () => {
-    const d = butterflyData([r('hop-shift', -6, 'survived', 'hop 6 ticks earlier'), r('hop-shift', -2, 'survived'), r('hop-shift', 3, 'crashed')]);
-    expect(d.summary).toBe('Very sensitive: shifting your hop by 2 ticks changed the outcome');
+    const d = butterflyData([r('hop-shift', -6, 'survived', 'hop 50 ms earlier'), r('hop-shift', -2, 'survived'), r('hop-shift', 3, 'crashed')]);
+    expect(d.summary).toBe('Very sensitive: shifting your hop by 17 ms changed the outcome');
     expect(d.changedAtTicks).toBe(2);
   });
   it('tiers by size, and ignores unstable and error candidates', () => {
-    expect(butterflyData([r('hop-shift', 5, 'survived', 'hop 5 ticks later')]).summary).toBe('Sensitive: shifting your hop by 5 ticks changed the outcome');
-    expect(butterflyData([r('hop-shift', 10, 'survived', 'hop 10 ticks later')]).summary).toMatch(/^Somewhat sensitive/);
-    expect(butterflyData([r('hop-shift', 1, 'unstable', 'hop 1 tick later'), r('hop-shift', 2, 'error')]).summary).toMatch(/^No shift of up to 2 ticks/);
-    expect(butterflyData([r('edge-shift', -1, 'survived', 'tuck press 1 tick earlier')]).summary).toBe('Very sensitive: shifting your tuck press by 1 tick changed the outcome');
+    expect(butterflyData([r('hop-shift', 5, 'survived', 'hop 42 ms later')]).summary).toBe('Sensitive: shifting your hop by 42 ms changed the outcome');
+    expect(butterflyData([r('hop-shift', 10, 'survived', 'hop 83 ms later')]).summary).toMatch(/^Somewhat sensitive/);
+    expect(butterflyData([r('hop-shift', 1, 'unstable', 'hop 8 ms later'), r('hop-shift', 2, 'error')]).summary).toMatch(/^No shift of up to 17 ms/);
+    expect(butterflyData([r('edge-shift', -1, 'survived', 'tuck press 8 ms earlier')]).summary).toBe('Very sensitive: shifting your tuck press by 8 ms changed the outcome');
   });
   it('falls back honestly for non-shift survivors and empty input', () => {
     expect(butterflyData([r('hop-drop', null, 'survived', 'no hop 150 ticks before the crash')]).summary).toMatch(/^Sensitive: trying "no hop/);
@@ -209,13 +209,13 @@ describe('butterflyData', () => {
     expect(butterflyData(null).points).toEqual([]);
   });
   it('points carry {offsetTicks, kind, outcome, divergence} with divergence in ticks after the branch', () => {
-    const d = butterflyData([r('hop-shift', -2, 'survived', 'hop 2 ticks earlier', 850)], { branchTick: 640 });
+    const d = butterflyData([r('hop-shift', -2, 'survived', 'hop 17 ms earlier', 850)], { branchTick: 640 });
     expect(d.points[0]).toMatchObject({ offsetTicks: -2, kind: 'hop-shift', outcome: 'survived', divergence: 210 });
     expect(butterflyData([r('hop-shift', -2, 'crashed')]).points[0].divergence).toBeNull();
   });
   it('butterflyBars orders by offset; colour is the outcome, height is the divergence (earlier divergence = taller)', () => {
     const d = butterflyData([
-      r('hop-shift', 3, 'crashed', 'hop 3 ticks later', 700), r('hop-shift', -3, 'survived', 'hop 3 ticks earlier', 650),
+      r('hop-shift', 3, 'crashed', 'hop 25 ms later', 700), r('hop-shift', -3, 'survived', 'hop 25 ms earlier', 650),
       r('hop-shift', 0, 'unstable', 'x', null), r('hop-drop', null, 'crashed', 'y', 1000),
     ], { branchTick: 640 });
     const bars = butterflyBars(d, { maxHeight: 40, horizonTicks: 600 });
