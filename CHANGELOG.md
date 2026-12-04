@@ -2,6 +2,9 @@
 
 ## v2.32.1 — Perf pass: the CRT tube gets cheap (2026-12-03)
 
+### ✨ Added
+- **SCREEN FX AUTO, the new default.** You get FULL effects with a graphics card, and REDUCED on a device without GPU acceleration, where FULL costs about 15% frame time and REDUCED about 6%. Settings → VIDEO says which one this device got. FULL, REDUCED and OFF are still there, and a deliberate choice always wins. Saves from v2.32.0 stored FULL as their default, so that one-time default becomes AUTO.
+
 ### ⚡ Performance
 - **SCREEN FX OFF really is off.** The post-process pass is skipped entirely instead of copying the frame unchanged. On software rendering (no GPU acceleration) that is 39% less frame time than v2.32.0, back to where the game was before the cosmetic pass.
 - **SCREEN FX FULL costs less.** The CRT and threat shader now compiles a lean version without the glitch layer, swapping in the full one only while a glitch is on screen. Values that were worked out for every pixel are now worked out once per frame. On software rendering that is 14% less frame time. The picture is pixel-identical, proven by a new shader-equivalence check (`tools/qa/shader-equivalence.mjs`) over about 2,200 effect states. Real GPUs were already fast and are unchanged.

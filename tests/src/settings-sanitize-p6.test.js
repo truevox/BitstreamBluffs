@@ -3,7 +3,7 @@ import { sanitizeSettings, defaultSettings, deriveSettings } from '../../src/sys
 describe('P6 settings migration and derivation', () => {
   test('defaults carry the new keys', () => {
     const d = defaultSettings();
-    expect(d).toMatchObject({ shakeIntensity: 100, shakeScale: 1, screenShake: true, effects: 'full', flashes: 'on', pauseOnBlur: true, scaleMode: 'fit', keyBindings: {} });
+    expect(d).toMatchObject({ shakeIntensity: 100, shakeScale: 1, screenShake: true, effects: 'auto', flashes: 'on', pauseOnBlur: true, scaleMode: 'fit', keyBindings: {} });
   });
   test('old WIND off migrates into SLED WIND = 0', () => {
     const s = sanitizeSettings({ windVolume: 0.7, windEnabled: false });
@@ -32,7 +32,7 @@ describe('P6 settings migration and derivation', () => {
     expect(sanitizeSettings(JSON.parse(JSON.stringify(once)))).toEqual(once);
   });
   test('invalid enum values fall back', () => {
-    expect(sanitizeSettings({ effects: 'max', flashes: 'x', scaleMode: 'stretch', pauseOnBlur: 'yes' })).toMatchObject({ effects: 'full', flashes: 'on', scaleMode: 'fit', pauseOnBlur: true });
+    expect(sanitizeSettings({ effects: 'max', flashes: 'x', scaleMode: 'stretch', pauseOnBlur: 'yes' })).toMatchObject({ effects: 'auto', flashes: 'on', scaleMode: 'fit', pauseOnBlur: true });
   });
   test('deriveSettings keeps legacy readers in step', () => {
     const s = defaultSettings();

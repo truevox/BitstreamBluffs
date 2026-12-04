@@ -484,7 +484,7 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
 ## Screen effects (cosmetic pass #636, 2026-12-03)
 
 - **One switchboard.** Every decorative effect reads `src/systems/EffectsLevel.js`, never the raw settings:
-  - `effects`: `full`, `reduced` or `off`.
+  - `effects`: `auto` (default), `full`, `reduced` or `off`. `auto` is `full` with a GPU and `reduced` on a software renderer (`setSoftwareRenderer` at boot from the WebGL renderer string).
   - `flashes`: `on` or `reduced`.
   - Reduce Motion caps `full` at `reduced`, and `off` is always flat.
   - Scale amplitudes, counts and alpha by `effectsScale` (1, 0.5 or 0).
@@ -494,4 +494,4 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
 - **One CRT tube.** The shared post pipeline (`GlitchPipeline`, `glitch.frag`) owns curvature, scanlines and the phosphor mask on Title, Run and Game Over. Never add a second scanline overlay on a scene that has the tube (`hasTube`).
 - **Threat reads in steps, not smears.** The RGB split stays on whole texels (at most 2), and vignette pulses are stepped. Text over the threat layer must stay readable at full threat.
 - **Presentation only.** Visual randomness comes from forked visual RNG streams, never `Math.random` or the run stream. New draw modules go in PRESENTATION_FILES and NON_CAUSAL_MODULES. A cosmetic change never moves the rulesetId.
-- **Performance budget.** New effects stay within +10% frame time of the previous release on a real GPU. Measure with `tools/qa/frame-probe.mjs` on a quiet machine (`--ab` interleaves variants so load drift cancels). Results for this pass are in `docs/evidence/cosmetic-636/frame-probe*.json`.
+- **Performance budget.** New effects stay within +10% frame time of the previous release on a real GPU, and AUTO keeps a software renderer within it too (REDUCED). Measure with `tools/qa/frame-probe.mjs` on a quiet machine (`--ab` interleaves variants so load drift cancels). Results for this pass are in `docs/evidence/cosmetic-636/frame-probe*.json`.

@@ -16,6 +16,7 @@ import { GameOverScene } from './scenes/GameOverScene.js';
 import { TakeoverEndScene } from './scenes/TakeoverEndScene.js';
 import { ModDraftScene } from './scenes/ModDraftScene.js';
 import { GlitchPipeline, GLITCH_PIPELINE_KEY } from './shaders/GlitchPipeline.js';
+import { isSoftwareRendererName, setSoftwareRenderer, webglRendererName } from './systems/EffectsLevel.js';
 import { createCrashGuard, showScreen, watchContextLoss } from './platform/crashGuard.js';
 import { detectWebGL, WEBGL_FIX_TIPS } from './platform/webglSupport.js';
 import { installRotateScreen } from './ui/RotateScreen.js';
@@ -46,6 +47,8 @@ export const config = {
   callbacks: {
     postBoot: (game) => {
       game.renderer.pipelines.addPostPipeline(GLITCH_PIPELINE_KEY, GlitchPipeline);
+      // SCREEN FX AUTO resolves to REDUCED on a software renderer (no GPU acceleration)
+      setSoftwareRenderer(isSoftwareRendererName(webglRendererName(game.renderer && game.renderer.gl)));
     },
   },
 };
