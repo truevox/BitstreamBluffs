@@ -174,6 +174,15 @@ export function countsForDailyBest(record) {
 /** Daily Draft only: strict rules, one original day seed, fixed verified
  * upgrade-credit budget, no bought shop boosts and version-four hashed mode.
  */
+/*
+ * HAZARD (patch-survival): `r.draftRulesVersion===DRAFT_RULES_VERSION` compares against the CURRENT version, so
+ * bumping DRAFT_RULES_VERSION in a patch voids every stored draft record (draft bests and draft streak days).
+ * Likewise `isOfficialDaily` depends on the daily rule history staying frozen: add rules only via
+ * DailyPatch.RULE_ERAS (see its JSDoc), never by changing the mapping of past dates.
+ * TODO: count a draft day if the record was official under the rules version in force that day (needs a dated
+ * table of {budget, version} per era in DailyDraft.js; not done here because the budget/credit checks differ per
+ * version and loosening them is not clearly safe).
+ */
 export function countsForDraftDailyBest(r){
   return Boolean(r && r.hashV===4 && r.dailyMode==='draft' &&
     r.draftRulesVersion===DRAFT_RULES_VERSION && r.draftBudget===DRAFT_BUDGET &&

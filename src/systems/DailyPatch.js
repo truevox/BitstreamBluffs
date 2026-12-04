@@ -92,6 +92,37 @@ export class DailyPatch {
   ];
 
   /**
+   * Dated rule eras. Each era says how many of the leading `RULES` are in rotation from its first UTC day
+   * (`fromDay`, in days since the Unix epoch) until the next era starts. Sorted by `fromDay`, first era
+   * `-Infinity`. Past dates keep their rule because they stay in the era that was in force on them.
+   *
+   * HOW TO ADD A DAILY RULE SAFELY:
+   *  1. APPEND the rule to the END of `RULES` (never insert, reorder, rename an id or change modifiers:
+   *     any of those re-maps past dates, and `isOfficialDaily` (Ranking.js) then voids streaks and daily
+   *     bests whose stored `dailyRuleId` no longer matches).
+   *  2. APPEND an era `{ fromDay: <epoch day of a FUTURE UTC date>, count: <new RULES.length> }`.
+   *     Compute fromDay as `Date.parse('YYYY-MM-DDT00:00:00Z') / 86400000`, and pick a date after the release
+   *     ships, so no past or current date changes. Do NOT edit an existing era's count.
+   *  3. Pin it in the rule-era test (dates before the cutover must keep their rule).
+   * A rule's modifiers must also exist in the sim ruleset; that is a sim change (SIM_REVISION), not made here.
+   * @type {{fromDay:number, count:number}[]}
+   */
+  static RULE_ERAS = [{ fromDay: -Infinity, count: 8 }];
+
+  /**
+   * The rule in force on a UTC epoch day: the era table entry in force that day fixes how many of the
+   * leading RULES were in rotation, and the index is `day mod count`. Pure.
+   * @param {number} dayNumber UTC days since the Unix epoch.
+   * @returns {DailyRule}
+   */
+  static ruleForDay(dayNumber) {
+    let era = DailyPatch.RULE_ERAS[0];
+    for (const e of DailyPatch.RULE_ERAS) if (dayNumber >= e.fromDay) era = e;
+    const n = era.count;
+    return DailyPatch.RULES[((dayNumber % n) + n) % n];
+  }
+
+  /**
    * @param {Date} [date=new Date()] interpreted in UTC. An invalid Date falls back to "now".
    * @returns {DailyInfo}
    */
@@ -99,8 +130,7 @@ export class DailyPatch {
     const d = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
     const dateKey = d.toISOString().slice(0, 10);
     const dayNumber = Math.floor(d.getTime() / DAY_MS);
-    const n = DailyPatch.RULES.length;
-    const rule = DailyPatch.RULES[((dayNumber % n) + n) % n];
+    const rule = DailyPatch.ruleForDay(dayNumber);
     return { dateKey, rule, seed: `daily-${dateKey}` };
   }
 

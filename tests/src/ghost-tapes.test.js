@@ -196,7 +196,7 @@ describe('ghost library', () => {
     await lib.saveRun(oldBest);
     await lib.saveRun(oldLatest);
     await lib.saveRun(fresh);
-    expect(lib.course('S1',0)).toMatchObject({best:fresh.runId,latest:fresh.runId,bestDistanceM:15});
+    expect(lib.course('S1',0)).toMatchObject({best:fresh.runId,latest:fresh.runId,legacyBest:oldBest.runId,bestDistanceM:9000}); // record distance is never lowered by a revision change
     expect((await lib.ghostsFor('S1',0,{}, {simRevision:6})).map(({runId}) => runId)).toEqual([fresh.runId]);
     // Displaced legacy tapes are retained, even if no current course role
     // refers to them. Player-initiated historical replay remains possible.

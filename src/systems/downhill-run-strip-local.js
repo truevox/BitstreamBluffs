@@ -6,7 +6,7 @@ import { openDownhillRunTrace } from './downhill-run-strip.js';
 
 export const MAX_LOCAL_RUN_STRIPS = 120;
 const ROLE_NAMES = Object.freeze({ best: 'BEST', latest: 'LATEST', fav0: 'FAVORITE A',
-  fav1: 'FAVORITE B', fav2: 'FAVORITE C' });
+  fav1: 'FAVORITE B', fav2: 'FAVORITE C', legacyBest: 'OLDER PHYSICS' });
 
 /** Return only bounded role handles, not seed or private run metadata to DOM. */
 export async function listLocalRunStrips(library) {

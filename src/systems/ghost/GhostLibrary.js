@@ -66,11 +66,39 @@ export function tapeCompatible(tape) {
 }
 
 function emptyCourse(key, tape) {
-  return { key, seed: tape.seed, biomeMask: tape.biomeMask || 0, latest: null, best: null, bestDistanceM: -1,
+  return { key, seed: tape.seed, biomeMask: tape.biomeMask || 0, latest: null, best: null, legacyBest: null, bestDistanceM: -1,
     favorites: Array(FAVORITE_SLOTS).fill(null), lastPlayedAt: 0 };
 }
 
-/** Role -> runId pairs of a course, merged per run: [{runId, roles:['best','latest']}], at most five. */
+/** Role name of the retained prior-revision Best tape. Listed and exported, never raced (see ghostsFor). */
+export const LEGACY_BEST_ROLE = 'legacyBest';
+/** Player-facing label for the legacy Best role. */
+export const LEGACY_BEST_LABEL = 'OLDER PHYSICS';
+
+/**
+ * Best-role bookkeeping shared by the IndexedDB and memory save paths.
+ * `bestDistanceM` is the course's best distance, a player record: it only ever rises, a physics revision
+ * never lowers it. The Best TAPE, though, is the current revision's best: when a run arrives on a newer
+ * revision than the Best tape, it takes Best even if shorter, and the displaced prior-revision Best tape is
+ * kept as `legacyBest` so it stays referenced (never garbage collected) and listed as OLDER PHYSICS.
+ * Same-revision behavior is unchanged: furthest distance wins, a tie keeps the earlier run.
+ * @param {object} course mutable course entry
+ * @param {object} tape the new run's tape
+ * @param {object|null} oldBest the tape currently referenced by course.best, if loadable
+ */
+function applyBest(course, tape, oldBest) {
+  const stamped = Number.isSafeInteger(tape.simRevision) && tape.simRevision > 0;
+  const newerRevision = stamped && course.best && oldBest?.simRevision !== tape.simRevision;
+  // Beat the Best TAPE's own distance (bestDistanceM may be a higher prior-revision record).
+  const tapeBest = oldBest && !newerRevision && Number.isFinite(oldBest.distanceM) ? oldBest.distanceM : course.bestDistanceM;
+  if (newerRevision || tape.distanceM > tapeBest) {
+    if (newerRevision && oldBest && course.best !== tape.runId) course.legacyBest = course.best;
+    course.best = tape.runId;
+  }
+  if (!(course.bestDistanceM >= tape.distanceM)) course.bestDistanceM = tape.distanceM;
+}
+
+/** Role -> runId pairs of a course, merged per run: [{runId, roles:['best','latest']}], at most five race roles plus the legacy Best. */
 export function courseGhostRuns(course) {
   if (!course) return [];
   const byRun = new Map();
@@ -78,7 +106,8 @@ export function courseGhostRuns(course) {
   add('best', course.best);
   add('latest', course.latest);
   course.favorites.forEach((runId, i) => add(`fav${i}`, runId));
-  return [...byRun].map(([runId, roles]) => ({ runId, roles })).slice(0, MAX_GHOSTS_PER_COURSE);
+  add(LEGACY_BEST_ROLE, course.legacyBest);
+  return [...byRun].map(([runId, roles]) => ({ runId, roles })).slice(0, MAX_GHOSTS_PER_COURSE + 1);
 }
 
 export class GhostLibrary {
@@ -115,6 +144,12 @@ export class GhostLibrary {
       });
       const all = await req2p(db.transaction('courses', 'readonly').objectStore('courses').getAll());
       for (const c of all || []) if (c && typeof c.key === 'string') this.courses.set(c.key, c);
+      // Another tab upgrading the schema must not be blocked by this connection: close and fall back to
+      // memory (the course entries already loaded stay usable) instead of failing silently.
+      db.onversionchange = () => {
+        try { db.close(); } catch { /* already closed */ }
+        if (this._db === db) { this._db = null; this.backend = 'memory'; }
+      };
       this._db = db;
       this.backend = 'idb';
     } catch {
@@ -268,12 +303,7 @@ export class GhostLibrary {
             const next = { ...prior, favorites: [...(prior.favorites || Array(FAVORITE_SLOTS).fill(null))] };
             const finalize = (oldBest) => {
               next.latest = tape.runId;
-              const newerRevision = Number.isSafeInteger(tape.simRevision) && tape.simRevision > 0 &&
-                next.best && oldBest?.simRevision !== tape.simRevision;
-              if (newerRevision || tape.distanceM > next.bestDistanceM) {
-                next.best = tape.runId;
-                next.bestDistanceM = tape.distanceM;
-              }
+              applyBest(next, tape, oldBest);
               next.lastPlayedAt = tape.endedAt || Date.now();
               tapes.put(tape);
               courses.put(next);
@@ -361,12 +391,7 @@ export class GhostLibrary {
     // purposes even when their seed and mask are identical. An old-terrain
     // distance must not permanently outrank every fresh-terrain tape.
     const oldBest = course.best ? (this.tapes.get(course.best) || null) : null;
-    const staleBest = Number.isSafeInteger(tape.simRevision) && tape.simRevision > 0 &&
-      course.best && oldBest?.simRevision !== tape.simRevision;
-    if (staleBest || tape.distanceM > course.bestDistanceM) {
-      course.best = tape.runId;
-      course.bestDistanceM = tape.distanceM;
-    }
+    applyBest(course, tape, oldBest);
     course.lastPlayedAt = tape.endedAt || Date.now();
     // Do not expose the caller's mutable object as the stored identity.
     this.tapes.set(tape.runId,copyRecording(tape));
@@ -430,7 +455,11 @@ export class GhostLibrary {
     const course = await this.freshCourse(seed, biomeMask);
     // A role shows when both the player's global switch (`show`) and the course's own switch allow it.
     const visible = (r) => show[r] !== false && course?.show?.[r] !== false;
-    for (const g of courseGhostRuns(course)) {
+    for (const entry of courseGhostRuns(course)) {
+      // The legacy Best is listed and exported, never raced: it was recorded on older physics.
+      const roles = entry.roles.filter((r) => r !== LEGACY_BEST_ROLE);
+      if (!roles.length) continue;
+      const g = { ...entry, roles };
       if (!g.roles.some(visible)) continue;
       const tape = await this.getTape(g.runId);
       // No silent legacy->current simulation identity inference. Old or
