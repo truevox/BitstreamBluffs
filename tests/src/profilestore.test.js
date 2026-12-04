@@ -2,7 +2,11 @@
 // backfill from stored runs, and corrupt/future-version tolerance.
 import fs from 'fs';
 import { defaultProfile, PROFILE_VERSION, rewardsForLevel, levelForXp, xpForRun } from '../../src/systems/Progression.js';
-import { ProfileStore, PROFILE_KEY, sanitizeProfile, creditRun, backfillFromRuns } from '../../src/systems/ProfileStore.js';
+import { ProfileStore, PROFILE_KEY, PROFILE_BACKUP_PREFIX, sanitizeProfile, creditRun, backfillFromRuns } from '../../src/systems/ProfileStore.js';
+
+import { REG } from '../../src/constants.js';
+import { activeStorageNotices } from '../../src/ui/StorageNotice.js';
+import { NOTICE_TEXT } from '../../src/ui/StorageNoticeLayout.js';
 
 const levels = () => JSON.parse(fs.readFileSync('src/data/progression/levels.json', 'utf8'));
 
@@ -105,18 +109,59 @@ describe('load tolerance', () => {
     expect(p.level).toBe(1);
   });
 
-  test('a future version loads as a clean default without throwing', () => {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 99, xp: 123456, level: 30, futureThing: true }));
+  test('a future version is quarantined, read-only and never overwritten', () => {
+    const blob = JSON.stringify({ v: 99, xp: 123456, level: 30, futureThing: true });
+    localStorage.setItem(PROFILE_KEY, blob);
     const s = new ProfileStore({ levels: levels() });
     const p = s.load();
     expect(p.v).toBe(PROFILE_VERSION);
     expect(p.xp).toBe(0);
     expect(p.futureThing).toBeUndefined();
+    expect(s.readOnly).toBe(true);
+    expect(s.loadIssue).toBe('future-version');
+    expect(s.persistent).toBe(false);
+    // quarantined verbatim
+    const bak = Object.keys(localStorage).filter((k) => k.startsWith(PROFILE_BACKUP_PREFIX));
+    expect(bak).toHaveLength(1);
+    expect(localStorage.getItem(bak[0])).toBe(blob);
+    // a save attempt (and a credit) changes memory only
+    s.save({ ...p, bank: 5 });
+    s.save();
+    expect(s.profile.bank).toBe(5);
+    expect(localStorage.getItem(PROFILE_KEY)).toBe(blob);
   });
 
-  test('only an exact numeric v:1 is trusted; every other version is a clean default', () => {
+  test('read-only store refuses persisted purchases and still leaves the blob alone', () => {
+    const blob = JSON.stringify({ v: 2, xp: 10, bank: 9999 });
+    localStorage.setItem(PROFILE_KEY, blob);
+    const s = new ProfileStore({ levels: levels() });
+    s.load();
+    s.discoverBsodGym();
+    expect(localStorage.getItem(PROFILE_KEY)).toBe(blob);
+  });
+
+  test('the newer-save chip is surfaced and replaces the generic storage-blocked chip', () => {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 99, xp: 1 }));
+    const store = new ProfileStore({ levels: levels() });
+    store.load();
+    const game = { registry: { get: (k) => (k === REG.PROGRESSION ? { store } : null) } };
+    expect(activeStorageNotices(game)).toEqual(['newer']);
+    expect(NOTICE_TEXT.newer).toBe('SAVE FROM A NEWER VERSION - PROGRESS NOT SAVED');
+  });
+
+  test('a normal v1 profile is not read-only and still saves', () => {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 1, xp: 50 }));
+    const s = new ProfileStore({ levels: levels() });
+    s.load();
+    expect(s.readOnly).toBe(false);
+    s.save({ ...s.profile, bank: 3 });
+    expect(JSON.parse(localStorage.getItem(PROFILE_KEY)).bank).toBe(3);
+  });
+
+  test('only an exact numeric v:1 is trusted; every other version is a clean default and is kept aside, never overwritten', () => {
     // Regression: a missing/stringified/array `v` used to be coerced to 1, so another version's
-    // bank/xp/credited leaked into v1 state. Only the literal number 1 may be trusted.
+    // bank/xp/credited leaked into v1 state. Only the literal number 1 may be trusted. A parseable object with an
+    // unusable version is somebody's real save: it is quarantined and the store goes read-only.
     const junk = [
       { xp: 1234, bank: 77 }, // no version at all
       { v: null, xp: 1234 },
@@ -129,9 +174,14 @@ describe('load tolerance', () => {
       { v: 1.5, xp: 1234 },
     ];
     for (const body of junk) {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(body));
-      const p = new ProfileStore({ levels: levels() }).load();
+      const blob = JSON.stringify(body);
+      localStorage.setItem(PROFILE_KEY, blob);
+      const s = new ProfileStore({ levels: levels() });
+      const p = s.load();
       expect([body.v, p.v, p.xp, p.bank]).toEqual([body.v, PROFILE_VERSION, 0, 0]);
+      expect(s.readOnly).toBe(true);
+      s.save();
+      expect(localStorage.getItem(PROFILE_KEY)).toBe(blob);
     }
     // ...and the exact number 1 is still trusted.
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 1, xp: 1234 }));
