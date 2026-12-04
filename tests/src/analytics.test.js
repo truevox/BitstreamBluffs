@@ -247,6 +247,17 @@ describe('queue and disable', () => {
     await runIdle(win);
     expect(loader).toHaveBeenCalled();
   });
+  test('re-enabling after the idle startup was cancelled initializes analytics', async () => {
+    const { a, win, lib, loader } = await boot();
+    a.setEnabled(false);
+    await runIdle(win);
+    expect(loader).not.toHaveBeenCalled();
+    a.setEnabled(true);
+    a.track('first_run_complete', {});
+    await runIdle(win);
+    expect(lib.init).toHaveBeenCalledTimes(1);
+    expect(lib.capture).toHaveBeenCalledTimes(1);
+  });
   test('opting out while the chunk loads never initialises posthog', async () => {
     const win = makeWin();
     const lib = { init: jest.fn(), capture: jest.fn() };
