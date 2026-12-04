@@ -1,33 +1,29 @@
-name: P1 no third-party IP geolocation privacy QA
+name: Analytics privacy QA
 on:
   pull_request:
     paths:
       - '.github/workflows/playtest-privacy-qa.yml'
-      - 'src/systems/PlaytestTelemetry.js'
-      - 'src/systems/PlaytestUpload.js'
-      - 'src/systems/PlaytestGeo.js'
-      - 'tests/src/playtest-geo.test.js'
-      - 'tests/src/playtest-upload.test.js'
-      - 'tests/src/playtest-telemetry.test.js'
-      - 'tools/playtest/**'
+      - 'src/systems/analytics/**'
+      - 'src/ui/AnalyticsNotice.js'
+      - 'src/ui/AboutText.js'
+      - 'src/platform/crashGuard.js'
+      - 'tests/src/analytics.test.js'
       - 'package*.json'
   push:
     branches: [main]
     paths:
       - '.github/workflows/playtest-privacy-qa.yml'
-      - 'src/systems/PlaytestTelemetry.js'
-      - 'src/systems/PlaytestUpload.js'
-      - 'src/systems/PlaytestGeo.js'
-      - 'tests/src/playtest-geo.test.js'
-      - 'tests/src/playtest-upload.test.js'
-      - 'tests/src/playtest-telemetry.test.js'
-      - 'tools/playtest/**'
+      - 'src/systems/analytics/**'
+      - 'src/ui/AnalyticsNotice.js'
+      - 'src/ui/AboutText.js'
+      - 'src/platform/crashGuard.js'
+      - 'tests/src/analytics.test.js'
       - 'package*.json'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  no-geo:
+  analytics-privacy:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -46,21 +42,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
-      - name: Test opt-out, collector preservation, cache and queue migration
-        run: npm test -- --runInBand tests/src/playtest-geo.test.js tests/src/playtest-telemetry.test.js tests/src/playtest-upload.test.js
-      - name: Check ruleset and compile actual production bundle
+      - name: Test enable matrix (GPC, opt-out, no key), schema whitelist, lazy import, key cleanup
+        run: npm test -- --runInBand tests/src/analytics.test.js tests/src/settings-layout.test.js tests/src/data-reset.test.js
+      - name: Compile the production bundle without a key; analytics must be inert and legacy collectors absent
         run: |
-          node tools/ruleset/build-ruleset.mjs --check
-          node tools/ruleset/build-ruleset.mjs --check-identity
           npm run build
-          if grep -R -l 'ipapi.co/json' dist/assets; then echo 'Unexpected legacy IP geolocation code shipped'; exit 1; fi
-      - name: Install actual Chromium and libraries
-        run: |
-          if ! npx playwright install --with-deps chromium; then
-            echo '::warning::Dependency mirror unavailable; trying installed runner libraries'
-            npx playwright install chromium
-          fi
-      - name: Compiled game, consent and real network assertions
-        run: |
-          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
-          node tools/playtest/test-no-third-party-geo-browser.mjs
+          if grep -R -l -E 'script\.google\.com|ipapi\.co/json' dist/assets; then echo 'Unexpected legacy collector shipped'; exit 1; fi
+          # posthog-js must be its own lazy chunk, never inside the entry chunk
+          if grep -l -F '$pageleave' dist/assets/main-*.js; then echo 'posthog-js leaked into the entry chunk'; exit 1; fi
+          grep -l -F '$pageleave' dist/assets/*.js | grep -q . || { echo 'posthog-js lazy chunk missing'; exit 1; }

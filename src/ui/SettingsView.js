@@ -39,6 +39,8 @@ import { hasOverrides } from '../systems/KeyBindings.js';
 import { normalizeControlLayout } from '../systems/ControlLayouts.js';
 import { downloadExport } from '../systems/DataExport.js';
 import { deleteAllGameData } from '../systems/DataReset.js';
+import { analyticsStatus } from '../systems/analytics/Analytics.js';
+import { copyText } from './Clipboard.js';
 
 const MUSEUM_PATH = 'tools/museum-of-bad-physics.html';
 /** Settings that survive RESET SETTINGS TO DEFAULTS (a privacy choice and a typed convenience, not preferences). */
@@ -320,9 +322,25 @@ export class SettingsView extends View {
     return [
       { kind: 'static', disabled: true, heading: true, color: mem ? 'amber' : 'lime', label: mem ? 'NOT SAVING - STORAGE BLOCKED' : 'SAVING TO THIS BROWSER',
         desc: mem ? 'THIS BROWSER IS BLOCKING STORAGE (PRIVATE WINDOW?). PROGRESS WILL BE LOST WHEN YOU CLOSE THE TAB.' : '' },
-      { kind: 'choice', label: 'TELEMETRY', options: onOff(), desc: 'ANONYMOUS PLAYTEST STATS. ONLY PLAYTEST BUILDS SEND THEM. OFF STOPS IT AT ONCE.',
-        get: () => st().telemetry !== 'off', set: (v) => this._set('telemetry', v ? 'on' : 'off') },
-      { kind: 'action', label: 'PRIVACY', color: 'cyan', sub: 'WHAT IS STORED / SENT', desc: 'WHAT THE GAME STORES ON THIS DEVICE AND WHAT PLAYTEST STATS CONTAIN.', onSelect: () => this._openPrivacy() },
+      { kind: 'choice', label: 'ANALYTICS',
+        get options() {
+          const r = analyticsStatus().reason;
+          if (r === 'gpc') return [{ value: 'locked', label: 'OFF (BROWSER PRIVACY SIGNAL)' }];
+          if (r === 'no-key') return [{ value: 'locked', label: 'OFF' }];
+          return onOff();
+        },
+        desc: () => {
+          const r = analyticsStatus().reason;
+          if (r === 'gpc') return 'YOUR BROWSER SENDS A GLOBAL PRIVACY CONTROL SIGNAL, SO ANALYTICS STAYS OFF.';
+          if (r === 'no-key') return 'NOT ACTIVE IN THIS BUILD. NOTHING IS SENT.';
+          return 'ANONYMOUS GAMEPLAY STATS, USED ONLY TO IMPROVE THE GAME AND FIX CRASHES. OFF STOPS IT AT ONCE.';
+        },
+        get: () => { const r = analyticsStatus().reason; return r === 'gpc' || r === 'no-key' ? 'locked' : st().telemetry !== 'off'; },
+        set: (v) => { const r = analyticsStatus().reason; if (r !== 'gpc' && r !== 'no-key' && typeof v === 'boolean') this._set('telemetry', v ? 'on' : 'off'); } },
+      ...(analyticsStatus().anonymousId ? [{ kind: 'action', label: 'ANALYTICS ID', color: 'cyan', sub: analyticsStatus().anonymousId.slice(0, 8).toUpperCase(),
+        desc: 'YOUR RANDOM ANONYMOUS ID. SELECT TO COPY IT. SEND IT WITH A DELETION REQUEST.',
+        onSelect: () => { copyText(analyticsStatus().anonymousId).then((ok) => this._flash(ok ? 'ANALYTICS ID COPIED' : 'COULD NOT COPY')).catch(() => {}); } }] : []),
+      { kind: 'action', label: 'PRIVACY', color: 'cyan', sub: 'WHAT IS STORED / SENT', desc: 'WHAT THE GAME STORES ON THIS DEVICE AND WHAT ANONYMOUS ANALYTICS CONTAIN.', onSelect: () => this._openPrivacy() },
       { kind: 'action', label: 'EXPORT SAVE', color: 'lime', sub: 'DOWNLOAD FILE', desc: 'DOWNLOAD YOUR SETTINGS, PROFILE AND RUN HISTORY AS A FILE. GHOSTS ARE NOT INCLUDED.', onSelect: () => this._export() },
       { kind: 'action', label: 'RESET SETTINGS', color: 'amber', sub: 'KEEPS YOUR PROGRESS', desc: 'PUT EVERY SETTING BACK TO ITS DEFAULT. YOUR PROFILE, RUNS AND GHOSTS ARE NOT TOUCHED.', onSelect: () => this._confirmReset() },
       { kind: 'action', label: 'DELETE ALL DATA', color: 'danger', sub: 'CANNOT BE UNDONE', subColor: 'danger', subAlpha: 0.9,

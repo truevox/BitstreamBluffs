@@ -7,7 +7,8 @@ import { EVIDENCE_DB } from '../../src/systems/replay/evidenceStore.js';
 import { SUSPEND_SLOT_DB } from '../../src/systems/savestate/localSuspendSlot.js';
 import { LAB_CHECKPOINT_DB } from '../../src/systems/brain/localBrainCheckpoints.js';
 import { PROFILE_KEY } from '../../src/systems/ProfileStore.js';
-import { QUEUE_KEY, PLAYER_KEY } from '../../src/systems/PlaytestUpload.js';
+const QUEUE_KEY = 'bb.playtest.upload.v1';
+const PLAYER_KEY = 'bb.playtest.player.v1';
 import { DEV_MODE_KEY } from '../../src/systems/DevMode.js';
 
 describe('delete-all key list', () => {
@@ -15,7 +16,7 @@ describe('delete-all key list', () => {
     expect([...OWNED_IDB_NAMES].sort()).toEqual([STORAGE.dbName, GHOST_DB, ATTEMPT_HISTORY_DB, EVIDENCE_DB, SUSPEND_SLOT_DB, LAB_CHECKPOINT_DB].sort());
   });
   test('every localStorage key the game writes is caught by the prefix, foreign keys are not', () => {
-    for (const k of [STORAGE.settingsKey, PROFILE_KEY, 'bb.profile.bak.123', QUEUE_KEY, PLAYER_KEY, DEV_MODE_KEY, 'bb.tutorialDone', 'bb.tuckShows', 'bb.platform.v1.x', TELEMETRY_OPTOUT_KEY]) expect(LS_PREFIX.test(k)).toBe(true);
+    for (const k of [STORAGE.settingsKey, PROFILE_KEY, 'bb.profile.bak.123', QUEUE_KEY, PLAYER_KEY, DEV_MODE_KEY, 'bb.tutorialDone', 'bb.tuckShows', 'bb.platform.v1.x', TELEMETRY_OPTOUT_KEY, 'bb.analytics.ph', 'bb.analytics.noticeSeen']) expect(LS_PREFIX.test(k)).toBe(true);
     expect(ownedKeys(['bb.settings', 'theme', 'bbx', 'other.bb.key', 'bb-lab'])).toEqual(['bb.settings', 'bb-lab']);
   });
   test('export never includes ids, backups or the dev flag', () => {

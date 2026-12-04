@@ -7,8 +7,6 @@ import {
 	canLaunchAttractDemo,
 } from '../../src/systems/replay/AttractDemo.js';
 import { validateTakeoverDescriptor, retryDescriptor } from '../../src/systems/replay/Takeover.js';
-import { createPlaytestRecorder } from '../../src/systems/PlaytestTelemetry.js';
-import { EVT } from '../../src/events.js';
 
 describe('P1 #75 source-locked playable attract demo', () => {
 	test('builds a descriptor against the running build ruleset by default', () => {
@@ -58,26 +56,5 @@ describe('P1 #75 source-locked playable attract demo', () => {
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', modalOpen: true })).toBe(false);
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', starting: true })).toBe(false);
 		expect(canLaunchAttractDemo({ suspendStatus: 'empty', pendingOneShot: true })).toBe(false);
-	});
-
-	test('attract demo and its takeover suffix never enter playtest telemetry', () => {
-		const recorder = createPlaytestRecorder({ version: 'issue-75-test', now: () => 0 });
-		recorder.start();
-		recorder.event(EVT.RUN_START, { attractDemo: true, practice: true, takeover: true });
-		recorder.event(EVT.INPUT_ACTION, { action: 'hop', pressed: true, source: 'keyboard' });
-		recorder.event(EVT.TRICK, { trick: 'flip', score: 10 });
-		recorder.tick(120);
-		recorder.event(EVT.RUN_ABORT, { reason: 'attract-demo-exit', practice: true, takeover: true });
-
-		expect(recorder.snapshot().events.map(event => event.type)).toEqual(['recording_start']);
-
-		// The ignored state ends with the demo; ordinary player runs remain measurable.
-		recorder.event(EVT.RUN_START, { practice: true });
-		recorder.event(EVT.INPUT_ACTION, { action: 'hop', pressed: true, source: 'keyboard' });
-		expect(recorder.snapshot().events.map(event => event.type)).toEqual([
-			'recording_start',
-			'runStart',
-			'inputAction',
-		]);
 	});
 });
