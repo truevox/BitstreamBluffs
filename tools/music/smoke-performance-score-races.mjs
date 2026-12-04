@@ -23,31 +23,31 @@ try{
 	await page.keyboard.press('x');
 	await page.evaluate(()=>{
 		const t=window.__bbGame.scene.getScene('TitleScene');
-		t.menu.items.find(x=>x.label==='SETTINGS').onSelect();
-		t.view.menu.items.find(x=>x.label==='MANAGE SOUND').onSelect();
-		t.view.soundView.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
+		t.menu.items.find(x=>x.label==='MORE').onSelect();t.view.menu.items.find(x=>x.label==='SETTINGS').onSelect();
+		t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));t.view.menu.items.find(x=>x.label==='MANAGE MUSIC').onSelect();
+		t.view.sub.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
 	});
 	await Promise.race([requested,new Promise((_,reject)=>setTimeout(
 		()=>reject(Error('Score A not fetched')),20000))]);
 	const atA=await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return {songIndex:v.songIndex,status:v.scoreStatus,score:v.score};
 	});
 	assert.equal(atA.songIndex,0);
 	assert.equal(atA.score,null);
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v._song(1);
 	});
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v.score?.songId==='local-one-more-run-bitstream-bluffs' &&
 			v.lab.pack?.id===v.score.songId;
 	},null,{timeout:35000});
 	releaseA();
 	await page.waitForTimeout(550);
 	const after=await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return {song:v.lab.track.id,score:v.score?.songId,
 			status:v.scoreStatus,hash:v.score?.scoreHash};
 	});
@@ -56,7 +56,7 @@ try{
 	assert.equal(after.hash,'de3cb9b095e183c9996b1edec22bc870f3d2bdbf3502c67615f9a687aa32529c');
 	console.log('SCORE_A_DELAYED_AFTER_TRACK_B_NEVER_CORRUPTS_B_DIAGNOSTICS_PASS',after);
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v.close();
 	});
 	assert.deepEqual(errors,[]);
@@ -77,17 +77,17 @@ try{
 	await invalid.keyboard.press('x');
 	await invalid.evaluate(()=>{
 		const t=window.__bbGame.scene.getScene('TitleScene');
-		t.menu.items.find(x=>x.label==='SETTINGS').onSelect();
-		t.view.menu.items.find(x=>x.label==='MANAGE SOUND').onSelect();
-		t.view.soundView.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
+		t.menu.items.find(x=>x.label==='MORE').onSelect();t.view.menu.items.find(x=>x.label==='SETTINGS').onSelect();
+		t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));t.view.menu.items.find(x=>x.label==='MANAGE MUSIC').onSelect();
+		t.view.sub.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
 	});
 	await invalid.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v.scoreStatus.startsWith('SCORE REJECTED:') &&
 			v.lab.pack&&v.lab.activeNodes.size>=7;
 	},null,{timeout:42000});
 	const broken=await invalid.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return {score:v.score,error:v.scoreStatus,playing:v.lab.started,
 			instrumentNodes:v.lab.activeNodes.size};
 	});

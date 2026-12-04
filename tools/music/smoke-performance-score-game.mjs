@@ -21,16 +21,16 @@ try{
 	await page.keyboard.press('x');
 	await page.evaluate(()=>{
 		const title=window.__bbGame.scene.getScene('TitleScene');
-		title.menu.items.find(i=>i.label==='SETTINGS').onSelect();
-		title.view.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-		title.view.soundView.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
+		title.menu.items.find(i=>i.label==='MORE').onSelect();title.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+		title.view._gotoTab(title.view.tabs.findIndex(z=>z.id==='audio'));title.view.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+		title.view.sub.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
 	});
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v?.score?.songId==='FEsxYVStla4'&&v.lab.pack&&v.lab.activeNodes.size>=7;
 	},null,{timeout:45000});
 	const stateBefore=await page.evaluate(()=>{
-		const g=window.__bbGame, v=g.scene.getScene('TitleScene').view.soundView.labView;
+		const g=window.__bbGame, v=g.scene.getScene('TitleScene').view.sub.labView;
 		return {
 			score:v.score.scoreHash,
 			song:v.score.songId,
@@ -53,25 +53,25 @@ try{
 	for(let idx=0;idx<4;idx++){
 		if(idx>0){
 			await page.evaluate(i=>
-				window.__bbGame.scene.getScene('TitleScene').view.soundView.labView._song(i),idx);
+				window.__bbGame.scene.getScene('TitleScene').view.sub.labView._song(i),idx);
 			await page.waitForFunction(index=>{
-				const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+				const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 				return v.songIndex===index&&v.score?.songId===v.lab.catalog[index].id&&
 					v.lab.pack?.id===v.lab.catalog[index].id;
 			},idx,{timeout:45000});
 		}
 		const seek=await page.evaluate(index=>{
-			const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+			const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 			v._solo('DRUMS');
 			return v.lab.seekTo(60+index*10);
 		},idx);
 		assert.equal(seek,true);
 		await page.waitForFunction(()=>{
-			const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+			const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 			return v.lab?.activeNodes.size>=7;
 		},null,{timeout:30000});
 		const evidence=await page.evaluate(()=>{
-			const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+			const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 			v._tick();
 			v._markIssue();
 			const recent=v.markers.at(-1);
@@ -105,7 +105,7 @@ try{
 	assert.equal(new Set(markers.map(e=>e.hash)).size,4);
 	const downloadPromise=page.waitForEvent('download',{timeout:15000});
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v.exportButton.zone.emit('pointerdown');
 	});
 	const download=await downloadPromise;
@@ -121,27 +121,27 @@ try{
 		name:download.suggestedFilename()});
 
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v.clearButton.zone.emit('pointerdown');
 	});
 	const cleaned=await page.evaluate(()=>{
 		const g=window.__bbGame;
-		const v=g.scene.getScene('TitleScene').view.soundView.labView;
+		const v=g.scene.getScene('TitleScene').view.sub.labView;
 		return {markers:v.markers.length,
 			exportDisabled:v.exportButton.disabled,clearDisabled:v.clearButton.disabled};
 	});
 	assert.deepEqual(cleaned,{markers:0,exportDisabled:true,clearDisabled:true});
 	await page.evaluate(()=>{
 		const title=window.__bbGame.scene.getScene('TitleScene');
-		title.view.soundView.labView.close();
-		title.view.soundView.close();
+		title.view.sub.labView.close();
+		title.view.sub.close();
 	});
 	const final=await page.evaluate(()=>{
 		const g=window.__bbGame;
 		return {gameSave:Object.fromEntries(Object.entries(localStorage)),
 			liveMusic:g.registry.get('audioSynth')._stemMusic.started,
 			settings:g.registry.get('settings').dynamicOrchestra,
-			labGone:!g.scene.getScene('TitleScene').view.soundView};
+			labGone:!g.scene.getScene('TitleScene').view.sub};
 	});
 	assert.deepEqual(final.gameSave,stateBefore.gameSave);
 	assert.equal(final.settings,false);

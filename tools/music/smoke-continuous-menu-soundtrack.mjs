@@ -91,13 +91,17 @@ try{
 	// Use actual Settings UI's own setter, saved through updateSetting.
 	const ui=await page.evaluate(()=>{
 		const scene=window.__bbGame.scene.getScene('TitleScene');
-		const item=scene.menu.items.find(x=>x.label==='SETTINGS');
-		if(!item)throw Error('No SETTINGS');
-		item.onSelect();
-		const manager=scene.view.menu.items.find(x=>x.label==='MANAGE SOUND');
-		if(!manager)throw Error('No MANAGE SOUND');
+		const more=scene.menu.items.find(x=>x.label==='MORE');
+		if(!more)throw Error('No MORE');
+		more.onSelect();
+		const settingsRow=scene.view.menu.items.find(x=>x.label==='SETTINGS');
+		if(!settingsRow)throw Error('No SETTINGS');
+		settingsRow.onSelect();
+		scene.view._gotoTab(scene.view.tabs.findIndex(z=>z.id==='audio'));
+		const manager=scene.view.menu.items.find(x=>x.label==='MANAGE MUSIC');
+		if(!manager)throw Error('No MANAGE MUSIC');
 		manager.onSelect();
-		const sound=scene.view.soundView;
+		const sound=scene.view.sub;
 		const shuffle=sound.menu.items.find(x=>x.label==='SHUFFLE SONGS');
 		const lab=sound.menu.items.find(x=>x.label==='MUSIC LAB');
 		if(!shuffle||!lab)throw Error('Missing SOUND UI setting or lab');

@@ -18,10 +18,10 @@ try{
 		store.save({...store.profile,bank:260});
 		game.registry.set('profile',store.profile);
 		const scene=game.scene.getScene('TitleScene');
-		scene.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+		scene.menu.items.find(i=>i.label==='MORE').onSelect();scene.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
 		const settings=scene.view;
-		settings.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-		const sound=settings.soundView;
+		settings._gotoTab(settings.tabs.findIndex(z=>z.id==='audio'));settings.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+		const sound=settings.sub;
 		const before={
 			locked:!sound._unlocked(),
 			price:sound.menu.items.find(i=>i.label.startsWith('UNLOCK ORIGINAL VOCALS'))?.label,

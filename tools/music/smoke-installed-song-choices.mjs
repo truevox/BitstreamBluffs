@@ -25,10 +25,10 @@ try {
 		},count,{timeout:30000});
 		const snapshot=await page.evaluate(()=>{
 			const game=window.__bbGame,title=game.scene.getScene('TitleScene');
-			title.menu.items.find(x=>x.label==='SETTINGS').onSelect();
+			title.menu.items.find(x=>x.label==='MORE').onSelect();title.view.menu.items.find(x=>x.label==='SETTINGS').onSelect();
 			const settings=title.view;
-			settings.menu.items.find(x=>x.label==='MANAGE SOUND').onSelect();
-			const sound=settings.soundView;
+			settings._gotoTab(settings.tabs.findIndex(z=>z.id==='audio'));settings.menu.items.find(x=>x.label==='MANAGE MUSIC').onSelect();
+			const sound=settings.sub;
 			const item=sound.menu.items.find(x=>x.label.startsWith('SELECT TRACKS ('));
 			if(!item)throw Error('Missing installed music picker');
 			item.onSelect();

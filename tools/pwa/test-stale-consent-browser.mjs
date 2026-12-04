@@ -14,7 +14,7 @@ try{
   const game=window.__bbGame,controller=game.registry.get('offlineMusicDownloads'),title=game.scene.getScene('TitleScene');
   const activate=(menu,label)=>{const i=menu.items.findIndex(x=>x.label===label);if(i<0)throw Error('Missing menu item '+label);menu.setSelected(i,true);menu.handleAction('confirm');};
   const wait=async test=>{for(let i=0;i<200;i++){if(test())return;await new Promise(r=>setTimeout(r,100));}throw Error('Timeout '+JSON.stringify(controller.state));};
-  activate(title.menu,'SETTINGS');activate(title.view.menu,'MANAGE SOUND');const sound=title.view.soundView;activate(sound.menu,'OFFLINE MUSIC');const view=sound.offlineView;await wait(()=>!view.pending&&controller.state.status==='download-required');
+  activate(title.menu,'MORE');activate(title.view.menu,'SETTINGS');title.view._gotoTab(title.view.tabs.findIndex(z=>z.id==='audio'));activate(title.view.menu,'MANAGE MUSIC');const sound=title.view.sub;activate(sound.menu,'OFFLINE MUSIC');const view=sound.offlineView;await wait(()=>!view.pending&&controller.state.status==='download-required');
   activate(view.menu,'DOWNLOAD / REPAIR');if(!view.armed||view.menu.items.find(i=>i.label==='CONFIRM DOWNLOAD').disabled)throw Error('Did not arm download');
   const firstNext=controller.plan.nextBiome,old=game.registry.get('profile');const next={...old,unlocked:{...old.unlocked,biomes:[...new Set([...(old.unlocked?.biomes||[]),firstNext])]}};
   const rev=controller._planRevision;game.registry.set('profile',next);await wait(()=>controller._planRevision>rev&&!controller.replanning&&!controller._contextRefreshTicket);

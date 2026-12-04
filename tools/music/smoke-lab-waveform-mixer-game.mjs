@@ -20,7 +20,7 @@ const world=async(x,y)=>page.evaluate(({x,y})=>{
 },{x,y});
 const lab=()=>page.evaluate(()=>{
   const g=window.__bbGame,t=g.scene.getScene('TitleScene');
-  const v=t.view?.soundView?.labView;
+  const v=t.view?.sub?.labView;
   const a=g.registry.get('audioSynth');
   const orig=a?._stemMusic;
   return {song:v?.lab?.track?.id,score:v?.score?.songId,
@@ -49,12 +49,12 @@ try{
   await page.keyboard.press('x');
   await page.evaluate(()=>{
     const t=window.__bbGame.scene.getScene('TitleScene');
-    t.menu.items.find(i=>i.label==='SETTINGS').onSelect();
-    t.view.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-    t.view.soundView.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
+    t.menu.items.find(i=>i.label==='MORE').onSelect();t.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+    t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));t.view.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+    t.view.sub.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
   });
   await page.waitForFunction(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view?.soundView?.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view?.sub?.labView;
     return v?.score?.songId==='FEsxYVStla4'&&v.lab.pack&&
       v.lab.activeNodes.size>=6;
   },null,{timeout:50000});
@@ -69,7 +69,7 @@ try{
   const mixerPos=await world(6+155+34,7+235+7);
   await page.mouse.click(mixerPos.x,mixerPos.y);
   await page.waitForFunction(()=>
-    !!window.__bbGame.scene.getScene('TitleScene').view?.soundView?.labView?.mixerView,
+    !!window.__bbGame.scene.getScene('TitleScene').view?.sub?.labView?.mixerView,
   null,{timeout:8000});
   const opened=await lab();
   assert.equal(opened.mixer,true);
@@ -109,13 +109,13 @@ try{
 
   // Keyboard/gamepad action contract: left on selected BASS goes normal.
   await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
     v.mixerView.handleAction('left');
   });
   let keyboard=await lab();
   assert.equal(keyboard.levels.bass,1);
   await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
     v.mixerView.handleAction('confirm'); // turns solo off
   });
   keyboard=await lab();
@@ -140,15 +140,15 @@ try{
   const notesPos=await world(6+80+35,7+235+7);
   await page.mouse.click(notesPos.x,notesPos.y);
   await page.waitForFunction(()=>{
-    const i=window.__bbGame.scene.getScene('TitleScene').view?.soundView?.labView?.inspector;
+    const i=window.__bbGame.scene.getScene('TitleScene').view?.sub?.labView?.inspector;
     return !!i;
   },null,{timeout:8000});
   await page.evaluate(()=>{
-    const i=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView.inspector;
+    const i=window.__bbGame.scene.getScene('TitleScene').view.sub.labView.inspector;
     i.setRole('bass');
   });
   await page.waitForFunction(()=>{
-    const i=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView.inspector;
+    const i=window.__bbGame.scene.getScene('TitleScene').view.sub.labView.inspector;
     return i.waveformSource==='bass'&&i.waveformCoverage>.35;
   },null,{timeout:10000});
   const inspect=await lab();
@@ -163,7 +163,7 @@ try{
 
   // No player profile/selection changed in either sandbox overlay.
   await page.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
     v._closeInspector();v.destroy();
   });
   const after=await lab();

@@ -23,9 +23,9 @@ try{
  const settingsUI=await page.evaluate(()=>{
   const g=window.__bbGame;const t=g.scene.getScene('TitleScene');
   const selection=g.registry.get('audioSynth').settings.musicEnabledSongs;
-  t.menu.items.find(i=>i.label==='SETTINGS').onSelect();
-  const settings=t.view;settings.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-  const sound=settings.soundView;
+  t.menu.items.find(i=>i.label==='MORE').onSelect();t.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+  const settings=t.view;settings._gotoTab(settings.tabs.findIndex(z=>z.id==='audio'));settings.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+  const sound=settings.sub;
   const selector=sound.menu.items.find(i=>i.label==='SELECT TRACKS (33)');
   if(!selector)throw Error('33-song selector missing');
   selector.onSelect();const library=sound.libraryView;

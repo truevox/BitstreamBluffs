@@ -21,18 +21,18 @@ try{
 	await page.evaluate(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
 		p.menu.items.find(x=>x.label==='SETTINGS').onSelect();
-		p.view.menu.items.find(x=>x.label==='MANAGE SOUND').onSelect();
-		p.view.soundView.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
+		p.view._gotoTab(p.view.tabs.findIndex(z=>z.id==='audio'));p.view.menu.items.find(x=>x.label==='MANAGE MUSIC').onSelect();
+		p.view.sub.menu.items.find(x=>x.label==='MUSIC LAB').onSelect();
 	});
 	await page.waitForFunction(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		const l=p.view?.soundView?.labView;
+		const l=p.view?.sub?.labView;
 		return l?.score?.songId==='FEsxYVStla4'&&l.lab.pack;
 	},null,{timeout:42000});
 	const nested=await page.evaluate(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		return {paused:p.sys.isActive(),lab:p.view.soundView.labView.score.songId,
-			btnDisabled:p.view.soundView.labView.inspectButton.disabled};
+		return {paused:p.sys.isActive(),lab:p.view.sub.labView.score.songId,
+			btnDisabled:p.view.sub.labView.inspectButton.disabled};
 	});
 	assert.equal(nested.paused,true);
 	assert.equal(nested.btnDisabled,false);
@@ -40,10 +40,10 @@ try{
 	await page.keyboard.press('n');
 	await page.waitForFunction(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		return !!p.view.soundView.labView.inspector;
+		return !!p.view.sub.labView.inspector;
 	},null,{timeout:10000});
 	const note=await page.evaluate(()=>{
-		const i=window.__bbGame.scene.getScene('PauseScene').view.soundView.labView.inspector;
+		const i=window.__bbGame.scene.getScene('PauseScene').view.sub.labView.inspector;
 		return {role:i.role,score:i.score.scoreHash,
 			selected:i.selectedId,pressedAlt:true};
 	});
@@ -52,12 +52,12 @@ try{
 	await page.keyboard.press('Escape');
 	await page.waitForFunction(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		return p?.view?.soundView?.labView?.inspector===null;
+		return p?.view?.sub?.labView?.inspector===null;
 	},null,{timeout:10000});
 	const cameBack=await page.evaluate(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		return {pauseActive:p.sys.isActive(),musicLabAlive:p.view.soundView.labView.alive,
-			inspector:p.view.soundView.labView.inspector};
+		return {pauseActive:p.sys.isActive(),musicLabAlive:p.view.sub.labView.alive,
+			inspector:p.view.sub.labView.inspector};
 	});
 	assert.equal(cameBack.pauseActive,true);
 	assert.equal(cameBack.musicLabAlive,true);
@@ -65,8 +65,8 @@ try{
 	console.log('INSPECTOR_ESCAPE_RETURNS_TO_SAME_PAUSED_MUSIC_LAB_PASS');
 	await page.evaluate(()=>{
 		const p=window.__bbGame.scene.getScene('PauseScene');
-		p.view.soundView.labView.close();
-		p.view.soundView.close();
+		p.view.sub.labView.close();
+		p.view.sub.close();
 		p.view.close();
 	});
 	const after=await page.evaluate(()=>({

@@ -21,8 +21,9 @@ try {
 	const settings=await page.evaluate(()=>{
 		const game=window.__bbGame;
 		const scene=game.scene.getScene('TitleScene');
-		scene.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+		scene.menu.items.find(i=>i.label==='MORE').onSelect();scene.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
 		const view=scene.view;
+		view._gotoTab(view.tabs.findIndex(z=>z.id==='audio'));
 		const labels=view.menu.items.map(i=>i.label);
 		const wind=view.menu.items.find(i=>i.label==='SLED WIND');
 		return {labels,wind:wind?.get(),songToggles:labels.filter(x=>x.startsWith('TRACK')).length,
@@ -31,15 +32,15 @@ try {
 	console.log('SETTINGS_RAW',settings);
 	assert.equal(settings.songToggles,0);
 	assert.equal(settings.wind,1);
-	assert.ok(settings.labels.includes('MANAGE SOUND'));
+	assert.ok(settings.labels.includes('MANAGE MUSIC'));
 	assert.equal(settings.labels.filter(l=>l.endsWith('VOLUME')).length,3);
-	assert.ok(settings.panelH<=200);
+	assert.ok(settings.panelH<=270); // tabbed Settings panel must fit the 270px GAME_HEIGHT (was a 200px flat list)
 	console.log('SETTINGS_COMPRESSED_AND_FOURTH_WIND_SLIDER_PASS',settings);
 	const manage=await page.evaluate(()=>{
 		const game=window.__bbGame;
 		const view=game.scene.getScene('TitleScene').view;
-		view.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-		const sound=view.soundView;
+		view._gotoTab(view.tabs.findIndex(z=>z.id==='audio'));view.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+		const sound=view.sub;
 		return {
 			labels:sound.menu.items.map(i=>i.label),
 			badge:sound.menu.rows.find(r=>r.badge)?.badge?.main?.text,
@@ -55,16 +56,16 @@ try {
 	console.log('MANAGE_SOUND_FOUR_SONGS_DYNAMIC_AND_VOCALS_UNLOCK_PASS',manage);
 	await page.keyboard.press('x');
 	await page.evaluate(()=>{
-		const sound=window.__bbGame.scene.getScene('TitleScene').view.soundView;
+		const sound=window.__bbGame.scene.getScene('TitleScene').view.sub;
 		sound.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
 	});
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView?.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub?.labView;
 		return v?.lab?.ready && v.lab.pack && v.lab.activeNodes.size>=7;
 	},null,{timeout:55000});
 	const lab=await page.evaluate(()=>{
 		const game=window.__bbGame;
-		const lab=game.scene.getScene('TitleScene').view.soundView.labView;
+		const lab=game.scene.getScene('TitleScene').view.sub.labView;
 		const director=lab.lab;
 		return {
 			sameDirectorImplementation:director.constructor===game.registry.get('audioSynth')._stemMusic.constructor,
@@ -88,7 +89,7 @@ try {
 	assert.ok(lab.menu.includes('BACK 10 SECONDS'));
 	console.log('LAB_IDENTICAL_ENGINE_SANDBOX_PASS',lab);
 	const playback=await page.evaluate(()=>{
-		const view=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const view=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		view._dynamic(true);
 		view._biome('crystal-cavern');
 		view._air(true);
@@ -116,14 +117,14 @@ try {
 	await page.evaluate(()=>{
 		const game=window.__bbGame;
 		const settings=game.scene.getScene('TitleScene').view;
-		settings.soundView.labView.close();
-		settings.soundView.close();
-		return settings.soundView;
+		settings.sub.labView.close();
+		settings.sub.close();
+		return settings.sub;
 	});
 	const cleanup=await page.evaluate(()=>{
 		const g=window.__bbGame;
 		const v=g.scene.getScene('TitleScene').view;
-		return {labDestroyed:v.soundView===null,
+		return {labDestroyed:v.sub===null,
 			settingsStillOpen:v.alive,
 			livePlaying:g.registry.get('audioSynth')._stemMusic.started,
 			settingsStillOriginal:g.registry.get('settings').dynamicOrchestra===false};
