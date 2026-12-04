@@ -1,10 +1,12 @@
 # Morgan — Bitstream Bluffs working checkpoint
 
-Last reconciled: 2026-12-04 14:31 UTC. Main `99e3637ce26c3d7e0efebc7f71863dd589a9db77` (v2.34.0/SIM13, ruleset `776e76e2`) [exact Pages build/deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/47338835443) passed. No independent installed-client update check.
+Last reconciled: 2026-12-04 22:40 UTC. Main `7a260c148b78f5fd708cdb17702b3e4eafddc176` (v2.34.2/SIM13) [exact Pages build/deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/47434347213) passed. No independent installed-client update check.
 Goal: advance the handed [#168](https://github.com/truevox/BitstreamBluffs/issues/168)
 portfolio one independently testable Morgan slice at a time. The tracker is a closed historical report, not feature completion. “Keep going” means reconcile the two open issues and six owned draft dispositions, not take over another lane or merge a draft.
 
 ## Next actions
+
+- **v2.34.2 shipped on Pages:** [#651](https://github.com/truevox/BitstreamBluffs/pull/651) restores recorded boost ownership in replay and expands Crash Coach candidate inputs; [#652](https://github.com/truevox/BitstreamBluffs/pull/652) bumps version and requires future merges to main to include a version bump (bundled PRs can share one). SIM13 and #287's scoring/tracker/constants blobs are unchanged; keep the exact test-only review target. No new local Jest receipt or first publicly playable third-party release established.
 
 - **v2.34.0 launch hardening shipped on Pages:** [#647](https://github.com/truevox/BitstreamBluffs/pull/647) adds ordered profile migrations, save import/backup, itch embedding and analytics controls. Exact main [PWA retention](https://github.com/truevox/BitstreamBluffs/actions/runs/47338835033) and [privacy QA](https://github.com/truevox/BitstreamBluffs/actions/runs/47338834999) passed; [PR itch package QA](https://github.com/truevox/BitstreamBluffs/actions/runs/47333682605) passed a simulated iframe, not an actual itch upload or storefront deployment. Keep the compatibility cutover contingent on first publicly playable third-party release, not packaging/Pages or a wishlist page. #636 cosmetics closed via #640; #447 wishlist remains open. #287 still compares as one test file and direct scoring/tracker/constants blobs match its tested base. Preserve exact review head; no new Jest receipt or approval.
 
