@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
 const val = (n) => { const a = args.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : null; };
-const URL = val('url') || 'http://localhost:4318/';
+const BASE = val('url') || 'http://localhost:4318/';
 const only = val('only') ? val('only').split(',') : null;
 const shots = val('shots'); // directory: also save a PNG of each screen
 const MIN = 32;
@@ -47,6 +47,15 @@ const SCREENS = [
   { name: 'remap', steps: [{ menu: 'SETTINGS' }, { view: '_openRemap' }] },
   { name: 'about', steps: [{ menu: 'SETTINGS' }, { view: '_openAbout' }] },
   { name: 'privacy', steps: [{ menu: 'SETTINGS' }, { view: '_openPrivacy' }] },
+  // In-run screens, staged by the screenshot gallery's page driver (tools/qa/gallery-page.js) on the sim harness.
+  { name: 'pause', gallery: ['pause', {}] },
+  { name: 'gameover', gallery: ['gameover', {}] },
+  { name: 'gameover-tools', gallery: ['gameover', { tools: true }] },
+  { name: 'gameover-report', gallery: ['gameover', { report: true }] },
+  { name: 'gameover-ghosts', gallery: ['gameover', { modal: 'ghosts' }] },
+  { name: 'gameover-ranks', gallery: ['gameover', { modal: 'ranks' }] },
+  { name: 'gameover-montage', gallery: ['gameover', { modal: 'montage' }] },
+  { name: 'gameover-jukebox', gallery: ['gameover', { jukebox: true }] },
 ];
 
 const b = await chromium.launch();
@@ -61,19 +70,21 @@ for (const s of SCREENS) {
       localStorage.setItem('bb.settings', JSON.stringify({ touchOverlay: 'on' }));
     } catch (e) { /* ignore */ }
   });
+  if (s.gallery) for (const f of ['tools/sim/browser.js', 'tools/sim/shots-page.js', 'tools/qa/gallery-page.js']) await page.addInitScript({ path: new URL('../../' + f, import.meta.url).pathname });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
-  await page.goto(URL);
+  await page.goto(BASE);
   await page.waitForFunction(() => window.__bbGame && window.__bbGame.scene.isActive('TitleScene'), null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   let res;
   try {
-    res = await page.evaluate(async ({ steps, MIN }) => {
+    res = await page.evaluate(async ({ steps, MIN, gallery }) => {
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const game = window.__bbGame;
       const t = game.scene.getScene('TitleScene');
-      if (t.attract) { t._exitAttract?.(); await sleep(300); }
-      for (const st of steps) {
+      if (gallery) await window.__gallery.run(gallery[0], gallery[1]);
+      else if (t.attract) { t._exitAttract?.(); await sleep(300); }
+      for (const st of steps || []) {
         if (st.menu) {
           let i = t.menu.items.findIndex((x) => x.label === st.menu);
           if (i >= 0) t.menu.activate(i);
@@ -109,8 +120,8 @@ for (const s of SCREENS) {
       }
       const sub = t.view && (t.view.sub || null);
       const top = t.view && (sub?.libraryView || sub?.offlineView || sub || t.view);
-      return { view: top ? top.constructor.name : null, small: out };
-    }, { steps: s.steps, MIN });
+      return { view: gallery ? game.scene.getScenes(true).map((x) => x.scene.key).join('+') : top ? top.constructor.name : null, small: out };
+    }, { steps: s.steps, MIN, gallery: s.gallery || null });
   } catch (e) { res = { error: String(e.message || e) }; }
   if (res.error) console.log(`${s.name}: ERROR ${res.error}`);
   else {

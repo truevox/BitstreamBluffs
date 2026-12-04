@@ -52,7 +52,7 @@ export class ModDraftScene extends Phaser.Scene {
 
     const nm = noModRect();
     this.noModG = this.add.graphics().setDepth(4);
-    this.noModT = new NeonText(this, this.theme, nm.x + nm.w / 2, nm.y + nm.h / 2, 'NO MOD', { color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'none' }).setDepth(6);
+    this.noModT = new NeonText(this, this.theme, nm.x + nm.w / 2, nm.y + nm.h / 2, 'NO MOD', { color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'none', scale: 2 }).setDepth(6);
     this.noModHit = this.add.zone(nm.x, nm.y, nm.w, nm.h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
     this.noModHit.on('pointerdown', () => this._confirm(SEL_NONE));
     this.noModHit.on('pointerover', () => this._select(SEL_NONE));

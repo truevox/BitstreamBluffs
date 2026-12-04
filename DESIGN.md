@@ -403,7 +403,7 @@ UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym,
 (`GlitchMods.glitchDraftEligible`, `ModDraftLayout.startRunOrDraft`); otherwise the menu goes straight to the run, no overlay.
 
 - **Layout (480x270, `ui/ModDraftLayout.js`).** Title `PICK A GLITCH` (magenta, scale 2), one note line, three 146 x 112 cards side by side
-  (8 px gap, top y 52), a 132 x 24 NO MOD button under them, a keycap legend at y 238. Card = colour bar (the mod's palette key), number
+  (8 px gap, top y 52), a 132 x 32 NO MOD button under them (y 180, label scale 2), a keycap legend at y 238. Card = colour bar (the mod's palette key), number
   badge (scale 2), name (scale 2, wrapped to at most 2 lines), description (scale 1, at most 3 lines), `SPACE` on the highlighted card.
   Highlight = card lifted 6 px with a glow ring and a full-alpha frame; the others sit at 62% alpha. Reduced motion: no lift animation or pulse.
 - **Input.** `1 2 3`; left / right + Space / Enter; pad d-pad / stick + A; tap or click a card (the whole card is the hit area, 146 x 118);

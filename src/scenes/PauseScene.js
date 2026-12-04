@@ -29,7 +29,7 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
-import { pauseLayout, compactPauseLayout, confirmLayout } from '../ui/PauseLayout.js';
+import { pauseLayout, compactPauseLayout, confirmLayout, COMPACT_PAUSE_JUKEBOX, COMPACT_PAUSE_JUKEBOX_PANEL_AT } from '../ui/PauseLayout.js';
 import { pauseConfirmCopy, PAUSE_HINT, PAUSE_HINT_COMPACT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
 import { SettingsDialog } from '../ui/SettingsDialog.js';
 import { useTouchLayout, useCompactLayout } from '../ui/TouchProfile.js';
@@ -186,7 +186,10 @@ export class PauseScene extends Phaser.Scene {
 
     this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { graceMs: 250 });
     // The same shared soundtrack; pause scene does not own a music player.
-    this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
+    // Phone (#496): one 32 px strip that opens the player panel (52x32 keys), as on Game Over and the Title.
+    this.jukebox=this.compact
+      ?new JukeboxHUD(this,theme,{x:COMPACT_PAUSE_JUKEBOX.x,y:COMPACT_PAUSE_JUKEBOX.y,marquee:true,touch:true,queueAt:COMPACT_PAUSE_JUKEBOX_PANEL_AT})
+      :new JukeboxHUD(this,theme,{x:335,y:4});
     this.events.once('shutdown',()=>{
       this.jukebox?.destroy();this.jukebox=null;
       if (this.dialog) { this.dialog.destroy(); this.dialog = null; }

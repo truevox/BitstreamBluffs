@@ -324,7 +324,7 @@ describe('draft UI helpers', () => {
     for (let i = 1; i < 3; i++) expect(r[i].x).toBeGreaterThanOrEqual(r[i - 1].x + r[i - 1].w);
     for (const c of r) { expect(c.w).toBeGreaterThanOrEqual(22); expect(c.h).toBeGreaterThanOrEqual(22); }
     const nm = noModRect();
-    expect(nm.h).toBeGreaterThanOrEqual(22); // >= 44 px at the 2x minimum display
+    expect(nm.h).toBeGreaterThanOrEqual(32); // the 32 native px phone touch minimum (DESIGN.md)
     expect(nm.y).toBeGreaterThan(r[0].y + r[0].h);
   });
 

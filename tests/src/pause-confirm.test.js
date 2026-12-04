@@ -65,7 +65,8 @@ describe('hints', () => {
   test('use the KEY / PAD ACTION grammar and only drawable glyphs', () => {
     expect(PAUSE_CONFIRM_HINT).toBe(hintRow([{ keys: ['ESC', 'B'], label: 'CANCEL' }, { keys: ['←→'], label: 'CHOOSE' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]));
     expect(PAUSE_HINT).toMatch(/^ESC \/ B RESUME/);
-    expect(PAUSE_HINT_COMPACT).toMatch(/←→ SELECT/);
+    expect(PAUSE_HINT_COMPACT).toMatch(/^TAP /); // phones get a touch hint, not key names
+    expect(PAUSE_HINT_COMPACT).not.toMatch(/ESC|ENTER/);
     for (const h of [PAUSE_CONFIRM_HINT, PAUSE_HINT, PAUSE_HINT_COMPACT]) for (const ch of h) expect(hasGlyph(ch)).toBe(true);
     expect(measureText(PAUSE_CONFIRM_HINT)).toBeLessThanOrEqual(420);
   });

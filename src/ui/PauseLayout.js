@@ -57,6 +57,10 @@ const CELL = 32; // compact: every tappable cell is at least 32 native px (about
  * RESTART and QUIT TO TITLE are cells of their own. Status text runs along the foot of the panel. Desktop `pauseLayout` is untouched.
  * @param {{gym?:boolean, canSuspend?:boolean, canRollback?:boolean}} [o]
  */
+/** Phone Pause jukebox: one 32 px strip top right (as on Game Over) that opens the player panel at PANEL_AT. */
+export const COMPACT_PAUSE_JUKEBOX = Object.freeze({ x: 335, y: 2, w: 141, h: 32 });
+export const COMPACT_PAUSE_JUKEBOX_PANEL_AT = Object.freeze({ x: 476 - 230, y: 40 });
+
 export function compactPauseLayout({ gym = false, canSuspend = false, canRollback = false } = {}) {
   const count = pauseMenuCount({ gym, canSuspend, canRollback });
   const columns = 2;
@@ -73,7 +77,7 @@ export function compactPauseLayout({ gym = false, canSuspend = false, canRollbac
   const rollbackStatus = canRollback ? { x: 10, y: line1 + 11, w: w - 20, h: LINE_H } : null;
   const bottom = (rollbackStatus || notice).y + LINE_H;
   const h = bottom + 6 + HAIRLINE;
-  const py = 30;
+  const py = COMPACT_PAUSE_JUKEBOX.y + COMPACT_PAUSE_JUKEBOX.h + 2; // below the 32 px jukebox strip (top right)
   const bands = [...cells, notice, ...(suspendStatus ? [suspendStatus] : []), ...(rollbackStatus ? [rollbackStatus] : [])];
   return {
     compact: true, columns, rowsPerColumn,

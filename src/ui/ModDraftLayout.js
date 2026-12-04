@@ -15,7 +15,7 @@ export const DRAFT_INPUT_GRACE_MS = 140;
 
 export const CARD = Object.freeze({ w: 146, h: 112, gap: 8, y: 52, lift: 6 });
 /** Touch-sized hit box of the NO MOD button. */
-export const NO_MOD_BUTTON = Object.freeze({ w: 132, h: 24, y: 186 });
+export const NO_MOD_BUTTON = Object.freeze({ w: 132, h: 32, y: 180 }); // 32 px: the phone touch minimum (DESIGN.md)
 
 /** @returns {{x:number,y:number,w:number,h:number}[]} the 3 card rectangles (unlifted), centred on the 480 px canvas. */
 export function cardRects(count = GLITCH_DRAFT_SIZE) {
