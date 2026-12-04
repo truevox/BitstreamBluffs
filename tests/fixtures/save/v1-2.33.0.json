@@ -1,0 +1,99 @@
+{
+ "format": "bitstream-bluffs-save-export",
+ "v": 1,
+ "game": "Bitstream Bluffs",
+ "version": "2.33.0",
+ "exportedAt": "2026-12-03T12:00:00.000Z",
+ "localStorage": {
+  "bb.profile": "{\"v\":1,\"xp\":4200,\"level\":14,\"bank\":640,\"lifetime\":{\"runs\":3,\"distanceM\":2850,\"playMs\":270000,\"score\":18333,\"tricks\":{\"backflip\":9,\"frontflip\":3},\"shards\":39,\"nearMisses\":12,\"bsodBluffs\":1,\"bsodSurfs\":0,\"bestScore\":7222,\"bestDistanceM\":1100,\"bestCombo\":2.5,\"maxAirtimeMs\":1800,\"dailyRuns\":0,\"bestStreak\":0,\"styleDividend\":0},\"unlocked\":{\"biomes\":[\"debutmont\"],\"cosmetics\":[\"trail-neon\"],\"titles\":[\"PIONEER\"],\"boosts\":{\"headStart\":2},\"musicVocals\":true},\"equipped\":{\"trail\":\"trail-neon\",\"glow\":\"default\",\"rider\":\"default\",\"theme\":\"default\",\"title\":\"PIONEER\"},\"biomeOff\":0,\"boosts\":{\"errorCorrection\":false,\"headStart\":true},\"upgrades\":{\"speed\":3,\"hop\":2,\"flip\":1,\"canopy\":4,\"airbrake\":0,\"divebomb\":0,\"bsodGrace\":0,\"magnetMagnitude\":0,\"magnetMeasure\":0,\"magnetMyriad\":0,\"afterburner\":0,\"flowKeeper\":0,\"styleDividend\":2},\"upgradesEnabled\":true,\"upgradesChosen\":false,\"courseArchive\":{\"v\":1,\"included\":8,\"purchased\":3,\"migrated\":true},\"dailyDraft\":{\"version\":3,\"ranks\":{\"speed\":0,\"hop\":0,\"flip\":0,\"canopy\":0,\"airbrake\":0,\"divebomb\":0,\"bsodGrace\":0,\"magnetMagnitude\":0,\"magnetMeasure\":0,\"magnetMyriad\":0,\"afterburner\":0,\"flowKeeper\":0}},\"bsodGym\":{\"discovered\":true,\"owned\":true},\"missions\":{\"counter\":7,\"active\":[],\"progress\":{},\"rerolls\":2,\"freeRerollDay\":\"2026-12-01\"},\"achievements\":{\"first-descent\":1790000090000,\"combo-5\":1790000090000,\"combo-10\":1790000090000,\"combo-20\":1790000090000,\"combo-2\":1790000090000,\"dist-1k\":1790001290000,\"tricks-10\":1790001290000,\"bluff-the-bsod\":0},\"credited\":[\"820f0374\",\"f2c09e37\",\"3a8909e2\"],\"biomeProgress\":{\"encountered\":[],\"completed\":[]},\"pendingBiomes\":[\"debutmont\",\"garbage-dump-glacier\",\"pyramid-peak\",\"underwater-mountain\",\"crystal-cavern\"]}",
+  "bb.settings": "{\"version\":1,\"masterVolume\":0.8,\"musicVolume\":0.4,\"sfxVolume\":0.9,\"windVolume\":1,\"windEnabled\":true,\"screenShake\":true,\"shakeIntensity\":50,\"shakeScale\":0.5,\"effects\":\"auto\",\"fxAuto\":1,\"flashes\":\"on\",\"pauseOnBlur\":true,\"scaleMode\":\"fit\",\"keyBindings\":{\"tricksRight\":{\"hop\":\"KeyJ\",\"reset\":\"KeyR\"},\"classic\":{\"push\":\"KeyP\",\"brake\":null}},\"ghostBest\":true,\"ghostLatest\":true,\"kodiakPacks\":\"same\",\"telemetry\":\"unset\",\"attemptHistoryKeep\":5,\"cemeteryMontage\":\"montage\",\"palette\":\"default\",\"controlLayout\":\"tricksRight\",\"touchOverlay\":\"auto\",\"touchRotate90\":false,\"lastInitials\":\"\",\"musicEnabledSongs\":{\"FEsxYVStla4\":true,\"local-one-more-run-bitstream-bluffs\":true,\"WRBGQUqD54U\":true,\"FYImnz5-hXs\":true,\"ehy7VzQezYA\":true,\"OJZxthGfGnQ\":true,\"sswkhce6AIw\":true,\"R5mnA0yw8YA\":true,\"mpNmwxla2dw\":true,\"W0LHKo7kFXM\":true,\"riwvGZ_dG30\":true,\"SHhGkiVPYl0\":true,\"Mu27hXWYZrU\":true,\"whZd8NWl2lk\":true,\"k7b3xKKhYzw\":true,\"e2qsf6XrOoY\":true,\"o7tbnrfRED0\":true,\"layy9YVq0Vs\":true,\"xiMVdlXC30c\":true,\"Nog449XXOc0\":true,\"2Cb3O1UGrpk\":true,\"Jcn-PqjET1w\":true,\"juXoTF3pSzY\":true,\"TqDdzLqOhtI\":true,\"yeKujxDJ41Q\":true,\"S9WQYIg8VzY\":true,\"GMvUptcX0Vc\":true,\"fLfhXiu7kwU\":true,\"8vBOGuyC8nA\":true,\"n5HV4o8iY70\":true,\"-0JQYFESom4\":true,\"4ex2Owu8yGM\":true,\"cjphToi1DUo\":true},\"offlineMusicQuality\":\"high\",\"musicShuffle\":false,\"musicCrossfade\":true,\"musicDuringPause\":false,\"dynamicOrchestra\":false,\"pulp\":\"original\",\"reduceMotion\":\"auto\",\"worldDance\":true,\"musicVocals\":false,\"vocalGain\":1,\"melodyWithVocalsGain\":0.18}",
+  "bb.tutorialDone": "1"
+ },
+ "runs": [
+  {
+   "version": 1,
+   "id": "run-golden-0",
+   "seed": "seed-0",
+   "dailyRuleId": "none",
+   "startedAt": 1790000000000,
+   "endedAt": 1790000090000,
+   "durationMs": 90000,
+   "score": 5000,
+   "distanceM": 800,
+   "trickPoints": 900,
+   "tricks": {
+    "backflip": 2,
+    "frontflip": 1
+   },
+   "bestCombo": 2.5,
+   "maxAirtimeMs": 1800,
+   "cause": "crash",
+   "ledgerHash": "820f0374",
+   "shards": 12,
+   "nearMisses": 3,
+   "bonusPoints": 100,
+   "biomeMask": 0,
+   "hashV": 2,
+   "bestFlow": 1.5,
+   "dailyOfficial": false,
+   "boosts": []
+  },
+  {
+   "version": 1,
+   "id": "run-golden-1",
+   "seed": "seed-1",
+   "dailyRuleId": "none",
+   "startedAt": 1790000600000,
+   "endedAt": 1790000690000,
+   "durationMs": 90000,
+   "score": 6111,
+   "distanceM": 950,
+   "trickPoints": 950,
+   "tricks": {
+    "backflip": 3,
+    "frontflip": 1
+   },
+   "bestCombo": 2.5,
+   "maxAirtimeMs": 1800,
+   "cause": "crash",
+   "ledgerHash": "f2c09e37",
+   "shards": 13,
+   "nearMisses": 4,
+   "bonusPoints": 100,
+   "biomeMask": 0,
+   "hashV": 2,
+   "bestFlow": 1.5,
+   "dailyOfficial": false,
+   "boosts": [],
+   "initials": "MVN"
+  },
+  {
+   "version": 1,
+   "id": "run-golden-2",
+   "seed": "seed-2",
+   "dailyRuleId": "none",
+   "startedAt": 1790001200000,
+   "endedAt": 1790001290000,
+   "durationMs": 90000,
+   "score": 7222,
+   "distanceM": 1100,
+   "trickPoints": 1000,
+   "tricks": {
+    "backflip": 4,
+    "frontflip": 1
+   },
+   "bestCombo": 2.5,
+   "maxAirtimeMs": 1800,
+   "cause": "quit",
+   "ledgerHash": "3a8909e2",
+   "shards": 14,
+   "nearMisses": 5,
+   "bonusPoints": 100,
+   "biomeMask": 0,
+   "hashV": 2,
+   "bestFlow": 1.5,
+   "dailyOfficial": false,
+   "boosts": []
+  }
+ ]
+}

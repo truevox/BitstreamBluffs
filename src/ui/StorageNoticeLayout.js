@@ -8,11 +8,12 @@ import { TITLE_BANDS } from './MissionsLayout.js';
 export const NOTICE_TEXT = Object.freeze({
   memory: "PROGRESS WON'T BE SAVED - STORAGE BLOCKED",
   corrupt: 'SAVE DATA COULD NOT BE READ - A BACKUP WAS KEPT',
+  newer: 'SAVE FROM A NEWER VERSION - PROGRESS NOT SAVED',
 });
 const PAD = 3, LINE = 9, GAP = 3, X = 3, Y = 3;
 
 /**
- * @param {Array<'memory'|'corrupt'>} kinds
+ * @param {Array<'memory'|'corrupt'|'newer'>} kinds
  * @returns {Array<{kind:string,x:number,y:number,w:number,h:number,text:string,tx:number,ty:number}>}
  */
 export function storageNoticeLayout(kinds) {

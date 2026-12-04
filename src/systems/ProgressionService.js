@@ -48,7 +48,7 @@ export class ProgressionService {
     this.alive = true;
     this.store.load();
     const saveStore = this.game.registry.get(REG.SAVE_STORE);
-    if (saveStore && this.store.profile.lifetime.runs === 0) {
+    if (saveStore && !this.store.readOnly && this.store.profile.lifetime.runs === 0) {
       try {
         // Backfill the complete local history; truncating here permanently loses lifetime stats on
         // devices with more runs than the UI's usual recent-history window.
