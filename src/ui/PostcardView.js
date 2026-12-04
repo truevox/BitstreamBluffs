@@ -9,6 +9,7 @@ import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
 import { copyText, saveFile, shareFilename, shareLines, WINDOW_RANGE_SEC } from '../systems/replay/PostcardShare.js';
 import {makePostcardLink} from '../systems/replay/PostcardLink.js';
+import {shareMode, shareText} from '../platform/shareMode.js';
 
 export const POSTCARD_BANNER = 'UNRANKED PRACTICE: NOT LEADERBOARD ELIGIBLE';
 
@@ -35,7 +36,7 @@ export class PostcardView extends View {
       onShortcut: (e) => { if (e.key === 'ArrowLeft') { this.setWindow(this.windowSec - 1); return true; } if (e.key === 'ArrowRight') { this.setWindow(this.windowSec + 1); return true; } return false; },
     });
     this.copyBtn = new Button(scene, theme, { x: 12, y: 168, w: 68, h: 16, label: 'COPY', color: 'lime', onClick: () => this.copy() });
-    this.linkBtn = new Button(scene, theme, { x: 84, y: 168, w: 78, h: 16, label: 'COPY LINK', color: 'lime', onClick: () => this.copyLink() });
+    this.linkBtn = new Button(scene, theme, { x: 84, y: 168, w: 78, h: 16, label: shareMode() === 'code' ? 'COPY TEXT' : 'COPY LINK', color: 'lime', onClick: () => this.copyLink() });
     this.saveBtn = new Button(scene, theme, { x: 166, y: 168, w: 88, h: 16, label: 'SAVE FILE', color: 'cyan', onClick: () => this.save() });
     this.lessBtn = new Button(scene, theme, { x: 260, y: 168, w: 26, h: 16, label: '<', color: 'amber', onClick: () => this.setWindow(this.windowSec - 1) });
     this.winText = text(292, 172, '', 'amber');
@@ -65,7 +66,8 @@ export class PostcardView extends View {
     const rows = shareLines(this.share.postcard);
     this.lines.forEach((l, i) => l.setText(rows[i] || ''));
     this.box.setValue(this.share.code);
-    this.link = makePostcardLink(this.share.code, typeof location !== 'undefined' ? location : null);
+    // Code mode has no URL: the share text carries the code itself, so link length/HTTPS limits do not apply.
+    this.link = shareMode() === 'code' ? { ok: true, url: '' } : makePostcardLink(this.share.code, typeof location !== 'undefined' ? location : null);
     const long = this.link.reason === 'too-large';
     this.status.setText(long ? 'LINK TOO LONG: SHARE CODE OR FILE' : `CODE READY: ${this.share.code.length} CHARACTERS`);
     this.copyBtn.setDisabled(false); this.saveBtn.setDisabled(false);
@@ -100,9 +102,11 @@ export class PostcardView extends View {
 
   async copyLink() {
     if (!this.share || !this.link?.ok) return;
-    const r = await copyText(this.link.url, typeof navigator !== 'undefined' ? navigator : undefined);
+    const code = shareMode() === 'code';
+    const r = await copyText(code ? shareText('postcard', this.share.code) : this.link.url, typeof navigator !== 'undefined' ? navigator : undefined);
     if (!this.alive) return;
-    this.status.setText(r.ok ? 'CHALLENGE LINK COPIED: UNRANKED / SAME BUILD' : 'LINK COPY BLOCKED: USE CODE OR FILE');
+    if (code) this.status.setText(r.ok ? 'CHALLENGE TEXT COPIED: UNRANKED / SAME BUILD' : 'COPY BLOCKED: USE CODE OR FILE');
+    else this.status.setText(r.ok ? 'CHALLENGE LINK COPIED: UNRANKED / SAME BUILD' : 'LINK COPY BLOCKED: USE CODE OR FILE');
   }
 
   save() {

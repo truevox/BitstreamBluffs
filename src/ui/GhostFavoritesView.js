@@ -9,6 +9,7 @@ import { uiSfx } from './Sound.js';
 import { fmtInt } from './Format.js';
 import { ellipsize } from './PixelFont.js';
 import { copyText } from './Clipboard.js';
+import { shareMode, shareText } from '../platform/shareMode.js';
 import { createGhostLink, createGhostFile, GHOST_LINK_RECOMMENDED_URL, GhostLinkError } from '../systems/ghost/GhostLink.js';
 import { GHOST_COURSE_ROWS, readGhostCourseRows } from './ghost-course-rows.js';
 import { useCompactLayout } from './TouchProfile.js';
@@ -146,7 +147,7 @@ export class GhostFavoritesView extends View {
     this._shareArmed = false;
     this._shareLink = null;
     this._shareFile = null;
-    this.shareBtn?.setLabel('SHARE LINK');
+    this.shareBtn?.setLabel(shareMode() === 'code' ? 'SHARE CODE' : 'SHARE LINK');
   }
 
   async _shareGhost() {
@@ -160,12 +161,16 @@ export class GhostFavoritesView extends View {
         // Never propagate current-path route parameters or private path
         // tokens. Sharing must go to the build's public base, not the
         // possibly user-specific address currently in the omnibox.
-        const publicBase = new URL(import.meta.env.BASE_URL, location.href).href;
-        const link = await createGhostLink(this.tape, publicBase);
+        // Code mode (itch iframe): the iframe address is meaningless to a recipient, so the payload is the bare
+        // `bbghost=...` fragment that the ghost paste box accepts; the placeholder base is never shown.
+        const code = shareMode() === 'code';
+        const publicBase = code ? 'https://bitstream-bluffs.invalid/' : new URL(import.meta.env.BASE_URL, location.href).href;
+        let link = await createGhostLink(this.tape, publicBase);
+        if (code) link = new URL(link).hash.slice(1);
         if (!this.alive || epoch !== this._shareEpoch) return;
         this._shareArmed = true;
         this._shareLink = link;
-        this.shareBtn.setLabel('COPY LINK');
+        this.shareBtn.setLabel(code ? 'COPY CODE' : 'COPY LINK');
         this.status.setText('SHARES INPUTS + SCORE. SELECT AGAIN.');
       } catch (e) {
         if (!this.alive || epoch !== this._shareEpoch) return;
@@ -225,11 +230,13 @@ export class GhostFavoritesView extends View {
         } finally {if(url)setTimeout(()=>URL.revokeObjectURL(url),15000);}
         return;
       }
-      const copied = await copyText(link);
+      const codeMode = shareMode() === 'code';
+      const copied = await copyText(codeMode ? shareText('ghost', link) : link);
       if (!this.alive) return;
-      this.status.setText(!copied ? 'CLIPBOARD BLOCKED: NO LINK COPIED'
+      this.status.setText(!copied ? (codeMode ? 'CLIPBOARD BLOCKED: NO CODE COPIED' : 'CLIPBOARD BLOCKED: NO LINK COPIED')
         : link.length > GHOST_LINK_RECOMMENDED_URL
-          ? 'LONG LINK COPIED: SOME APPS TRUNCATE' : 'UNVERIFIED PRACTICE LINK COPIED');
+          ? (codeMode ? 'LONG CODE COPIED: SOME APPS TRUNCATE' : 'LONG LINK COPIED: SOME APPS TRUNCATE')
+          : (codeMode ? 'UNVERIFIED PRACTICE CODE COPIED' : 'UNVERIFIED PRACTICE LINK COPIED'));
       uiSfx(this.scene, copied ? 'uiSelect' : 'uiBack');
     } finally {
       this._shareBusy = false;
