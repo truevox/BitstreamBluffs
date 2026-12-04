@@ -53,7 +53,7 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
  * @property {number} attemptHistoryKeep  past attempts kept per course for the Cemetery Montage (#68), 0..MAX_ATTEMPT_KEEP; 0 = keep none.
  * @property {'montage'|'swarm'|'off'} cemeteryMontage  Cemetery Montage style at Game Over (#68).
- * @property {'unset'|'on'|'off'} telemetry  anonymous playtest stats (PlaytestTelemetry); 'off' stops collection and upload.
+ * @property {'unset'|'on'|'off'} telemetry  anonymous analytics choice (systems/analytics); 'off' stops collection, 'unset' = default ON.
  * @property {'same'|'mixed'} kodiakPacks  Kodiak packs of one type or mixed types (issue #47 playtest switch).
  * @property {'auto'|'on'|'off'} reduceMotion  menu motion (accessibility). 'auto' follows the OS
  *           prefers-reduced-motion query; resolved by ui/Motion.js isReducedMotion().

@@ -331,7 +331,7 @@ Authoritative typedefs: `src/data/schemas.js` (terrain/content), `src/events.js`
 | `SaveStore` settings (`bb.settings`) | Not migrated | Sync `loadSettings`/`saveSettings` at boot and on every setting change; probes storage synchronously | Needs an async boot hydrate step and a legacy-key plan |
 | `ProfileStore` (`bb.profile`) | Not migrated | Sync atomic purchase/bank transactions with rollback on write failure; entitlement state must not lag | Async store redesign, then migrate |
 | `RunScene` tutorial/tuck hints (`bb.tutorialDone`, `bb.tuckShows`) | Not migrated | Read synchronously in `create()` and per-frame hint logic on the hot path | Hydrate before scene start, then migrate |
-| `PlaytestUpload` / `PlaytestTelemetry` (`bb.playtest.*`) | Not migrated | Sync player-id/opt-out at install; opt-out is a cross-tab `storage` event on the raw key; privacy erase must stay immediate | Pre-launch removal already planned |
+| `systems/analytics` (`bb.analytics.*`, legacy opt-out `bb.playtest.disabled.v1`) | Not migrated | Facade reads the opt-out/GPC at boot; disabling erases `bb.analytics.*` immediately; legacy `bb.playtest.player/geo` keys are erased on boot | PostHog replaced the old Apps Script collector |
 | `constants.js`, `ui/Views.js` | No storage use | Comments only | none |
 
 Per-run objects (**not** in the registry; created by `RunScene.create()` and dropped on shutdown): `Rng`-seeded
@@ -354,7 +354,7 @@ only gameplay emitter.
 
 | Event | Emitter | Listeners |
 |---|---|---|
-| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline, PlaytestTelemetry (player runs only; ignores `attractDemo`) |
+| `RUN_START` | RunScene | AudioSynth (switch music to biome-aware run DSP without restarting the current song), UIScene (reset HUD), GlitchPipeline, analytics/install.js (player runs only; skips the attract demo) |
 | `RUN_END` | RunScene | AudioSynth (neutral menu audio and Debutmont lead; current song continues), UIScene |
 | `RUN_ABORT` | PauseScene | AudioSynth (return to menu music without restarting) |
 | `CRASH`, `RESPAWN`, `LANDING`, `TRICK`, `HAZARD_HIT`, `POWERUP_COLLECTED`, `POWERUP_EXPIRED`, `EFFECT_END` | RunScene | AudioSynth (SFX), UIScene (popups/indicators) |
@@ -366,7 +366,7 @@ only gameplay emitter.
 | `SETTINGS_CHANGED` | `updateSetting()` | AudioSynth, InputRouter, UIScene, RunScene (screenShake), anything cached from palette |
 | `INPUT_ACTION` | InputRouter | Title/Pause/GameOver scenes (menus), AudioSynth (unlock on first) |
 
-`PlayableAttractRunScene` is the additive registered subclass used at runtime; authoritative `RunScene.js` remains byte-for-byte unchanged for historical source-pinned evidence. `PlaytestTelemetry` uses the active scene's source-locked attract descriptor to classify `RUN_START` as a synthetic demo without changing the historical event payload. It ignores that demo through `RUN_ABORT`/`RUN_END`; it is not a player sample.
+`PlayableAttractRunScene` is the additive registered subclass used at runtime; authoritative `RunScene.js` remains byte-for-byte unchanged for historical source-pinned evidence. `analytics/install.js` uses the active scene's source-locked attract descriptor to classify `RUN_START` as a synthetic demo without changing the historical event payload. It ignores that demo through `RUN_ABORT`/`RUN_END`; it is not a player sample.
 
 Gameplay input is **polled**: `inputRouter.poll()` once per frame in `RunScene.update` (it consumes one-shot edges).
 Since #115 the poll result also carries a non-enumerable `timeline` (timestamped hold changes since the last poll);

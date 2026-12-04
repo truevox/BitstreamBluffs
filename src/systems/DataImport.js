@@ -16,6 +16,9 @@ import { sanitizeProfile, ProfileStore, PROFILE_KEY } from './ProfileStore.js';
 import { migrate, PROFILE_MIGRATIONS } from './migrations.js';
 import { PROFILE_VERSION } from './Progression.js';
 
+/** Settings backups written before an import (DataReset owns this prefix). */
+export const SETTINGS_BACKUP_PREFIX = 'bb.settings.bak.';
+
 export const IMPORT_MAX_BYTES = 64 * 1024 * 1024;
 export const IMPORT_MAX_RUNS = 50000;
 const PLAIN_KEYS = ['bb.tutorialDone', 'bb.tuckShows'];
@@ -94,7 +97,7 @@ export async function applyImport(parsed, { localStorage: ls, saveStore, now = D
       out.backups.push(key);
     }
     if (curSettings) {
-      const key = `${STORAGE.settingsKey}.bak.${now}`;
+      const key = `${SETTINGS_BACKUP_PREFIX}${now}`;
       ls.setItem(key, curSettings);
       out.backups.push(key);
     }

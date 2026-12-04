@@ -10,7 +10,8 @@ import { EVIDENCE_DB } from '../../src/systems/replay/evidenceStore.js';
 import { SUSPEND_SLOT_DB } from '../../src/systems/savestate/localSuspendSlot.js';
 import { LAB_CHECKPOINT_DB } from '../../src/systems/brain/localBrainCheckpoints.js';
 import { PROFILE_KEY } from '../../src/systems/ProfileStore.js';
-import { QUEUE_KEY, PLAYER_KEY } from '../../src/systems/PlaytestUpload.js';
+const QUEUE_KEY = 'bb.playtest.upload.v1';
+const PLAYER_KEY = 'bb.playtest.player.v1';
 import { DEV_MODE_KEY } from '../../src/systems/DevMode.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
@@ -44,7 +45,7 @@ describe('delete-all key list', () => {
       expect(OWNED_LS_KEYS).toContain(k);
       expect(isOwnedKey(k)).toBe(true);
     }
-    for (const k of ['bb.profile.bak.123', 'bb.platform.v1.x']) expect(isOwnedKey(k)).toBe(true);
+    for (const k of ['bb.profile.bak.123', 'bb.settings.bak.123', 'bb.platform.v1.x', 'bb.analytics.ph', 'bb.analytics.noticeSeen', 'bb.analytics.consent', 'bb.analytics.firstRun']) expect(isOwnedKey(k)).toBe(true);
     expect(ownedKeys(['bb.settings', 'theme', 'bbx', 'other.bb.key', 'bb-lab', 'bb.profile.bak.7'])).toEqual(['bb.settings', 'bb.profile.bak.7']);
   });
   test('every exact key is written by src/ (or documented as derived or local-only)', () => {

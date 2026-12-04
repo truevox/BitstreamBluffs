@@ -10,6 +10,7 @@
  * Policy (what counts as fatal) lives in createCrashGuard(); the pure helpers are exported for tests.
  */
 import palettes from '../data/palettes.json';
+import { trackError } from '../systems/analytics/Analytics.js';
 
 const SETTINGS_KEY = 'bb.settings';
 const OVERLAY_ID = 'bb-crash-overlay';
@@ -317,6 +318,7 @@ export function createCrashGuard(opts = {}) {
     // Cross-origin "Script error." carries no information and no stack: log only.
     if (!ev.error && /^script error/i.test(msg)) { stats.errors++; return; }
     stats.errors++;
+    trackError(err);
     log.push(`ERR ${msg.slice(0, 160)}`);
     if (fatalShown) return;
     // Before the game object exists an uncaught error means the boot is dead.
@@ -336,6 +338,7 @@ export function createCrashGuard(opts = {}) {
     stats.rejections++;
     const msg = describeError(ev && ev.reason);
     log.push(`REJ ${msg.slice(0, 160)}`);
+    trackError(ev && ev.reason);
     try { console.warn('[BitstreamBluffs] unhandled rejection', ev && ev.reason); } catch (e) { /* ignore */ }
     // Benign by default (network, audio autoplay, extensions). Only a burst is treated as a failure.
     if (bursts.hit(Date.now())) fatal(ev && ev.reason, { title: 'GAME STOPPED WORKING' });

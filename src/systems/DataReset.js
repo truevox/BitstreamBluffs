@@ -19,10 +19,10 @@ export const OWNED_LS_KEYS = Object.freeze([
   'bb.devMode', // DEV_MODE_KEY (DevMode)
   'bb.tutorialDone', // RunScene tutorial progress
   'bb.tuckShows', // RunScene tuck-show counter
-  'bb.playtest.disabled.v1', // TELEMETRY_OPTOUT_KEY (PlaytestTelemetry)
-  'bb.playtest.player.v1', // PLAYER_KEY (PlaytestUpload)
-  'bb.playtest.upload.v1', // QUEUE_KEY (PlaytestUpload), sessionStorage
-  'bb.playtest.telemetry.v1', // PlaytestTelemetry buffer, sessionStorage
+  'bb.playtest.disabled.v1', // TELEMETRY_OPTOUT_KEY: legacy opt-out, still honoured by analytics
+  'bb.playtest.player.v1', // legacy playtest player id (erased on boot by analytics install)
+  'bb.playtest.upload.v1', // legacy playtest upload queue, sessionStorage (erased on boot)
+  'bb.playtest.telemetry.v1', // legacy playtest buffer, sessionStorage (erased on boot)
   'bb.playtest.geo.v1', // legacy geo key, no longer written but may linger
   'bb.lab.checkpoint.v1.ever-saved', // legacy raw marker for the lab checkpoint store (read-only now)
   'bb-wipe-pending', // WIPE_PENDING_KEY, sessionStorage marker written by DataReset itself
@@ -34,8 +34,10 @@ export const OWNED_LS_KEYS = Object.freeze([
  * 'bb.platform.v1.' - the platform adapter namespace, suffixed with the adapter key.
  */
 export const OWNED_LS_PREFIXES = Object.freeze([
-  'bb.profile.bak.',
-  'bb.platform.v1.',
+  'bb.profile.bak.', // ProfileStore quarantine / import backups
+  'bb.settings.bak.', // DataImport: settings backup written before an import
+  'bb.platform.v1.', // platform adapter namespace
+  'bb.analytics.', // analytics: PostHog persistence (anonymous ID), notice and first-run markers
 ]);
 
 /** The IndexedDB databases the game owns. The only databases a wipe deletes. */
@@ -48,7 +50,7 @@ export const OWNED_IDB_NAMES = Object.freeze([
   'bb-lab-checkpoint-v1', // brain lab checkpoints
 ]);
 
-/** Telemetry opt-out marker (PlaytestTelemetry). A wipe must never turn an opt-out back into an opt-in. */
+/** Legacy telemetry opt-out marker, still honoured by analytics. A wipe must never turn an opt-out back into an opt-in. */
 export const TELEMETRY_OPTOUT_KEY = 'bb.playtest.disabled.v1';
 /** sessionStorage marker: some databases were still open, so the rest of the wipe runs on the next boot, before anything opens them. */
 export const WIPE_PENDING_KEY = 'bb-wipe-pending';

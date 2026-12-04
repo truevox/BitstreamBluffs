@@ -74,5 +74,8 @@
     "playwright": "^1.65.0",
     "puppeteer": "^24.9.0",
     "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "posthog-js": "1.446.3"
   }
 }

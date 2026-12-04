@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import packageInfo from '../package.json';
 import { qaHookAllowed } from './systems/DevMode.js';
-import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
+import { installAnalytics } from './systems/analytics/install.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
@@ -97,5 +97,5 @@ if (hasWindow && game) {
 if (hasWindow && game) {
   // #496: a phone held upright gets the on-brand rotate screen (a DOM overlay; it never touches the sim or the scenes).
   try { installRotateScreen(game); } catch { /* cosmetic */ }
-  try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }
+  try { installAnalytics(game, packageInfo.version); } catch { /* optional, opt-out analytics never blocks boot */ }
 }
