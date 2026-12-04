@@ -23,14 +23,14 @@ import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/C
 import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
 import { uiSfx } from './Sound.js';
 import { isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
-import { ellipsize, measureText } from './PixelFont.js';
+import { ellipsize, measureText, wrapText } from './PixelFont.js';
 import { profileLayout, toggleLabel, signatureListRows } from './ProfileLayout.js';
 import { SignaturesView } from './SignaturesView.js';
 import { useCompactLayout } from './TouchProfile.js';
 import { fitMenuRow, MENU_SCROLLBAR_W } from './MenuGeometry.js';
-import { achievementsLayout } from './AchievementsLayout.js';
+import { achievementsLayout, achievementsListRows, ACH_COMPACT } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
-import { compactShopFrame, shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
+import { archiveSearchLayout, compactShopFrame, shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
 import { HowToPlayView } from './HowToPlayView.js';
@@ -1037,20 +1037,60 @@ export class AchievementsView extends View {
     const txt = `${got}/${total}`;
     const sumText = new NeonText(scene, theme, this.summary.x - 6 - measureText(txt), 4, txt, { color: 'amber', outline: 'none' });
     this.panel.add(sumText);
-    const caps = new Keycaps(scene, theme, { x: sumText.x - 14, y: 2, align: 'right', color: 'amber',
-      items: [{ keys: ['←', '→'], label: 'PAGE' }] });
-    this.panel.add(caps);
+    // Phone: no keys to name, and no pages: the whole catalogue is one scrolling list (_buildCompact).
+    if (!this.compact) {
+      const caps = new Keycaps(scene, theme, { x: sumText.x - 14, y: 2, align: 'right', color: 'amber',
+        items: [{ keys: ['←', '→'], label: 'PAGE' }] });
+      this.panel.add(caps);
+    }
     this.unbindDeco = theme.bind((pal) => this._paintDeco(pal));
-    this._paint();
+    if (this.compact) this._buildCompact();
+    else this._paint();
+  }
+
+  /**
+   * Phone (#496): every visible achievement in one windowed list of 32 px rows at scale 2 where the words fit, in
+   * place of 13-row pages turned by keys. Rows are selectable so a tap (or up/down) shows that achievement's
+   * description on the two lines under the list; nothing here writes the profile.
+   */
+  _buildCompact() {
+    const C = ACH_COMPACT;
+    const rows = achievementsListRows({ profile: this.scene.registry.get(REG.PROFILE) || this.profile, biomeCount: this.biomeCount });
+    this.listRows = rows;
+    const items = rows.map((r) => {
+      const it = r.kind === 'header'
+        ? { kind: 'static', label: r.label, color: r.color, heading: true, disabled: true }
+        : { kind: 'action', label: r.label, sub: r.sub, color: r.color, tint: r.done ? 'lime' : undefined, subColor: r.subColor, subAlpha: 1,
+          onSelect: () => this._showDesc() };
+      const f = fitMenuRow(it, C.list.w, { gutter: MENU_SCROLLBAR_W + 2 });
+      return { ...it, scale: f.scale, valueScale: f.valueScale, sub: f.sub };
+    });
+    this.menu = new MenuList(this.scene, this.theme, {
+      x: C.list.x, y: C.list.y, w: C.list.w, rowH: C.rowH, items, color: 'amber', parent: this.panel, visibleRows: C.visibleRows,
+    });
+    const setSelected = this.menu.setSelected.bind(this.menu);
+    this.menu.setSelected = (n, silent) => { setSelected(n, silent); this._showDesc(); };
+    this.descText = new NeonText(this.scene, this.theme, C.desc.x, C.desc.y, '', { color: 'text', alpha: 0.85, outline: 'none' });
+    this.panel.add(this.descText);
+    this._showDesc();
+  }
+
+  /** The selected achievement's description, wrapped to the two lines under the phone list. */
+  _showDesc() {
+    if (!this.menu || !this.descText || !this.descText.scene) return;
+    const r = this.listRows[this.menu.selected];
+    const C = ACH_COMPACT;
+    this.descText.setText(r && r.desc ? wrapText(String(r.desc).toUpperCase(), C.desc.w, C.desc.lines) : '');
   }
 
   /** Painted under the row texts; repainted on page turns and palette swaps. */
   _paintDeco(pal) {
     const g = this.deco;
     const L = this._layout;
-    if (!g || !L) return;
+    if (!g) return;
     g.clear();
     paintGlowBar(g, pal, this.summary, this.summary.ratio, 'amber', { segments: 0, glow: 0.6 });
+    if (!L) return; // phone list: MenuList paints its own rows
     const left = 12;
     const right = this.w - 12;
     const byKey = new Map(L.items.map((it) => [it.key, it]));
@@ -1139,6 +1179,12 @@ export class AchievementsView extends View {
   handleAction(action) {
     if (action === 'cancel') {
       this.close();
+      return true;
+    }
+    if (this.compact && this.menu) {
+      // phone list: up/down walk it, left/right jump a window's worth, confirm only shows the description
+      if (action === 'left' || action === 'right') { this.menu.scrollBy((action === 'left' ? -1 : 1) * this.menu.visibleRows); return true; }
+      if (action === 'up' || action === 'down') return this.menu.handleAction(action);
       return true;
     }
     if (action === 'left') return this._turn(-1);
@@ -1718,25 +1764,28 @@ export class ShopView extends View {
     if(!this.archivePage||this.archiveBusy||this.archiveSearchBox||!this.alive)return;
     this.archiveSearchDim=this.scene.add.rectangle(0,0,GAME_WIDTH,GAME_HEIGHT,0x000000,0.7)
       .setOrigin(0,0).setDepth(700).setInteractive();
+    // Geometry: ShopLayout.archiveSearchLayout (phone: at the top, clear of the on-screen keyboard; 32 px targets).
+    const S=archiveSearchLayout({compact:this.compact});
     this.archiveSearchPanel=new Panel(this.scene,this.theme,{
-      x:55,y:75,w:370,h:118,title:'FIND LOCAL COURSE SEEDS',color:'cyan',fillAlpha:1,
+      ...S.panel,title:'FIND LOCAL COURSE SEEDS',color:'cyan',fillAlpha:1,
     }).setDepth(701);
     const text=(y,value,color='text')=>this.archiveSearchPanel.add(
       new NeonText(this.scene,this.theme,14,y,value,{color,outline:'none'}));
-    text(29,'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
-    text(40,'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
-    const control=(x,label,fn)=>{
-      const b=new Button(this.scene,this.theme,{x,y:82,w:90,h:17,label,color:'lime',onClick:fn});
+    text(S.hints[0],'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
+    text(S.hints[1],'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
+    const control=(i,label,fn)=>{
+      const r=S.buttons[i];
+      const b=new Button(this.scene,this.theme,{...r,label,color:'lime',scale:S.scale,onClick:fn});
       this.archiveSearchPanel.add(b);
     };
     this.archiveSearchBox=new GamepadTextEntry(this.scene,this.theme,{
-      x:72,y:126,w:336,h:20,value:this.archiveQuery,maxLength:48,
+      ...S.entry,value:this.archiveQuery,maxLength:48,
       placeholder:'SEED / @MASK / #FAV',onSubmit:value=>this._applyArchiveSearch(value),
       onCancel:()=>this._closeArchiveSearch(),
     });
-    control(14,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
-    control(110,'CLEAR',()=>this._applyArchiveSearch(''));
-    control(206,'BACK',()=>this._closeArchiveSearch());
+    control(0,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
+    control(1,'CLEAR',()=>this._applyArchiveSearch(''));
+    control(2,'BACK',()=>this._closeArchiveSearch());
     this.archiveSearchBox.focus();
   }
 

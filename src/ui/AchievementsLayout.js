@@ -108,6 +108,35 @@ export function achievementsLayout(o = {}) {
 }
 
 /**
+ * Phone (#496) Achievements: one scrolling list of every visible achievement instead of pages turned by keys. Five
+ * 32 px rows at a time under the title strip; the selected row's description reads on the two lines under the list,
+ * above the phone footer (View frame: panel 260 tall, BACK at y 222).
+ */
+export const ACH_COMPACT = Object.freeze({ list: { x: 8, y: 18, w: 416 }, rowH: 32, visibleRows: 5, desc: { x: 12, y: 184, w: 408, lines: 2 } });
+
+/**
+ * Rows of the phone Achievements list, the whole catalogue in group order: a heading per group, then each achievement
+ * as name (left) and progress n/m (right), lime when earned, dimmer while pending.
+ * @param {{profile?:Object, biomeCount?:number, streak?:number, dailyRuns?:number}} o
+ * @returns {Array<{kind:'header'|'row', label:string, id?:string, sub?:string, color:string, subColor?:string, alpha?:number, done?:boolean, desc?:string}>}
+ */
+export function achievementsListRows(o = {}) {
+  const metrics = metricsFrom(o.profile, null, { biomeCount: o.biomeCount, streak: o.streak, dailyRuns: o.dailyRuns });
+  const unlocked = (o.profile && o.profile.achievements) || {};
+  const out = [];
+  for (const r of achievementRows(o.profile)) {
+    if (r.kind === 'header') { out.push({ kind: 'header', label: r.label, color: 'amber' }); continue; }
+    const def = ACHIEVEMENTS.find((a) => a.id === r.id);
+    if (!def) continue;
+    const done = Number.isFinite(unlocked[def.id]);
+    const pr = progressFor(def, metrics);
+    out.push({ kind: 'row', id: def.id, label: def.name, sub: `${pr.value}/${pr.target}`, color: done ? 'lime' : 'text',
+      subColor: done ? 'lime' : 'cyan', alpha: done ? 1 : 0.8, done, desc: def.desc });
+  }
+  return out;
+}
+
+/**
  * Build one text box, mirroring ProfileLayout's helper so the two screens' geometry tests agree.
  * @returns {Object}
  */
