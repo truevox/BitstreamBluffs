@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.34.0 — Launch hardening: saves that survive updates, a safe itch.io embed, honest analytics (2026-12-04)
+
+Before the first third-party (itch.io) release, after which keeping players' saves and records is a shipping obligation.
+
+### ✨ Added
+- **IMPORT SAVE** in Settings → DATA. It restores a file made with EXPORT SAVE (settings, profile and run history), shows level, Shards and run count before you confirm, backs up the current save first, then reloads. Runs are checked against their ledger hash; duplicates are skipped.
+- **Save migrations.** A small migration runner (`src/systems/migrations.js`) upgrades older profiles step by step. A save from a NEWER build is kept aside untouched and the game runs read-only with a `SAVE FROM A NEWER VERSION` chip, instead of resetting it to a blank profile and overwriting it. A golden v1 save fixture (`tests/fixtures/save/`) must keep loading with no field lost, and a version bump without a migration step fails the tests.
+- **Anonymous gameplay analytics (PostHog, US cloud)** replace the friends-and-family telemetry. On by default with a one-time notice, an ANALYTICS ON / OFF row in Settings → DATA, and the browser's Global Privacy Control honoured. It sends only a random ID and coarse events (run start / end buckets, settings key changed, an error hash), with no autocapture, session recording, names, typed text or IP storage. It is compiled out unless `BB_POSTHOG_KEY` is set at build time.
+- **itch.io share codes.** In the itch build, ghost and postcard SHARE copy a short message with the itch page link (`BB_ITCH_PAGE_URL`) and a paste code, since itch cannot pass a link into the game. Pasting the whole message into OPEN GHOST LINK or POSTCARD works.
+- **itch.io package CI** (`itch-package-qa.yml`): builds the ZIP and runs the game in a cross-site iframe (host and game on different sites) with an outbound-host allowlist.
+
+### 🔧 Changed
+- **Records survive physics patches.** A run on a new SIM revision no longer lowers a course's best distance; the previous Best ghost is kept as an OLDER PHYSICS ghost instead of being orphaned. New run records carry `simRevision` and `rulesetId` (outside every ledger hash).
+- **Daily rules have a dated calendar** (`DailyPatch.RULE_ERAS`), so adding a rule later never changes the rule, streak or daily best of a past date. Every existing date keeps its rule.
+- **DELETE ALL DATA erases only the game's own exact keys and databases**, never another game's on a shared origin such as itch.io's, and no longer hangs when storage is blocked.
+- **The privacy page says what actually leaves the device** (CDN music, optional anonymous analytics, the soundtrack link only on click) and how to turn analytics off or ask for deletion.
+- The itch build hides the QA hook, bundles song thumbnails, and refuses to build with developer tools included.
+
+### 🐛 Fixed
+- Song signs no longer fall back to YouTube's image server when a local thumbnail is missing (no third-party request just to draw a sign).
+- The Sound Lab PIANO button no longer opens a page that production builds do not ship.
+- An open tab no longer blocks a newer build's database upgrade in another tab: it closes its connection and falls back cleanly.
+
+### Notes
+- No physics or scoring change: SIM13, ruleset `776e76e2` unchanged. The source tripwire is attested no-behavior-change (run-record stamps, dated rule calendar). The title demo tape is re-pinned for the new build ID. [skip netlify]
+
 ## v2.33.0 — Release readiness: phones, the jukebox and the last Title nits (2026-12-04)
 
 ### ✨ Added

@@ -9,6 +9,7 @@
  * Crediting is idempotent on `record.ledgerHash` (falling back to `record.id`): a run is banked at
  * most once, so a replayed RUN_END or a double-scene start cannot double-award.
  */
+import { migrate, PROFILE_MIGRATIONS } from './migrations.js';
 import { defaultProfile, loadLevelTable, levelForXp, rewardsForLevel, xpForRun, PROFILE_VERSION, BASE_BIOME_ID } from './Progression.js';
 import { ACHIEVEMENTS, metricsFrom, newlyUnlocked, stampNew } from './Achievements.js';
 import { isOfficialDaily } from './Ranking.js';
@@ -635,11 +636,25 @@ export class ProfileStore {
     this.archiveLegacyInitialized = false;
     /** @type {null|{status:'corrupt', backedUp:boolean, backupKey:string|null}} set when stored data could not be read */
     this.recovery = null;
+    /**
+     * True when stored data belongs to a NEWER build (or an unusable-version blob whose backup failed). The stored
+     * blob was quarantined and is NEVER written over while this is set; progress made this session lives in memory
+     * only. `loadIssue` says why ('future-version' | 'invalid-version').
+     */
+    this.readOnly = false;
+    /** @type {null|'future-version'|'invalid-version'} */
+    this.loadIssue = null;
   }
 
   /** @returns {boolean} true when progress is written to real storage (false = memory only, lost on reload). */
   get persistent() {
-    return this.backend === 'localStorage';
+    return this.backend === 'localStorage' && !this.readOnly;
+  }
+
+  /** Every write of bb.profile goes through here. Throws while read-only, which callers already treat as a storage failure. */
+  _write(json) {
+    if (this.readOnly) throw new Error('profile store is read-only (newer or unreadable save kept aside)');
+    this.storage.setItem(PROFILE_KEY, json);
   }
 
   /**
@@ -679,10 +694,14 @@ export class ProfileStore {
   load() {
     let raw = null;
     let unreadable = null; // the raw string of a stored blob we could not parse
+    let rawText = null; // the stored string, kept so an unusable-version blob can be quarantined verbatim
     this.recovery = null;
+    this.readOnly = false;
+    this.loadIssue = null;
     try {
       if (this.storage) {
         const s = this.storage.getItem(PROFILE_KEY);
+        rawText = s || null;
         if (s) {
           try { raw = JSON.parse(s); } catch (e) { raw = null; unreadable = s; }
           if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) { raw = null; unreadable = s; }
@@ -696,6 +715,24 @@ export class ProfileStore {
     if (unreadable !== null) {
       const backupKey = this._quarantine(unreadable);
       this.recovery = { status: 'corrupt', backedUp: backupKey !== null, backupKey };
+    }
+    // Version gate. current/migrated data is trusted; anything else that PARSED as an object is somebody's real
+    // save (a newer build's, or one with a missing/odd `v`) and must never be replaced by a default: quarantine it,
+    // run on an in-memory default and refuse every write until the player is back on a build that reads it.
+    // (Arrays / non-objects / bad JSON were already quarantined above as unreadable and keep that behaviour.)
+    if (raw && typeof raw === 'object') {
+      const m = migrate(raw, PROFILE_MIGRATIONS, PROFILE_VERSION);
+      if (m.status === 'current' || m.status === 'migrated') raw = m.value;
+      else {
+        this.loadIssue = m.status === 'future' ? 'future-version' : 'invalid-version';
+        const backupKey = rawText !== null ? this._quarantine(rawText) : null;
+        // A NEWER build's save stays untouchable (the player may go back to that build). A save with no usable
+        // version is kept aside like corrupt JSON and play continues writable, so the player is never stuck in a
+        // permanent memory-only mode by a blob no build can read. If the backup itself failed, stay read-only.
+        if (m.status === 'future' || backupKey === null) this.readOnly = true;
+        if (m.status === 'invalid') this.recovery = { status: 'corrupt', backedUp: backupKey !== null, backupKey };
+        raw = null;
+      }
     }
     this.profile = sanitizeProfile(raw, this.levels);
     // Only a profile ALREADY carrying the V1 archive envelope has had its
@@ -715,7 +752,7 @@ export class ProfileStore {
     // the first save() will replace it.)
     // An UNREADABLE blob is never overwritten here: it was quarantined above and the defaults stay in memory
     // until the player's next real change.
-    if ((!raw || typeof raw !== 'object') && !this.recovery) this.save();
+    if ((!raw || typeof raw !== 'object') && !this.recovery && !this.readOnly) this.save();
     return this.profile;
   }
 
@@ -726,9 +763,10 @@ export class ProfileStore {
    */
   save(profile) {
     if (profile) this.profile = sanitizeProfile(profile, this.levels);
+    if (this.readOnly) return this.profile; // memory only: bb.profile belongs to a build we cannot read
     try {
       if (this.storage) {
-        this.storage.setItem(PROFILE_KEY, JSON.stringify(this.profile));
+        this._write(JSON.stringify(this.profile));
         this.backend = 'localStorage';
       }
     } catch (e) {
@@ -742,7 +780,7 @@ export class ProfileStore {
     if (this.profile.bsodGym?.discovered) return { discovered: false, profile: this.profile };
     const next = sanitizeProfile({ ...this.profile, bsodGym: { discovered: true, owned: false } }, this.levels);
     if (this.storage) {
-      try { this.storage.setItem(PROFILE_KEY, JSON.stringify(next)); }
+      try { this._write(JSON.stringify(next)); }
       catch { return { discovered: false, profile: this.profile }; }
     }
     this.profile = next;
@@ -780,7 +818,7 @@ export class ProfileStore {
       ...this.profile, bank: this.profile.bank - BSOD_GYM_PRICE,
       bsodGym: { discovered: true, owned: true },
     }, this.levels);
-    try { this.storage.setItem(PROFILE_KEY, JSON.stringify(next)); }
+    try { this._write(JSON.stringify(next)); }
     catch { return { ok: false, profile: this.profile }; }
     this.profile = next;
     return { ok: true, profile: this.profile };
@@ -797,7 +835,7 @@ export class ProfileStore {
       ...this.profile.bsodGym, advanced: true,
       setup: sanitizeGymSetup(),
     } }, this.levels);
-    try { this.storage.setItem(PROFILE_KEY, JSON.stringify(next)); }
+    try { this._write(JSON.stringify(next)); }
     catch { return { unlocked: false, profile: this.profile }; }
     this.profile = next;
     return { unlocked: true, profile: this.profile };
@@ -812,7 +850,7 @@ export class ProfileStore {
     if(!this.storage)return {ok:false,reason:'storage-unavailable',profile:this.profile};
     const ranks=sanitizeDraftRanks(input);
     const next=sanitizeProfile({...this.profile,dailyDraft:{version:DRAFT_RULES_VERSION,ranks}},this.levels);
-    try{this.storage.setItem(PROFILE_KEY,JSON.stringify(next));}
+    try{this._write(JSON.stringify(next));}
     catch{return {ok:false,reason:'storage-failed',profile:this.profile};}
     this.profile=next;
     return {ok:true,profile:this.profile,cost:draftCost(ranks),remaining:DRAFT_BUDGET-draftCost(ranks)};
@@ -827,7 +865,7 @@ export class ProfileStore {
     const next = sanitizeProfile({ ...this.profile, bsodGym: {
       ...this.profile.bsodGym, setup: sanitizeGymSetup(candidate),
     } }, this.levels);
-    try { this.storage.setItem(PROFILE_KEY, JSON.stringify(next)); }
+    try { this._write(JSON.stringify(next)); }
     catch { return { ok: false, profile: this.profile }; }
     this.profile = next;
     return { ok: true, profile: this.profile };
@@ -850,7 +888,7 @@ export class ProfileStore {
     const expanded = grandfatherArchives(this.profile, existingCourseCount);
     const next = sanitizeProfile(expanded, this.levels);
     if (this.storage) {
-      try { this.storage.setItem(PROFILE_KEY, JSON.stringify(next)); }
+      try { this._write(JSON.stringify(next)); }
       catch { return {ok:false,reason:'storage-unavailable',profile:this.profile}; }
       this.backend = 'localStorage';
     }
@@ -866,7 +904,7 @@ export class ProfileStore {
     if (!this.archiveLegacyInitialized || !this.storage)
       return {ok:false,reason:'storage-unavailable',profile:this.profile};
     const clean = sanitizeProfile(next,this.levels);
-    try { this.storage.setItem(PROFILE_KEY,JSON.stringify(clean)); }
+    try { this._write(JSON.stringify(clean)); }
     catch { return {ok:false,reason:'storage-unavailable',profile:this.profile}; }
     this.profile = clean;
     this.backend = 'localStorage';
@@ -881,7 +919,7 @@ export class ProfileStore {
     if (!this.storage) return { ok: false, reason: 'storage-unavailable', profile: this.profile };
     const clean = sanitizeProfile(next, this.levels);
     try {
-      this.storage.setItem(PROFILE_KEY, JSON.stringify(clean));
+      this._write(JSON.stringify(clean));
     } catch {
       return { ok: false, reason: 'storage-unavailable', profile: this.profile };
     }
@@ -901,7 +939,7 @@ export class ProfileStore {
     const next=sanitizeProfile(tx.profile,this.levels);
     if (!this.storage) return {ok:false,reason:'storage-unavailable',profile:this.profile};
     try {
-      this.storage.setItem(PROFILE_KEY,JSON.stringify(next));
+      this._write(JSON.stringify(next));
     } catch {
       return {ok:false,reason:'storage-failed',profile:this.profile};
     }
@@ -987,7 +1025,7 @@ export class ProfileStore {
     if (!this.storage) return { ok: false, reason: 'storage-unavailable', profile: this.profile };
     const clean = sanitizeProfile(tx.profile, this.levels);
     try {
-      this.storage.setItem(PROFILE_KEY, JSON.stringify(clean));
+      this._write(JSON.stringify(clean));
     } catch {
       return { ok: false, reason: 'storage-unavailable', profile: this.profile };
     }

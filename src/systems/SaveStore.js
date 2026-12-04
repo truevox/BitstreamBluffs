@@ -53,7 +53,7 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {boolean} ghostLatest       show the Latest ghost on its course (issue #56).
  * @property {number} attemptHistoryKeep  past attempts kept per course for the Cemetery Montage (#68), 0..MAX_ATTEMPT_KEEP; 0 = keep none.
  * @property {'montage'|'swarm'|'off'} cemeteryMontage  Cemetery Montage style at Game Over (#68).
- * @property {'unset'|'on'|'off'} telemetry  anonymous playtest stats (PlaytestTelemetry); 'off' stops collection and upload.
+ * @property {'unset'|'on'|'off'} telemetry  anonymous analytics choice (systems/analytics); 'off' stops collection, 'unset' = default ON.
  * @property {'same'|'mixed'} kodiakPacks  Kodiak packs of one type or mixed types (issue #47 playtest switch).
  * @property {'auto'|'on'|'off'} reduceMotion  menu motion (accessibility). 'auto' follows the OS
  *           prefers-reduced-motion query; resolved by ui/Motion.js isReducedMotion().
@@ -80,6 +80,8 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {number} maxAirtimeMs
  * @property {'crash'|'quit'} cause
  * @property {string} ledgerHash     computeLedgerHash(record) (8 hex chars), shown on game-over screen.
+ * @property {number} [simRevision]  simulation revision that produced the run (unhashed provenance stamp; absent on pre-stamp records).
+ * @property {string} [rulesetId]     'sha256:<hex>' ruleset id of the build that produced the run (unhashed; absent on pre-stamp records).
  * @property {string} [initials]     3+ chars, uppercase, set only once the player enters them (leaderboard entry).
  */
 
@@ -314,6 +316,10 @@ export function sanitizeRun(raw) {
     r.boosts = ids;
   }
   if (raw.imported === true) r.imported = true;
+  // Provenance stamps (optional, UNHASHED: every ledger-hash function reads an explicit field list, so adding
+  // them changes no existing hash). Absent = a pre-stamp record, never rejected. Strictly validated.
+  if (Number.isSafeInteger(raw.simRevision) && raw.simRevision >= 1) r.simRevision = raw.simRevision;
+  if (typeof raw.rulesetId === 'string' && /^sha256:[0-9a-f]{64}$/.test(raw.rulesetId)) r.rulesetId = raw.rulesetId;
   const ini = normalizeInitials(raw.initials);
   if (ini.length >= INITIALS_MIN) r.initials = ini;
   return r;
@@ -603,6 +609,12 @@ export class SaveStore {
         req.onerror = () => done(reject, req.error || new Error('idb open failed'));
         req.onblocked = () => done(reject, new Error('idb blocked'));
       });
+      // Another tab upgrading the schema must not be blocked: close, and mark closed so the next write
+      // (which retries init) reopens, and reads fall back to the in-memory run list meanwhile.
+      db.onversionchange = () => {
+        try { db.close(); } catch (_) { /* already closed */ }
+        if (this._db === db) { this._db = null; this.backend = 'memory'; }
+      };
       const tx = db.transaction(STORAGE.runsStore, 'readonly');
       const all = await reqToPromise(tx.objectStore(STORAGE.runsStore).getAll());
       this._db = db;

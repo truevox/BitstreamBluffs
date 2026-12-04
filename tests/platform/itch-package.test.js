@@ -51,4 +51,15 @@ describe('itch HTML5 release package preflight', () => {
     symlinkSync('main.js', path.join(dir, 'assets/other.js'));
     expect(auditItchPackage(dir).failures.join('; ')).toMatch(/symlink/);
   }));
+  test('rejects QA/dev pages and their chunks', () => withFixture(dir => {
+    fixture(dir);
+    writeFileSync(path.join(dir, 'bsod-qa.html'), '');
+    writeFileSync(path.join(dir, 'assets/runStrip-abc.js'), '');
+    mkdirSync(path.join(dir, 'tools'));
+    writeFileSync(path.join(dir, 'tools/downhill-run-strip.html'), '');
+    const failures = auditItchPackage(dir).failures.join('; ');
+    expect(failures).toMatch(/QA\/dev page forbidden: bsod-qa\.html/);
+    expect(failures).toMatch(/runStrip-abc\.js/);
+    expect(failures).toMatch(/downhill-run-strip\.html/);
+  }));
 });

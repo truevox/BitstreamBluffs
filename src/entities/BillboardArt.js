@@ -6,9 +6,11 @@
  * 2. Otherwise, or while/if that thumbnail is unavailable, the bundled generic
  *    NOW PLAYING card. No track is special-cased.
  *
- * Thumbnails load at most once per ID per session, never per frame: the bundled
- * `music/thumbnails/<id>.jpg` first, then YouTube's public thumbnail URL. A
- * failure is remembered and the generic card stays.
+ * Thumbnails load at most once per ID per session, never per frame, and ONLY
+ * from the bundled `music/thumbnails/<id>.jpg` (same origin). The game never
+ * contacts YouTube or any other image host: a player's IP address is not sent
+ * to a third party just to draw a sign. A missing or failed thumbnail is
+ * remembered and the generic card stays.
  */
 export const YOUTUBE_ID_RE=/^[A-Za-z0-9_-]{11}$/;
 export const GENERIC_ART_KEY='bb-art-generic';
@@ -25,9 +27,13 @@ export function trackYoutubeId(track){
   return isYoutubeId(track.id)?track.id:null;
 }
 export const youtubeArtKey=(id)=>`bb-youtube-${id}`;
-/** Load order for one YouTube ID: bundled copy, then YouTube's own thumbnail (sends CORS `*`). */
+/**
+ * Load order for one YouTube ID: the bundled local copy only. There is no remote
+ * fallback. When it fails, the sign keeps GENERIC_ART_KEY (the local
+ * `GENERIC_ART_URL` card, already set before loading starts).
+ */
 export function youtubeArtSources(id){
-  return isYoutubeId(id)?[`music/thumbnails/${id}.jpg`,`https://i.ytimg.com/vi/${id}/mqdefault.jpg`]:[];
+  return isYoutubeId(id)?[`music/thumbnails/${id}.jpg`]:[];
 }
 /** Catalog entry for a playing track: the event payload overlaid on the catalog row with the same id. */
 export function catalogTrack(catalog,payload){

@@ -359,6 +359,7 @@ export const RULESET_SOURCES = Object.freeze([
     statics: {
       DailyPatch: {
         RULES: inc('tables.dailyRules', { omit: omitKeysFor('dailyRules') }),
+        RULE_ERAS: exc('calendar: which RULES entry is in force on a UTC date (the chosen rule id is a per-run input recorded as dailyRuleId), not tunable sim data; the single era reproduces the legacy day-modulo mapping exactly'),
       },
     },
   },

@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import packageInfo from '../package.json';
 import { qaHookAllowed } from './systems/DevMode.js';
-import { installPlaytestTelemetry } from './systems/PlaytestTelemetry.js';
+import { installAnalytics } from './systems/analytics/install.js';
 import { GAME_WIDTH, GAME_HEIGHT, TARGET_FPS } from './constants.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
@@ -81,6 +81,8 @@ if (!webgl.ok) {
 if (hasWindow && game) {
   // Test/debug hook. Shipping builds (BB_HIDE_QA_HOOK=1) expose it only for ?qa=1 or dev mode; every other build keeps it.
   if (qaHookAllowed()) window.__bbGame = game;
+  // Boot-ready signal for the index.html watchdog and the itch smoke test; independent of the (possibly hidden) QA hook.
+  try { if (typeof window.__bbBootDone === 'function') window.__bbBootDone(); else { window.__bbBooted = true; document.documentElement.setAttribute('data-bb-booted', '1'); } } catch { /* cosmetic */ }
   crashGuard.attachGame(game);
   // The inline splash in index.html stays until the first Phaser frame has been drawn.
   game.events.once(Phaser.Core.Events.POST_RENDER, () => { const el = document.getElementById('bb-splash'); if (el) el.remove(); });
@@ -92,5 +94,5 @@ if (hasWindow && game) {
 if (hasWindow && game) {
   // #496: a phone held upright gets the on-brand rotate screen (a DOM overlay; it never touches the sim or the scenes).
   try { installRotateScreen(game); } catch { /* cosmetic */ }
-  try { installPlaytestTelemetry(game, packageInfo.version); } catch { /* optional playtest tooling */ }
+  try { installAnalytics(game, packageInfo.version); } catch { /* optional, opt-out analytics never blocks boot */ }
 }

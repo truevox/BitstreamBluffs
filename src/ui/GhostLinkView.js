@@ -3,6 +3,7 @@
  * official record, wallet action or live RunScene is reachable from here.
  * The caller, never location.hash or page startup, decides when to open it.
  */
+import { extractPastedCode } from '../platform/shareMode.js';
 import Phaser from 'phaser';
 import { View } from './View.js';
 import { GamepadTextEntry } from './GamepadTextEntry.js';
@@ -271,7 +272,7 @@ export class GhostLinkView extends View {
  }
  async inspect(){
   if(!this.alive||this.busy)return;
-  const raw=this.box.getValue().trim();
+  const raw=extractPastedCode(this.box.getValue(),'bbghost=').trim();
   const token=this._beginInspect('CHECKING UNTRUSTED GHOST LINK...');
   try{
    if(raw.length>GHOST_LINK_MAX_URL)throw new GhostLinkError('url-too-long');

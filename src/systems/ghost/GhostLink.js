@@ -192,6 +192,9 @@ export async function createGhostLink(tape,baseUrl,{maxLength=GHOST_LINK_MAX_URL
 
 /** Parse as untrusted local practice; NEVER directly save/import or confer a wallet/replay verdict. */
 export async function parseGhostLink(url,{maxLength=GHOST_LINK_MAX_URL}={}){
+ // Code-mode shares (itch build) hand out only the fragment: `bbghost=1.<sum>.<data>` (optionally with a leading #).
+ // It is re-anchored on an inert placeholder host so it goes through exactly the same strict URL validation.
+ if(typeof url==='string'&&/^\s*#?bbghost=/.test(url))url=`https://bitstream-bluffs.invalid/#${url.trim().replace(/^#/,'')}`;
  let target;try{target=new URL(url);}catch{reject('invalid-url');}
  if(target.href.length>Math.min(GHOST_LINK_MAX_URL,maxLength)||
    target.hash.length>GHOST_LINK_MAX_URL)reject('url-too-long');

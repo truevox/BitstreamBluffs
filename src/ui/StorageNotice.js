@@ -7,13 +7,15 @@ import { REG } from '../constants.js';
 import { NeonText } from './Neon.js';
 import { storageNoticeLayout } from './StorageNoticeLayout.js';
 
-/** @returns {Array<'memory'|'corrupt'>} which notices apply to this game's services */
+/** @returns {Array<'memory'|'corrupt'|'newer'>} which notices apply to this game's services */
 export function activeStorageNotices(game) {
   const store = game.registry.get(REG.PROGRESSION)?.store;
   const save = game.registry.get(REG.SAVE_STORE);
   const kinds = [];
   if (store?.recovery) kinds.push('corrupt');
-  if ((store && store.persistent === false) || (save && save.persistent === false)) kinds.push('memory');
+  // A newer-version save explains itself; the generic "storage blocked" chip would be wrong for it.
+  if (store?.loadIssue === 'future-version') kinds.push('newer');
+  if ((store && store.persistent === false && !store.readOnly) || (save && save.persistent === false)) kinds.push('memory');
   return kinds;
 }
 

@@ -50,7 +50,7 @@ jobs:
           tests/attract/issue75-playable-demo.test.js
           tests/attract/issue75-playable-runscene.test.js
           tests/src/input-router-handoff.test.js
-          tests/src/playtest-telemetry.test.js
+          tests/src/analytics.test.js
           tests/src/title-howtoplay.test.js
           tests/src/title-physics-attract-reel.test.js
           tests/src/takeover-runscene.test.js

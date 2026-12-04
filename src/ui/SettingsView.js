@@ -21,6 +21,7 @@ import { uiSfx } from './Sound.js';
 import { settingsLayout, settingsTabs } from './SettingsLayout.js';
 import { fitMenuRow, MENU_SCROLLBAR_W } from './MenuGeometry.js';
 import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
+import { parseExport, applyImport, IMPORT_MAX_BYTES } from '../systems/DataImport.js';
 import { SettingsDialog, HOLD_MS } from './SettingsDialog.js';
 import { RemapView } from './RemapView.js';
 import { AboutView, PrivacyView } from './AboutView.js';
@@ -39,6 +40,8 @@ import { hasOverrides } from '../systems/KeyBindings.js';
 import { normalizeControlLayout } from '../systems/ControlLayouts.js';
 import { downloadExport } from '../systems/DataExport.js';
 import { deleteAllGameData } from '../systems/DataReset.js';
+import { analyticsStatus } from '../systems/analytics/Analytics.js';
+import { copyText } from './Clipboard.js';
 
 const MUSEUM_PATH = 'tools/museum-of-bad-physics.html';
 /** Settings that survive RESET SETTINGS TO DEFAULTS (a privacy choice and a typed convenience, not preferences). */
@@ -320,10 +323,27 @@ export class SettingsView extends View {
     return [
       { kind: 'static', disabled: true, heading: true, color: mem ? 'amber' : 'lime', label: mem ? 'NOT SAVING - STORAGE BLOCKED' : 'SAVING TO THIS BROWSER',
         desc: mem ? 'THIS BROWSER IS BLOCKING STORAGE (PRIVATE WINDOW?). PROGRESS WILL BE LOST WHEN YOU CLOSE THE TAB.' : '' },
-      { kind: 'choice', label: 'TELEMETRY', options: onOff(), desc: 'ANONYMOUS PLAYTEST STATS. ONLY PLAYTEST BUILDS SEND THEM. OFF STOPS IT AT ONCE.',
-        get: () => st().telemetry !== 'off', set: (v) => this._set('telemetry', v ? 'on' : 'off') },
-      { kind: 'action', label: 'PRIVACY', color: 'cyan', sub: 'WHAT IS STORED / SENT', desc: 'WHAT THE GAME STORES ON THIS DEVICE AND WHAT PLAYTEST STATS CONTAIN.', onSelect: () => this._openPrivacy() },
+      { kind: 'choice', label: 'ANALYTICS',
+        get options() {
+          const r = analyticsStatus().reason;
+          if (r === 'gpc') return [{ value: 'locked', label: 'OFF (BROWSER PRIVACY SIGNAL)' }];
+          if (r === 'no-key') return [{ value: 'locked', label: 'OFF' }];
+          return onOff();
+        },
+        desc: () => {
+          const r = analyticsStatus().reason;
+          if (r === 'gpc') return 'YOUR BROWSER SENDS A GLOBAL PRIVACY CONTROL SIGNAL, SO ANALYTICS STAYS OFF.';
+          if (r === 'no-key') return 'NOT ACTIVE IN THIS BUILD. NOTHING IS SENT.';
+          return 'ANONYMOUS GAMEPLAY STATS, USED ONLY TO IMPROVE THE GAME AND FIX CRASHES. OFF STOPS IT AT ONCE.';
+        },
+        get: () => { const r = analyticsStatus().reason; return r === 'gpc' || r === 'no-key' ? 'locked' : st().telemetry !== 'off'; },
+        set: (v) => { const r = analyticsStatus().reason; if (r !== 'gpc' && r !== 'no-key' && typeof v === 'boolean') this._set('telemetry', v ? 'on' : 'off'); } },
+      ...(analyticsStatus().anonymousId ? [{ kind: 'action', label: 'ANALYTICS ID', color: 'cyan', sub: analyticsStatus().anonymousId.slice(0, 8).toUpperCase(),
+        desc: 'YOUR RANDOM ANONYMOUS ID. SELECT TO COPY IT. SEND IT WITH A DELETION REQUEST.',
+        onSelect: () => { copyText(analyticsStatus().anonymousId).then((ok) => this._flash(ok ? 'ANALYTICS ID COPIED' : 'COULD NOT COPY')).catch(() => {}); } }] : []),
+      { kind: 'action', label: 'PRIVACY', color: 'cyan', sub: 'WHAT IS STORED / SENT', desc: 'WHAT THE GAME STORES ON THIS DEVICE AND WHAT ANONYMOUS ANALYTICS CONTAIN.', onSelect: () => this._openPrivacy() },
       { kind: 'action', label: 'EXPORT SAVE', color: 'lime', sub: 'DOWNLOAD FILE', desc: 'DOWNLOAD YOUR SETTINGS, PROFILE AND RUN HISTORY AS A FILE. GHOSTS ARE NOT INCLUDED.', onSelect: () => this._export() },
+      { kind: 'action', label: 'IMPORT SAVE', color: 'lime', sub: 'PICK A FILE', desc: 'RESTORE A SAVE FILE MADE WITH EXPORT SAVE. YOUR CURRENT SAVE IS KEPT AS A BACKUP FIRST. YOU WILL BE ASKED TO CONFIRM.', onSelect: () => this._pickImport() },
       { kind: 'action', label: 'RESET SETTINGS', color: 'amber', sub: 'KEEPS YOUR PROGRESS', desc: 'PUT EVERY SETTING BACK TO ITS DEFAULT. YOUR PROFILE, RUNS AND GHOSTS ARE NOT TOUCHED.', onSelect: () => this._confirmReset() },
       { kind: 'action', label: 'DELETE ALL DATA', color: 'danger', sub: 'CANNOT BE UNDONE', subColor: 'danger', subAlpha: 0.9,
         desc: 'ERASE EVERYTHING THIS GAME STORED IN THIS BROWSER. YOU WILL BE ASKED TO CONFIRM.', onSelect: () => this._confirmDelete() },
@@ -385,6 +405,54 @@ export class SettingsView extends View {
     return r.ok;
   }
 
+  /** IMPORT SAVE: hidden native file input (same approach as the postcard opener), read as text locally, then confirm. */
+  _pickImport() {
+    if (typeof document === 'undefined' || this._importInput) return;
+    const input = document.createElement('input');
+    this._importInput = input;
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.display = 'none';
+    input.setAttribute('data-bb-import-save', '1');
+    const cleanup = () => { input.remove(); if (this._importInput === input) this._importInput = null; };
+    input.addEventListener('cancel', cleanup, { once: true });
+    input.addEventListener('change', () => {
+      const f = input.files && input.files[0];
+      cleanup();
+      if (!this.alive || !f) return;
+      if (f.size > IMPORT_MAX_BYTES) { this._flash('THAT FILE IS TOO LARGE TO BE A SAVE'); return; }
+      const rd = new FileReader();
+      rd.onload = () => { if (this.alive) this._confirmImport(String(rd.result || '')); };
+      rd.onerror = () => this._flash('COULD NOT READ THAT FILE');
+      rd.readAsText(f);
+    });
+    document.body.appendChild(input);
+    try { input.click(); } catch (e) { cleanup(); this._flash('COULD NOT OPEN FILE PICKER'); }
+  }
+
+  _confirmImport(text) {
+    const parsed = parseExport(text);
+    if (!parsed.ok) { this._flash(parsed.reason); return; }
+    const sm = parsed.summary;
+    const what = parsed.profile ? `LEVEL ${sm.level}, ${sm.bank} SHARDS, ` : '';
+    const dropped = sm.droppedRuns ? ` (${sm.droppedRuns} DAMAGED RUNS SKIPPED)` : '';
+    this._openDialog({
+      title: 'IMPORT SAVE?', color: 'amber', focus: 1,
+      body: `FILE HAS ${what}${sm.runs} RUNS${dropped}. IT REPLACES YOUR PROFILE AND SETTINGS AND ADDS ITS RUNS. YOUR CURRENT SAVE IS KEPT AS A BACKUP.`,
+      buttons: [
+        { label: 'IMPORT', color: 'lime', onPress: () => this._applyImport(parsed) },
+        { label: 'CANCEL', color: 'cyan', onPress: () => this.dialog?.close() },
+      ],
+    });
+  }
+
+  async _applyImport(parsed) {
+    this.dialog?.bodyText.setText('IMPORTING..');
+    const res = await applyImport(parsed, { localStorage: window.localStorage, saveStore: this.game.registry.get(REG.SAVE_STORE) });
+    if (!res.ok) { this.dialog?.close(); this._flash(res.reason || 'IMPORT FAILED'); return; }
+    window.location.reload();
+  }
+
   _openDialog(opts) {
     if (this.dialog || this.sub) return;
     this.dialog = new SettingsDialog(this.scene, this.theme, this.panel, { touch: this.touch, compact: this.compact, ...opts, onClose: () => { this.dialog = null; } });
@@ -425,7 +493,12 @@ export class SettingsView extends View {
   async _deleteAll() {
     this.dialog?.bodyText.setText('DELETING..');
     try { this.game.registry.get(REG.SAVE_STORE)?._db?.close?.(); } catch { /* best effort */ }
-    await deleteAllGameData({ win: window });
+    try {
+      await deleteAllGameData({ win: window });
+    } catch {
+      this.dialog?.bodyText.setText('DELETE FAILED - STORAGE BLOCKED.\nHOLD THE RED BUTTON TO TRY AGAIN.');
+      return;
+    }
     window.location.reload();
   }
 

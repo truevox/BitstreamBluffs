@@ -1,6 +1,6 @@
 {
   "name": "bitstream-bluffs",
-  "version": "2.33.0",
+  "version": "2.34.0",
   "type": "module",
   "description": "2D side-scrolling infinite sledder game",
   "scripts": {
@@ -74,5 +74,8 @@
     "playwright": "^1.65.0",
     "puppeteer": "^24.9.0",
     "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "posthog-js": "1.446.3"
   }
 }

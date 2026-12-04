@@ -3183,6 +3183,10 @@ export class RunScene extends Phaser.Scene {
       hashV: this.dailyMode==='draft'?DRAFT_LEDGER_HASH_V:
         this.upgradeRun?.enabled || this.glitchModId ? UPGRADE_LEDGER_HASH_V : LEDGER_HASH_V,
       ledgerHash: '',
+      // Provenance stamps (durable records): which simulation produced this run. NOT in any ledger hash
+      // (hash functions read an explicit field list), so they never affect crediting or verification.
+      simRevision: SIM_REVISION,
+      ...(CURRENT_RULESET_ID ? { rulesetId: CURRENT_RULESET_ID } : {}),
     };
     record.ledgerHash = SaveStore.computeLedgerHash(record);
     this.registry.set(REG.LAST_RECORD, record);
