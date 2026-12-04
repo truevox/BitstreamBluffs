@@ -183,7 +183,15 @@ export class IdbAttemptBackend {
       req.onerror = () => { clearTimeout(timer); reject(req.error); };
       req.onblocked = () => { clearTimeout(timer); reject(new Error('idb blocked')); };
     });
-    return new IdbAttemptBackend(db);
+    const backend = new IdbAttemptBackend(db);
+    // Another tab upgrading the schema must not be blocked by this connection. After close, every
+    // transaction() throws InvalidStateError, which the history's existing best-effort paths already
+    // catch (the in-memory index stays usable); `closed` records why.
+    db.onversionchange = () => {
+      backend.closed = true;
+      try { db.close(); } catch { /* already closed */ }
+    };
+    return backend;
   }
 
   async loadMetas() { return (await req2p(this.db.transaction('meta', 'readonly').objectStore('meta').getAll())) || []; }
