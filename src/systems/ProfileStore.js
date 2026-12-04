@@ -637,9 +637,9 @@ export class ProfileStore {
     /** @type {null|{status:'corrupt', backedUp:boolean, backupKey:string|null}} set when stored data could not be read */
     this.recovery = null;
     /**
-     * True when stored data belongs to a build this one cannot read (future version, or a parseable object with no
-     * usable version). The stored blob was quarantined and is NEVER written over while this is set; progress made
-     * this session lives in memory only. `loadIssue` says why ('future-version' | 'invalid-version').
+     * True when stored data belongs to a NEWER build (or an unusable-version blob whose backup failed). The stored
+     * blob was quarantined and is NEVER written over while this is set; progress made this session lives in memory
+     * only. `loadIssue` says why ('future-version' | 'invalid-version').
      */
     this.readOnly = false;
     /** @type {null|'future-version'|'invalid-version'} */
@@ -725,8 +725,11 @@ export class ProfileStore {
       if (m.status === 'current' || m.status === 'migrated') raw = m.value;
       else {
         this.loadIssue = m.status === 'future' ? 'future-version' : 'invalid-version';
-        this.readOnly = true;
         const backupKey = rawText !== null ? this._quarantine(rawText) : null;
+        // A NEWER build's save stays untouchable (the player may go back to that build). A save with no usable
+        // version is kept aside like corrupt JSON and play continues writable, so the player is never stuck in a
+        // permanent memory-only mode by a blob no build can read. If the backup itself failed, stay read-only.
+        if (m.status === 'future' || backupKey === null) this.readOnly = true;
         if (m.status === 'invalid') this.recovery = { status: 'corrupt', backedUp: backupKey !== null, backupKey };
         raw = null;
       }

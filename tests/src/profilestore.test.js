@@ -158,10 +158,10 @@ describe('load tolerance', () => {
     expect(JSON.parse(localStorage.getItem(PROFILE_KEY)).bank).toBe(3);
   });
 
-  test('only an exact numeric v:1 is trusted; every other version is a clean default and is kept aside, never overwritten', () => {
+  test('only an exact numeric v:1 is trusted; every other version is a clean default and is kept aside first', () => {
     // Regression: a missing/stringified/array `v` used to be coerced to 1, so another version's
     // bank/xp/credited leaked into v1 state. Only the literal number 1 may be trusted. A parseable object with an
-    // unusable version is somebody's real save: it is quarantined and the store goes read-only.
+    // unusable version is somebody's real save: it is always quarantined first; only a newer build's save is read-only.
     const junk = [
       { xp: 1234, bank: 77 }, // no version at all
       { v: null, xp: 1234 },
@@ -179,9 +179,20 @@ describe('load tolerance', () => {
       const s = new ProfileStore({ levels: levels() });
       const p = s.load();
       expect([body.v, p.v, p.xp, p.bank]).toEqual([body.v, PROFILE_VERSION, 0, 0]);
-      expect(s.readOnly).toBe(true);
-      s.save();
-      expect(localStorage.getItem(PROFILE_KEY)).toBe(blob);
+      // Always kept aside verbatim before anything can replace it.
+      const baks = Object.keys(localStorage).filter((k) => k.startsWith(PROFILE_BACKUP_PREFIX));
+      expect(baks.some((k) => localStorage.getItem(k) === blob)).toBe(true);
+      if (body.v === 2) {
+        // A newer build's save: read-only, never overwritten.
+        expect([s.readOnly, s.loadIssue]).toEqual([true, 'future-version']);
+        s.save();
+        expect(localStorage.getItem(PROFILE_KEY)).toBe(blob);
+      } else {
+        // No usable version: backed up like corrupt JSON, then play continues writable (never a permanent trap).
+        expect([s.readOnly, s.loadIssue, s.recovery?.status]).toEqual([false, 'invalid-version', 'corrupt']);
+        expect(localStorage.getItem(PROFILE_KEY)).toBe(blob); // load itself never overwrites
+      }
+      for (const k of baks) localStorage.removeItem(k);
     }
     // ...and the exact number 1 is still trusted.
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 1, xp: 1234 }));
