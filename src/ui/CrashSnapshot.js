@@ -13,9 +13,16 @@ const KEY = 'bb-crash-snap';
 /** One snapshot at a time: { runId, token, ready } (a stale async capture checks its token before it lands). */
 let state = null;
 let seq = 0;
+/**
+ * Backdrops currently drawing the texture. While one is mounted the texture belongs to it: a RunScene started on top of
+ * Game Over (the Crash Coach replays the crash there) must not remove it, or the backdrop image renders a null texture
+ * and the whole game crashes. Only the backdrop's own destroy() clears it then.
+ */
+let mounted = 0;
 
-/** Drop any snapshot and its texture. Safe to call anywhere, any number of times. */
+/** Drop any snapshot and its texture. Safe to call anywhere, any number of times; a no-op while a backdrop shows it. */
 export function clearCrashSnapshot(game) {
+  if (mounted > 0) return;
   state = null;
   seq++;
   try { if (game?.textures?.exists?.(KEY)) game.textures.remove(KEY); } catch (e) { /* ignore */ }
@@ -30,6 +37,7 @@ export function captureCrashSnapshot(scene, runId) {
     const game = scene.game;
     const renderer = game?.renderer;
     if (!renderer || typeof renderer.snapshot !== 'function') return;
+    if (mounted > 0) return; // a crash inside the Crash Coach: Game Over's frame stays the one on show
     clearCrashSnapshot(game);
     const token = seq;
     state = { runId: runId ?? null, token, ready: false };
@@ -75,12 +83,15 @@ export function installCrashBackdrop(scene, rec) {
         onUpdate: (t) => { img.setPosition(base.x + Math.round(-6 + 12 * t.getValue()), base.y + Math.round(-3 + 6 * t.getValue())); },
       });
     }
+    mounted++; // counted only once everything above built, so a failed mount never leaves the texture pinned
+    let live = true;
     const handle = {
       destroy() {
         try { tween?.remove?.(); } catch (e) { /* gone */ }
         for (const o of objs) { try { o.destroy(); } catch (e) { /* gone */ } }
         objs.length = 0;
-        clearCrashSnapshot(game);
+        if (live) { live = false; mounted = Math.max(0, mounted - 1); }
+        clearCrashSnapshot(game); // clears once the last backdrop showing it is gone
       },
     };
     return handle;

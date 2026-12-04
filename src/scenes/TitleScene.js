@@ -862,9 +862,10 @@ export class TitleScene extends Phaser.Scene {
     this._pendingFromMore = false;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
-    // A public page in its own tab, so the game (and any open save) is left untouched.
-    try { if (window.open(MUSEUM_GALLERY_PATH, '_blank', 'noopener')) return; } catch (e) { /* popup blocked */ }
-    window.location.assign(MUSEUM_GALLERY_PATH);
+    // A public page in its own tab, so the game (and any open save) is left untouched. window.open with
+    // 'noopener' always returns null, so its result says nothing about a blocked popup: never fall back to
+    // navigating this tab, which would end the run in progress.
+    try { window.open(MUSEUM_GALLERY_PATH, '_blank', 'noopener'); } catch (e) { /* popup blocked: stay in the game */ }
   }
 
   /** #74: consume only our fragment and queue inert preview after the Title's
