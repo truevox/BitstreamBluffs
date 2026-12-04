@@ -727,10 +727,12 @@ export class TitleScene extends Phaser.Scene {
     this.hint.setAlpha(0.72);
     const saveFull=this._compactLayout?this._compactLayout.chips.full:SAVE_FULL;
     const saveHalfW=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:'split'}).chips.left.w:titleSaveChips(true).left.w;
-    this.suspendButton=new Button(this,theme,{...saveFull,label:'R RESUME SAVE',color:'lime',
+    // Phone (#496 follow-up): the 32 px save chips read at scale 2 whenever the words fit (fitScale), else scale 1.
+    const chipFit=this._compactLayout?{fitScale:2}:{};
+    this.suspendButton=new Button(this,theme,{...saveFull,...chipFit,label:'R RESUME SAVE',color:'lime',
       onClick:()=>this._handleSuspendChip()});
     this.suspendButton.setVisible(false);
-    this.suspendBackupButton=new Button(this,theme,{...saveFull,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
+    this.suspendBackupButton=new Button(this,theme,{...saveFull,...chipFit,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
       onClick:()=>this._handleSuspendBackup()});
     this.suspendBackupButton.setVisible(false);
   }

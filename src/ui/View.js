@@ -87,7 +87,7 @@ export class View {
       else { this.panel.add(caps); this.hintRow = caps; }
     }
     // Keycap hints are keyboard / pad help: on a phone they only crowd the footer, so the compact profile drops them.
-    if (this.compact && this.hintRow && o.hintsAt === 'foot') { this.hintRow.destroy(); this.hintRow = null; }
+    if (this.compact && this.hintRow) { this.hintRow.destroy(); this.hintRow = null; }
     transitionIn(scene, this.panel, { w: o.w, h: this.h, color: theme.color(this.frameColorKey) });
   }
 
