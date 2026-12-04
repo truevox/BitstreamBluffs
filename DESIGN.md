@@ -150,10 +150,10 @@ degrades to `-`, `*`, `'`/`"`, `..`, `x` instead of drawing `?`.
 | Component | File | Notes |
 |---|---|---|
 | `Panel` | `Panel.js` | Dark glass, double neon border with falling-alpha "glow", angled title tab, breathing corner brackets. **Geometry contract:** (x, y) is the top-left, body is exactly w×h, title at (8, 4), content starts below y 16, glow paints at most 2 px outside. |
-| `Button` | `Button.js` | Pointer and touch. Hit zone is exactly w×h. Hover glow, press flash. Keyboard and gamepad reach the same action through scene hotkeys, and the host calls `flash()` so they see the same feedback. |
+| `Button` | `Button.js` | Pointer and touch. Hit zone is exactly w×h. Hover glow, press flash. Keyboard and gamepad reach the same action through scene hotkeys, and the host calls `flash()` so they see the same feedback. `fitScale: 2` picks the largest integer label scale that fits (re-chosen on `setLabel` / `resize`). |
 | `MenuList` | `MenuList.js` | Keyboard, gamepad, mouse and touch. Item kinds: `action`, `choice`, `slider`, `static`. Per item: `sub`, `color`, `disabled`, `badge`, `tint`, `heading`. Animated gliding cursor. |
 | `MenuInput` | `MenuInput.js` | Normalises all devices to `up/down/left/right/confirm/cancel/alt/...`, dedupes within 60 ms, supports raw text entry and opt-in `retry`. |
-| `View` | `View.js` | Base modal: centred panel plus BACK. Opens with a CRT zip, closes with a ghost frame. Host owns the dim layer. |
+| `View` | `View.js` | Base modal: centred panel plus BACK. Opens with a CRT zip, closes with a ghost frame. Host owns the dim layer. `compactBack: true` opts a view into the phone footer (`viewFrame`): on the compact touch profile the panel grows 16 px, BACK is 96x32 at scale 2, `compactFooter()` gives footer buttons the same 32 px row, and keycap hints are dropped. |
 | `ViewChrome` | `ViewChrome.js` | Keycap hint rows, section headers, rules, glow progress bars, focus rings, state chips, staggered reveal, pixel glyphs. |
 | `Scanlines` | `Scanlines.js` | Scanline and vignette overlay, CRT roll (menus only), one-time power-on intro. |
 | `Backdrop` / `MenuArt` | `Backdrop.js`, `MenuArt.js` | Sun, layered mountains, logo, rider. Tinted art with procedural fallbacks. |
@@ -205,7 +205,9 @@ Rules for this group:
     the missions opens Daily; DAILY RUN is the only launch row.
   - MORE (`TitleMoreView`, its own layout module) holds ENTER SEED / GHOST LINK, LEADERBOARD, PROFILE, POSTCARD (O),
     HOW TO PLAY (H), SETTINGS and BAD PHYSICS (the public Museum of Bad Physics, M, opens in a new tab). Sub-screens opened
-    from MORE return to MORE on back. Every item works by keyboard, pad, mouse and touch; every old hotkey still works.
+    from MORE return to MORE on back, with the cursor on the row they were opened from (opening MORE from the Title menu
+    starts on the first row). Every item works by keyboard, pad, mouse and touch; every old hotkey still works.
+  - The Title control-hint row hides while any view is open (it read faintly through the dim under the view's own controls).
   - The centre column x 216-316, y 118-258 stays empty so the sun, ranges and rider read. PRESS START and PLAY DEMO exist
     only in true idle attract mode (y 118-148). Logo y 2-94, jukebox top-right, control hint y 258-266 are unchanged.
   - `MissionsLayout`'s older `TITLE_BANDS`/`TITLE_CARD`/`titleMenuLayout` remain only for the logo, jukebox and hint bands
@@ -231,9 +233,11 @@ Rules for this group:
 ## 9. Accessibility and screen sizes
 
 Built in today: colour-blind palette, reduce motion (including the OS setting), the `danger`
-invariant, and the four input methods. Phone landscape (compact Title, MORE, Game Over, Settings) and the portrait
-rotate screen are built (#496, spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`); the
-remaining items below are still **not built**. Decided in the Nov 27 design review (6A):
+invariant, and the four input methods. Phone landscape (compact Title, MORE, Game Over, Settings, the jukebox, and the
+phone footer on the Game Over tools, Profile, Shop, Titles and Achievements) and the portrait rotate screen are built (#496,
+spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). Still open on phones: Shop item rows (11 px
+pitch), Settings row text (scale 1 in two columns) and Profile signature toggles need a scrolling list to reach 32 px rows
+at scale 2. Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
   (1366×768). Every screen must read on both.
@@ -451,8 +455,12 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
   right cell that is the progress bar while active and the payout ("+60 XP +4") once complete.
 - **LEDGER shows five rows**, the top of the board or, for a run that ranks lower, the window around it with its true ranks.
   The full top 10 stays on the Title LEADERBOARD view and in L LOCAL RANKS.
-- **Jukebox mini player stays top right.** A title wider than the strip scrolls by character (static ".." under reduced motion);
-  the mode prefix is counted so nothing runs past the edge.
+- **Jukebox mini player stays top right.** A title wider than the strip scrolls like a cabinet ticker: it holds on the start,
+  scrolls one character at a time until the tail is in view, holds on the tail, then snaps back (never a wrap-around seam;
+  static ".." under reduced motion). The mode prefix is counted so nothing runs past the edge.
+- **Phone jukebox (Title and Game Over).** The strip is one 32 px tap target (song name plus a `▼`); it opens a JUKEBOX panel
+  with NOW / NEXT and four 52x32 keys (`<<`, play / pause, `>>`, BACK) at scale 2 (`JukeboxLayout.js`). On Game Over the strip
+  sits at y 3 so it ends above the compact cause line.
 - **Backdrop-ready.** Both panels are dark-glass `Panel`s (fill alpha .9, nothing opaque behind them), so a full-screen crash
   snapshot behind the screen shows around them.
 - **Never:** two offers, a hint repeated in three places, stats and identifiers (RUN ID, seed) competing with the score.
