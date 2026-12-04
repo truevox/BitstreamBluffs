@@ -341,7 +341,8 @@ export function staggerMenuRows(scene, menu, o = {}) {
       onUpdate: (p) => {
         parts.forEach((part, k) => {
           if (!live(part)) return;
-          if (!shown) part.setVisible(true);
+          // a windowed list keeps rows outside its window hidden (MenuList.rowInWindow)
+          if (!shown) part.setVisible(menu.rowInWindow ? menu.rowInWindow(i) : true);
           part.setX(bx[k] - slide * (1 - p));
         });
         shown = true;
