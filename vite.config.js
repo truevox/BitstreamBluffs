@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { resolvePosthogKey } from './src/systems/analytics/config.js';
 
 // Developer/QA surfaces (BSOD QA page, run-strip, the 5 MB music-review tree and release-qa.json) are NOT part of
 // the default production build. Marvin keeps them on the dev server; CI jobs that load them from dist build with
@@ -39,7 +40,7 @@ export default defineConfig({
     __BB_SHARE_MODE__: '"url"',
     __BB_ITCH_PAGE_URL__: '""',
     // Consumed by the analytics layer; empty means disabled.
-    __BB_POSTHOG_KEY__: JSON.stringify(process.env.BB_POSTHOG_KEY || ''),
+    __BB_POSTHOG_KEY__: JSON.stringify(resolvePosthogKey(process.env.BB_POSTHOG_KEY)),
   },
   publicDir: 'public', // Use 'public' for static assets
   // The exact-build savestate schema uses semantic JS class identities.

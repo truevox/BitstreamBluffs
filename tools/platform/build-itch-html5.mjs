@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { auditItchPackage } from './audit-itch-package.mjs';
+import { resolvePosthogKey } from '../../src/systems/analytics/config.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = path.resolve(process.argv[2] || path.join(root, 'dist-itch'));
@@ -21,7 +22,8 @@ if (zip.startsWith(`${output}${path.sep}`)) throw new Error('ZIP must not be loc
 // build() loads the config; the `define` override below makes the same values explicit and independent of config load order.
 if (process.env.BB_INCLUDE_TOOLS === '1') throw new Error('Refusing to build the itch.io package with BB_INCLUDE_TOOLS=1 (QA/dev pages must not ship)');
 process.env.BB_HIDE_QA_HOOK = '1';
-const posthogKey = process.env.BB_POSTHOG_KEY || '';
+// Committed public project key unless BB_POSTHOG_KEY overrides it; BB_POSTHOG_KEY=off compiles analytics out.
+const posthogKey = resolvePosthogKey(process.env.BB_POSTHOG_KEY);
 
 // Vite's publicDir:false is crucial: copying public/ and removing music later
 // still costs build time and risks accidentally packaging original private media.

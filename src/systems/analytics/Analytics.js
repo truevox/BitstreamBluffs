@@ -1,14 +1,15 @@
 /**
- * Anonymous gameplay analytics (PostHog, US cloud). COPPA "support for internal operations" design:
- * a random anonymous ID + the coarse events in schema.js, used only to improve the game and fix crashes.
- * No names/e-mails/free text/seeds, no autocapture, no session recording, no feature flags/surveys, no ads, nothing shared.
+ * First-party game analytics (PostHog, US cloud): a random anonymous ID, gameplay events (see install.js), visits,
+ * traffic sources, web vitals and full error reports, used to improve the game. No ads, no ad tracking, no autocapture,
+ * no session recording, no surveys, nothing sold or shared. schema.js filters personal data out of every event.
  *
- * Enabled only when ALL hold: a PostHog key was compiled in (`__BB_POSTHOG_KEY__`), the browser does not send Global
- * Privacy Control, the player did not choose OFF (settings.telemetry), and the legacy opt-out flag is not set.
+ * Enabled only when ALL hold: a PostHog key was compiled in (`__BB_POSTHOG_KEY__`), this is not a dev/test/preview
+ * context (localhost, Vite dev, webdriver, Netlify previews), the player did not choose OFF (settings.telemetry), and
+ * the legacy opt-out flag is not set. Global Privacy Control is deliberately NOT consulted.
  * posthog-js is a separate lazy chunk, loaded after the first frame/idle and only when enabled. Every call is wrapped:
  * failures (ad blockers, offline, import errors) are silent and never affect play. NO Phaser imports.
  */
-import { validateEvent, errorHash } from './schema.js';
+import { validateEvent } from './schema.js';
 
 export const LEGACY_OPTOUT_KEY = 'bb.playtest.disabled.v1';
 export const ANALYTICS_PREFIX = 'bb.analytics.';
@@ -16,14 +17,13 @@ export const PERSISTENCE_NAME = 'bb.analytics.ph';
 export const CONSENT_NAME = 'bb.analytics.consent';
 /** posthog-js stores its persistence under 'ph_' + persistence_name (and session keys with that stem). */
 export const PH_STORAGE_PREFIX = 'ph_bb.analytics.';
-export const NOTICE_SEEN_KEY = 'bb.analytics.noticeSeen';
 export const FIRST_RUN_KEY = 'bb.analytics.firstRun';
 export const API_HOST = 'https://us.i.posthog.com';
 export const UI_HOST = 'https://us.posthog.com';
 export const QUEUE_CAP = 50;
 const ERROR_CAP = 5;
 /** Local preferences that survive an opt-out (they identify nobody). */
-const KEEP_KEYS = new Set([NOTICE_SEEN_KEY, FIRST_RUN_KEY]);
+const KEEP_KEYS = new Set([FIRST_RUN_KEY]);
 /** Obsolete playtest-telemetry keys, erased on every boot. */
 const LEGACY_LOCAL = ['bb.playtest.player.v1', 'bb.playtest.geo.v1'];
 const LEGACY_SESSION = ['bb.playtest.upload.v1', 'bb.playtest.telemetry.v1'];
@@ -33,7 +33,15 @@ export function compiledKey() {
   try { return typeof __BB_POSTHOG_KEY__ !== 'undefined' && typeof __BB_POSTHOG_KEY__ === 'string' ? __BB_POSTHOG_KEY__ : ''; } catch { return ''; }
 }
 
-const defaultLoader = () => import('posthog-js');
+/**
+ * disable_external_dependency_loading is on, so posthog-js may not fetch its web-vitals extension from
+ * us-assets.i.posthog.com. The extension registers itself on window.__PosthogExtensions__ when evaluated, which is
+ * PostHog's documented way to bundle it; it must run BEFORE init().
+ */
+const defaultLoader = async () => {
+  await import('posthog-js/dist/web-vitals.js');
+  return import('posthog-js');
+};
 const whenIdle = (win, fn) => {
   try { if (typeof win.requestIdleCallback === 'function') { win.requestIdleCallback(fn, { timeout: 4000 }); return; } } catch { /* fall through */ }
   win.setTimeout(fn, 1500);
@@ -43,21 +51,30 @@ function coarseBuild(win) {
   try { return /(^|\.)(itch\.io|itch\.zone|hwcdn\.net)$/i.test(win.location.hostname) ? 'itch' : 'web'; } catch { return 'web'; }
 }
 
-/** PostHog before_send: only our whitelisted events, only the origin as URL, nothing that identifies a person. */
-export function scrubEvent(ev, origin) {
-  if (!ev || validateEvent(ev.event, ev.properties) === null) return null;
-  const p = { ...(ev.properties || {}) };
-  for (const k of Object.keys(p)) {
-    if (k === '$ip' || k === '$pathname' || k === '$referrer' || k === '$referring_domain' || k === '$host' || k.startsWith('$initial_') || k.startsWith('$session_entry_')) delete p[k];
-  }
-  if ('$current_url' in p) p.$current_url = origin || '';
-  const out = { ...ev, properties: p };
-  delete out.$set; delete out.$set_once;
-  return out;
+/** True for dev/test/preview contexts that must never send: localhost, LAN-local names, Netlify previews, webdriver, Vite dev. */
+export function isLocalContext(win) {
+  try {
+    if (win?.navigator?.webdriver === true) return true;
+  } catch { /* ignore */ }
+  try { if (import.meta.env?.DEV === true) return true; } catch { /* not a Vite build (Jest) */ }
+  let h = '';
+  try { h = String(win?.location?.hostname || '').toLowerCase(); } catch { /* unknown host */ }
+  if (!h) return false;
+  if (h === 'localhost' || h === '0.0.0.0' || h === '::1' || h === '[::1]' || /^127\./.test(h) || h.endsWith('.local') || h.endsWith('.localhost')) return true;
+  if (/^deploy-preview-\d+--/.test(h) || (h.includes('--') && h.endsWith('.netlify.app'))) return true;
+  return false;
+}
+
+/** PostHog before_send: open event names, personal data filtered (schema.js), URLs keep everything but the #fragment. */
+export function scrubEvent(ev) {
+  if (!ev) return null;
+  const props = validateEvent(ev.event, ev.properties);
+  if (props === null) return null;
+  return { ...ev, properties: props };
 }
 
 /**
- * @param {{win?:Window, settings?:{telemetry?:string}, version?:string, key?:string, loader?:function():Promise<*>, build?:string}} o
+ * @param {{win?:Window, settings?:{telemetry?:string}, version?:string, key?:string, loader?:function():Promise<*>, build?:string, allowLocal?:boolean}} o (allowLocal: tests only, bypasses the dev/test-context guard)
  */
 export function createAnalytics(o = {}) {
   const win = o.win || (typeof window !== 'undefined' ? window : null);
@@ -69,12 +86,11 @@ export function createAnalytics(o = {}) {
   let ph = null, loading = false, started = false, queue = [], errors = 0;
 
   const ls = () => { try { return win.localStorage; } catch { return null; } };
-  const gpc = () => { try { return win.navigator?.globalPrivacyControl === true; } catch { return false; } };
   const legacyOptOut = () => { try { return ls()?.getItem(LEGACY_OPTOUT_KEY) === '1'; } catch { return false; } };
 
   function reason() {
     if (!key) return 'no-key';
-    if (gpc()) return 'gpc';
+    if (!o.allowLocal && isLocalContext(win)) return 'local';
     if (choice === 'off' || legacyOptOut()) return 'opted-out';
     return 'on';
   }
@@ -100,8 +116,12 @@ export function createAnalytics(o = {}) {
     for (const k of LEGACY_SESSION) { try { win.sessionStorage.removeItem(k); } catch { /* ignore */ } }
   }
 
-  function send(name, props) {
-    try { ph.capture(name, { ...props, app_version: version, build: o.build || coarseBuild(win) }); } catch { /* never affects play */ }
+  function send(name, props, err) {
+    try {
+      const extra = { app_version: version, build: o.build || coarseBuild(win) };
+      if (name === '$exception') ph.captureException(err, extra);
+      else ph.capture(name, { ...props, ...extra });
+    } catch { /* never affects play */ }
   }
 
   async function load() {
@@ -111,24 +131,23 @@ export function createAnalytics(o = {}) {
       const mod = await loader();
       const lib = mod?.default || mod?.posthog || mod;
       if (!enabled()) return; // opted out while the chunk loaded
-      const origin = (() => { try { return win.location.origin; } catch { return ''; } })();
       lib.init(key, {
         api_host: API_HOST, ui_host: UI_HOST,
-        autocapture: false, capture_pageview: false, capture_pageleave: false,
+        autocapture: false, capture_pageview: true, capture_pageleave: true,
         disable_session_recording: true, disable_surveys: true, disable_conversations: true,
         disable_product_tours: true, disable_web_experiments: true,
         capture_exceptions: false, capture_heatmaps: false, capture_dead_clicks: false, rageclick: false,
-        capture_performance: false, advanced_disable_flags: true, advanced_disable_decide: true,
+        capture_performance: { web_vitals: true, network_timing: false },
         advanced_disable_toolbar_metrics: true, disable_external_dependency_loading: true,
-        save_referrer: false, save_campaign_params: false,
+        save_referrer: true, save_campaign_params: true,
         persistence: 'localStorage', persistence_name: PERSISTENCE_NAME, consent_persistence_name: CONSENT_NAME,
         person_profiles: 'identified_only', mask_all_text: true, mask_all_element_attributes: true,
-        property_denylist: ['$ip', '$referrer', '$referring_domain', '$pathname'],
-        before_send: (ev) => scrubEvent(ev, origin),
+        property_denylist: ['$ip'],
+        before_send: (ev) => scrubEvent(ev),
       });
       ph = lib;
       const pending = queue; queue = [];
-      for (const q of pending) send(q.name, q.props);
+      for (const q of pending) send(q.name, q.props, q.err);
     } catch { /* ad blocker, offline, import failure: silent */ }
     finally { loading = false; }
   }
@@ -145,10 +164,17 @@ export function createAnalytics(o = {}) {
       try {
         if (!enabled()) return;
         const clean = validateEvent(name, props);
-        if (!clean) return;
-        if (name === 'error' && ++errors > ERROR_CAP) return;
+        if (!clean || name === '$exception') return; // errors go through trackError (captureException)
         if (ph) send(name, clean);
         else { if (queue.length >= QUEUE_CAP) queue.shift(); queue.push({ name, props: clean }); }
+      } catch { /* silent */ }
+    },
+    /** Full error report via posthog-js captureException; rate limited, queued like other events until posthog loads. */
+    error(err) {
+      try {
+        if (!enabled() || ++errors > ERROR_CAP) return;
+        if (ph) send('$exception', null, err);
+        else { if (queue.length >= QUEUE_CAP) queue.shift(); queue.push({ name: '$exception', props: null, err }); }
       } catch { /* silent */ }
     },
     setEnabled(on) {
@@ -173,9 +199,6 @@ export function createAnalytics(o = {}) {
       try { if (r === 'on' && ph) { const id = ph.get_distinct_id(); if (id) out.anonymousId = String(id); } } catch { /* not ready */ }
       return out;
     },
-    /** First-run notice applies only while analytics would really run and it has not been dismissed. */
-    noticeApplies() { try { return enabled() && ls()?.getItem(NOTICE_SEEN_KEY) !== '1'; } catch { return false; } },
-    markNoticeSeen() { try { ls()?.setItem(NOTICE_SEEN_KEY, '1'); } catch { /* shows again next visit */ } },
     /** Fires first_run_complete exactly once, and only while analytics is on. */
     firstRunOnce() {
       try {
@@ -195,9 +218,7 @@ export function initAnalytics(o = {}) { try { inst = createAnalytics(o); inst.in
 export function track(name, props) { try { inst?.track(name, props); } catch { /* silent */ } }
 export function setAnalyticsEnabled(on) { try { inst?.setEnabled(!!on); } catch { /* silent */ } }
 export function analyticsStatus() { try { return inst ? inst.status() : idle(); } catch { return idle(); } }
-export function analyticsNoticeApplies() { try { return !!inst?.noticeApplies(); } catch { return false; } }
-export function markAnalyticsNoticeSeen() { try { inst?.markNoticeSeen(); } catch { /* silent */ } }
 export function firstRunComplete() { try { inst?.firstRunOnce(); } catch { /* silent */ } }
-/** Called by crashGuard for each uncaught error/rejection; only a short hash is kept. */
-export function trackError(err) { try { track('error', { hash: errorHash(err) }); } catch { /* silent */ } }
+/** Called by crashGuard for each uncaught error/rejection: a full posthog-js exception report. */
+export function trackError(err) { try { inst?.error(err); } catch { /* silent */ } }
 export function _resetAnalyticsForTests() { inst = null; }

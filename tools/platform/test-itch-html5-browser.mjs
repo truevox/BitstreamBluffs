@@ -3,7 +3,9 @@
  * iframe (nested path, `allow=` list like itch's embed). No itch upload. Checks boot, run start, storage in the
  * embedded context, the hidden QA hook, an outbound-host allowlist, and the package contents.
  *
- * Env: BB_POSTHOG_KEY — set it here iff it was set when the package was built; PostHog US hosts are then allowed.
+ * Analytics: every build now carries the committed PostHog project key, but analytics is a no-op on localhost / 127.*
+ * (src/systems/analytics guard), and this smoke serves on those hosts, so by default ZERO PostHog traffic is allowed.
+ * Env: BB_POSTHOG_KEY — set it to a real key only to allow the PostHog US hosts in the allowlist (e.g. when debugging).
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +21,7 @@ const zipPath = path.resolve(process.argv[3] || path.join(directory, '..', 'bits
 const base = '/uploads/bitstream-bluffs/';
 const root = path.join(directory, '..', '__itch-browser-host');
 const EMBED_ALLOW = 'autoplay; fullscreen *; gamepad *; clipboard-write';
-const posthogBuilt = !!process.env.BB_POSTHOG_KEY;
+const posthogBuilt = !!process.env.BB_POSTHOG_KEY && process.env.BB_POSTHOG_KEY.toLowerCase() !== 'off';
 
 // The R2 music host is read from the source of truth, not duplicated.
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));

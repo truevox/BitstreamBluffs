@@ -326,18 +326,18 @@ export class SettingsView extends View {
       { kind: 'choice', label: 'ANALYTICS',
         get options() {
           const r = analyticsStatus().reason;
-          if (r === 'gpc') return [{ value: 'locked', label: 'OFF (BROWSER PRIVACY SIGNAL)' }];
+          if (r === 'local') return [{ value: 'locked', label: 'OFF (LOCAL)' }];
           if (r === 'no-key') return [{ value: 'locked', label: 'OFF' }];
           return onOff();
         },
         desc: () => {
           const r = analyticsStatus().reason;
-          if (r === 'gpc') return 'YOUR BROWSER SENDS A GLOBAL PRIVACY CONTROL SIGNAL, SO ANALYTICS STAYS OFF.';
+          if (r === 'local') return 'NOT SENT FROM LOCAL, TEST OR PREVIEW BUILDS.';
           if (r === 'no-key') return 'NOT ACTIVE IN THIS BUILD. NOTHING IS SENT.';
-          return 'ANONYMOUS GAMEPLAY STATS, USED ONLY TO IMPROVE THE GAME AND FIX CRASHES. OFF STOPS IT AT ONCE.';
+          return 'GAMEPLAY STATS, VISITS AND ERROR REPORTS, USED TO IMPROVE THE GAME. NO ADS. OFF STOPS IT AT ONCE.';
         },
-        get: () => { const r = analyticsStatus().reason; return r === 'gpc' || r === 'no-key' ? 'locked' : st().telemetry !== 'off'; },
-        set: (v) => { const r = analyticsStatus().reason; if (r !== 'gpc' && r !== 'no-key' && typeof v === 'boolean') this._set('telemetry', v ? 'on' : 'off'); } },
+        get: () => { const r = analyticsStatus().reason; return r === 'local' || r === 'no-key' ? 'locked' : st().telemetry !== 'off'; },
+        set: (v) => { const r = analyticsStatus().reason; if (r !== 'local' && r !== 'no-key' && typeof v === 'boolean') this._set('telemetry', v ? 'on' : 'off'); } },
       ...(analyticsStatus().anonymousId ? [{ kind: 'action', label: 'ANALYTICS ID', color: 'cyan', sub: analyticsStatus().anonymousId.slice(0, 8).toUpperCase(),
         desc: 'YOUR RANDOM ANONYMOUS ID. SELECT TO COPY IT. SEND IT WITH A DELETION REQUEST.',
         onSelect: () => { copyText(analyticsStatus().anonymousId).then((ok) => this._flash(ok ? 'ANALYTICS ID COPIED' : 'COULD NOT COPY')).catch(() => {}); } }] : []),
