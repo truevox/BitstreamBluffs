@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.32.1 — Perf pass: the CRT tube gets cheap (2026-12-03)
+
+### ⚡ Performance
+- **SCREEN FX OFF really is off.** The post-process pass is skipped entirely instead of copying the frame unchanged. On software rendering (no GPU acceleration) that is 39% less frame time than v2.32.0, back to where the game was before the cosmetic pass.
+- **SCREEN FX FULL costs less.** The CRT and threat shader now compiles a lean version without the glitch layer, swapping in the full one only while a glitch is on screen. Values that were worked out for every pixel are now worked out once per frame. On software rendering that is 14% less frame time. The picture is pixel-identical, proven by a new shader-equivalence check (`tools/qa/shader-equivalence.mjs`) over about 2,200 effect states. Real GPUs were already fast and are unchanged.
+- Presentation only: no physics, scoring, replay or SIM_REVISION change (SIM13, ruleset 776e76e2 unchanged). The title demo tape is re-pinned for the new build ID. [skip netlify]
+
 ## v2.32.0 — Cosmetic pass: the neon CRT game it was always pretending to be (#636, 2026-12-03)
 
 ### ✨ Added
