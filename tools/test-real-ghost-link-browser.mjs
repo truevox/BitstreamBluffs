@@ -405,17 +405,31 @@ try{
     try{
      // Phaser's seek setup can consume different initial ticks. Select the
      // actual measured overlap, not a fixed assumed animation timestamp.
-     for(seekMs=110;seekMs<=155;seekMs++){
+     // Scan the whole open for a frame where the stale Race centre lands on
+     // BACK. The compact (phone) layout puts Race in a 32 px row far from the
+     // footer BACK, so no such frame may exist: then hold a part-open frame
+     // instead, which the stable-target wait below must still refuse.
+     let partial=null;
+     for(seekMs=40;seekMs<=255;seekMs++){
       tween.seek(seekMs,1,true);
       back=center(v.back);scale=v.panel.scaleY;
+      const open=scale>0&&scale<1&&v.panel.alpha===1;
+      if(open&&partial==null&&scale>=0.5&&scale<=0.95)partial=seekMs;
       staleHitsBack=scale>0&&scale<1&&Math.abs(stale.x-back.x)<backZone.width/2&&
        Math.abs(stale.y-back.y)<backZone.height*scale/2;
-      if(staleHitsBack&&v.panel.alpha===1)break;
+      if(staleHitsBack&&open)break;
+     }
+     if(!(staleHitsBack&&v.panel.alpha===1)&&partial!=null){
+      seekMs=partial;tween.seek(seekMs,1,true);
+      back=center(v.back);scale=v.panel.scaleY;staleHitsBack=false;
      }
     }finally{t.tweens.timeScale=0;}
-    return {seekMs,scale,alpha:v.panel.alpha,stale:{x:stale.x,y:stale.y},back:{x:back.x,y:back.y},staleHitsBack};
+    return {seekMs,scale,alpha:v.panel.alpha,stale:{x:stale.x,y:stale.y},back:{x:back.x,y:back.y},staleHitsBack,
+     compact:!!v.L?.scale&&v.L.scale>1};
    });
-   if(!(held.scale>0&&held.scale<1)||held.alpha!==1||!held.staleHitsBack)
+   // Desktop geometry must still reproduce the original red overlap; the
+   // compact layout only has to be held part-open.
+   if(!(held.scale>0&&held.scale<1)||held.alpha!==1||(!held.compact&&!held.staleHitsBack))
     throw Error('Slow-open control did not reproduce stale Race -> BACK geometry '+JSON.stringify(held));
    console.log('RACE_SLOW_OPEN_CONTROL',JSON.stringify(held));
   }
