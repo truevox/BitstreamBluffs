@@ -25,6 +25,14 @@ The owner may expressly revise this policy again.
 
 For scope and provenance, see `docs/engineering/pre-third-party-launch-compatibility.md`.
 
+## Every merge to main bumps the version (Marvin, 2026-12-04)
+
+**Every merge to `main` MUST bump the version** (`package.json` / `package-lock.json`, e.g. `npm version X.Y.Z --no-git-tag-version`),
+and the CHANGELOG entry for it is titled with that version, never left as "Unreleased". Several PRs may be bundled under one bump,
+but no merge to main may leave the version unchanged: the version is how Marvin knows which build he is testing.
+The version feeds the build id, so after a bump re-pin the attract demo tape
+(`npm run build && node tools/attract/capture-compiled-production.mjs --write`) or the compiled-RunScene CI check fails.
+
 ## Netlify preview build budget (Marvin's binding directive, November 23, 2026)
 
 **Every new pull request MUST be opened with `[skip netlify]` already in its initial title.** Do this *before* PR creation; editing the title afterward can be too late to avoid a billable preview. Do not remove the marker merely to check that code compiles, run browser tests, or enable CI. Prefer local Vite production builds, Chromium/Playwright, replay verification, and GitHub Actions.

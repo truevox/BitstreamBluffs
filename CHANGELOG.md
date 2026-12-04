@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Boosted runs replay again; Crash Coach tries parachute / air brake (2026-12-04)
+## v2.34.2 — Boosted runs replay again; Crash Coach tries parachute / air brake (2026-12-04)
 
 ### 🐛 Fixed (headline)
 - **Practice, the Crash Coach and replays now work for boosted runs.** A replay rebuilt the run's owned boosts as `true` where ownership is a positive number, so it silently dropped every recorded boost. A Head Start run replayed slower from the first frame and desynced at tick 4 ("THE TAPE DESYNCED AT TICK 4 (POSE)"), which also made every Crash Coach variation fail; Error Correction runs desynced the first time the shield saved them. Live runs are unchanged (no SIM_REVISION bump; existing tapes now replay correctly).
