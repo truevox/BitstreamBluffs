@@ -68,7 +68,7 @@ export class GhostFavoritesView extends View {
         onClick: () => this._openEvidence(),
       });
       this.panel.add(this.archiveButton);
-      text(115, 160, 'PRIVATE — NO UPLOAD', 'cyan');
+      text(115, 160, 'PRIVATE - NO UPLOAD', 'cyan');
       this.archiveArrow = new NeonText(scene, theme, 4, 160, '>', { color: 'cyan', outline: 'none' });
       this.panel.add(this.archiveArrow);
     } else text(12, 160, 'LINK SHARES INPUTS + SCORE.');

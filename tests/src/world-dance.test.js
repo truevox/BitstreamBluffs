@@ -87,19 +87,17 @@ test('sun squash is bounded and neutral at zero/invalid input',()=>{
  expect(sunDanceGeometry(NaN)).toEqual(sunDanceGeometry(0));
 });
 
-test('the actual procedural sun is ellipse-shaped on musical hit and original circle at silence',()=>{
- const {scene,calls}=gfxScene();const bg=new Background(scene,green);
- bg.update(10,500,200,0);
- const still=calls.find(x=>x[0]==='strokeCircle'&&x[3]===40);
- expect(still).toBeDefined();
- expect(calls.some(x=>x[0]==='strokeEllipse')).toBe(false);
- calls.length=0;
- bg.update(10,500,200,1);
- const moving=calls.find(x=>x[0]==='strokeEllipse');
- expect(moving).toBeDefined();
- expect(moving[3]).toBeCloseTo(118.4,2);
- expect(moving[4]).toBeCloseTo(51.2,2);
- expect(calls.some(x=>x[0]==='strokeCircle'&&x[3]===40)).toBe(false);
+test('the actual procedural sun squashes wider/shorter on a musical hit and is the neutral disc at silence',()=>{
+ const widest=(calls)=>Math.max(0,...calls.filter(x=>x[0]==='fillRect'&&x[3]>20&&x[3]<200&&x[4]<=2).map(x=>x[3]));
+ const tops=(calls)=>calls.filter(x=>x[0]==='fillRect'&&x[3]>20&&x[3]<200&&x[4]<=2).map(x=>x[2]);
+ const a=gfxScene();const bgA=new Background(a.scene,green);
+ bgA.update(10,500,200,0);
+ const b=gfxScene();const bgB=new Background(b.scene,green);
+ bgB.update(10,500,200,1);
+ expect(widest(a.calls)).toBeGreaterThan(70);
+ expect(widest(a.calls)).toBeLessThanOrEqual(2*42);
+ expect(widest(b.calls)).toBeGreaterThan(widest(a.calls)+20);
+ expect(Math.min(...tops(b.calls))).toBeGreaterThan(Math.min(...tops(a.calls)));
 });
 
 test.each(['candy-stripes','jellyfish','dew-drops'])('%s decor dances but old neutral geometry is deterministic',motif=>{

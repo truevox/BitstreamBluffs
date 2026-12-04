@@ -26,6 +26,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { openTitleRow } from '../lib/title-nav.mjs';
 
 const url = process.env.GAME_URL || 'http://localhost:8293/';
 const shotDir = process.env.SHOT_DIR || null;
@@ -294,14 +295,34 @@ try {
       await page.evaluate(() => { window.__holdStorage = true; });
       return { page, errors };
     })();
-    const viaSettings = (pg, label, value, sub) => pg.evaluate(({ label, value, sub }) => {
-      const ts = window.__bbGame.scene.getScene('TitleScene');
-      if (!ts.view) ts.menu.items.find((i) => i.label === 'SETTINGS').onSelect();
-      let menu = ts.view.menu;
-      if (sub) { if (!ts.view.historyView) menu.items.find((i) => i.label === sub).onSelect(); menu = ts.view.historyView.menu; }
-      menu.items.find((i) => i.label === label).set(value);
-      return JSON.parse(localStorage.getItem('bb.settings')).attemptHistoryKeep;
-    }, { label, value, sub });
+    // #494 / P6: SETTINGS is under MORE and tabbed, and PAST ATTEMPTS is a sub-screen of it. Walk it as a player does:
+    // MORE -> SETTINGS, click the tab that holds the row, open the sub-screen, then set the row.
+    const viaSettings = async (pg, label, value, sub) => {
+      if (!await pg.evaluate(() => !!window.__bbGame.scene.getScene('TitleScene').view)) {
+        await openTitleRow(pg, 'SETTINGS', { viaMore: true, settleMs: 300 });
+      }
+      return pg.evaluate(({ label, value, sub }) => {
+        const sv = window.__bbGame.scene.getScene('TitleScene').view;
+        if (sv.constructor.name !== 'SettingsView') throw new Error(`expected SettingsView, got ${sv.constructor.name}`);
+        const gotoRow = (name) => {
+          const i = sv.tabs.findIndex((t) => sv._itemsFor(t.id).some((it) => it.label === name));
+          if (i < 0) throw new Error(`no Settings tab holds ${name}`);
+          sv._gotoTab(i);
+          return sv.menu.items.find((it) => it.label === name);
+        };
+        let menu;
+        if (sub) {
+          if (!sv.sub) gotoRow(sub).onSelect();
+          menu = sv.sub.menu;
+        } else {
+          if (sv.sub) sv.sub.close();
+          gotoRow(label);
+          menu = sv.menu;
+        }
+        menu.items.find((i) => i.label === label).set(value);
+        return JSON.parse(localStorage.getItem('bb.settings')).attemptHistoryKeep;
+      }, { label, value, sub });
+    };
     const rowsFor = (pg) => pg.evaluate(async (seed) => {
       const db = await new Promise((r) => { const q = indexedDB.open('bitstream-attempt-history'); q.onsuccess = () => r(q.result); });
       const all = await new Promise((r) => { const q = db.transaction('meta').objectStore('meta').getAll(); q.onsuccess = () => r(q.result); });
@@ -312,13 +333,13 @@ try {
     assert.equal(await viaSettings(A.page, 'PAST ATTEMPTS TO KEEP', 0, 'PAST ATTEMPTS'), 0);
     await B.page.waitForTimeout(300);
     assert.equal(await B.page.evaluate(() => window.__bbGame.registry.get('settings').attemptHistoryKeep), 5, 'B must not have heard yet');
-    const afterPalette = await viaSettings(B.page, 'PALETTE', 'colorblind');
+    const afterPalette = await viaSettings(B.page, 'COLOR PALETTE', 'colorblind');
     assert.equal(afterPalette, 0, `an unrelated PALETTE save in Tab B restored the limit to ${afterPalette}`);
     await B.page.evaluate(() => { const ts = window.__bbGame.scene.getScene('TitleScene'); ts._closeView?.(); });
     const bRun = await run(B.page, ORD, 1400);
     await B.page.waitForTimeout(300);
     assert.deepEqual(await rowsFor(B.page), [], `Tab B stored ${bRun} after an unrelated save`);
-    await viaSettings(A.page, 'PALETTE', 'default');
+    await viaSettings(A.page, 'COLOR PALETTE', 'default');
     await setSetting(A.page, 'attemptHistoryKeep', 5);
     assert.deepEqual([...A.errors, ...B.errors], []);
     report.steps.unrelatedSave = { persistedAfterPalette: afterPalette, rows: [] };

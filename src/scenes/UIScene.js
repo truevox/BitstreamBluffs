@@ -24,11 +24,12 @@ import { DailyPatch } from '../systems/DailyPatch.js';
 import { Theme } from '../ui/Theme.js';
 import { NeonText, strokeRectPx } from '../ui/Neon.js';
 import { measureText } from '../ui/PixelFont.js';
-import { addScanlines } from '../ui/Scanlines.js';
+import { glitchAllowed } from '../systems/EffectsLevel.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
 import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack, RIGHT_COLUMN, TRICK_SLOT, potBox } from '../ui/HudLayout.js';
 import { isReducedMotion } from '../ui/Motion.js';
+import { BiomeCard } from '../ui/BiomeCard.js';
 import {
   POPUP_MAX_W, flowColor, flowGlowLayers, flowFlash, crackPoints, crackVisible, FLOW_CRACK_MS,
   stampLayout, stampTimeline, stampPopScale, stampAlpha,
@@ -65,7 +66,7 @@ const ZONE_INFO = {
 const POWERUP_INFO = {
   clockPulse: { name: 'CLOCK PULSE', color: 'cyan' },
   packetBurst: { name: 'PACKET BURST', color: 'lime' },
-  hashedBackup: { name: 'HASHED BACKUP', color: 'amber' },
+  hashedBackup: { name: 'BACKUP COPY', color: 'amber' },
   // B1 biome pickups (spec §4): each has its own name and icon (_drawIcon)
   mapleWax: { name: 'MAPLE WAX', color: 'amber' },
   slickWaxSpray: { name: 'SLICK WAX', color: 'cyan' },
@@ -225,7 +226,7 @@ export class UIScene extends Phaser.Scene {
     this._buildFooter();
     this._buildSeedInfo(this.registry.get(REG.SEED));
     this.minimap = new RunMinimap(this);
-    this.scan = addScanlines(this, 0.55);
+    this.scan = null; // the in-run CRT tube lives in the world post shader (GlitchPipeline); an overlay here doubled it
 
     const on = (evt, fn) => {
       this.game.events.on(evt, fn, this);
@@ -385,6 +386,7 @@ export class UIScene extends Phaser.Scene {
     this.stripT = new NeonText(this, this.theme, cx, 61, '', { color: 'cyan', scale: STRIP_BAND.textScale, anchor: 'center', outline: 'glow' });
     this.stripC.add([this.stripG, this.stripT]);
     this.stripC.setVisible(false);
+    this.biomeCard = new BiomeCard(this, this.theme, this.hud); // #636: replaces the plain biome strip
     this.hud.sendToBack(this.stripC); // the band sits behind the HUD rows it crosses (score / shards / flow stay readable)
     this.theme.bind(() => this._paintStrip());
     // tutorial chip
@@ -702,6 +704,7 @@ export class UIScene extends Phaser.Scene {
     this.stripBusy = false;
     this.tweens.killTweensOf(this.stripC);
     this.stripC.setVisible(false);
+    this.biomeCard?.stop();
     this._hideHint();
     for (const id of [...this.powerups.keys()]) this._removePowerup(id);
     for (const id of [...this.effects.keys()]) this._removeEffect(id);
@@ -966,7 +969,9 @@ export class UIScene extends Phaser.Scene {
 
   onBiomeEnter(p) {
     if (!p || !p.name) return;
-    if (p.entering) this._strip(p.name.toUpperCase(), 'magenta');
+    // #636: the CRT channel-change card replaces the plain strip (never both)
+    if (this.biomeCard) this.biomeCard.play(p.entering ? p.name : 'Bitstream', p.entering ? p.id : null, { reduced: isReducedMotion(this) });
+    else if (p.entering) this._strip(p.name.toUpperCase(), 'magenta');
     else this._strip('BITSTREAM', 'cyan');
   }
 
@@ -994,7 +999,7 @@ export class UIScene extends Phaser.Scene {
     const mode = (ov && ov.isVisible && ov.isVisible()) || src === 'touch' ? 'touch' : src === 'gamepad' ? 'gamepad' : 'keyboard';
     // Label wording per control layout lives in ui/HintText.js (valley push hints never teach the BSOD escape).
     const layout = this.registry.get(REG.SETTINGS)?.controlLayout || 'tricksRight';
-    const label = hintLabel(p.id, mode, layout);
+    const label = hintLabel(p.id, mode, layout, this.registry.get(REG.SETTINGS)?.keyBindings);
     if (!label) return;
     this.hintId = p.id;
     this.hintX = 0; // _layout picks the free spot on the next frame
@@ -1458,13 +1463,16 @@ export class UIScene extends Phaser.Scene {
 
   onCrash(p) {
     if (p && p.negated) {
-      this._banner('HASHED BACKUP USED', 'amber', 1);
+      this._banner('BACKUP COPY USED', 'amber', 1);
     } else {
       // Readable Chaos phase 3: the banner names the killer (CrashReport.killerName; a hazard that cannot kill never is)
       const hz = (this.registry.get(REG.CONTENT) || {}).hazards || {};
       const name = killerName(p && p.cause, p && p.hazardId ? hz[p.hazardId] : null);
       this._banner(name, 'danger', name.length * 18 > 460 ? 2 : 3); // 6 px a glyph at scale 3 in a 480 px HUD
       this.comboInfo.setText('');
+      // the landing stamp's slot sits inside CrashFx's SIGNAL LOST stamp: a crash right after a landing must not leave it there
+      this.stampLay = null;
+      this.stampC?.setVisible(false);
     }
     this.airTurns = 0;
     this.airKey = '';
@@ -1747,9 +1755,10 @@ export class UIScene extends Phaser.Scene {
   update(time, delta) {
     if (this.frozen) return;
     this.nowMs += delta;
+    this.biomeCard?.update(delta);
     // power-up timers
     let dirty = false;
-    for (const [id, p] of [...this.powerups]) {
+    for (const [id, p] of this.powerups) { // Map deletion during iteration is safe: no per-frame snapshot array
       if (p.total > 0) {
         p.remaining -= delta;
         if (p.remaining <= 0) {
@@ -1764,7 +1773,7 @@ export class UIScene extends Phaser.Scene {
     }
     if (dirty) this._paintPowerups();
     // effect timers
-    for (const [key, e] of [...this.effects]) {
+    for (const [key, e] of this.effects) {
       e.remaining -= delta;
       if (e.remaining <= 0) this._removeEffect(key);
       else this._updateEffect(key, e);
@@ -1784,7 +1793,7 @@ export class UIScene extends Phaser.Scene {
       this.ruleText.setVisible(!covered);
     }
     // glitch jitter of the HUD (subtle)
-    if (this.nowMs < this.glitchUntil) {
+    if (this.nowMs < this.glitchUntil && glitchAllowed(this.registry.get(REG.SETTINGS), isReducedMotion(this))) {
       this.hud.setPosition(cosmeticRandom('ui/glitch').int(-this.glitchPower, this.glitchPower), 0);
       this.hud.setAlpha(cosmeticRandom('ui/glitch').next() < 0.3 ? 0.6 : 1);
     } else if (this.hud.x !== 0 || this.hud.alpha !== 1) {
@@ -1807,7 +1816,14 @@ export class UIScene extends Phaser.Scene {
     // A passing song billboard only dims the minimap; it never moves it.
     let sign = null;
     try { sign = this.scene.get(SCENES.RUN)?.songBillboard?.screenRect?.() ?? null; } catch { /* run scene gone */ }
-    const occluders = sign ? (this._minimapDimmers || []).concat(sign) : this._minimapDimmers;
+    let occluders = this._minimapDimmers;
+    if (sign) { // reuse one scratch array instead of concat() per frame
+      const buf = this._occluderBuf || (this._occluderBuf = []);
+      buf.length = 0;
+      if (occluders) for (let i = 0; i < occluders.length; i++) buf.push(occluders[i]);
+      buf.push(sign);
+      occluders = buf;
+    }
     this.minimap?.update(delta, { slot: this._minimapSlot, occluders });
     // zone chip pulse
     if (this.zoneText.visible) this.zoneG.setAlpha(0.75 + 0.25 * Math.sin(this.nowMs * 0.008));

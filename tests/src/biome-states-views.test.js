@@ -139,6 +139,7 @@ const FakePhaser = {
 
 jest.unstable_mockModule('phaser', () => ({ default: FakePhaser }));
 jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
 
 const { REG, GAME_WIDTH, GAME_HEIGHT } = await import('../../src/constants.js');
 const { Theme } = await import('../../src/ui/Theme.js');
@@ -212,7 +213,11 @@ function titleHost(values = {}) {
   t._buildMenu();
   return t;
 }
-const item = (t, label) => t.menu.items.find((i) => String(i.label).toUpperCase() === label);
+// #494: supporting rows (PROFILE, LEADERBOARD, SETTINGS, ENTER SEED...) live under MORE; a returned item opens MORE then picks the row.
+const byLabel = (items, label) => items.find((i) => String(i.label).toUpperCase() === label);
+const item = (t, label) => byLabel(t.menu.items, label) || {
+  onSelect: () => { byLabel(t.menu.items, 'MORE').onSelect(); byLabel(t.view.menu.items, label).onSelect(); },
+};
 const openProfile = (t) => { item(t, 'PROFILE').onSelect(); return t.view; };
 
 /** Every BitmapText string under a game object. */

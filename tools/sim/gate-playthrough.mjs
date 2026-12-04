@@ -32,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { titleRequiredTexts } from './title-copy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -66,6 +67,7 @@ const EXPECTED_WITHOUT_BOOSTS = 65; // B4 Sky Jellyfish bounce: +2; B4: +5; Read
 // The mask a normal run of PROFILE starts with, computed here and not read back from the profile: the four earned biomes'
 // bits (Garbage Dump Glacier 2, Pyramid Peak 4, Underwater Mountain 8, Crystal Cavern 16). Debutmont's bit (1) is the base
 // biome and is never in a mask (#65).
+const TITLE_TAGLINE_TEXT = 'RIDE IT. TEACH IT. LET IT RIDE FOR YOU.'; // src/ui/TitleLayout.js TITLE_TAGLINE; the built Title must show it
 const PROFILE_RUN_MASK = 2 | 4 | 8 | 16;
 const PROFILE = {
   v: 1, xp: 5100, level: 15, bank: 0, biomeOff: 0, // unlocked biomes default ON (#65); the legacy `biomeMask` is ignored by the game
@@ -115,6 +117,48 @@ function serve() {
 }
 
 /**
+ * Title navigation, the way a player walks it (#494 / #635): the Title menu is START RUN / DAILY RUN / [AI LAB] / SHOP / MORE;
+ * PROFILE, LEADERBOARD, SETTINGS and the rest live one level down under MORE. Installed on every page as
+ * `window.__gateNav` (so each page.evaluate body below can call it without a copy), it drives the REAL MenuList by label:
+ * setSelected + activate, which is what ArrowDown + Enter do. `openRow('SHOP')` is a top-level row;
+ * `openRow('PROFILE', { viaMore: true })` presses MORE first and then the PROFILE row of the MORE menu.
+ * It returns `{ ok: true }` or `{ fatal }`; the opened view is then `TitleScene.view`.
+ */
+function installNavHelpers() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const press = (menu, label) => {
+    const items = (menu && menu.items) || [];
+    const idx = items.findIndex((i) => String(i.label || '').toUpperCase() === label);
+    if (idx < 0) return { fatal: `no ${label} row: ${JSON.stringify(items.map((i) => i.label))}` };
+    menu.setSelected(idx);
+    menu.activate(idx);
+    return { ok: true };
+  };
+  window.__gateNav = {
+    async openRow(label, { viaMore = false, settleMs = 700 } = {}) {
+      const g = window.__bbGame;
+      const t = g.scene.getScene('TitleScene');
+      if (!t || !t.menu) return { fatal: 'TitleScene has no menu' };
+      if (viaMore) {
+        const m = press(t.menu, 'MORE');
+        if (m.fatal) return { fatal: `Title menu: ${m.fatal}` };
+        await wait(500);
+        const more = t.view;
+        if (!more || !more.menu) return { fatal: 'MORE opened no menu view' };
+        const r = press(more.menu, label);
+        if (r.fatal) return { fatal: `MORE menu: ${r.fatal}` };
+      } else {
+        const r = press(t.menu, label);
+        if (r.fatal) return { fatal: `Title menu: ${r.fatal}` };
+      }
+      await wait(settleMs);
+      if (!t.view) return { fatal: `${label} opened no view` };
+      return { ok: true };
+    },
+  };
+}
+
+/**
  * Seed the profile into localStorage and reload, so the game loads it through `ProfileStore.load()` — the
  * real path. Writing `registry.profile` directly does not survive: TitleScene reloads from storage and
  * sanitizeProfile recomputes `pendingBiomes` from the level table, which silently reset the fixture.
@@ -128,6 +172,7 @@ async function bootWithProfile(browser, port, profile) {
   await page.addInitScript((p) => {
     try { window.localStorage.setItem('bb.profile', JSON.stringify(p)); } catch (e) { /* first load */ }
   }, profile);
+  await page.addInitScript(installNavHelpers);
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => window.__bbGame, null, { timeout: 25000 });
   await page.waitForTimeout(700);
@@ -193,6 +238,7 @@ async function bootWithProfileCb(browser, port, profile) {
       window.localStorage.setItem('bb.settings', JSON.stringify(parsed));
     } catch (e) { /* first load */ }
   }, profile);
+  await page.addInitScript(installNavHelpers);
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => window.__bbGame, null, { timeout: 25000 });
   await page.waitForTimeout(700);
@@ -509,7 +555,7 @@ async function main() {
             // v2.30.0: the Game Over upgrade nudge replaces the quiet SHOP: B / LB hint while shown; both open the shop. "NEXT: <TRACK> R<n> - <cost> SHARDS" is the
             // affordable form (the same offer as the hint). The not-yet-affordable "<n> SHARDS TO ..." form is NOT an offer to buy, so it is not counted
             // (a broke player's run now also banks achievement shards, so bank > 0 and they may legitimately be "close").
-            const hintBefore = texts().some((t) => /SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
+            const hintBefore = texts().some((t) => /B \/ LB SHOP|SHOP:\s*B/i.test(t) || /^NEXT:\s/i.test(t));
             if (pressRetry) {
               // Press retry BEFORE the popup would fire: the run must restart and no shop may appear.
               over.retry();
@@ -539,7 +585,7 @@ async function main() {
       // even though the hint must show. This is the case that separates "affordable" from "newly affordable".
       const rich = await probeShop(SHOP_RICH);
       if (rich.fatal) fail('shop autoprompt: rich profile reaches Game Over', rich.fatal);
-      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither SHOP: B nor the upgrade nudge (bank ${rich.bankAtOver})`);
+      else if (!rich.hintBefore) fail('shop hint shows for a stockpile player', `texts had neither B / LB SHOP nor the upgrade nudge (bank ${rich.bankAtOver})`);
       else if (rich.openAfterDelay) fail('stockpile player is not interrupted', `flag=${rich.flag}`);
       else if (!rich.retried) fail('retry works from a stockpile Game Over', 'RunScene did not start');
       else pass('stockpile: hint shown, no unrequested popup, retry works', `bank=${rich.bankAtOver}`);
@@ -970,12 +1016,9 @@ async function main() {
             await wait(900);
             const title = g.scene.getScene('TitleScene');
             if (!title || !title.menu) return { fatal: 'TitleScene has no menu' };
-            // Drive the REAL menu: move to the PROFILE row and confirm, exactly as a keypress would.
-            const idx = title.menu.items.findIndex((i) => String(i.label).toUpperCase() === 'PROFILE');
-            if (idx < 0) return { fatal: 'no PROFILE row in the Title menu' };
-            title.menu.setSelected(idx);
-            title.menu.activate(idx);
-            await wait(400);
+            // Drive the REAL menus: Title -> MORE -> PROFILE (#494), each row selected and confirmed exactly as a keypress would.
+            const nav = await window.__gateNav.openRow('PROFILE', { viaMore: true, settleMs: 400 });
+            if (nav.fatal) return { fatal: nav.fatal };
             const prof = title.view;
             if (!prof) return { fatal: 'confirming PROFILE opened no view' };
             const profKind = prof.constructor ? prof.constructor.name : 'none';
@@ -1186,13 +1229,11 @@ async function main() {
             return bad;
           };
 
-          // SHARD SHOP is reachable from PROFILE; since v2.30.0 it also has its own top-level Title row (seven rows at a 15 px pitch).
+          // SHARD SHOP is reachable from PROFILE (Title -> MORE -> PROFILE since #494); it also has its own top-level Title row.
           const titles = ((t.menu && t.menu.items) || []).map((i) => String(i.label || ''));
           if (titles.filter((x) => /^SHOP$/i.test(x)).length !== 1) return { fatal: `Title menu should carry exactly one SHOP row: ${JSON.stringify(titles)}` };
-          const profileItem = (t.menu.items || []).find((i) => /PROFILE/i.test(String(i.label || '')));
-          if (!profileItem) return { fatal: `no PROFILE entry: ${JSON.stringify(titles)}` };
-          profileItem.onSelect();
-          await wait(900);
+          const nav = await window.__gateNav.openRow('PROFILE', { viaMore: true, settleMs: 900 });
+          if (nav.fatal) return { fatal: nav.fatal };
           const pView = t.view;
           if (!pView || !pView.shopButton) return { fatal: 'PROFILE has no SHARD SHOP button' };
           // Press the button the player presses.
@@ -1316,10 +1357,9 @@ async function main() {
           }
           const rects = [...byPos.values()];
           const bad = [];
-          // v2.30.0: the seventh Title row (SHOP) tightens the 2x row pitch to 15 px (MissionsLayout.titleMenuLayout, DESIGN.md).
           // The font is 7 ink rows + 1 descender row + 1 gap (PixelFont.FONT_LINE_H = 9); the 8/9 `inkH` above counts the
           // descender row, which uppercase text with no g/j/p/q/y never inks. For the OVERLAP test only, text with no
-          // descender is measured at its real 7/9 ink height, so 14 px of 2x ink in a 15 px pitch is the designed 1 px gap.
+          // descender is measured at its real 7/9 ink height, so 14 px of 2x ink in a 16 px pitch leaves the designed gap.
           // minInkH / clipping below keep the conservative 8/9.
           const overlapInk = (r) => (/[gjpqy,;]/.test(r.text) ? r.inkH : r.h * (7 / 9));
           for (let i = 0; i < rects.length; i++) {
@@ -1337,15 +1377,27 @@ async function main() {
           }).filter((r) => r.b);
           const panel = t.menuPanel;
           const panelBottom = panel ? panel.y + panel.h : null;
-          const daily = t.dailyPanel ? { y: t.dailyPanel.y } : null;
+          // #494: the DAILY PATCH strip is gone. What the menu panel must now clear is the TODAY card (right-hand panel) and the
+          // hint line. The old `daily` read here was `t.dailyPanel`, which no longer exists, so those two clearance checks
+          // would have skipped silently (null) rather than measured anything: read the real neighbours instead, and fail
+          // loudly if a neighbour is missing.
+          const card = t.cardPanel ? { x: t.cardPanel.x, y: t.cardPanel.y, w: t.cardPanel.frameWidth || t.cardPanel.w, h: t.cardPanel.h } : null;
+          const hintB = t.hint && t.hint.getBounds ? t.hint.getBounds() : null;
+          const panelRect = panel ? { x: panel.x, y: panel.y, w: panel.frameWidth || panel.w, h: panel.h } : null;
           const lastRow = rows[rows.length - 1] || null;
           return {
             count: rects.length,
+            dateKey: t.daily && t.daily.dateKey, // the TODAY card header depends on it (title-copy.mjs)
+            // The exact Title strings the probe must have read, so "the probe measured the screen" is proven by finding the
+            // screen's own copy rather than by a raw glyph count (the decluttered Title legitimately has only ~22 words).
+            texts: rects.map((r) => r.text),
             menuRows: rows.length,
             labels: rows.map((r) => r.label),
             bad,
             panelBottom,
-            dailyTop: daily ? daily.y : null,
+            card,
+            panelRect,
+            hintTop: hintB ? hintB.y : null,
             lastRowBottom: lastRow ? lastRow.b.y + lastRow.b.height * (8 / 9) : null,
             minInkH: rects.length ? Math.min(...rects.map((r) => r.inkH)) : 0,
           };
@@ -1353,15 +1405,26 @@ async function main() {
 
         if (out.fatal) fail('title: menu renders', out.fatal);
         else if (errors.length) fail('title: no page errors', errors.join(' | '));
-        else if (out.count < 30) fail('title: the probe actually measured the screen', `only ${out.count} glyphs read`);
-        else if (out.menuRows !== 7) fail('title: the menu has seven rows (START RUN .. SETTINGS incl. SHOP)', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
+        // The probe must have really read the screen. The #494 Title is deliberately decluttered (four menu words, the TODAY card,
+        // tagline, status line, hint and jukebox: ~22 glyph strings), so a >= 30 count no longer means "read the screen"; it
+        // meant "counted lots of menu rows". Keep a sanity floor (>= 15) AND require the probe to find the specific Title copy it
+        // must find: every menu label, the tagline, the TODAY card's header (DAILY EVENT on an event day, TODAY otherwise; the game's
+        // own calendar decides, see tools/sim/title-copy.mjs) and the hint line.
+        else if (out.count < 15 || titleRequiredTexts(out.dateKey, TITLE_TAGLINE_TEXT).some((x) => !out.texts.includes(x)) || !out.texts.some((x) => /^LV \d+ /.test(x)) || !out.texts.some((x) => /ENTER \/ A CONFIRM/.test(x))) {
+          fail('title: the probe actually measured the screen', `${out.count} glyphs read, missing ${JSON.stringify(titleRequiredTexts(out.dateKey, TITLE_TAGLINE_TEXT).filter((x) => !out.texts.includes(x)))}; texts ${JSON.stringify(out.texts)}`);
+        }
+        else if (out.menuRows !== 4 || out.labels.join('|') !== 'START RUN|DAILY RUN|SHOP|MORE') fail('title: the menu has four rows (START RUN, DAILY RUN, SHOP, MORE)', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
         else if (out.bad.length) fail('title: no two glyphs overlap', out.bad.slice(0, 4).join(' | '));
         else if (out.minInkH < 7.9) fail('title: every glyph keeps a full ink height', `minInkH=${out.minInkH}`);
-        else if (out.dailyTop !== null && out.lastRowBottom !== null && out.lastRowBottom > out.dailyTop) {
-          fail('title: the last menu row clears the DAILY PATCH strip', `row bottom ${out.lastRowBottom.toFixed(1)} > strip top ${out.dailyTop}`);
-        } else if (out.dailyTop !== null && out.panelBottom !== null && out.panelBottom > out.dailyTop) {
-          fail('title: the menu panel clears the DAILY PATCH strip', `panel bottom ${out.panelBottom} > strip top ${out.dailyTop}`);
-        } else pass('title: seven rows, no overlapping glyphs, and the menu clears the DAILY PATCH strip', `${out.count} glyphs, last row bottom ${out.lastRowBottom && out.lastRowBottom.toFixed(1)} vs strip ${out.dailyTop}`);
+        else if (!out.card || !out.panelRect || out.hintTop === null || out.lastRowBottom === null) {
+          fail('title: the menu panel clears the TODAY card and the hint line', `a neighbour was not found: ${JSON.stringify({ card: out.card, panel: out.panelRect, hintTop: out.hintTop })}`);
+        } else if (out.lastRowBottom > out.panelRect.y + out.panelRect.h) {
+          fail('title: the last menu row stays inside its panel', `row bottom ${out.lastRowBottom.toFixed(1)} > panel bottom ${out.panelRect.y + out.panelRect.h}`);
+        } else if (out.panelRect.x < out.card.x + out.card.w && out.card.x < out.panelRect.x + out.panelRect.w && out.panelRect.y < out.card.y + out.card.h && out.card.y < out.panelRect.y + out.panelRect.h) {
+          fail('title: the menu panel clears the TODAY card and the hint line', `panel ${JSON.stringify(out.panelRect)} overlaps the TODAY card ${JSON.stringify(out.card)}`);
+        } else if (out.panelBottom > out.hintTop) {
+          fail('title: the menu panel clears the TODAY card and the hint line', `panel bottom ${out.panelBottom} > hint top ${out.hintTop}`);
+        } else pass('title: four rows, no overlapping glyphs, and the menu clears the TODAY card and the hint line', `${out.count} glyphs, last row bottom ${out.lastRowBottom.toFixed(1)}, panel bottom ${out.panelBottom} vs hint ${out.hintTop}`);
       } finally { await page.close(); }
     }
 
@@ -1378,10 +1441,9 @@ async function main() {
         const opened = await page.evaluate(async () => {
           const g = window.__bbGame;
           const t = g.scene.getScene('TitleScene');
-          const item = (t.menu.items || []).find((i) => /PROFILE/i.test(String(i.label || '')));
-          if (!item) return { fatal: 'no PROFILE entry on the Title menu' };
-          item.onSelect();
-          await new Promise((r) => setTimeout(r, 700));
+          // Title -> MORE -> PROFILE (#494).
+          const nav = await window.__gateNav.openRow('PROFILE', { viaMore: true, settleMs: 700 });
+          if (nav.fatal) return { fatal: nav.fatal };
           const v = t.view;
           if (!v) return { fatal: 'PROFILE view did not open' };
           return { ok: true, rows: v.sigMenu ? v.sigMenu.items.length : 0, hasShop: Boolean(v.shopButton) };
@@ -1433,12 +1495,17 @@ async function main() {
           else {
             await page.keyboard.press('Enter');
             await sleep(600);
-            const gone = await page.evaluate(() => {
+            // #494: PROFILE is reached from MORE, so BACK closes PROFILE and returns to MORE (the Profile -> Shop -> Profile hop
+            // keeps that origin since ProfileView._openShop became a hop). Before #494 it closed straight to the Title.
+            const back = await page.evaluate(() => {
               const t = window.__bbGame.scene.getScene('TitleScene');
-              return !t.view;
+              const v = t.view;
+              const labels = v && v.menu && v.menu.items ? v.menu.items.map((i) => String(i.label || '')) : [];
+              return { profileOpen: Boolean(v && v.sigMenu), onMore: labels.includes('PROFILE') && labels.includes('LEADERBOARD'), labels };
             });
-            if (!gone) fail('keys: ENTER on BACK closes PROFILE', 'view still open');
-            else pass('keys: BACK stays reachable by keys and closes the view', 'ArrowDown -> Enter');
+            if (back.profileOpen) fail('keys: ENTER on BACK closes PROFILE', 'PROFILE still open');
+            else if (!back.onMore) fail('keys: BACK from PROFILE returns to MORE', `view rows ${JSON.stringify(back.labels)}`);
+            else pass('keys: BACK stays reachable by keys, closes PROFILE and returns to MORE', 'ArrowDown -> Enter');
           }
         }
         if (errors.length) fail('keys: no page errors', errors.join(' | '));
@@ -1455,10 +1522,9 @@ async function main() {
           g.scene.start('TitleScene');
           await wait(1100);
           const t = g.scene.getScene('TitleScene');
-          const item = (t.menu.items || []).find((i) => /LEADERBOARD/i.test(String(i.label || '')));
-          if (!item) return { fatal: 'no leaderboard entry' };
-          item.onSelect();
-          await wait(900);
+          // Title -> MORE -> LEADERBOARD (#494).
+          const nav = await window.__gateNav.openRow('LEADERBOARD', { viaMore: true, settleMs: 900 });
+          if (nav.fatal) return { fatal: nav.fatal };
           const view = t.view;
           if (!view) return { fatal: 'leaderboard view did not open' };
           if (!view.tabBtn) return { fatal: 'no board tab button' };
@@ -2982,10 +3048,8 @@ async function main() {
           g.scene.start('TitleScene');
           await wait(900);
           const title = g.scene.getScene('TitleScene');
-          const idx = title.menu.items.findIndex((i) => String(i.label).toUpperCase() === 'PROFILE');
-          title.menu.setSelected(idx);
-          title.menu.activate(idx);
-          await wait(400);
+          const nav = await window.__gateNav.openRow('PROFILE', { viaMore: true, settleMs: 400 });
+          if (nav.fatal) return { fatal: nav.fatal };
           const pv = title.view;
           const labels = pv && pv.sigMenu ? pv.sigMenu.items.map((i) => i.label) : [];
           const walk = (list, acc) => { for (const o of list || []) { if (!o) continue; if (typeof o.text === 'string' && o.text) acc.push(o.text); if (o.list) walk(o.list, acc); } return acc; };
@@ -3864,10 +3928,8 @@ async function main() {
               g.scene.start('TitleScene');
               await wait(900);
               const title = g.scene.getScene('TitleScene');
-              const idx = title.menu.items.findIndex((i) => String(i.label).toUpperCase() === 'PROFILE');
-              title.menu.setSelected(idx);
-              title.menu.activate(idx);
-              await wait(400);
+              const nav = await window.__gateNav.openRow('PROFILE', { viaMore: true, settleMs: 400 });
+              if (nav.fatal) throw new Error(nav.fatal);
               title.view._openShop();
               await wait(300);
               const shop = title.view;

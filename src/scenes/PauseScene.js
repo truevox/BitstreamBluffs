@@ -18,7 +18,7 @@ import { Panel } from '../ui/Panel.js';
 import { MenuList } from '../ui/MenuList.js';
 import { MenuInput } from '../ui/MenuInput.js';
 import { LeaderboardView, SettingsView, SharecodeView } from '../ui/Views.js';
-import { openDim, closeDim, transitionIn, fadeTo, tweenProgress, isReducedMotion, motionMs, Ease } from '../ui/Motion.js';
+import { openDim, closeDim, transitionIn, fadeTo, tweenProgress, sceneTransition, isReducedMotion, motionMs, Ease } from '../ui/Motion.js';
 import { mixColor } from '../ui/MenuArt.js';
 import { addScanlines } from '../ui/Scanlines.js';
 import { fmtClock } from '../ui/Format.js';
@@ -29,8 +29,15 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
-import {manualSuspendUnavailableReason} from '../systems/savestate/pausedCandidate.js';
-import {suspendManualRun} from '../systems/savestate/manualSuspendController.js';
+import { pauseLayout, compactPauseLayout, confirmLayout } from '../ui/PauseLayout.js';
+import { pauseConfirmCopy, PAUSE_HINT, PAUSE_HINT_COMPACT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
+import { SettingsDialog } from '../ui/SettingsDialog.js';
+import { useTouchLayout, useCompactLayout } from '../ui/TouchProfile.js';
+import {suspendUnavailableText,suspendFailureText} from '../systems/savestate/suspendText.js';
+// Savestate tooling is lazy (kept out of the boot chunk). Warmed when this module loads so it is ready long before a run can be paused.
+let pausedCandidateModule=null;
+const loadPausedCandidate=()=>import('../systems/savestate/pausedCandidate.js').then((m)=>(pausedCandidateModule=m),()=>null);
+void loadPausedCandidate();
 
 export class PauseScene extends Phaser.Scene {
   constructor() {
@@ -54,6 +61,7 @@ export class PauseScene extends Phaser.Scene {
     this.takeoverRun = this.manualPauseTakeover || !!this.scene?.get?.(SCENES.RUN)?.takeover;
     this.gymPractice = this.registry.get(REG.BSOD_GYM) === true || this.guestPractice || this.takeoverRun;
     this.view = null;
+    this.dialog = null;
     this.dim = null;
     const theme = (this.theme = new Theme(this));
     this.reduced = isReducedMotion(this);
@@ -65,21 +73,23 @@ export class PauseScene extends Phaser.Scene {
     this.glitchT = 1400;
     this.glitchLeft = 0;
     this._buildHeader(theme);
-    const px = 30;
     const run = this.scene.get(SCENES.RUN);
     // #100: a Pause-only, one-use source-verified rollback. A rewritten
     // timeline is FOREVER unranked, never a save-state or score shortcut.
     this.canRollback = rollbackPatchAvailable(run).ok;
     this.rollbackArmed = false;
-    const py = this.canRollback ? 30 : 36;
-    this.suspendUnavailableReason=manualSuspendUnavailableReason(run);
+    this.suspendUnavailableReason=pausedCandidateModule?pausedCandidateModule.manualSuspendUnavailableReason(run):'tools-loading';
     this.canSuspend=this.suspendUnavailableReason===null;
-    const panelH=this.canSuspend?(this.canRollback?221:200):(this.canRollback?201:180);
-    const panel = (this.panel = new Panel(this, theme, { x: px, y: py, w: 420, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "PASCAL'S LEDGER", fillAlpha: 0.96 }));
+    // All Pause geometry comes from PauseLayout (disjoint-band tested for every Gym / Suspend / Rollback variant).
+    // Phone landscape (#496): two columns of 32 px cells and no run-info column; everything else is the same menu.
+    const compact = (this.compact = useCompactLayout(this));
+    const L = (this.layout = (compact ? compactPauseLayout : pauseLayout)({ gym: this.gymPractice, canSuspend: this.canSuspend, canRollback: this.canRollback }));
+    const panelH = L.panel.h;
+    const panel = (this.panel = new Panel(this, theme, { x: L.panel.x, y: L.panel.y, w: L.panel.w, h: panelH, color: 'magenta', title: this.takeoverRun ? 'TAKEOVER // UNRANKED' : this.guestPractice ? 'GUEST GHOST // UNRANKED' : this.gymPractice ? 'BSOD GYM // PRACTICE' : "RUN MENU", fillAlpha: 0.96 }));
 
     const items = [
       { kind: 'action', label: 'RESUME', color: 'lime', onSelect: () => this.resume() },
-      { kind: 'action', label: 'RESTART', color: 'amber', onSelect: () => this.restart() },
+      { kind: 'action', label: 'RESTART', color: 'amber', onSelect: () => this.askRestart() },
       ...(!this.gymPractice ? [{ kind: 'action', label: 'LEADERBOARD', color: 'cyan', onSelect: () => this._open(new LeaderboardView(this, theme, { onClose: () => this._close() })) }] : []),
       { kind: 'action', label: 'SETTINGS', color: 'cyan', onSelect: () => this._open(new SettingsView(this, theme, { onClose: () => this._close() })) },
       ...(!this.gymPractice ? [
@@ -88,12 +98,14 @@ export class PauseScene extends Phaser.Scene {
       ] : []),
       ...(this.canSuspend?[{kind:'action',label:'SUSPEND RUN',color:'lime',onSelect:()=>this.suspend()}]:[]),
       ...(this.canRollback?[{kind:'action',label:'ROLLBACK PATCH',color:'amber',onSelect:()=>this.rollbackPatch()}]:[]),
-      { kind: 'action', label: 'QUIT TO TITLE', color: 'magenta', onSelect: () => this.quit() },
+      { kind: 'action', label: 'QUIT TO TITLE', color: 'magenta', onSelect: () => this.askQuit() },
     ];
-    this.menu = new MenuList(this, theme, { x: 6, y: 22, w: 214, rowH: 20, items, scale: 2, parent: panel });
+    this.menu = new MenuList(this, theme, { x: L.menu.x, y: L.menu.y, w: L.menu.w, rowH: L.menu.rowH, items, scale: 2, parent: panel,
+      ...(compact ? { columns: L.columns, rowsPerColumn: L.rowsPerColumn } : {}) });
     this.rollbackIndex = items.findIndex(i => i.label === 'ROLLBACK PATCH');
 
-    // run info column
+    // run info column (hidden in the compact phone profile: it cannot share the width with 32 px targets)
+    if (!compact) {
     const info = DailyPatch.getDailyInfo();
     const rule = info.rule || { name: '-', description: '' };
     const seed = String(this.registry.get(REG.SEED) || '-').toUpperCase();
@@ -145,26 +157,26 @@ export class PauseScene extends Phaser.Scene {
         panel.add(g);
       });
     }
+    }
     // Under the menu column, clear of the panel's inner border hairline (panel floor 180, hairline at 176).
     // If a run cannot Suspend, hiding the action without a reason is
     // indistinguishable from a broken save feature. Explain it without
     // granting a new action, writing storage, or obstructing Quit/Resume.
-    this.suspendNotice=new NeonText(this,theme,10,
-      this.canRollback?(this.canSuspend?207:186):(this.canSuspend?186:165),
-      ellipsize(this.canSuspend?'THE LEDGER NEVER FORGETS.':
-        'SUSPEND OFF: '+this.suspendUnavailableReason,214),{
+    this.suspendNotice=new NeonText(this,theme,L.notice.x,L.notice.y,
+      ellipsize(this.canSuspend?'SUSPEND KEEPS YOUR PLACE.':
+        suspendUnavailableText(this.suspendUnavailableReason),214),{
         color:this.canSuspend?'magenta':'amber',outline:'none'
       }).setAlpha(this.canSuspend?0.6:0.95);
     panel.add(this.suspendNotice);
-    this.suspendStatus=this.canSuspend?new NeonText(this,theme,236,169,'',{
+    this.suspendStatus=this.canSuspend?new NeonText(this,theme,L.suspendStatus.x,L.suspendStatus.y,'',{
       color:'amber',outline:'none'
     }):null;
     if(this.suspendStatus)panel.add(this.suspendStatus);
-    this.rollbackStatus=this.canRollback?new NeonText(this,theme,236,panelH-18,
+    this.rollbackStatus=this.canRollback?new NeonText(this,theme,L.rollbackStatus.x,L.rollbackStatus.y,
       'ROLLBACK FORFEITS RANK', {color:'amber',outline:'none'}):null;
     if(this.rollbackStatus)panel.add(this.rollbackStatus);
 
-    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, py + panelH - 8 + 12, 'ESC RESUME    ↑↓ SELECT    ENTER/SPACE/A CONFIRM', {
+    this.hint = new NeonText(this, theme, L.hint.cx, L.hint.y, this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT, {
       color: 'text', anchor: 'center', vAnchor: 0.5,
     });
     this.hint.setAlpha(0.7);
@@ -177,6 +189,7 @@ export class PauseScene extends Phaser.Scene {
     this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
     this.events.once('shutdown',()=>{
       this.jukebox?.destroy();this.jukebox=null;
+      if (this.dialog) { this.dialog.destroy(); this.dialog = null; }
       this._close();
     });
   }
@@ -254,6 +267,7 @@ export class PauseScene extends Phaser.Scene {
 
   _onAction(action, source) {
     if (this.leaving||this._menuOpening) return;
+    if (this.dialog) { this.dialog.handleAction(action); return; } // the RESTART / QUIT confirm owns input while open
     if (this.view) {
       this.view.handleAction(action, source);
       return;
@@ -279,6 +293,51 @@ export class PauseScene extends Phaser.Scene {
     this.view = null;
     closeDim(this, this.dim);
     this.dim = null;
+  }
+
+  /**
+   * RESTART / QUIT TO TITLE end the run for good, so each asks first (#635 P3). The dialog is the Settings confirm
+   * (SettingsDialog) centred in this panel: CANCEL is the initial focus, Esc / pad B cancels, mouse and touch press the
+   * buttons directly. An Official Daily gets stronger wording (that attempt is lost).
+   * @param {'restart'|'quit'} kind @param {function():void} go the real action, run only after the confirm
+   */
+  _askConfirm(kind, go) {
+    if (this.leaving || this._menuOpening || this.dialog || this.view) return;
+    const run = this.scene.get(SCENES.RUN);
+    const official = !this.gymPractice && run?.dailyOfficial === true;
+    const copy = pauseConfirmCopy({ kind, official, practice: this.gymPractice });
+    const compact = this.compact === true;
+    const touch = useTouchLayout(this) || compact;
+    const panel = this.panel;
+    const layout = confirmLayout({ panelW: panel.frameWidth, panelH: panel.h, touch, compact });
+    this.dialog = new SettingsDialog(this, this.theme, panel, {
+      layout, touch, compact, title: copy.title, body: copy.body, color: copy.color, focus: 1,
+      dim: { w: panel.frameWidth, h: panel.h },
+      buttons: [
+        { label: copy.confirmLabel, color: copy.confirmColor, onPress: () => { this._dropConfirm(); go(); } },
+        { label: copy.cancelLabel, color: 'cyan', onPress: () => this.dialog?.close() },
+      ],
+      onClose: () => { this.dialog = null; this.hint?.setText(this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT); uiSfx(this, 'uiBack'); },
+    });
+    this.hint.setText(PAUSE_CONFIRM_HINT);
+  }
+
+  /** Remove the confirm without the cancel feedback (the action it guarded is about to run). */
+  _dropConfirm() {
+    if (this.dialog) this.dialog.destroy();
+    this.dialog = null;
+    this.hint?.setText(this.compact ? PAUSE_HINT_COMPACT : PAUSE_HINT);
+  }
+
+  /** Menu entry for RESTART: confirm first. @returns {void} */
+  askRestart() { this._askConfirm('restart', () => this.restart()); }
+
+  /** Menu entry for QUIT TO TITLE: confirm first. @returns {void} */
+  askQuit() { this._askConfirm('quit', () => this.quit()); }
+
+  /** Leave through the scanline wipe (a short fade under reduce motion); `go` runs exactly once. */
+  _leaveWith(go) {
+    sceneTransition(this, go, { duration: 300, accent: this.theme?.color?.('magenta') });
   }
 
   _runId() {
@@ -334,19 +393,21 @@ export class PauseScene extends Phaser.Scene {
     if(this.leaving||!this.canSuspend)return;
     this.leaving=true;
     this.suspendStatus?.setText('SAVING...');
-    const saved=await suspendManualRun(this,Phaser);
+    const saved=await (await import('../systems/savestate/manualSuspendController.js')).suspendManualRun(this,Phaser);
     if(!saved.ok){
       this.leaving=false;
-      this.suspendStatus?.setText('SUSPEND FAILED: '+saved.code.replace(/-/g,' ').toUpperCase());
+      this.suspendStatus?.setText(suspendFailureText(saved.code,'suspend'));
       return;
     }
     uiSfx(this,'uiSelect');
     // Do not generate RUN_ABORT: the complete causal run was saved and its
     // original recorder will continue in a fresh scene. The old scene cannot
     // be continued once the one-use snapshot has successfully been stored.
-    this.scene.stop(SCENES.RUN);
-    this.scene.stop(SCENES.UI);
-    this.scene.start(SCENES.TITLE);
+    this._leaveWith(()=>{
+      this.scene.stop(SCENES.RUN);
+      this.scene.stop(SCENES.UI);
+      this.scene.start(SCENES.TITLE);
+    });
   }
 
   /** #100: Pause action grants a ONE-USE arcade Rollback Patch.
@@ -375,13 +436,13 @@ export class PauseScene extends Phaser.Scene {
     const prepared = prepareRollbackPatch(original);
     if (!prepared.ok) {
       reset();
-      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      this.rollbackStatus?.setText('PATCH NOT ALLOWED / RESUME');
       return;
     }
     const result = commitRollbackPatch(this,prepared);
     if (!result.ok) {
       reset();
-      this.rollbackStatus?.setText('PATCH REFUSED / RESUME');
+      this.rollbackStatus?.setText('PATCH NOT ALLOWED / RESUME');
       return;
     }
     // Commit ends this Pause scene by starting a fresh RunScene via the
@@ -402,17 +463,19 @@ export class PauseScene extends Phaser.Scene {
     }
     this.leaving = true;
     uiSfx(this, 'uiSelect');
-    try {
-      this.game.events.emit(EVT.RUN_ABORT, {
-        runId: this._runId(), reason: 'restart', pauseToken: this.manualPauseToken,
-      });
-    } catch (e) { console.warn('Restart observer failed; continuing', e); }
-    // RESTART replays the same run, so it keeps the run's Glitch Mod pick (RunScene re-checks eligibility and clears the key).
-    const mod = this.scene.get(SCENES.RUN)?.glitchModId;
-    if (mod && !this.takeoverRun && !this.guestPractice) this.registry.set(REG.GLITCH_MOD, mod);
-    this.scene.stop(SCENES.RUN);
-    this.scene.stop(SCENES.UI);
-    this.scene.start(SCENES.RUN);
+    this._leaveWith(() => {
+      try {
+        this.game.events.emit(EVT.RUN_ABORT, {
+          runId: this._runId(), reason: 'restart', pauseToken: this.manualPauseToken,
+        });
+      } catch (e) { console.warn('Restart observer failed; continuing', e); }
+      // RESTART replays the same run, so it keeps the run's Glitch Mod pick (RunScene re-checks eligibility and clears the key).
+      const mod = this.scene.get(SCENES.RUN)?.glitchModId;
+      if (mod && !this.takeoverRun && !this.guestPractice) this.registry.set(REG.GLITCH_MOD, mod);
+      this.scene.stop(SCENES.RUN);
+      this.scene.stop(SCENES.UI);
+      this.scene.start(SCENES.RUN);
+    });
   }
 
   /** Abort the run and go back to the title screen. @returns {void} */
@@ -421,17 +484,19 @@ export class PauseScene extends Phaser.Scene {
     this.leaving = true;
     uiSfx(this, 'uiBack');
     if (this.takeoverRun && pauseQuitTakeover(this)) return;
-    try {
-      this.game.events.emit(EVT.RUN_ABORT, {
-        runId: this._runId(), reason: 'quit', pauseToken: this.manualPauseToken,
-      });
-    } catch (e) { console.warn('Quit observer failed; continuing', e); }
-    // Clear the practice flag before showing the normal title/menu.
-    this.registry.set(REG.BSOD_GYM, false);
-    this.registry.remove(REG.GUEST_PRACTICE);
-    this.scene.stop(SCENES.RUN);
-    this.scene.stop(SCENES.UI);
-    this.scene.start(SCENES.TITLE);
+    this._leaveWith(() => {
+      try {
+        this.game.events.emit(EVT.RUN_ABORT, {
+          runId: this._runId(), reason: 'quit', pauseToken: this.manualPauseToken,
+        });
+      } catch (e) { console.warn('Quit observer failed; continuing', e); }
+      // Clear the practice flag before showing the normal title/menu.
+      this.registry.set(REG.BSOD_GYM, false);
+      this.registry.remove(REG.GUEST_PRACTICE);
+      this.scene.stop(SCENES.RUN);
+      this.scene.stop(SCENES.UI);
+      this.scene.start(SCENES.TITLE);
+    });
   }
 
   update(time, delta) {

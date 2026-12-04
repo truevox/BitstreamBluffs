@@ -416,14 +416,18 @@ export const SOURCE_EXTRACTS = Object.freeze([
  * that exports a constant.
  */
 export const NON_CAUSAL_MODULES = Object.freeze([
+  { file: 'src/systems/KeyBindings.js', reason: 'input: keyboard remap at the key -> pad-button layer only; tapes and the sim read the pad, never key codes' },
   { file: 'src/systems/MissionReroll.js', reason: 'meta: Title-screen mission reroll (free daily, then shards); touches the profile mission block only, never the run or its seed' },
   { file: 'src/systems/NextUnlock.js', reason: 'meta UI text: Game Over NEXT UNLOCK teaser line selection and cut; reads level data, writes nothing' },
   { file: 'src/ui/MissionRerollView.js', reason: 'UI: Title mission reroll view; draw and input only, delegates the rule and save to MissionReroll and ProfileStore' },
   { file: 'src/entities/Background.js', reason: 'background motifs: draw-only' },
+  { file: 'src/entities/Atmosphere.js', reason: '#636 sky poster, speed tunnel and ambient motes: draw-only, visual RNG fork only' },
   { file: 'src/entities/BillboardArt.js', reason: 'billboard artwork catalogue/URLs: draw-only' },
   { file: 'src/entities/GhostRider.js', reason: 'ghost sprite alpha/depth: draw-only' },
   { file: 'src/entities/GroundStyles.js', reason: 'per-biome ground contour/decoration styles for TerrainMesh._drawChunk: draw-only, colliders and generator untouched' },
   { file: 'src/entities/GroundTelegraph.js', reason: 'hazard warning badge layout: draw-only' },
+  { file: 'src/entities/Fx.js', reason: 'cosmetic effect pool and shard colour ladder (#636): draw-only, reads sim state, writes none' },
+  { file: 'src/entities/SledEchoes.js', reason: 'sled afterimage tuning constants (#636): read-only draw of recent poses; no body, no events' },
   { file: 'src/entities/KodiakRider.js', reason: 'sprite depth: draw-only' },
   { file: 'src/entities/SongBillboard.js', reason: 'music billboard layout and artwork: draw-only' },
   { file: 'src/systems/BiomeTransition.js', reason: 'arcade bridge dissolve look model (#65): a pure function of the sled x that only drives the veil and palette; nothing here reaches terrain, physics, hazards or score' },

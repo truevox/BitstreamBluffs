@@ -3,8 +3,12 @@ import {createServer,preview} from 'vite';
 import {resolve} from 'node:path';
 import {createGhostLink,parseGhostLink,GhostLinkError} from '../src/systems/ghost/GhostLink.js';
 import {chromium} from 'playwright';
+import {openTitleRow} from './lib/title-nav.mjs';
 const natural=process.env.BSB_LINK_NATURAL==='1',base=process.env.BSB_LINK_BASE||'/';
 const mobile=process.env.BSB_LINK_MOBILE==='1';
+// #496: a phone held upright now shows the DOM rotate screen over the whole page (nothing underneath is hittable), so the
+// phone variant runs in landscape, the only orientation the game is played in (touch + 2x DPR, compact layouts).
+const PHONE={viewport:{width:915,height:412},deviceScaleFactor:2,isMobile:true,hasTouch:true};
 let vite,browser;
 try{
  const dist=process.env.BSB_LINK_DIST;
@@ -12,7 +16,7 @@ try{
  else {vite=await createServer({base,server:{host:'127.0.0.1',port:0,strictPort:true}});await vite.listen();}
  const origin='http://127.0.0.1:'+vite.httpServer.address().port+base;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const ctx=await browser.newContext(mobile?{viewport:{width:412,height:915},deviceScaleFactor:2,isMobile:true,hasTouch:true}: {viewport:{width:1000,height:540}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ const ctx=await browser.newContext(mobile?PHONE: {viewport:{width:1000,height:540}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{window.__ghostCopies=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__ghostCopies.push(text);}}});});
  await p.goto(origin,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:40000});
  await p.evaluate(natural=>window.__bbGame.scene.getScene('TitleScene').startRun(natural?'sim-05@0':'ghost-link-proof@0'),natural);
@@ -88,8 +92,9 @@ try{
    canCreditScore:candidate.canCreditScore}};
  // Explicit incoming-link path: Title -> Enter Seed -> Open Ghost Link.
  // A valid URL in a text box must not parse or persist until PREVIEW.
+// The scene wipe (sceneTransition, ~300 ms of GAME time) stretches on a loaded software-GL runner: wait generously.
  await p.evaluate(()=>window.__bbGame.scene.getScene('GameOverScene').toTitle());
- await p.waitForFunction(()=>window.__bbGame.scene.isActive('TitleScene'),null,{timeout:14000});
+ await p.waitForFunction(()=>window.__bbGame.scene.isActive('TitleScene'),null,{timeout:45000});
  await p.evaluate(()=>window.__bbGame.scene.getScene('TitleScene')._openSeed());
  await p.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view?.ghostLinkBtn,null,{timeout:8000});
  const clickPoint=async(which)=>p.evaluate(which=>{
@@ -315,19 +320,20 @@ try{
  // A recipient can visit the shared URL directly. Arrival must NOT auto-parse,
  // persist, or start a guest run; only OPEN GHOST LINK offers the preview.
  const copiedUrl=await p.evaluate(()=>window.__ghostCopies[0]);
- const recipientCtx=await browser.newContext(mobile?{viewport:{width:412,height:915},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1000,height:540}});
+ const recipientCtx=await browser.newContext(mobile?PHONE:{viewport:{width:1000,height:540}});
  const recipient=await recipientCtx.newPage(),recipientErrors=[];
  recipient.on('pageerror',e=>recipientErrors.push(e.message));
  await recipient.goto(copiedUrl,{waitUntil:'domcontentloaded'});
  await recipient.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:30000});
  const landed=await recipient.evaluate(()=>{
   const g=window.__bbGame,s=g.scene.getScene('TitleScene');
-  return {hash:location.hash.startsWith('#bbghost='),view:!!s.view,running:g.scene.isActive('RunScene'),
-    hint:s.menu.items.find(x=>x.label==='ENTER SEED')?.sub};
+  return {hash:location.hash.startsWith('#bbghost='),view:!!s.view,running:g.scene.isActive('RunScene')};
  });
- if(!landed.hash||landed.view||landed.running||!landed.hint.includes('GHOST'))
+ if(!landed.hash||landed.view||landed.running)
   throw Error('A URL fragment caused automatic guest activity '+JSON.stringify(landed));
- await recipient.evaluate(()=>window.__bbGame.scene.getScene('TitleScene')._openSeed());
+ // #494: ENTER SEED / GHOST LINK lives under MORE. Walk it as a player does and read its hint there.
+ landed.hint=(await openTitleRow(recipient,'ENTER SEED',{viaMore:true,settleMs:400})).rows.find(x=>x.label==='ENTER SEED')?.sub;
+ if(!String(landed.hint).includes('GHOST'))throw Error('ENTER SEED row lost its GHOST LINK hint '+JSON.stringify(landed));
  await recipient.waitForFunction(()=>window.__bbGame.scene.getScene('TitleScene').view?.ghostLinkBtn,null,{timeout:8000});
  await recipient.locator('input').focus();
  // The failing CI path is the mobile opt-in race. Freeze the real CRT open

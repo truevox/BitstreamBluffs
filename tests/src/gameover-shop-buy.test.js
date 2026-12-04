@@ -23,6 +23,7 @@ class FakeShopView {
 }
 jest.unstable_mockModule('phaser', () => ({ default: { Scene: class {}, GameObjects: new Proxy({}, { get: () => class {} }) } }));
 jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
 jest.unstable_mockModule('../../src/ui/Views.js', () => ({ ShopView: FakeShopView }));
 const { GameOverScene, SHOP_ARM_MS, SHOP_FOOTER } = await import('../../src/scenes/GameOverScene.js');
 const { REG, GAME_WIDTH, GAME_HEIGHT } = await import('../../src/constants.js');
@@ -30,7 +31,7 @@ const { measureText } = await import('../../src/ui/PixelFont.js');
 const { SHOP_PANEL } = await import('../../src/ui/ShopLayout.js');
 
 const proto = GameOverScene.prototype;
-const RETRY_FOOTER = 'SPACE / ENTER / A / TAP = RETRY SAME SEED';
+const RETRY_FOOTER = 'SPACE / ENTER / A / TAP RETRY SAME SEED';
 
 const rich = () => ({ v: 1, level: 2, bank: 200, xp: 0, unlocked: { biomes: [], cosmetics: [], boosts: {} }, equipped: {}, boosts: {} });
 
@@ -227,8 +228,8 @@ describe('the on-screen hint', () => {
     const ctx = scene();
     ctx._onAction('shop');
     expect(ctx.footer.text).toBe(SHOP_FOOTER);
-    expect(SHOP_FOOTER).toMatch(/ENTER \/ A = BUY/);
-    expect(SHOP_FOOTER).toMatch(/SPACE \/ RB = RETRY/);
+    expect(SHOP_FOOTER).toMatch(/ENTER \/ A BUY/);
+    expect(SHOP_FOOTER).toMatch(/SPACE \/ RB RETRY/);
     expect(ctx.footer.depth).toBeGreaterThan(400); // the dim is at 400
     expect(ctx.shopHint).toBeNull(); // "SHOP: B / LB" would read as "open the shop" while it is open
     ctx._onAction('cancel');

@@ -42,13 +42,13 @@ try{
  await p.evaluate(()=>reg.update());
  await p.waitForFunction(()=>reg.waiting?.state==='installed');
  await p.getByRole('button',{name:'Update Bitstream Bluffs'}).click();
- await p.waitForFunction(()=>!fixture.title.starting&&document.querySelector('button').textContent==='Update now');
+ await p.waitForFunction(()=>!fixture.title.starting&&document.querySelector('button').textContent==='UPDATE NOW');
  assert(await q.evaluate(()=>release==='a'&&fixture.active),'active run interrupted');
  assert(await p.evaluate(()=>reg.waiting?.state==='installed'&&release==='a'),'waiting worker activated despite active client');
  console.log('PASS active sibling blocks manual update');
  await q.evaluate(()=>{fixture.active=false;fixture.ghosts.pendingWrites=1;});
  await p.getByRole('button',{name:'Update Bitstream Bluffs'}).click();
- await p.waitForFunction(()=>!fixture.title.starting&&document.querySelector('button').textContent==='Update now');
+ await p.waitForFunction(()=>!fixture.title.starting&&document.querySelector('button').textContent==='UPDATE NOW');
  assert(await p.evaluate(()=>reg.waiting?.state==='installed'),'pending write did not block');
  console.log('PASS pending write blocks update');
  await q.evaluate(()=>{fixture.ghosts.pendingWrites=0;});

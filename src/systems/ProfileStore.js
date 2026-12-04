@@ -24,6 +24,9 @@ export { BASE_BIOME_ID };
 
 /** localStorage key for the player profile. Deliberately NOT STORAGE.settingsKey. */
 export const PROFILE_KEY = 'bb.profile';
+/** Unreadable profile blobs are quarantined under `${PROFILE_BACKUP_PREFIX}<epoch ms>`; the newest few are kept. */
+export const PROFILE_BACKUP_PREFIX = 'bb.profile.bak.';
+export const PROFILE_BACKUP_KEEP = 3;
 
 /** Temporary/pre-alpha music-vocals entitlement price.
  * Eventually earned by level, with existing purchases grandfathered.
@@ -630,20 +633,69 @@ export class ProfileStore {
     this.profile = defaultProfile();
     this.backend = 'memory';
     this.archiveLegacyInitialized = false;
+    /** @type {null|{status:'corrupt', backedUp:boolean, backupKey:string|null}} set when stored data could not be read */
+    this.recovery = null;
+  }
+
+  /** @returns {boolean} true when progress is written to real storage (false = memory only, lost on reload). */
+  get persistent() {
+    return this.backend === 'localStorage';
+  }
+
+  /**
+   * Copy an unreadable raw blob to a timestamped backup key and prune to the newest PROFILE_BACKUP_KEEP.
+   * Never throws. @param {string} blob @returns {string|null} the backup key, or null when it could not be written
+   */
+  _quarantine(blob) {
+    let key = null;
+    try {
+      let at = Date.now();
+      // Strictly newer than every existing backup: never clobbers one and keeps age order even within a millisecond.
+      try {
+        for (let i = 0; i < this.storage.length; i++) {
+          const k = this.storage.key(i);
+          if (typeof k === 'string' && k.startsWith(PROFILE_BACKUP_PREFIX)) at = Math.max(at, Number(k.slice(PROFILE_BACKUP_PREFIX.length)) + 1 || 0);
+        }
+      } catch (e) { /* enumeration unavailable: fall back to the clock */ }
+      while (this.storage.getItem(PROFILE_BACKUP_PREFIX + at) != null) at += 1;
+      key = PROFILE_BACKUP_PREFIX + at;
+      this.storage.setItem(key, blob);
+    } catch (e) {
+      return null;
+    }
+    try {
+      const keys = [];
+      for (let i = 0; i < this.storage.length; i++) {
+        const k = this.storage.key(i);
+        if (typeof k === 'string' && k.startsWith(PROFILE_BACKUP_PREFIX)) keys.push(k);
+      }
+      keys.sort((a, b) => Number(a.slice(PROFILE_BACKUP_PREFIX.length)) - Number(b.slice(PROFILE_BACKUP_PREFIX.length)));
+      for (const old of keys.slice(0, Math.max(0, keys.length - PROFILE_BACKUP_KEEP))) this.storage.removeItem(old);
+    } catch (e) { /* pruning is best effort */ }
+    return key;
   }
 
   /** @returns {Object} the in-memory profile (always usable). */
   load() {
     let raw = null;
+    let unreadable = null; // the raw string of a stored blob we could not parse
+    this.recovery = null;
     try {
       if (this.storage) {
         const s = this.storage.getItem(PROFILE_KEY);
-        if (s) raw = JSON.parse(s);
+        if (s) {
+          try { raw = JSON.parse(s); } catch (e) { raw = null; unreadable = s; }
+          if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) { raw = null; unreadable = s; }
+        }
         this.backend = 'localStorage';
       }
     } catch (e) {
-      raw = null; // corrupt JSON or denied storage: fall through to a clean default
+      raw = null; // denied storage: fall through to a clean in-memory default
       this.backend = 'memory';
+    }
+    if (unreadable !== null) {
+      const backupKey = this._quarantine(unreadable);
+      this.recovery = { status: 'corrupt', backedUp: backupKey !== null, backupKey };
     }
     this.profile = sanitizeProfile(raw, this.levels);
     // Only a profile ALREADY carrying the V1 archive envelope has had its
@@ -661,7 +713,9 @@ export class ProfileStore {
     // every load. (A future-version blob is deliberately LEFT on disk rather than overwritten, in case
     // the player returns to a build that understands it; the in-memory profile is a clean default and
     // the first save() will replace it.)
-    if (!raw || typeof raw !== 'object') this.save();
+    // An UNREADABLE blob is never overwritten here: it was quarantined above and the defaults stay in memory
+    // until the player's next real change.
+    if ((!raw || typeof raw !== 'object') && !this.recovery) this.save();
     return this.profile;
   }
 

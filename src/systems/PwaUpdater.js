@@ -1,6 +1,7 @@
 // Cooperative, fail-closed updates. Only an idle title with no storage work
 // in progress may consent. Never reload a running/paused game or a menu view.
 import { SCENES, REG } from '../constants.js';
+import { bootPalette } from '../platform/crashGuard.js';
 
 export function safeUpdateTitle(game) {
   const sm = game.scene;
@@ -35,10 +36,14 @@ export function installPwaUpdater(game, registration, win = window) {
   let status = '';
   const button = doc.createElement('button');
   button.type = 'button';
-  button.textContent = 'Update now';
+  button.textContent = 'UPDATE NOW';
   button.hidden = true;
   button.setAttribute('aria-label', 'Update Bitstream Bluffs');
-  button.style.cssText = 'position:fixed;z-index:10000;right:10px;top:10px;padding:7px 12px;border:1px solid #00efff;border-radius:4px;background:#111827;color:#fff;font:600 14px system-ui;touch-action:manipulation;cursor:pointer';
+  // Pixel/neon look: palette colours, hard square corners and shadow, monospace caps, ASCII only.
+  const pal = bootPalette(win);
+  button.style.cssText = `position:fixed;z-index:10000;right:10px;top:10px;padding:8px 12px;min-height:36px;border:2px solid ${pal.cyan};border-radius:0;background:${pal.bgAlt};color:${pal.cyan};box-shadow:3px 3px 0 #000;font:700 12px/1.2 "Courier New",Courier,monospace;letter-spacing:2px;text-transform:uppercase;touch-action:manipulation;cursor:pointer`;
+  button.addEventListener('focus', () => { button.style.outline = `3px solid ${pal.text}`; button.style.outlineOffset = '2px'; });
+  button.addEventListener('blur', () => { button.style.outline = 'none'; });
   doc.body.appendChild(button);
 
   function unlock() {
@@ -63,11 +68,11 @@ export function installPwaUpdater(game, registration, win = window) {
       if (!state.committed || state.waiting?.state === 'redundant') { unlock(); return; }
       // Never allow a run to start while a consented activation may still
       // arrive. A stalled browser can safely close/reopen the idle title.
-      button.textContent = 'Updating… reopen if stuck';
+      button.textContent = 'UPDATING - REOPEN IF STUCK';
       state.timer = win.setTimeout(watchdog, 15000);
     };
     state.timer = win.setTimeout(watchdog, 15000);
-    button.textContent = 'Updating…';
+    button.textContent = 'UPDATING...';
     button.disabled = true;
     return true;
   }
@@ -95,7 +100,7 @@ export function installPwaUpdater(game, registration, win = window) {
     if (busy || locked || !registration.waiting || !sw.controller || !safeUpdateTitle(game)) return;
     busy = true;
     lastAttempt = Date.now();
-    status = 'Checking other tabs…';
+    status = 'CHECKING OTHER TABS...';
     button.textContent = status;
     const channel = new win.MessageChannel();
     const finish = message => {
@@ -104,7 +109,7 @@ export function installPwaUpdater(game, registration, win = window) {
       win.clearTimeout(timeout);
       channel.port1.close();
       if (!locked) {
-        status = message === 'ready' ? 'Updating…' : 'Update now';
+        status = message === 'ready' ? 'UPDATING...' : 'UPDATE NOW';
         button.title = message === 'blocked' ? 'Finish runs and close menus in other tabs before updating.' : '';
         button.textContent = status;
       }
@@ -126,7 +131,7 @@ export function installPwaUpdater(game, registration, win = window) {
     else if (!readySince) readySince = now;
     button.hidden = !(ready || locked);
     button.disabled = busy || !!locked;
-    if (!busy && !locked) button.textContent = 'Update now';
+    if (!busy && !locked) button.textContent = 'UPDATE NOW';
     // Automatic only after five seconds at the main title, with a retry
     // cooldown so another open gameplay tab never causes a busy loop.
     if (ready && !doc.hidden && now - readySince >= 5000 && now - lastAttempt >= 20000) requestUpdate();

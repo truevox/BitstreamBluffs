@@ -76,7 +76,7 @@ describe('settings', () => {
 
   test('round trip through localStorage', () => {
     const s = new SaveStore();
-    const cfg = { ...defaultSettings(), masterVolume: 0.3, palette: 'colorblind', screenShake: false, lastInitials: 'ABC', touchOverlay: 'on' };
+    const cfg = { ...defaultSettings(), masterVolume: 0.3, palette: 'colorblind', screenShake: false, shakeIntensity: 0, shakeScale: 0, lastInitials: 'ABC', touchOverlay: 'on' };
     s.saveSettings(cfg);
     expect(localStorage.getItem(STORAGE.settingsKey)).toBeTruthy();
     expect(new SaveStore().loadSettings()).toEqual(cfg);

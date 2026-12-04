@@ -171,6 +171,7 @@ describe('Game Over row', () => {
     class Obj { constructor() { return chain(this); } add() { return this; } }
     jest.unstable_mockModule('phaser', () => ({ default: { Scene: class {}, GameObjects: new Proxy({}, { get: () => Obj }) } }));
     jest.unstable_mockModule('../../src/data/index.js', () => ({ content: {}, loadContent: () => ({}) }));
+jest.unstable_mockModule('../../src/shaders/GlitchPipeline.js', () => ({ GlitchPipeline: { install() {} }, GLITCH_PIPELINE_KEY: 'g', patternFromId: () => 0 }));
     jest.unstable_mockModule('../../src/ui/Neon.js', () => ({
       NeonText: class { constructor(sc, th, x, y, text) { texts.push(String(text)); return chain(this); } },
       neonText: () => chain({}), glowRectPx() {}, strokeRectPx() {}, cornerTicks() {}, FONT_LINE_H: 8, measureText: () => 0,
@@ -196,7 +197,8 @@ describe('Game Over row', () => {
     expect(shown).toContain('STYLE DIVIDEND');
     expect(shown).toContain('+35');
     expect(shown).toContain('SHARDS');
-    expect(Math.abs(shown.indexOf('STYLE DIVIDEND') - shown.indexOf('SHARDS'))).toBeLessThanOrEqual(4);
+    // SHARDS is also a summary row; the DETAILS copy is the one beside the dividend.
+    expect(Math.abs(shown.indexOf('STYLE DIVIDEND') - shown.lastIndexOf('SHARDS'))).toBeLessThanOrEqual(4);
     expect(withN(0)).not.toContain('STYLE DIVIDEND');
     expect(withN(undefined)).not.toContain('STYLE DIVIDEND');
   });

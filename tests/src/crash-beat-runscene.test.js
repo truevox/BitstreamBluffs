@@ -101,11 +101,11 @@ describe('the crash banner names the killer', () => {
       expect(banners[0][1]).toBe('danger');
     }
   });
-  test('other causes are named; an absorbed crash still says HASHED BACKUP USED (no killer)', () => {
+  test('other causes are named; an absorbed crash still says BACKUP COPY USED (no killer)', () => {
     const { s, banners } = ui();
     s.onCrash({ cause: 'terrain', negated: false });
     s.onCrash({ cause: 'hazard', hazardId: 'packetSpike', negated: true });
-    expect(banners.map((b) => b[0])).toEqual(['HEAD FIRST', 'HASHED BACKUP USED']);
+    expect(banners.map((b) => b[0])).toEqual(['HEAD FIRST', 'BACKUP COPY USED']);
   });
   test('a long name still fits the 480 px HUD at its scale', () => {
     const { s, banners } = ui();

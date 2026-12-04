@@ -4,8 +4,6 @@
  * launch. If the last run left no tape (Gym, or a recorder failure) nothing is installed.
  */
 import { REG, GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { NeonText } from './Neon.js';
-import {Button} from './Button.js';
 import {suggestHighlightMoments} from '../systems/replay/HighlightMoments.js';
 import { MenuInput } from './MenuInput.js';
 import { TakeoverPicker } from './TakeoverPicker.js';
@@ -58,17 +56,8 @@ export function installTakeoverHook(scene, theme) {
     return t && scene.rec && t.runId === scene.rec.id ? t : null;
   };
   if (!lastTape() || !scene.input || !scene.input.keyboard) return null;
-  const hint = new NeonText(scene, theme, 6, GAME_HEIGHT - 5, 'T = TAKEOVER', { color: 'amber', vAnchor: 0.5, outline: 'none' });
-  hint.setAlpha(0.7);
-  const syncHint = () => {
-    try{if(hint.scene)hint.setVisible(takeoverHintVisible(scene));}catch(e){/* cosmetic */}
-    try{
-      const btn=scene.highlightBtn,disabled=!highlightShareAllowed(scene);
-      if(btn&&btn.disabled!==disabled)btn.setDisabled(disabled);
-    }catch(e){/* cosmetic */}
-  };
-  syncHint();
-  scene.events.on('update', syncHint);
+  // #495: this hook owns the T / H keys and the actions; Game Over's MORE strip owns the buttons (T TAKEOVER,
+  // H POSTCARD). The strip enables / hides them with the same predicates exported above.
   const close = () => {
     try { scene.takeoverPicker?.destroy(); } catch (e) { /* a failed teardown must not wedge the screen */ }
     scene.takeoverPicker = null;
@@ -121,24 +110,17 @@ export function installTakeoverHook(scene, theme) {
     uiSfx(scene,'uiSelect',{pitch:1.3});
     launchTakeover(scene,decision.descriptor,{autoPostcard:true});
   };
-  // A single H click/key requests postcard preparation, not GO, clipboard,
-  // or upload. Positioned in the free band beside MONTAGE, not atop a panel.
-  scene.highlightBtn=new Button(scene,theme,{x:96,y:36,w:76,h:14,
-    label:'H POSTCARD',color:'lime',onClick:share});
-  syncHint(); // NEW button must start disabled while the initial ranked board check is still pending
+  // A single H click/key requests postcard preparation, not GO, clipboard, or upload.
   const onKey = () => open();
   const onShareKey=e=>{if(!e?.repeat&&!e?.ctrlKey&&!e?.metaKey&&!e?.altKey)share();};
   scene.input.keyboard.on('keydown-T', onKey);
   scene.input.keyboard.on('keydown-H', onShareKey);
-  installCrashCoachHook(scene, theme); // #66: C = Crash Coach, the other Game Over tool, lives in its own file
+  const coach = installCrashCoachHook(scene, theme); // #66: C = Crash Coach, the other Game Over tool, lives in its own file
   scene.events.once('shutdown', () => {
     scene.input.keyboard?.off('keydown-T', onKey);
     scene.input.keyboard?.off('keydown-H', onShareKey);
-    try{scene.highlightBtn?.destroy();}catch(e){/* teardown safe */}
     scene.highlightBtn=null;
-    scene.events.off('update', syncHint);
     close();
-    try { hint.destroy(); } catch (e) { /* already gone */ }
   });
-  return { open, close, share };
+  return { open, close, share, coach };
 }

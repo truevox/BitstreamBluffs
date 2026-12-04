@@ -4,6 +4,7 @@ import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
+import {enableDevMode} from './lib/dev-mode.mjs';
 import {SIM_REVISION} from '../src/systems/replay/ruleset.js';
 let server,browser;
 const errors=[];
@@ -18,6 +19,7 @@ try {
  const base=process.env.MUSEUM_PREVIEW_BASE||'/';
  if(!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base))throw Error('Invalid test preview base');
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),headless:true,args:['--no-sandbox']});
+ enableDevMode(browser); // the Title MUSEUM chip is dev-mode gated
  const context=await browser.newContext({viewport:{width:960,height:540}});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const museumRequests=[];
@@ -25,7 +27,7 @@ try {
  const boot=async()=>{
   await page.goto(origin+base+'index.html',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
-    window.__bbGame.scene.getScene('TitleScene').museumButton?.scene,null,{timeout:60000});
+    window.__bbGame.scene.getScene('TitleScene').menu?.rows?.length>0,null,{timeout:60000});
  };
  await boot();
  const offline=process.env.MUSEUM_REQUIRE_OFFLINE==='1';
@@ -33,18 +35,42 @@ try {
   const scope=await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;return reg.scope;});
   assert.equal(new URL(scope).pathname,base,'service worker scope matches game base');
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
-    !!navigator.serviceWorker.controller,null,{timeout:30000});
+  try{
+   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
+     !!navigator.serviceWorker.controller,null,{timeout:30000});
+  }catch(e){
+   // Say which half never arrived (the game, the Title or the service worker) before failing.
+   const state=await page.evaluate(()=>{try{const g=window.__bbGame,pre=g?.scene?.getScene?.('PreloadScene'),L=pre?.load;
+     return {hook:!!g,active:g?.scene?.getScenes?.(true)?.map(s=>s.sys.settings.key)||null,
+     controller:!!navigator.serviceWorker.controller,url:location.href,body:document.body?.innerText?.slice(0,300)||'',
+     loader:L?{loading:L.isLoading?.(),state:L.state,toLoad:L.totalToLoad,done:L.totalComplete,failed:L.totalFailed,
+       inflight:(L.inflight?.entries||[]).map(f=>f.src||f.url||f.key).slice(0,12),queued:L.list?.size}:null,
+     services:!!g?.registry?.get?.('saveStore'),regKeys:Object.keys(g?.registry?.list||{}).slice(0,40),
+     resources:performance.getEntriesByType('resource').filter(r=>!r.responseEnd).map(r=>r.name).slice(0,12)};}catch(err){return {inPageError:String(err)};}}).catch(x=>({evalError:String(x)}));
+   console.error('MUSEUM_OFFLINE_RELOAD_STATE',JSON.stringify({state,errors}));
+   throw e;
+  }
   await context.setOffline(true);
   pass('offline service worker controls game before entering Museum',{base});
  }
- const layout=await page.evaluate(()=>{
-  const s=window.__bbGame.scene.getScene('TitleScene');
-  const rects=[s.museumButton,s.postcardButton,s.helpButton].map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
+ // #494: the Title chips are gone. BAD PHYSICS (the Museum) is a row of the MORE menu; M still opens it from the Title.
+ // Walk MORE as a player does, check its rows do not overlap, then back out with Escape.
+ const moreRows=await page.evaluate(async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const t=window.__bbGame.scene.getScene('TitleScene');
+  t.menu.setSelected(t.menu.items.findIndex(i=>i.label==='MORE'));t.menu.activate(t.menu.selected);
+  await wait(500);
+  const m=t.view?.menu;if(!m)return {error:'MORE opened no menu'};
+  const rects=m.rows.map((r,i)=>{const z=r.zone,pt=z.getWorldTransformMatrix().transformPoint(0,0);
+   return {label:m.items[i].label,sub:m.items[i].sub,x:pt.x,y:pt.y,w:z.width,h:z.height};});
   return {rects,nonoverlap:rects.every((a,i)=>rects.every((b,j)=>i===j||
      a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y))};
  });
- assert.equal(layout.nonoverlap,true,'title chips must not overlap');pass('title chip layout',layout);
+ assert.equal(moreRows.error,undefined,moreRows.error);
+ assert.ok(moreRows.rects.some(r=>r.label==='BAD PHYSICS'&&/MUSEUM/.test(r.sub)),'MORE lists BAD PHYSICS / MUSEUM');
+ assert.equal(moreRows.nonoverlap,true,'MORE rows must not overlap');pass('MORE menu layout (BAD PHYSICS row)',moreRows);
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:8000});
  await page.keyboard.press('m');
  await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
  assert.match(await page.title(),/Museum of Bad Physics/);
@@ -119,15 +145,26 @@ try {
  await page.waitForURL('**/index.html',{timeout:12000});
  await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene'),null,{timeout:60000});
  pass('back to game returns to Title');
+ // Real pointer: open MORE, wait for its panel to settle, then click the BAD PHYSICS row's actual hit zone.
+ await page.evaluate(async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const t=window.__bbGame.scene.getScene('TitleScene');
+  t.menu.setSelected(t.menu.items.findIndex(i=>i.label==='MORE'));t.menu.activate(t.menu.selected);
+  await wait(500);
+ });
+ await page.waitForFunction(()=>{const p=window.__bbGame.scene.getScene('TitleScene').view?.panel;
+  return !!p&&p.alpha>=0.999&&Math.abs(p.scaleX-1)<0.001&&Math.abs(p.scaleY-1)<0.001;},null,{timeout:15000});
  const target=await page.evaluate(()=>{
-  const m=window.__bbGame.scene.getScene('TitleScene').museumButton;
+  const m=window.__bbGame.scene.getScene('TitleScene').view.menu;
+  const z=m.rows[m.items.findIndex(i=>i.label==='BAD PHYSICS')].zone;
+  const pt=z.getWorldTransformMatrix().transformPoint(z.width/2,z.height/2);
   const b=document.querySelector('canvas').getBoundingClientRect();
-  return {x:b.x+(m.x+m.w/2)*b.width/480,y:b.y+(m.y+m.h/2)*b.height/270};
+  return {x:b.x+pt.x*b.width/480,y:b.y+pt.y*b.height/270};
  });
  await page.mouse.click(target.x,target.y);
  await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
  await page.waitForFunction(()=>document.querySelectorAll('#historical-gallery .historical-card').length===9,null,{timeout:15000});
- pass('pointer click on Museum chip opens public route and historical archive');
+ pass('pointer click on the MORE > BAD PHYSICS row opens public route and historical archive');
  assert.deepEqual(errors,[],'browser runtime errors');pass('compiled game acceptance',{pageErrors:0,offline,base});
  await context.close();
 }finally{await browser?.close();await server?.httpServer?.close();}

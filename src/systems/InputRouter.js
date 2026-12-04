@@ -23,7 +23,9 @@ import { VirtualPad, emptyPadState } from './VirtualPad.js';
 import { EVT } from '../events.js';
 import { getPaletteCss } from '../ui/Palette.js';
 import { layoutButton } from './ControlLayouts.js';
+import { hasOverrides, resolveRunBinding } from './KeyBindings.js';
 import { eventTimeOnClock, perfNow } from './PadDerive.js';
+import { isPortraitTouch, coarsePointer } from '../ui/TouchProfile.js';
 
 /** Keyboard bindings by KeyboardEvent.code: pad button name and INPUT_ACTION names. */
 const KEYMAP = {
@@ -120,6 +122,8 @@ export class InputRouter {
     /** @type {import('./SaveStore.js').Settings|null} */
     this.settings = null;
     this.runActive = false;
+    /** @type {null|function(KeyboardEvent):void} while set, key presses go ONLY here (Settings > KEYBOARD REMAP capture). */
+    this.keyCapture = null;
     /** @type {Set<string>} KeyboardEvent.code currently held. */
     this.keysDown = new Set();
     this._activeKeyBindings = new Map();
@@ -131,6 +135,8 @@ export class InputRouter {
     this.gpConnected = false;
     this._listeners = [];
     this._gameListeners = [];
+    /** @type {Set<function(string):void>} run-interruption subscribers (see onInterrupt). */
+    this._interruptFns = new Set();
     this._orientation = null;
     this._destroyed = false;
     this._tickBound = () => this._pollGamepads();
@@ -146,12 +152,15 @@ export class InputRouter {
     if (hasWindow) {
       this._on(window, 'keydown', (e) => this._onKeyDown(e), { capture: true });
       this._on(window, 'keyup', (e) => this._onKeyUp(e), { capture: true });
-      this._on(window, 'blur', () => this._releaseKeyboard());
+      this._on(window, 'blur', () => { this._releaseKeyboard(); this._interrupt('blur'); });
       this._on(window, 'pointerdown', (e) => this._onPointerDown(e), { capture: true });
       this._on(window, 'gamepadconnected', () => { this.gpConnected = true; });
       this._on(window, 'gamepaddisconnected', () => this._onGamepadGone());
+      // A phone turned upright raises the rotate-your-device screen (ui/RotateScreen) with no blur or visibilitychange.
+      this._portrait = this._isPortrait();
+      for (const type of ['resize', 'orientationchange']) this._on(window, type, () => this._onOrientation());
       if (typeof document !== 'undefined') {
-        this._on(document, 'visibilitychange', () => { if (document.hidden) this._releaseKeyboard(); });
+        this._on(document, 'visibilitychange', () => { if (document.hidden) { this._releaseKeyboard(); this._interrupt('hidden'); } });
       }
     }
     const ev = this.game && this.game.events;
@@ -188,12 +197,38 @@ export class InputRouter {
     if (ev) ev.emit(EVT.INPUT_ACTION, { action, pressed, source });
   }
 
+  // ------------------------------------------------------------------------------------------------------ interrupts
+
+  /**
+   * Subscribe to the things that should be able to interrupt a live run: the window losing focus ('blur'), the tab
+   * being hidden ('hidden') and the pad being driven disappearing ('gamepad') and a phone turned upright ('rotate'). The router only reports; whether a
+   * run pauses is decided by systems/AutoPause (settings, run state). A throwing subscriber never breaks input.
+   * @param {function(string):void} fn
+   * @returns {function():void} unsubscribe
+   */
+  onInterrupt(fn) {
+    this._interruptFns.add(fn);
+    return () => { this._interruptFns.delete(fn); };
+  }
+
+  _interrupt(reason) {
+    if (this._destroyed) return;
+    for (const fn of [...this._interruptFns]) {
+      try { fn(reason); } catch (e) { console.warn('Interrupt observer failed; continuing', e); }
+    }
+  }
+
   // ---------------------------------------------------------------------------------------------------------- keyboard
 
   /** Gameplay rebinding NEVER changes the menu's logical directional/NOTES actions. */
   _binding(code) {
     const old = KEYMAP[code];
-    if (!old || !this.runActive || !this.settings) return old;
+    if (!this.runActive || !this.settings) return old;
+    if (!old && !hasOverrides(this.settings.keyBindings, this.settings.controlLayout)) return old;
+    // Player remaps (Settings > CONTROLS) change only which pad button a key presses; tapes record the pad, not keys.
+    if (hasOverrides(this.settings.keyBindings, this.settings.controlLayout)) {
+      return resolveRunBinding(this.settings.controlLayout, this.settings.keyBindings, code, old);
+    }
     const override = layoutButton(this.settings.controlLayout, code);
     return override === undefined ? old : { ...old, pad: override };
   }
@@ -212,6 +247,7 @@ export class InputRouter {
     if (this._destroyed) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; // keep browser shortcuts working
     if (isEditable(e.target)) return;
+    if (this.keyCapture) { e.preventDefault(); if (!e.repeat) this.keyCapture(e); return; }
     const code = e.code;
     const b = this._binding(code);
     if (PREVENT.has(code)) e.preventDefault();
@@ -248,6 +284,12 @@ export class InputRouter {
     }
     if (b.confirm) this.pad.setButton('confirm', false, 'keyboard', t);
     for (const a of b.actions) this._emit(a, false, 'keyboard');
+  }
+
+  /** Route every key press to `fn` (or back to the game with null); used by the remap capture. */
+  setKeyCapture(fn) {
+    this.keyCapture = typeof fn === 'function' ? fn : null;
+    if (this.keyCapture) this._releaseKeyboard();
   }
 
   _releaseKeyboard() {
@@ -321,12 +363,28 @@ export class InputRouter {
     }
   }
 
+  _isPortrait() {
+    return isPortraitTouch({ coarse: coarsePointer(window), w: window.innerWidth, h: window.innerHeight });
+  }
+
+  /** Edge-triggered: only the move INTO portrait interrupts (the rotation fires resize and orientationchange both). */
+  _onOrientation() {
+    const now = this._isPortrait();
+    const was = this._portrait === true;
+    this._portrait = now;
+    if (now && !was) this._interrupt('rotate');
+  }
+
   _onGamepadGone() {
+    // Was the player actually driving with this pad? An idle pad unplugged during keyboard play is not an interruption.
+    const wasInUse = (this.gpActive === true || this.gpConnected === true) && this.pad.state.lastSource === 'gamepad';
+    this.gpActive = false; // so the DOM event and the poll that follows it report one disconnect, not two
     this.gpConnected = false;
     this.gpPrev = {};
     this.gpPadPrev = {};
     this._gpLayout = null;
     this.pad.releaseSource('gamepad');
+    if (wasInUse) this._interrupt('gamepad');
   }
 
   _pollGamepads() {
@@ -334,8 +392,7 @@ export class InputRouter {
     const g = this._getGamepad();
     if (!g) {
       if (this.gpActive) {
-        this.gpActive = false;
-        this._onGamepadGone();
+        this._onGamepadGone(); // clears gpActive
       }
       return;
     }
@@ -460,6 +517,7 @@ export class InputRouter {
     for (const [name, fn] of this._gameListeners) this.game.events.off(name, fn);
     this._gameListeners = [];
     this._unlistenOrientation();
+    this._interruptFns.clear();
     this.keysDown.clear();
     this.pad.destroy();
   }

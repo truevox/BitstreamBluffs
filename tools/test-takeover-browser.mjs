@@ -54,7 +54,16 @@ function installHelpers() {
     reg: (k) => g.registry.get(k),
     run: () => g.scene.getScene('RunScene'),
     router: () => g.registry.get('inputRouter'),
-    step(n = 1) { for (let i = 0; i < n; i++) { tk.t += tk.dt; g.headlessStep(tk.t, tk.dt); } },
+    // The page clock is pinned (page.clock.setFixedTime), and Phaser's TweenManager measures Date.now(), so a stepped run would
+    // never advance a tween. The end-of-run hand-off is a scene wipe (P3, sceneTransition), so without this the run never leaves
+    // RunScene for GameOver. Advance each scene's tween clock by the stepped delta (presentation only; the sim never reads it).
+    step(n = 1) {
+      for (let i = 0; i < n; i++) {
+        tk.t += tk.dt;
+        for (const sc of g.scene.scenes) if (sc.tweens && typeof sc.tweens.startTime === 'number') sc.tweens.startTime -= tk.dt;
+        g.headlessStep(tk.t, tk.dt);
+      }
+    },
     /** The game's own 13-channel frame fingerprint (GhostRecorder._fingerprint with a throwaway receiver). */
     fp(run = tk.run()) {
       const rcv = { fingerprints: [], fingerprintErrorCount: 0, fingerprintErrors: [] };
@@ -561,10 +570,10 @@ async function uiPathAndSideEffects(main, tape, rec, Ns) {
     if (!go.entry) return { hadEntry: false };
     const before = String(go.entry.getValue());
     tk.key('KeyT', true); tk.key('KeyT', false); tk.step(10);
-    const hint = go.children.list.find((c) => c.main && c.main.text === 'T = TAKEOVER');
+    const hint = go.takeoverBtn; // #495: the T TAKEOVER button in the MORE strip (hidden while typing)
     return { hadEntry: true, before, after: String(go.entry.getValue()), picker: !!go.takeoverPicker, hintVisible: hint ? hint.visible : null };
   });
-  if (entryT.hadEntry) check('(fix 2) initials entry active: T types a letter, does NOT open the picker, and the T hint is hidden', /T/i.test(entryT.after) && entryT.after !== entryT.before && entryT.picker === false && entryT.hintVisible === false, entryT);
+  if (entryT.hadEntry) check('(fix 2) initials entry active: T types a letter, does NOT open the picker, and the T TAKEOVER button is hidden', /T/i.test(entryT.after) && entryT.after !== entryT.before && entryT.picker === false && entryT.hintVisible === false, entryT);
   else console.log('NOTE no initials entry appeared on Game Over for this run, so the typed-T check was skipped');
   for (let i = 0; i < 4; i++) {
     const st = await page.evaluate(() => { const go = window.__tk.g.scene.getScene('GameOverScene'); if (go.skipReveal) go.skipReveal(); window.__tk.step(40); return { entry: !!go.entry }; });
@@ -576,8 +585,8 @@ async function uiPathAndSideEffects(main, tape, rec, Ns) {
   const before = await page.evaluate(() => { window.__tk.events.length = 0; return window.__tk.snapshot(); }); // events: only what the takeover itself emits
   // Game Over -> T opens the picker (real key), banner/eligibility, scrubbing keys, Enter launches
   await page.evaluate(() => { window.__tk.key('KeyT', true); window.__tk.key('KeyT', false); });
-  const hintAfterSkip = await page.evaluate(() => { const go = window.__tk.g.scene.getScene('GameOverScene'); const h = go.children.list.find((c) => c.main && c.main.text === 'T = TAKEOVER'); return { entry: !!go.entry, hint: h ? h.visible : null }; });
-  check('(fix 2) after the entry is skipped the T hint shows again', hintAfterSkip.entry === false && hintAfterSkip.hint === true, hintAfterSkip);
+  const hintAfterSkip = await page.evaluate(() => { const go = window.__tk.g.scene.getScene('GameOverScene'); const h = go.takeoverBtn; return { entry: !!go.entry, hint: h ? h.visible : null }; });
+  check('(fix 2) after the entry is skipped the T TAKEOVER button shows again', hintAfterSkip.entry === false && hintAfterSkip.hint === true, hintAfterSkip);
   const opened = await until(page, '(tk)=>!!tk.g.scene.getScene("GameOverScene").takeoverPicker', 40);
   await page.waitForTimeout(300); // the picker's own MenuInput ignores input for its first 120 ms of real time
   const pk0 = await page.evaluate(() => { const p = window.__tk.g.scene.getScene('GameOverScene').takeoverPicker; return p && { tick: p.tick, max: p.max, ok: p.elig.ok, banner: p.constructor.name }; });

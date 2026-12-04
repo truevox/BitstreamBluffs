@@ -62,8 +62,8 @@ try {
   });
   assert.equal(before.saved,true,'run must exist in real SaveStore history');
   assert.equal(before.hasInitials,false,'test the ordinary run, not initials-gated Top 10');
-  assert.equal(before.buttonText,'RANKS L/VIEW');
-  assert.equal(before.reportText,'REPORT R/RT');
+  assert.equal(before.buttonText,'L LOCAL RANKS');
+  assert.equal(before.reportText,'R REPORT');
   assert.equal(before.isGameOver,true);
   captureRequests=true;
   const clickPosition=await page.evaluate(()=>{
@@ -86,7 +86,9 @@ try {
       n:v.cells.length,frontier:v.frontier.main.text,runId:s.rec.id};
   });
   assert.match(shown.scope,/BOARD: CLEAN/);
-  assert.match(shown.summary,/1 MATCHING HASH-CHECKED LOCAL RUN/);
+  // P8 player language (df6cbe56): the summary no longer says HASH-CHECKED. Hash validity is still enforced by the ranking logic
+  // (hash-valid history only) and this gate still proves it: the second run below carries a recomputed ledger hash and sampleSize is 2.
+  assert.match(shown.summary,/^1 MATCHING LOCAL RUN$/);
   assert.equal(shown.first,'DISTANCE');
   assert.equal(shown.percentile,'N/A');
   assert.equal(shown.count,'1');

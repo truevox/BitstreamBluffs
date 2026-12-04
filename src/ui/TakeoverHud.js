@@ -28,7 +28,7 @@ export class TakeoverHud {
     const attractDemo = p.source === ATTRACT_DEMO_SOURCE;
     if (p.phase === 'seeking') {
       this.title.setText(attractDemo ? `DEMO INTRO ${p.pct}%` : `SEEKING ${p.pct}%`);
-      this.sub.setText(attractDemo ? 'RECORDED INPUTS • UNRANKED PRACTICE' : `TICK ${p.tick} / ${p.target}   UNRANKED PRACTICE / TAS`);
+      this.sub.setText(attractDemo ? 'RECORDED INPUTS - UNRANKED PRACTICE' : `TICK ${p.tick} / ${p.target}   UNRANKED PRACTICE / TAS`);
       this.title.setVisible(true); this.sub.setVisible(true);
     } else if (p.phase === 'ready' && !attractDemo) {
       this.title.setText('READY');
