@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 
 // Developer/QA surfaces (BSOD QA page, run-strip, the 5 MB music-review tree and release-qa.json) are NOT part of
 // the default production build. Marvin keeps them on the dev server; CI jobs that load them from dist build with
-// BB_INCLUDE_TOOLS=1. BB_HIDE_QA_HOOK=1 (set by the shipping surfaces: Netlify, Pages, itch) hides window.__bbGame unless ?qa=1.
+// BB_INCLUDE_TOOLS=1. BB_HIDE_QA_HOOK=1 hides window.__bbGame unless ?qa=1; today only the itch.io package build
+// (tools/platform/build-itch-html5.mjs) sets it. Netlify/Pages builds do NOT set it unless their build env does.
 const INCLUDE_TOOLS = process.env.BB_INCLUDE_TOOLS === '1';
 const HIDE_QA_HOOK = process.env.BB_HIDE_QA_HOOK === '1';
 const rel = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -32,7 +33,14 @@ const pruneDevPublicAssets = () => {
 export default defineConfig({
   root: '.',
   plugins: [pruneDevPublicAssets()],
-  define: { __BB_HIDE_QA_HOOK__: JSON.stringify(HIDE_QA_HOOK) },
+  define: {
+    __BB_HIDE_QA_HOOK__: JSON.stringify(HIDE_QA_HOOK),
+    // 'url' = clickable share links (web); 'code' = copyable text + paste code (itch iframe). See src/platform/shareMode.js.
+    __BB_SHARE_MODE__: '"url"',
+    __BB_ITCH_PAGE_URL__: '""',
+    // Consumed by the analytics layer; empty means disabled.
+    __BB_POSTHOG_KEY__: JSON.stringify(process.env.BB_POSTHOG_KEY || ''),
+  },
   publicDir: 'public', // Use 'public' for static assets
   // The exact-build savestate schema uses semantic JS class identities.
   // Esbuild's default production renaming turns PowerUp into e.g. Gm and

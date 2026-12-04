@@ -29,6 +29,18 @@ relative asset loads and real R2 catalog discovery, starts a run, then blocks
 R2 and proves the run still starts. A successful local test does **not** prove
 the actual itch.io CDN iframe's storage, audio gesture and sandbox behavior.
 
+## Embed behavior (itch iframe)
+
+- The build sets `BB_HIDE_QA_HOOK=1` (no `window.__bbGame` unless `?qa=1`), refuses `BB_INCLUDE_TOOLS=1`, ships
+  `music/thumbnails/` (no YouTube fallback) and defines `__BB_SHARE_MODE__='code'`. Optional build env:
+  `BB_ITCH_PAGE_URL` (included in share text) and `BB_POSTHOG_KEY` (plumbed to `__BB_POSTHOG_KEY__`).
+- itch cannot pass a hash/query into the iframe, so ghost and postcard sharing copies text instead of a link:
+  `Ride my ghost in Bitstream Bluffs! <page>` / `In the game: MORE → ENTER SEED → OPEN GHOST LINK, then paste:` / code.
+- The splash watchdog keys off `window.__bbBooted` (set by `src/main.js`), not the hidden QA hook.
+- `npm run test:itch` serves host and game from different sites with itch's `allow=` list and fails on any
+  outbound host other than the R2 music host (plus PostHog US when `BB_POSTHOG_KEY` is set for the test as at build).
+  Set `CHROMIUM_EXECUTABLE` if Playwright's own Chromium is not installed.
+
 ## Publication gates (not yet performed)
 
 - Resolve the rights and generative-AI disclosures in issue #448 before a

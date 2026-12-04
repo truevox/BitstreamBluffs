@@ -27,6 +27,7 @@ export function auditItchPackage(directory) {
     if (file.bytes > ITCH_LIMITS.fileBytes) failures.push(`${file.name} exceeds ${ITCH_LIMITS.fileBytes} bytes`);
     if ([...file.name].length > ITCH_LIMITS.pathChars) failures.push(`${file.name} path exceeds ${ITCH_LIMITS.pathChars} chars`);
     if (/\.map$/i.test(file.name)) failures.push(`production source map forbidden: ${file.name}`);
+    if (/(?:^|\/)(?:bsod-?qa|(?:downhill-)?run-?strip|release-qa)\b/i.test(file.name)) failures.push(`QA/dev page forbidden: ${file.name}`);
     if (/^(?:music\/packs\/|music-review\/|docs\/music\.html$)/i.test(file.name)) failures.push(`private/redundant media forbidden: ${file.name}`);
   }
   if (files.some(f => f.name === 'index.html')) {
