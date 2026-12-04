@@ -122,3 +122,35 @@ Read in this order: PLAN.md, then briefs/RULES.md (rules every implementation ag
   - Browser: CHROMIUM_EXECUTABLE=/run/current-system/sw/bin/google-chrome. The gate needs a preload shim injecting executablePath.
   - npm ci needs PUPPETEER_SKIP_DOWNLOAD=1.
   - Worktrees live in ~/Projects/bsb-*.
+
+## 2026-12-04 ~02:30 UTC: DONE. Both passes shipped, plus perf (CC Friday, NixVox session)
+All work from this handoff is on main. **Nothing on this branch is pending any more.** This branch stays an orphan context record; never merge it.
+
+| PR | What | main |
+|---|---|---|
+| #637 | gate-77 flake fix (real-state waits) | `29fcb577` |
+| #638 | **v2.31.0 release polish** (issue 635) | `b13f0f15` |
+| #640 | **v2.32.0 cosmetic pass** (issue 636) | `124ea29d` |
+| #641 | **v2.32.1 perf pass**: post shader skipped at OFF, 14% cheaper at FULL on software GL (pixel-identical, `tools/qa/shader-equivalence.mjs`); **SCREEN FX AUTO** default (FULL with a GPU, REDUCED on software GL) | `70585068` |
+| #642 | gate-77: TODAY / DAILY EVENT header follows the event calendar (failed on every normal day) | `8fc71823` |
+| #639 | gate-77: poll the shop autoprompt and W5 grid pages | `e1154f29` |
+
+Late fixes found by CI while landing:
+- **#638:** MORE's POSTCARD, HOW TO PLAY and BAD PHYSICS rows were dead; the portrait rotate screen ran at 2 fps on software GL.
+- **#640:**
+  - A slow cold boot dropped the Title into attract mode on frame 1. Timers set in `create()` used the scene clock, which is still 0 there.
+  - The Title, Game Over and biome Jest suites needed a GlitchPipeline mock.
+  - The BsodWall pool was unbounded, which ran headless replay out of memory.
+
+Known gaps carried forward (see the #638 and #640 PR bodies):
+- Not yet compact on phones: the jukebox keys and the Game Over modal views.
+- MORE reopens with the cursor on the first row.
+- The Title hint row shows faintly under open views.
+- The music ticker clips mid-marquee.
+- No LICENSE file.
+- Stale "MANAGE SOUND" in some music and PWA smoke tools.
+- The Reduce Motion crash frame needs a playtest.
+- The main chunk is ~1.6 MB.
+- An offline museum PreloadScene hang was seen twice in CI and not explained; the test now dumps the page state.
+
+**Handed off:** Marvin started a release-readiness session on a different account. It cannot message CC Friday; coordination goes through GitHub and Marvin. The `~/Projects/bsb-*` worktrees on NixVox were removed in this cleanup. Branches stay on origin.
