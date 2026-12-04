@@ -21,7 +21,7 @@ export class PostcardOpenView extends View {
    * @param {{onClose:function():void, onOpen:function(object, object):void}} o onOpen(descriptor, postcard) starts the takeover
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 420, h: 176, y: 40, title: 'OPEN POSTCARD', color: 'amber', onClose: o.onClose,
+    super(scene, theme, { w: 420, h: 176, y: 40, title: 'OPEN POSTCARD', color: 'amber', onClose: o.onClose, compactBack: true,
       hints: [{ keys: ['CTRL+ENTER'], label: 'OPEN' }, { keys: ['ESC'], label: 'BACK' }], hintsAt: 'foot' });
     this.onOpen = o.onOpen;
     this.token = 0;
@@ -32,8 +32,10 @@ export class PostcardOpenView extends View {
       x: this.panel.x + 12, y: this.panel.y + 46, w: 396, h: 56, multiline: true, maxLength: MAX_ENCODED_POSTCARD_CHARS * 2, value: o.initialCode || '',
       placeholder: 'PASTE POSTCARD CODE HERE (CTRL+V)', color: 'amber', onSubmit: () => this.open(), onCancel: () => this.close(),
     });
-    this.openBtn = new Button(scene, theme, { x: 12, y: 112, w: 120, h: 16, label: 'OPEN POSTCARD', color: 'lime', onClick: () => this.open() });
-    this.fileBtn = new Button(scene, theme, { x: 138, y: 112, w: 110, h: 16, label: 'OPEN FILE', color: 'cyan', onClick: () => this.pickFile() });
+    // Phone (compactBack): both buttons move onto BACK's 32 px footer row at scale 2.
+    const fs = this.compact ? 2 : 1;
+    this.openBtn = new Button(scene, theme, { ...this.compactFooter({ x: 12, y: 112, w: 120, h: 16 }, 156), label: 'OPEN POSTCARD', color: 'lime', fitScale: fs, onClick: () => this.open() });
+    this.fileBtn = new Button(scene, theme, { ...this.compactFooter({ x: 138, y: 112, w: 110, h: 16 }, 104, 172), label: 'OPEN FILE', color: 'cyan', fitScale: fs, onClick: () => this.pickFile() });
     this.panel.add(this.openBtn); this.panel.add(this.fileBtn);
     text(12, 134, 'A POSTCARD ONLY WORKS ON THE SAME GAME BUILD IT WAS MADE ON', 'text');
     if (o.initialCode) this.say('LINK RECEIVED: PRESS OPEN TO VERIFY (UNRANKED)', 'amber');

@@ -117,7 +117,7 @@ function buildImpl() {
      * @param {{onClose:function():void}} o
      */
     constructor(scene, theme, o) {
-      super(scene, theme, { w: HOW_TO_PLAY.w, h: HOW_TO_PLAY.h, y: HOW_TO_PLAY.y, title: 'HOW TO PLAY', color: 'cyan', onClose: o.onClose });
+      super(scene, theme, { w: HOW_TO_PLAY.w, h: HOW_TO_PLAY.h, y: HOW_TO_PLAY.y, title: 'HOW TO PLAY', color: 'cyan', onClose: o.onClose, compactBack: true });
       let layout = 'tricksRight';
       try { layout = (scene.registry.get(REG.SETTINGS) || {}).controlLayout || layout; } catch (e) { /* default */ }
       let kb; try { kb = (scene.registry.get(REG.SETTINGS) || {}).keyBindings; } catch (e) { /* default */ }
@@ -150,7 +150,7 @@ function buildImpl() {
         add(gr.items.x, gr.items.y, gr.items.text, { color: 'text', alpha: 0.85 });
       }
       add(L.tip.x, L.tip.y, L.tip.text, { color: 'magenta', alpha: 0.95 });
-      add(L.backHint.x, L.backHint.y, L.backHint.text, { color: 'text', alpha: 0.5 });
+      if (!this.compact) add(L.backHint.x, L.backHint.y, L.backHint.text, { color: 'text', alpha: 0.5 }); // phone: the 32 px BACK says it
 
       this._unbind = theme.bind((pal) => this._paint(pal));
       this._stopTick = onTick(scene, (time) => {

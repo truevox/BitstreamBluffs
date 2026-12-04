@@ -58,7 +58,7 @@ export class LeaderboardView extends View {
   constructor(scene, theme, o) {
     // 188, not 178: the board switch needs an on-screen key hint, and the only free line is between the
     // tenth table row (panel y ~146) and the button strip. At y 40 the panel still ends at 228 of 270.
-    super(scene, theme, { w: 440, h: 188, title: 'LEDGER // TOP 10 ON THIS DEVICE', color: 'cyan', onClose: o.onClose, y: 40,
+    super(scene, theme, { w: 440, h: 188, title: 'LEDGER // TOP 10 ON THIS DEVICE', color: 'cyan', onClose: o.onClose, y: 40, compactBack: true,
       hints: [{ keys: ['← →', 'N', 'PAD X'], label: 'SWITCH BOARD' }] });
     // opt-in: a host that knows the player's latest run can pass its id to light that row up
     this.highlightId = o.highlightId;
@@ -67,11 +67,13 @@ export class LeaderboardView extends View {
     // the short half stays on the button row (it ends at x 129, MODDED starts at 292) and the rule-flag
     // note moves to the free line above, left of the key hint.
     // Names the board on screen (and what is allowed on it); updated by _loadBoard on every switch.
-    this.boardNote = new NeonText(scene, theme, 12, this.h - 18, '', {
+    // Phone (compactBack): the board note sits left of the 32 px PURE/BACK row, the rule note just above it.
+    const F = this.viewFrame;
+    this.boardNote = new NeonText(scene, theme, 12, this.compact ? F.footerY + 12 : this.h - 18, '', {
       color: 'text', outline: 'none',
     }).setAlpha(0.55);
     this.panel.add(this.boardNote);
-    this.panel.add(new NeonText(scene, theme, 12, this.h - 38, 'MAGENTA RULE FLAG = DAILY PATCH ACTIVE.', {
+    this.panel.add(new NeonText(scene, theme, 12, this.compact ? F.footerY - 14 : this.h - 38, 'MAGENTA RULE FLAG = DAILY PATCH ACTIVE.', {
       color: 'text', outline: 'none',
     }).setAlpha(0.55));
     // Two boards (2026-12-02): OPEN holds every run (upgrades, boosts and mods allowed); PURE holds only stock
@@ -82,7 +84,7 @@ export class LeaderboardView extends View {
     this.emptyText = null;
     this.loadToken = 0;
     this.tabBtn = new Button(scene, theme, {
-      x: this.w - 148, y: this.h - 24, w: 68, h: 16, label: 'PURE', color: 'amber',
+      ...this.compactFooter({ x: this.w - 148, y: this.h - 24, w: 68, h: 16 }, 96, F.footerRight - 96), label: 'PURE', color: 'amber', fitScale: this.compact ? 2 : 1,
       onClick: () => this._toggleBoard(),
     });
     this.panel.add(this.tabBtn);
@@ -420,7 +422,10 @@ export class SeedView extends View {
    * @param {{onClose:function():void, onSubmit:function(string):void, initial?:string}} o
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 340, h: 118, title: 'ENTER SEED', color: 'lime', onClose: o.onClose, y: 70 });
+    // Phone (#496): a wider panel so GO and OPEN GHOST LINK sit on BACK's 32 px row at scale 2, and a 32 px field.
+    const C = useCompactLayout(scene);
+    const W = C ? 400 : 340, BOX_H = C ? 32 : 20;
+    super(scene, theme, { w: W, h: C ? 112 : 118, title: 'ENTER SEED', color: 'lime', onClose: o.onClose, y: 70, compactBack: true });
     this.onSubmit = o.onSubmit;
     this.onGhostLink = o.onGhostLink;
     const px = this.panel.x;
@@ -430,12 +435,12 @@ export class SeedView extends View {
     this.panel.add(this.slot);
     this._unbindSlot = theme.bind((pal) => {
       this.slot.clear();
-      glowRectPx(this.slot, 12, 40, 316, 20, pal.lime, 1.4);
-      paintRule(this.slot, 12, this.w - 12, this.h - 30, pal.lime, 0.5);
+      glowRectPx(this.slot, 12, 40, W - 24, BOX_H, pal.lime, 1.4);
+      paintRule(this.slot, 12, this.w - 12, this.viewFrame.footerY - 8, pal.lime, 0.5);
     });
     this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':'SHARE A SEED, OR OPEN A FRIENDS GHOST LINK.'), { color: 'text', outline: 'none' }).setAlpha(0.7));
     this.box = new GamepadTextEntry(scene, theme, {
-      x: px + 12, y: py + 40, w: 316, h: 20, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
+      x: px + 12, y: py + 40, w: W - 24, h: BOX_H, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
       color: 'lime', onSubmit: () => this.submit(), onCancel: () => this.close(),
       onShortcut: (e) => {
         if (e.key === 'Enter' && e.shiftKey && this.onGhostLink) {
@@ -445,13 +450,17 @@ export class SeedView extends View {
         return false;
       },
     });
-    this.panel.add(new Keycaps(scene, theme, { x: 12, y: 66, color: 'lime',
-      items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['SHIFT+ENTER'], label: 'GHOST' }, { keys: ['ESC'], label: 'BACK' }] }));
-    this.go = new Button(scene, theme, { x: 12, y: this.h - 22, w: 96, h: 16, label: 'GO!', color: 'lime', onClick: () => this.submit() });
+    if (!this.compact) {
+      this.panel.add(new Keycaps(scene, theme, { x: 12, y: 66, color: 'lime',
+        items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['SHIFT+ENTER'], label: 'GHOST' }, { keys: ['ESC'], label: 'BACK' }] }));
+    }
+    const fs = this.compact ? 2 : 1;
+    this.go = new Button(scene, theme, { ...this.compactFooter({ x: 12, y: this.h - 22, w: 96, h: 16 }), label: 'GO!', color: 'lime', fitScale: fs, onClick: () => this.submit() });
     this.panel.add(this.go);
     if(this.onGhostLink){
-      this.ghostLinkBtn=new Button(scene,theme,{x:125,y:this.h-22,w:132,h:16,
-        label:'OPEN GHOST LINK',color:'magenta',onClick:()=>this.onGhostLink()});
+      const gx = this.compact ? 114 : 125;
+      this.ghostLinkBtn=new Button(scene,theme,{...this.compactFooter({x:125,y:this.h-22,w:132,h:16}, this.viewFrame.footerRight-gx, gx),
+        label:'OPEN GHOST LINK',color:'magenta',fitScale:fs,onClick:()=>this.onGhostLink()});
       this.panel.add(this.ghostLinkBtn);
     }
     scene.time.delayedCall(30, () => this.alive && this.box.focus());
@@ -2079,8 +2088,10 @@ export class TitlesView extends View {
  */
 export class DailyModesView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,
+    super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['ENTER'],label:'GO'}]});
+    // Phone (#496): 32 px lanes from y 58, labels at scale 2 where the row fits (fitMenuRow); BACK on the 32 px footer.
+    const C=this.compact,ROW=C?32:31,Y0=C?58:62;
     // A curated event adds a personal goal, not a new seed, physics mode,
     // shard reward or ranking. Both official Daily lanes remain unchanged.
     const event=o.event||null;
@@ -2101,7 +2112,7 @@ export class DailyModesView extends View {
       const g=this.cards;
       g.clear();
       LANES.forEach(([k,n],i)=>{
-        const y=62+i*31+2,w=408,h=26,x=12;
+        const y=Y0+i*ROW+2,w=408,h=ROW-5,x=12;
         g.fillStyle(pal[k],0.05);g.fillRect(x,y,w,h);
         strokeRectPx(g,x,y,w,h,pal[k],0.4);
         g.fillStyle(pal[k],0.8);g.fillRect(x+w-3,y+1,2,h-2);
@@ -2109,12 +2120,13 @@ export class DailyModesView extends View {
         g.fillStyle(pal.text,0.8);g.fillRect(x,y,1,1);g.fillRect(x+w-1,y,1,1);
       });
     });
-    this.menu=new MenuList(scene,theme,{x:12,y:62,w:408,rowH:31,parent:this.panel,items:[
+    const items=[
       {kind:'action',label:'DAILY CLASSIC',color:'lime',sub:'NO UPGRADES',tint:'lime',onSelect:o.onClassic},
       {kind:'action',label:'DAILY DRAFT',color:'magenta',sub:'EQUAL-BUDGET BUILDS',tint:'magenta',onSelect:o.onDraft},
       {kind:'action',label:'BUILD / REBUILD DRAFT',color:'cyan',sub:'FREE - NO SHARDS',tint:'cyan',onSelect:o.onEdit},
       {kind:'action',label:'DAILY DRAFT BOARD',color:'amber',sub:'TODAY ONLY',tint:'amber',onSelect:o.onBoard},
-    ]});
+    ].map(it=>{if(!C)return it;const f=fitMenuRow(it,408,{gutter:6});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};});
+    this.menu=new MenuList(scene,theme,{x:12,y:Y0,w:408,rowH:ROW,parent:this.panel,items,...(C?{scale:2,valueScale:2}:{})});
     this.menu.refresh();
     staggerMenuRows(scene,this.menu);
   }
