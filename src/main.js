@@ -20,7 +20,6 @@ import { isSoftwareRendererName, setSoftwareRenderer, webglRendererName } from '
 import { createCrashGuard, showScreen, watchContextLoss } from './platform/crashGuard.js';
 import { detectWebGL, WEBGL_FIX_TIPS } from './platform/webglSupport.js';
 import { installRotateScreen } from './ui/RotateScreen.js';
-import { requestPersistentStorage } from './platform/persistStorage.js';
 
 /** @type {Phaser.Types.Core.GameConfig} */
 export const config = {
@@ -80,8 +79,6 @@ if (!webgl.ok) {
   }
 }
 if (hasWindow && game) {
-  // Best-effort, fire-and-forget: never awaited, never blocks boot, never throws (src/platform/persistStorage.js).
-  requestPersistentStorage();
   // Test/debug hook. Shipping builds (BB_HIDE_QA_HOOK=1) expose it only for ?qa=1 or dev mode; every other build keeps it.
   if (qaHookAllowed()) window.__bbGame = game;
   // Boot-ready signal for the index.html watchdog and the itch smoke test; independent of the (possibly hidden) QA hook.

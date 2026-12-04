@@ -16,7 +16,7 @@ Before the first third-party (itch.io) release, after which keeping players' sav
 - **Daily rules have a dated calendar** (`DailyPatch.RULE_ERAS`), so adding a rule later never changes the rule, streak or daily best of a past date. Every existing date keeps its rule.
 - **DELETE ALL DATA erases only the game's own exact keys and databases**, never another game's on a shared origin such as itch.io's, and no longer hangs when storage is blocked.
 - **The privacy page says what actually leaves the device** (CDN music, optional anonymous analytics, the soundtrack link only on click) and how to turn analytics off or ask for deletion.
-- The itch build hides the QA hook, bundles song thumbnails, and refuses to build with developer tools included. The browser asks once for persistent storage.
+- The itch build hides the QA hook, bundles song thumbnails, and refuses to build with developer tools included.
 
 ### 🐛 Fixed
 - Song signs no longer fall back to YouTube's image server when a local thumbnail is missing (no third-party request just to draw a sign).
