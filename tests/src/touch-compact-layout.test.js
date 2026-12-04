@@ -351,3 +351,33 @@ describe('View phone footer (compactBack): 96x32 BACK, panel stays on screen', (
     expect(Vm.viewFrame({ w: 400, h: 200, compact: false }).back).toEqual({ x: 324, y: 178, w: 68, h: 16 });
   });
 });
+
+describe('#496 phone: archive search box and the Achievements list', () => {
+  test('archive search: entry and APPLY / CLEAR / BACK are >= 32 px, disjoint, inside the panel; the panel sits in the top half (clear of the on-screen keyboard)', async () => {
+    const { archiveSearchLayout } = await import('../../src/ui/ShopLayout.js');
+    const S = archiveSearchLayout({ compact: true });
+    const P = S.panel;
+    const local = { x: S.entry.x - P.x, y: S.entry.y - P.y, w: S.entry.w, h: S.entry.h };
+    expectTargets([{ name: 'entry', rect: local }, ...S.buttons.map((rect, i) => ({ name: `btn${i}`, rect }))], P);
+    expect(P.y + P.h).toBeLessThanOrEqual(GAME_HEIGHT / 2 + 4);
+    expect(S.scale).toBe(2);
+    for (const y of S.hints) expect(y + 8).toBeLessThanOrEqual(local.y);
+    // desktop keeps its original geometry
+    expect(archiveSearchLayout()).toMatchObject({ panel: { x: 55, y: 75, w: 370, h: 118 }, entry: { x: 72, y: 126, w: 336, h: 20 }, scale: 1 });
+  });
+  test('Achievements: the phone list (5 x 32 px rows) and its description lines end above the phone footer', async () => {
+    const { ACH_COMPACT, ACH_PANEL, achievementsListRows } = await import('../../src/ui/AchievementsLayout.js');
+    const Vm = await import('../../src/ui/View.js');
+    const F = Vm.viewFrame({ w: ACH_PANEL.w, h: ACH_PANEL.h, y: 13, compact: true });
+    const C = ACH_COMPACT;
+    expect(C.rowH).toBeGreaterThanOrEqual(MIN_TARGET);
+    const listBottom = C.list.y + C.visibleRows * C.rowH;
+    expect(listBottom).toBeLessThanOrEqual(C.desc.y);
+    expect(C.desc.y + C.desc.lines * 10).toBeLessThanOrEqual(F.back.y);
+    expect(C.list.x + C.list.w).toBeLessThanOrEqual(F.w - 4);
+    // the whole visible catalogue is in one list: a heading per group, every row with its progress
+    const rows = achievementsListRows({ profile: { achievements: {} } });
+    expect(rows.filter((r) => r.kind === 'header').length).toBeGreaterThan(0);
+    for (const r of rows.filter((x) => x.kind === 'row')) expect(r.sub).toMatch(/^[\d.]+\/[\d.]+$/);
+  });
+});

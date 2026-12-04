@@ -866,6 +866,32 @@ describe('#496 phone Shop: one scrolling list of 32 px rows at scale 2, BANK pin
   }));
 });
 
+describe('#496 phone Achievements: one scrolling list, no key-only pager', () => {
+  test('rows are 32 px, the window scrolls, a selected row shows its description, left/right jump a window', () => {
+    const keep = { w: window.innerWidth, h: window.innerHeight };
+    const set = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    set(667, 375);
+    try {
+      const s = makeScene(null, { [REG.PROFILE]: { ...defaultProfile() }, [REG.SETTINGS]: { touchOverlay: 'on' } });
+      const v = new AchievementsView(s, new Theme(s), { onClose: () => {} });
+      expect(v.compact).toBe(true);
+      const m = v.menu;
+      expect(m.windowed).toBe(true);
+      expect(m.rowH).toBe(32);
+      expect(texts(v.panel).some((t) => /^PAGE \d/.test(t))).toBe(false); // no pager on a phone
+      const first = m.selected;
+      expect(m.items[first].kind).toBe('action');
+      expect(texts(v.descText).join("").length).toBeGreaterThan(0);
+      v.handleAction('down');
+      expect(m.selected).not.toBe(first);
+      v.handleAction('right');
+      expect(m.top).toBe(Math.min(m.visibleRows, m.items.length - m.visibleRows));
+      v.handleAction('confirm'); // read-only: nothing closes
+      expect(v.alive).not.toBe(false);
+    } finally { set(keep.w, keep.h); }
+  });
+});
+
 // ================================================================== F3: shop boost gate (view half)
 
 describe('F3: ShopView does not let a locked boost be switched on', () => {
