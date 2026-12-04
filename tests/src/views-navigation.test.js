@@ -151,6 +151,7 @@ const { Theme } = await import('../../src/ui/Theme.js');
 const Views = await import('../../src/ui/Views.js');
 const { ProfileView, AchievementsView, ShopView, LeaderboardView, TitlesView, SongLibraryView } = Views;
 const { MenuList } = await import('../../src/ui/MenuList.js');
+const { menuWindowTop, menuScrollbar } = await import('../../src/ui/MenuGeometry.js');
 const { TitleScene } = await import('../../src/scenes/TitleScene.js');
 const { TitleMoreView } = await import('../../src/ui/TitleMoreView.js');
 const { copyText } = await import('../../src/ui/Clipboard.js');
@@ -289,6 +290,99 @@ describe('MenuList single column stays pixel-identical', () => {
     m.setSelected(3, true);
     const [, x, y, w] = m.g.ops.filter((o) => o[0] === 'fillRect')[0];
     expect({ x, y, w }).toEqual({ x: 0, y: 48, w: 200 });
+  });
+});
+
+// ================================================================== #496: windowed (scrolling) MenuList for phones
+
+describe('#496 windowed MenuList: a phone list shows a window of rows and scrolls it', () => {
+  const build = (n = 8, o = {}) => {
+    const s = makeScene(null);
+    const theme = new Theme(s);
+    const hits = [];
+    const items = Array.from({ length: n }, (_, i) => (o.heading === i
+      ? { kind: 'static', label: `H${i}`, heading: true }
+      : { kind: 'action', label: `A${i}`, onSelect: () => hits.push(i) }));
+    const m = new MenuList(s, theme, { x: 0, y: 0, w: 400, rowH: 32, items, visibleRows: 4, scale: 2, valueScale: 2, ...o.menu });
+    return { s, m, hits };
+  };
+  const shown = (m) => m.rows.map((r, i) => (r.label.visible ? i : -1)).filter((i) => i >= 0);
+
+  test('only the window is visible and tappable; the rows below are hidden and disarmed', () => {
+    const { m } = build();
+    expect(m.windowed).toBe(true);
+    expect(shown(m)).toEqual([0, 1, 2, 3]);
+    expect(m.rows[3].zone.input.enabled).toBe(true);
+    expect(m.rows[4].zone.input.enabled).toBe(false);
+    expect(m.rows[2].label.y).toBe(2 * 32 + 16);
+  });
+
+  test('a list that fits its window is not windowed (no scroll bar, every row live)', () => {
+    const { m } = build(4);
+    expect(m.windowed).toBe(false);
+    expect(shown(m)).toEqual([0, 1, 2, 3]);
+  });
+
+  test('keyboard down past the window scrolls it so the selection stays in view', () => {
+    const { m } = build();
+    for (let k = 0; k < 5; k++) m.handleAction('down');
+    expect(m.selected).toBe(5);
+    expect(m.top).toBe(2);
+    expect(shown(m)).toEqual([2, 3, 4, 5]);
+    expect(m.rows[5].label.y).toBe(3 * 32 + 16); // drawn in the window's last slot
+    expect(m.rows[5].zone.y).toBe(3 * 32);
+    expect(m._targetCell()).toEqual({ x: 0, y: 96 });
+    m.handleAction('down'); m.handleAction('down'); m.handleAction('down'); // wraps to the top
+    expect(m.selected).toBe(0);
+    expect(m.top).toBe(0);
+  });
+
+  test('a drag scrolls without activating the row it started on; a still tap activates on release', () => {
+    const { s, m, hits } = build();
+    m.rows[1].zone.emit('pointerdown', { y: 60, isDown: true }, 20);
+    expect(hits).toEqual([]); // nothing on press
+    s.input.emit('pointermove', { y: 20, isDown: true }); // 40 px up = one row (rounded)
+    expect(m.top).toBe(1);
+    s.input.emit('pointerup', {});
+    expect(hits).toEqual([]); // the drag never bought / toggled / opened the row
+    m.rows[2].zone.emit('pointerdown', { y: 50, isDown: true }, 20);
+    s.input.emit('pointermove', { y: 52, isDown: true }); // inside the slop: still a tap
+    s.input.emit('pointerup', {});
+    expect(hits).toEqual([2]);
+  });
+
+  test('the mouse wheel scrolls by a row, clamped at both ends', () => {
+    const { m } = build();
+    m.rows[0].zone.emit('wheel', {}, 0, 100);
+    expect(m.top).toBe(1);
+    for (let k = 0; k < 9; k++) m.rows[1].zone.emit('wheel', {}, 0, 100);
+    expect(m.top).toBe(4);
+    m.rows[4].zone.emit('wheel', {}, 0, -100);
+    expect(m.top).toBe(3);
+  });
+
+  test('scrolling up to a row under a heading brings the heading into view too', () => {
+    const { m } = build(9, { heading: 4 });
+    m.setSelected(8);
+    expect(m.top).toBe(5);
+    m.setSelected(5);
+    expect(m.top).toBe(4); // H4 shows above A5
+  });
+
+  test('a scroll bar is painted in the right-edge gutter, and value texts move in to clear it', () => {
+    const { m } = build(8, { menu: {} });
+    const bar = menuScrollbar({ w: 400, rowH: 32, n: 8, vis: 4, top: 0 });
+    const rects = m.g.ops.filter((o) => o[0] === 'fillRect').map(([, x, y, w, h]) => ({ x, y, w, h }));
+    expect(rects).toContainEqual(bar.track);
+    expect(rects).toContainEqual(bar.thumb);
+  });
+
+  test('the pure window math moves as little as possible', () => {
+    expect(menuWindowTop(0, 2, 8, 4)).toBe(0);
+    expect(menuWindowTop(0, 4, 8, 4)).toBe(1);
+    expect(menuWindowTop(3, 1, 8, 4)).toBe(1);
+    expect(menuWindowTop(9, 7, 8, 4)).toBe(4);
+    expect(menuWindowTop(0, 0, 3, 4)).toBe(0);
   });
 });
 
@@ -675,6 +769,101 @@ describe('F11: the Profile view draws locked biomes and keeps the toggles on the
       expect(m.y + r.label.y).toBeLessThan(prof.h - 34); // above the ACHIEVEMENTS n/29 line
     }
   });
+});
+
+// ================================================================== #496: phone Profile opens a scrolling SIGNATURES list
+
+describe('#496 phone Profile: one 32 px BIOME SIGNATURES button opens a scrolling list of every signature', () => {
+  const phone = (fn) => {
+    const keep = { w: window.innerWidth, h: window.innerHeight };
+    const set = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    set(667, 375);
+    try { return fn(); } finally { set(keep.w, keep.h); }
+  };
+  test('toggles flip and persist from the list, the read-only names are there, BACK returns to the Profile', () => phone(() => {
+    const xp = LEVELS.levels.find((l) => l.level === 20).xpMin;
+    const profile = { ...defaultProfile(), xp, level: 20, pendingBiomes: LEVELS.levels.filter((l) => l.biome && l.level <= 20).map((l) => l.biome) };
+    const t = titleHost({ [REG.PROFILE]: profile, [REG.SETTINGS]: { touchOverlay: 'on' } });
+    const prof = openProfile(t);
+    expect(prof.sigMenu).toBeFalsy(); // no 9 px toggle rows on a phone
+    expect(prof.sigButton).toBeTruthy();
+    expect(prof.sigButton.h).toBeGreaterThanOrEqual(32);
+    expect(texts(prof.panel)).not.toContain('LVL 22'); // the names moved to the list
+    prof.handleAction('down'); // first press lands focus on BIOME SIGNATURES
+    prof.handleAction('confirm');
+    const v = t.view;
+    expect(v.constructor.name).toBe('SignaturesView');
+    const m = v.menu;
+    expect(m.windowed).toBe(true);
+    expect(m.rowH).toBe(32);
+    const toggles = m.items.filter((it) => it.kind === 'choice');
+    expect(toggles.length).toBe(6);
+    expect(m.items.some((it) => it.kind === 'static' && it.label === 'SKY JELLYFISH MOUNTAIN' && it.sub === 'LVL 22')).toBe(true);
+    // flip the first toggle with the keyboard: it persists to the profile
+    const first = m.items[m.selected];
+    const before = first.get();
+    v.handleAction('right');
+    expect(first.get()).toBe(!before);
+    // walking down past the last toggle scrolls the read-only names into view before wrapping
+    for (let k = 0; k < 40 && m.top + m.visibleRows < m.items.length; k++) v.handleAction('down');
+    expect(m.top + m.visibleRows).toBe(m.items.length);
+    // BACK rebuilds the Profile
+    v.handleAction('cancel');
+    expect(t.view.constructor.name).toBe('ProfileView');
+    expect(t.view.sigButton).toBeTruthy();
+  }));
+});
+
+describe('#496 phone Shop: one scrolling list of 32 px rows at scale 2, BANK pinned beside the title', () => {
+  const phone = (fn) => {
+    const keep = { w: window.innerWidth, h: window.innerHeight };
+    const set = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    set(667, 375);
+    try { return fn(); } finally { set(keep.w, keep.h); }
+  };
+  const phoneShop = (profile) => {
+    const s = makeScene(null, { [REG.PROFILE]: profile, [REG.SETTINGS]: { touchOverlay: 'on' } });
+    const theme = new Theme(s);
+    return { s, view: new ShopView(s, theme, { onClose: () => {} }) };
+  };
+  test('every page is a windowed 32 px list inside the panel, above BACK, with no BANK row in it', () => phone(() => {
+    const { view } = phoneShop({ ...defaultProfile(), bank: 500 });
+    const m = view.menu;
+    expect(view.compact).toBe(true);
+    expect(m.rowH).toBe(32);
+    expect(m.windowed).toBe(true);
+    expect(m.items.some((it) => it.label === '' && it.kind === 'static')).toBe(false); // the BANK head row is gone
+    expect(m.y + m.visibleRows * m.rowH).toBeLessThanOrEqual(view.back.y - 4);
+    expect(texts(view.panel)).toContain('BANK 500');
+    // the page row reads at scale 2
+    const pageIdx = m.items.findIndex((it) => it.rowKind === 'page');
+    expect(m.items[pageIdx].scale).toBe(2);
+    // walk to the bottom with the keyboard: the window follows and the last rows come into view
+    for (let k = 0; k < 40 && m.top + m.visibleRows < m.items.length; k++) view.handleAction('down');
+    expect(m.top + m.visibleRows).toBe(m.items.length);
+  }));
+  test('a purchase rebuilds the list but keeps the scroll and the focus', () => phone(() => {
+    const { s, view } = phoneShop({ ...defaultProfile(), bank: 5000 });
+    view.menu.scrollTo(2);
+    const idx = view.menu.items.findIndex((it, i) => i >= 2 && it.rowKind === 'item' && !it.disabled);
+    expect(idx).toBeGreaterThanOrEqual(0);
+    view.menu.setSelected(idx, true);
+    const top = view.menu.top;
+    const bankBefore = s.registry.get(REG.PROFILE).bank;
+    view.handleAction('confirm');
+    expect(s.registry.get(REG.PROFILE).bank).toBeLessThan(bankBefore);
+    expect(view.menu.top).toBe(top);
+    expect(view.menu.selected).toBe(idx);
+  }));
+  test('turning the page starts the new page at the top', () => phone(() => {
+    const { view } = phoneShop({ ...defaultProfile(), bank: 0 });
+    view.menu.scrollTo(3);
+    const pageIdx = view.menu.items.findIndex((it) => it.rowKind === 'page');
+    view.menu.setSelected(pageIdx, true);
+    view.handleAction('right');
+    expect(view.menu.top).toBe(0);
+    expect(view.menu.items[view.menu.selected].rowKind).toBe('page');
+  }));
 });
 
 // ================================================================== F3: shop boost gate (view half)

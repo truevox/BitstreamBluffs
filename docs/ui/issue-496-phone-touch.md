@@ -48,6 +48,22 @@ hints are dropped. Opted in: the Game Over tools (course ghosts, local ranks, ce
 Profile, Shop, Titles and Achievements. The course-ghost lineup also gets 32 px SAVE / SHOW buttons at a 33 px pitch.
 The Title save chips read at scale 2 whenever the words fit (`Button` `fitScale`).
 
+## Scrolling lists
+`MenuList` `visibleRows` (geometry in `src/ui/MenuGeometry.js`): a one-column list longer than its window shows only the
+window and scrolls it. Up / down keep the selection in view (a heading above the selected row comes with it), and at the
+first or last selectable row a press scrolls the read-only rows past it into view before wrapping. A vertical drag of 6 px or
+more, or the mouse wheel, scrolls; a tap selects on RELEASE, so a drag can never buy, equip or toggle the row it started on
+(a slider still grabs at once). A 3 px scroll bar sits in the right-edge gutter. Each row reads at the largest scale its words
+fit, 2 then 1 (`fitMenuRow`); a sub-label that fits at no scale is dropped, never overlapped.
+
+- **Settings:** one full-width column, a window of 4 rows at a 32 px pitch (8 rows of capacity per tab).
+- **Shop and Titles:** every page (catalogue, upgrades, Gym setup, archives) is one window of 32 px rows under the title strip,
+  ending above BACK (`ShopLayout.compactShopFrame`). BANK moves beside the title so it stays visible. The state chips give
+  way to the state's own words at scale 2; the equipped wash, owned dot and heading rules stay. Milestone notes are dropped.
+  A purchase keeps the list's scroll; a page change starts the new page at the top.
+- **Profile signatures:** the 9 px names and toggles move to their own SIGNATURES screen (`src/ui/SignaturesView.js`), opened
+  by one 32 px BIOME SIGNATURES button: the toggles first, then a heading and every other signature (name, LVL n while
+  locked, SEEN / DONE), five 32 px rows at a time.
+
 ## Known gaps
-Shop item rows (11 px pitch), the Settings rows (scale-1 text in two columns), the Profile signature toggles and the
-Achievements pager need a scrolling list before they can be 32 px rows at scale 2.
+The Achievements pager and the course-archive search box are not yet phone-sized.

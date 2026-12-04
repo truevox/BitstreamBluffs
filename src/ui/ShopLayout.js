@@ -31,6 +31,19 @@ export const SHOP_PANEL = Object.freeze({ w: 416, h: 236 });
  * cosmetic rows; the eleven level rewards would have pushed it off a 270 px screen. Titles are not a page:
  * they are equipped (and Static Rider bought) from the Profile view's TITLES screen.
  */
+/**
+ * Phone (#496) frame for every Shop / Titles page: one full-width list under the title strip, a window of 32 px rows
+ * that scrolls, ending 4 px above the phone footer (BACK's row, View.viewFrame footerY). BANK moves out of the list
+ * to the right of the title strip, so it stays visible while the rows scroll.
+ * @param {{w:number, footerY:number}} o @returns {{band:{x:number,y:number,w:number,h:number}, rowH:number, visibleRows:number, bank:{right:number,y:number}}}
+ */
+export function compactShopFrame({ w, footerY }) {
+  const rowH = 32;
+  const y = 18;
+  const visibleRows = Math.max(1, Math.floor((footerY - 4 - y) / rowH));
+  return { band: { x: 6, y, w: w - 12, h: visibleRows * rowH }, rowH, visibleRows, bank: { right: w - 12, y: 4 } };
+}
+
 export const SHOP_PAGES = Object.freeze(['trail', 'glow', 'rider', 'theme']);
 
 const GLYPH_H = 8;

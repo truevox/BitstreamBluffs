@@ -1,0 +1,104 @@
+{
+  "generated": "fixed-clock",
+  "reduced": false,
+  "effects": null,
+  "shots": [
+    {
+      "name": "30-phone-shop",
+      "file": "30-phone-shop.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SHOP",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 4092
+    },
+    {
+      "name": "31-phone-profile",
+      "file": "31-phone-profile.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "PROFILE",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1738
+    },
+    {
+      "name": "32-phone-settings",
+      "file": "32-phone-settings.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SETTINGS",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1784
+    },
+    {
+      "name": "36-phone-shop-scrolled",
+      "file": "36-phone-shop-scrolled.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SHOP",
+        "scroll": 9,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1813
+    },
+    {
+      "name": "37-phone-settings-scrolled",
+      "file": "37-phone-settings-scrolled.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SETTINGS",
+        "scroll": 2,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1891
+    },
+    {
+      "name": "38-phone-profile-signatures",
+      "file": "38-phone-profile-signatures.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "PROFILE",
+        "call": "_openSignatures",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1928
+    },
+    {
+      "name": "39-phone-signatures-scrolled",
+      "file": "39-phone-signatures-scrolled.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "PROFILE",
+        "call": "_openSignatures",
+        "down": 8,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 2413
+    }
+  ],
+  "totalMs": 16012
+}

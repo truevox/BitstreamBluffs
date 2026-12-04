@@ -151,7 +151,7 @@ degrades to `-`, `*`, `'`/`"`, `..`, `x` instead of drawing `?`.
 |---|---|---|
 | `Panel` | `Panel.js` | Dark glass, double neon border with falling-alpha "glow", angled title tab, breathing corner brackets. **Geometry contract:** (x, y) is the top-left, body is exactly w×h, title at (8, 4), content starts below y 16, glow paints at most 2 px outside. |
 | `Button` | `Button.js` | Pointer and touch. Hit zone is exactly w×h. Hover glow, press flash. Keyboard and gamepad reach the same action through scene hotkeys, and the host calls `flash()` so they see the same feedback. `fitScale: 2` picks the largest integer label scale that fits (re-chosen on `setLabel` / `resize`). |
-| `MenuList` | `MenuList.js` | Keyboard, gamepad, mouse and touch. Item kinds: `action`, `choice`, `slider`, `static`. Per item: `sub`, `color`, `disabled`, `badge`, `tint`, `heading`. Animated gliding cursor. |
+| `MenuList` | `MenuList.js` | Keyboard, gamepad, mouse and touch. Item kinds: `action`, `choice`, `slider`, `static`. Per item: `sub`, `color`, `disabled`, `badge`, `tint`, `heading`, `alpha` (static), `scale` / `valueScale`. Animated gliding cursor. `visibleRows` makes a one-column list longer than that a scrolling window (phones): it follows the selection, scrolls by drag or wheel, shows a 3 px scroll bar, and a tap selects on release so a drag never buys or toggles. `valueScale` draws value / sub text at that scale. Pure geometry in `MenuGeometry.js` (`menuWindowTop`, `menuScrollbar`, `fitMenuRow`). |
 | `MenuInput` | `MenuInput.js` | Normalises all devices to `up/down/left/right/confirm/cancel/alt/...`, dedupes within 60 ms, supports raw text entry and opt-in `retry`. |
 | `View` | `View.js` | Base modal: centred panel plus BACK. Opens with a CRT zip, closes with a ghost frame. Host owns the dim layer. `compactBack: true` opts a view into the phone footer (`viewFrame`): on the compact touch profile the panel grows 16 px, BACK is 96x32 at scale 2, `compactFooter()` gives footer buttons the same 32 px row, and keycap hints are dropped. |
 | `ViewChrome` | `ViewChrome.js` | Keycap hint rows, section headers, rules, glow progress bars, focus rings, state chips, staggered reveal, pixel glyphs. |
@@ -235,9 +235,10 @@ Rules for this group:
 Built in today: colour-blind palette, reduce motion (including the OS setting), the `danger`
 invariant, and the four input methods. Phone landscape (compact Title, MORE, Game Over, Settings, the jukebox, and the
 phone footer on the Game Over tools, Profile, Shop, Titles and Achievements) and the portrait rotate screen are built (#496,
-spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). Still open on phones: Shop item rows (11 px
-pitch), Settings row text (scale 1 in two columns) and Profile signature toggles need a scrolling list to reach 32 px rows
-at scale 2. Decided in the Nov 27 design review (6A):
+spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). On phones the Settings rows, every Shop page,
+Titles and the Profile signatures (their own SIGNATURES screen) are scrolling lists of 32 px rows, at scale 2 wherever the
+row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Still open on phones: the Achievements pager and the
+course-archive search box. Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
   (1366×768). Every screen must read on both.

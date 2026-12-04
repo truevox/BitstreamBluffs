@@ -6,7 +6,8 @@
  */
 import fs from 'fs';
 import { desktopLayoutSnapshot } from '../../tools/dump-layout-baseline.mjs';
-import { fitRowSub, settingsLayout, settingsTabs, dialogLayout, remapLayout, aboutLayout, privacyLayout, settingsCompactTargets, rectsOverlap } from '../../src/ui/SettingsLayout.js';
+import { fitMenuRow, MENU_SCROLLBAR_W } from '../../src/ui/MenuGeometry.js';
+import { settingsLayout, settingsTabs, dialogLayout, remapLayout, aboutLayout, privacyLayout, settingsCompactTargets, rectsOverlap } from '../../src/ui/SettingsLayout.js';
 import { GAME_HEIGHT } from '../../src/constants.js';
 
 export const MIN_TARGET = 32;
@@ -43,24 +44,33 @@ describe('Settings compact profile', () => {
       expectTargets(settingsCompactTargets(L), L.panel);
     });
   }
-  test('row capacity is at least the desktop 8 and the list is two columns', () => {
+  test('row capacity is at least the desktop 8; the list is one full-width column with a 4-row window that scrolls', () => {
     const L = settingsLayout({ compact: true });
     expect(L.capacity).toBeGreaterThanOrEqual(8);
-    expect(L.columns).toBe(2);
-    expect(L.rowsPerColumn * L.rowH).toBe(L.list.h);
+    expect(L.columns).toBeUndefined();
+    expect(L.visibleRows).toBe(4);
+    expect(L.visibleRows * L.rowH).toBe(L.list.h);
     expect(L.rowH).toBeGreaterThanOrEqual(MIN_TARGET);
+    expect(L.scale).toBe(2);
     expect(L.list.y + L.list.h).toBeLessThanOrEqual(L.rule.y);
   });
-  test('a row sub-label that cannot share the 216 px column with its label is dropped, never overlapped', async () => {
+  test('fitMenuRow: rows read at scale 2 where their words fit, step down to 1, and drop a sub that never fits', async () => {
     const { measureText } = await import('../../src/ui/PixelFont.js');
-    const colW = settingsLayout({ compact: true }).list.w / 2;
-    expect(fitRowSub('HOW TO PLAY', 'CONTROLS / GAMEPAD / TOUCH', colW)).toBeUndefined();
-    expect(fitRowSub('ABOUT / CREDITS', 'v2.30.0', colW)).toBe('v2.30.0');
-    expect(fitRowSub('X', undefined, colW)).toBeUndefined();
-    for (const [l, sub] of [['RESET SETTINGS', 'KEEPS YOUR PROGRESS'], ['MANAGE MUSIC', 'SONGS / VOCALS'], ['KEYBOARD REMAP', 'DEFAULT']]) {
-      const f = fitRowSub(l, sub, colW);
-      if (f) expect(14 + measureText(l) + 6 + measureText(f) + 8).toBeLessThanOrEqual(colW);
-    }
+    const w = settingsLayout({ compact: true }).list.w;
+    const gutter = MENU_SCROLLBAR_W + 2;
+    expect(fitMenuRow({ label: 'MUSIC VOLUME', kind: 'slider' }, w, { gutter })).toMatchObject({ scale: 2, valueScale: 2, fits: true });
+    expect(fitMenuRow({ label: 'SCREEN SHAKE', kind: 'choice', options: [{ label: 'ON' }, { label: 'OFF' }] }, w, { gutter })).toMatchObject({ scale: 2, valueScale: 2 });
+    expect(fitMenuRow({ label: 'ABOUT / CREDITS', sub: 'v2.33.0' }, w, { gutter })).toMatchObject({ scale: 2, valueScale: 2, sub: 'v2.33.0' });
+    // too long at 2/2: steps down rather than overlapping
+    const long = { label: 'COLORBLIND PALETTE', kind: 'choice', options: [{ label: 'DEUTERANOPIA' }, { label: 'OFF' }] };
+    const f = fitMenuRow(long, w, { gutter });
+    expect(f.fits).toBe(true);
+    expect(14 + measureText(long.label) * f.scale + 6 + measureText('← DEUTERANOPIA →') * f.valueScale + 8 + gutter).toBeLessThanOrEqual(w);
+    // a sub that cannot fit at all is dropped, the label kept
+    const huge = fitMenuRow({ label: 'X', sub: 'W'.repeat(120) }, w, { gutter });
+    expect(huge.sub).toBeUndefined();
+    expect(huge.scale).toBe(2);
+    expect(fitMenuRow({ label: 'X' }, w, { max: 1 })).toMatchObject({ scale: 1, valueScale: 1 });
   });
   test('the bands stay pairwise disjoint', () => {
     const L = settingsLayout({ compact: true, tabs: settingsTabs(true) });

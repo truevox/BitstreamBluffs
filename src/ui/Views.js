@@ -24,10 +24,13 @@ import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/Co
 import { uiSfx } from './Sound.js';
 import { isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
 import { ellipsize, measureText } from './PixelFont.js';
-import { profileLayout, toggleLabel } from './ProfileLayout.js';
+import { profileLayout, toggleLabel, signatureListRows } from './ProfileLayout.js';
+import { SignaturesView } from './SignaturesView.js';
+import { useCompactLayout } from './TouchProfile.js';
+import { fitMenuRow, MENU_SCROLLBAR_W } from './MenuGeometry.js';
 import { achievementsLayout } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
-import { shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
+import { compactShopFrame, shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
 import { HowToPlayView } from './HowToPlayView.js';
@@ -614,9 +617,11 @@ export class ProfileView extends View {
       levels: content.progression,
       playableBiomeIds: biomeDefs.map((d) => d.id),
       achievementTotal: visibleAchievements(scene.registry.get(REG.PROFILE)).length,
+      compact: useCompactLayout(scene),
     });
     super(scene, theme, { w: layout.w, h: layout.h, title: 'PILOT PROFILE', color: 'lime', onClose: o.onClose, y: 22, backLabel: 'BACK', compactBack: true });
     this._onShop = o.onShop;
+    this._layout = layout;
     // Phone: the three footer buttons are 32 px tall on BACK's row, packed left of it (4 px gaps).
     const foot = (b, i) => this.compactFooter(b, 96, 12 + i * 100);
 
@@ -694,7 +699,16 @@ export class ProfileView extends View {
     const service = scene.registry.get(REG.PROGRESSION);
     this.profileStore = (service && service.store) || null;
     this.toggleRows = this._toggleRows();
-    if (this.toggleRows.length) {
+    // Phone (#496): the signature names and toggles live on their own scrolling screen; one 32 px button opens it.
+    if (layout.sigButton) {
+      const sg = layout.sigButton;
+      this.sigButton = new Button(scene, theme, {
+        x: sg.x, y: sg.y, w: sg.w, h: sg.h, label: 'BIOME SIGNATURES', color: 'magenta', fitScale: 2,
+        onClick: () => this._openSignatures(),
+      });
+      this.panel.add(this.sigButton);
+    }
+    if (this.toggleRows.length && layout.toggleMenu) {
       const items = this.toggleRows.map((r) => ({
         kind: 'choice',
         // Decision 3: NAME + NEW / SEEN / DONE (ProfileLayout.toggleLabel), coloured by state.
@@ -787,6 +801,32 @@ export class ProfileView extends View {
     this.scene.view = next;
   }
 
+  /** Phone: open the SIGNATURES list in this view's place; BACK rebuilds the profile (same order as TITLES). */
+  _openSignatures() {
+    uiSfx(this.scene, 'uiSelect');
+    const scene = this.scene;
+    const theme = this.theme;
+    const onClose = this.onClose;
+    const onShop = this._onShop;
+    const summary = (this._layout.items.find((it) => it.key === 'biome-progress') || {}).text;
+    const next = new SignaturesView(scene, theme, {
+      rows: signatureListRows({ toggles: this._toggleRows(), nameRows: this._layout.nameRows || [] }),
+      get: (id) => {
+        const row = biomeToggleRows(scene.registry.get(REG.PROFILE) || {}, this.biomeDefs).find((x) => x.id === id);
+        return Boolean(row && row.enabled);
+      },
+      set: (id, on) => this._setBiome(id, on),
+      summary,
+      onClose: () => {
+        const back = new ProfileView(scene, theme, { onClose, onShop });
+        next.destroy();
+        scene.view = back;
+      },
+    });
+    this.destroy();
+    scene.view = next;
+  }
+
   /** Unlocked biomes as toggle rows (empty before any unlock). */
   _toggleRows() {
     try {
@@ -850,6 +890,7 @@ export class ProfileView extends View {
   _focusTargets() {
     const out = [];
     const rows = this.sigMenu ? this.sigMenu.items.length : 0;
+    if (this.sigButton) out.push({ kind: 'sig' });
     for (let i = 0; i < rows; i += 1) out.push({ kind: 'row', index: i });
     if (this.achButton) out.push({ kind: 'ach' });
     if (this.shopButton) out.push({ kind: 'buy' });
@@ -867,6 +908,7 @@ export class ProfileView extends View {
     const t = this._focusTargets()[this.focusIdx];
     if (!t) return;
     let r = null;
+    if (t.kind === 'sig' && this.sigButton) r = { x: this.sigButton.x, y: this.sigButton.y, w: this.sigButton.w, h: this.sigButton.h };
     if (t.kind === 'ach' && this.achButton) r = { x: this.achButton.x, y: this.achButton.y, w: this.achButton.w, h: this.achButton.h };
     if (t.kind === 'buy' && this.shopButton) r = { x: this.shopButton.x, y: this.shopButton.y, w: this.shopButton.w, h: this.shopButton.h };
     if (t.kind === 'titles' && this.titlesButton) r = { x: this.titlesButton.x, y: this.titlesButton.y, w: this.titlesButton.w, h: this.titlesButton.h };
@@ -890,7 +932,7 @@ export class ProfileView extends View {
       // first press moves into the screen rather than leaving it.
       // With no rows, SHARD SHOP (found by kind: TITLES now sits between it and BACK).
       const buyIdx = targets.findIndex((x) => x.kind === 'buy');
-      this.focusIdx = this.sigMenu ? 0 : (buyIdx >= 0 ? buyIdx : Math.max(0, targets.length - 2));
+      this.focusIdx = this.sigMenu || this.sigButton ? 0 : (buyIdx >= 0 ? buyIdx : Math.max(0, targets.length - 2));
       this._syncMenu();
       this._paintFocus();
       if (action !== 'confirm') return true;
@@ -924,6 +966,8 @@ export class ProfileView extends View {
         this._openShop();
       } else if (cur.kind === 'ach') {
         this._openAchievements();
+      } else if (cur.kind === 'sig') {
+        this._openSignatures();
       } else if (cur.kind === 'titles') {
         this._openTitles();
       } else {
@@ -1173,6 +1217,77 @@ function dressShopItems(items, rows) {
   return items;
 }
 
+/**
+ * Phone (#496) list for a Shop / Titles page: the same rows and items, minus the BANK head row (drawn beside the title
+ * strip instead), each row at the largest scale its words fit (2 where they do), in a window of 32 px rows that
+ * scrolls (ShopLayout.compactShopFrame). Milestone notes are dropped; the state chip's words stay as the row's sub.
+ * Keeps the previous list's scroll so a purchase or a toggle does not jump the list.
+ * @param {View} view a compact ShopView / TitlesView @param {object} layout @param {object[]} items @param {string} color
+ * @returns {MenuList}
+ */
+function buildCompactShopMenu(view, layout, items, color) {
+  const F = compactShopFrame({ w: view.w, footerY: view.viewFrame.footerY });
+  const keep = layout.rows.map((r, i) => i).filter((i) => layout.rows[i].kind !== 'head');
+  view._compactRows = keep.map((i) => layout.rows[i]);
+  view._compactFrame = F;
+  const its = keep.map((i) => {
+    const it = { ...items[i], note: undefined, noteInset: undefined };
+    const f = fitMenuRow(it, F.band.w, { gutter: MENU_SCROLLBAR_W + 2 });
+    return { ...it, scale: f.scale, valueScale: f.valueScale, sub: f.sub };
+  });
+  const top = view._compactTop || 0;
+  const menu = new MenuList(view.scene, view.theme, {
+    x: F.band.x, y: F.band.y, w: F.band.w, rowH: F.rowH, items: its, color, parent: view.panel,
+    visibleRows: F.visibleRows, scale: 2, valueScale: 2,
+    onScroll: (t) => { view._compactTop = t; view._paintDeco(view.theme.pal); },
+  });
+  if (top) menu.scrollTo(top);
+  return menu;
+}
+
+/** The BANK line of a compact Shop / Titles page, right of the title strip (it no longer scrolls with the rows). */
+function compactBankTexts(view, layout) {
+  const head = layout.head || layout.rows.find((r) => r.kind === 'head');
+  const F = view._compactFrame;
+  if (!head || !head.texts || !F) return [];
+  return head.texts.map((t) => {
+    const txt = new NeonText(view.scene, view.theme, F.bank.right - measureText(t.text), F.bank.y, t.text, { color: t.color });
+    view.panel.add(txt);
+    return txt;
+  });
+}
+
+/**
+ * Compact deco: the equipped wash and rail, the owned dot and the heading rules, on the rows inside the window only
+ * (the state chips stay off: at scale 2 the state's own words are the chip). Repainted on every scroll.
+ */
+function paintShopDecoCompact(g, pal, view) {
+  const menu = view.menu;
+  const rows = view._compactRows;
+  const F = view._compactFrame;
+  if (!menu || !rows || !F) return;
+  const { band, rowH } = F;
+  rows.forEach((r, i) => {
+    if (!menu.rowInWindow(i)) return;
+    const y = band.y + menu._rowY(i);
+    const w = band.w - MENU_SCROLLBAR_W - 2;
+    if (r.kind === 'header') {
+      const it = menu.items[i];
+      paintRule(g, band.x + 14 + measureText(r.label) * (it.scale || 2) + 6, band.x + w - 8, y + Math.floor(rowH / 2), pal.magenta, 0.7);
+      return;
+    }
+    if (r.equipped) {
+      g.fillStyle(pal.lime, 0.09);
+      g.fillRect(band.x, y, w, rowH - 1);
+      g.fillStyle(pal.lime, 0.85);
+      g.fillRect(band.x, y, 2, rowH - 1);
+    } else if (r.owned) {
+      g.fillStyle(pal.lime, 0.8);
+      g.fillRect(band.x + 9, y + Math.floor(rowH / 2) - 1, 3, 3);
+    }
+  });
+}
+
 /** Number of catalogue pages the pager dots show (ShopLayout.SHOP_PAGES). */
 const SHOP_PAGE_COUNT = 4;
 
@@ -1281,7 +1396,8 @@ export class ShopView extends View {
   _paintDeco(pal) {
     if (!this.deco || !this._layout) return;
     this.deco.clear();
-    paintShopDeco(this.deco, pal, this._layout);
+    if (this.compact) paintShopDecoCompact(this.deco, pal, this);
+    else paintShopDeco(this.deco, pal, this._layout);
   }
 
   _profile() {
@@ -1394,6 +1510,10 @@ export class ShopView extends View {
     // Only the ordinary Shop layout has a page index. Nested Gym setup
     // must preserve the last selected catalogue category for BACK navigation.
     if (!this.upgradePage && !this.gymSetupPage && !this.archivePage) this.page = layout.page;
+    // Phone: a page change starts at the top of the new page; a purchase or toggle on the same page keeps the scroll.
+    const pageKey = `${this.archivePage}|${this.gymSetupPage}|${this.upgradePage}|${this.page}|${this.archivePageIndex}`;
+    if (pageKey !== this._pageKey) this._compactTop = 0;
+    this._pageKey = pageKey;
     if (this.menu) { this.menu.destroy(); this.menu = null; }
     // The bank value is drawn outside the list (the list right-aligns only row state), so it has to be
     // torn down with it or every rebuild would stack another "BANK n" on the same pixel.
@@ -1402,11 +1522,13 @@ export class ShopView extends View {
     const band = layout.band;
     this._layout = layout;
     this._paintDeco(this.theme.pal);
-    this.menu = new MenuList(this.scene, this.theme, {
-      x: band.x, y: band.y, w: band.w, rowH: layout.rowH,
-      items: dressShopItems(this._menuItems(layout), layout.rows), color: 'lime', parent: this.panel,
-    });
+    const items = dressShopItems(this._menuItems(layout), layout.rows);
+    this.menu = this.compact
+      ? buildCompactShopMenu(this, layout, items, 'lime')
+      : new MenuList(this.scene, this.theme, { x: band.x, y: band.y, w: band.w, rowH: layout.rowH, items, color: 'lime', parent: this.panel });
+    if (this.compact) this._paintDeco(this.theme.pal);
     if (!this._revealed) { this._revealed = true; staggerMenuRows(this.scene, this.menu); }
+    if (this.compact) { this.bankTexts = compactBankTexts(this, layout); return; }
     // The BANK line is a right-aligned value in the list, not a separate static string, so it refreshes
     // with everything else. MenuList would draw it as a label, so it is rendered beside the list at the
     // head row's own y.
@@ -1816,7 +1938,8 @@ export class TitlesView extends View {
   _paintDeco(pal) {
     if (!this.deco || !this._layout) return;
     this.deco.clear();
-    paintShopDeco(this.deco, pal, this._layout);
+    if (this.compact) paintShopDecoCompact(this.deco, pal, this);
+    else paintShopDeco(this.deco, pal, this._layout);
   }
 
   _profile() {
@@ -1834,9 +1957,10 @@ export class TitlesView extends View {
     const band = layout.band;
     this._layout = layout;
     this._paintDeco(this.theme.pal);
-    this.menu = new MenuList(this.scene, this.theme, {
-      x: band.x, y: band.y, w: band.w, rowH: layout.rowH, items, color: 'lime', parent: this.panel,
-    });
+    this.menu = this.compact
+      ? buildCompactShopMenu(this, layout, items, 'lime')
+      : new MenuList(this.scene, this.theme, { x: band.x, y: band.y, w: band.w, rowH: layout.rowH, items, color: 'lime', parent: this.panel });
+    if (this.compact) { this._paintDeco(this.theme.pal); this.bankTexts = compactBankTexts(this, layout); return; }
     const head = layout.rows.find((r) => r.kind === 'head');
     for (const t of (head && head.texts) || []) {
       const txt = new NeonText(this.scene, this.theme, t.x, t.y, t.text, { color: t.color });

@@ -65,6 +65,11 @@ const SHOTS = [
   { name: '33-phone-gameover-ghosts', ctx: LAND, sc: 'gameover', o: { modal: 'ghosts' } },
   { name: '34-phone-gameover-ranks', ctx: LAND, sc: 'gameover', o: { modal: 'ranks' } },
   { name: '35-phone-gameover-montage', ctx: LAND, sc: 'gameover', o: { modal: 'montage' } },
+  // #496 scrolling phone lists: Shop scrolled to its foot, Settings AUDIO scrolled, Profile's SIGNATURES list
+  { name: '36-phone-shop-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, bank: 1500, menu: 'SHOP', scroll: 99 } },
+  { name: '37-phone-settings-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'SETTINGS', scroll: 99 } },
+  { name: '38-phone-profile-signatures', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, menu: 'PROFILE', call: '_openSignatures' } },
+  { name: '39-phone-signatures-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, menu: 'PROFILE', call: '_openSignatures', down: 8 } },
 ];
 if (flag('list')) { console.log(SHOTS.map((s) => s.name).join('\n')); process.exit(0); }
 const want = SHOTS.filter((s) => !only || only.some((o) => s.name === o || s.name.startsWith(o + '-') || s.name.startsWith(o)));
