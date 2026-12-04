@@ -13,7 +13,8 @@ import { useCompactLayout } from './TouchProfile.js';
 export class TitleMoreView extends View {
   /**
    * @param {Phaser.Scene} scene @param {import('./Theme.js').Theme} theme
-   * @param {{items:object[], onClose:function():void}} o menu items (kind 'action'); onClose backs out
+   * @param {{items:object[], onClose:function():void, selected?:number}} o menu items (kind 'action'); onClose backs out;
+   *   selected = the row the cursor opens on (the row a sub-screen was opened from, when backing out to MORE)
    */
   constructor(scene, theme, o) {
     const compact = useCompactLayout(scene);
@@ -30,6 +31,7 @@ export class TitleMoreView extends View {
     }
     this.menu = new MenuList(scene, theme, {
       x: g.menu.x, y: g.menu.y, w: g.menu.w, rowH: g.rowH, items, scale: g.scale, color: 'cyan', parent: this.panel,
+      selected: o.selected,
       ...(compact ? { columns: g.columns, rowsPerColumn: g.rowsPerColumn } : {}),
     });
   }

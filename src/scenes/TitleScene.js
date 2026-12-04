@@ -415,10 +415,15 @@ export class TitleScene extends Phaser.Scene {
     sceneTransition(this, () => this.scene.start('LabScene'), { duration: 300 });
   }
 
-  /** MORE: supporting features, one tap away. Sub-screens opened from here return to it on back. */
-  _openMore() {
+  /**
+   * MORE: supporting features, one tap away. Sub-screens opened from here return to it on back.
+   * @param {number} [row] the row the cursor opens on: the row a sub-screen was opened from when backing out to MORE.
+   *   Opening MORE from the Title menu always starts on the first row.
+   */
+  _openMore(row) {
     if (this.starting) return;
-    const sel = (fn) => () => { this._pendingFromMore = true; fn(); };
+    let idx = 0;
+    const sel = (fn) => { const i = idx++; return () => { this._pendingFromMore = true; this._moreRow = i; fn(); }; };
     const items = [
       { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: sel(() => this._openSeed()) },
       { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: sel(() => this._openView(new LeaderboardView(this, this.theme, { onClose: () => this._backFromView() }))) },
@@ -429,14 +434,14 @@ export class TitleScene extends Phaser.Scene {
     ];
     // The Museum of Bad Physics is a public page that ships in production: shown to everyone (M also opens it).
     items.push({ kind: 'action', label: 'BAD PHYSICS', color: 'amber', sub: 'MUSEUM  NEW TAB', onSelect: sel(() => this._openMuseum(true)) });
-    this._openView(new TitleMoreView(this, this.theme, { items, onClose: () => this._closeView() }));
+    this._openView(new TitleMoreView(this, this.theme, { items, selected: row, onClose: () => this._closeView() }));
   }
 
   /** Back out of a sub-screen: to MORE when it was opened from there, else to the Title. */
   _backFromView() {
     const toMore = this._fromMore === true;
     this._closeView();
-    if (toMore) this._openMore();
+    if (toMore) this._openMore(this._moreRow);
   }
 
   _openProfile() {
@@ -932,11 +937,14 @@ export class TitleScene extends Phaser.Scene {
     this.dim = openDim(this, keepDim, 0.8);
     this.view = view;
     this._fromMore = fromMore;
+    // The Title hint row would read faintly through the dim under the view's own controls: hide it while a view is open.
+    this.hint?.setVisible(false);
   }
 
   _closeView() {
     if (this.view) this.view.destroy();
     this.view = null;
+    this.hint?.setVisible(true);
     this._fromMore = false;
     closeDim(this, this.dim);
     this.dim = null;
