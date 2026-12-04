@@ -98,6 +98,37 @@
       },
       "errors": [],
       "ms": 2413
+    },
+    {
+      "name": "40-phone-achievements",
+      "file": "40-phone-achievements.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "PROFILE",
+        "call": "_openAchievements",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3991
+    },
+    {
+      "name": "41-phone-archive-search",
+      "file": "41-phone-archive-search.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SHOP",
+        "call": [
+          "_openArchiveManager",
+          "_openArchiveSearch"
+        ],
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1823
     }
   ],
   "totalMs": 16012

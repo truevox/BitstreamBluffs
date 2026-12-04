@@ -65,5 +65,11 @@ fit, 2 then 1 (`fitMenuRow`); a sub-label that fits at no scale is dropped, neve
   by one 32 px BIOME SIGNATURES button: the toggles first, then a heading and every other signature (name, LVL n while
   locked, SEEN / DONE), five 32 px rows at a time.
 
+- **Achievements:** no key-only pager on phones: the whole visible catalogue is one scrolling list, five 32 px rows at a time
+  (`AchievementsLayout.ACH_COMPACT`, `achievementsListRows`), a heading per group, name left and progress right. Up/down or a
+  tap selects a row and shows its description on the two lines under the list; left/right jump a window.
+- **Course-archive search:** the FIND LOCAL COURSE SEEDS box moves to the top of the screen on phones, clear of the
+  on-screen keyboard, with a 32 px entry and 128x32 APPLY / CLEAR / BACK at scale 2 (`ShopLayout.archiveSearchLayout`).
+
 ## Known gaps
-The Achievements pager and the course-archive search box are not yet phone-sized.
+None tracked for the compact layout; feel (drag scrolling, tap on release) still needs a real-phone check.

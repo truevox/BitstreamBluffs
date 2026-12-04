@@ -237,8 +237,9 @@ invariant, and the four input methods. Phone landscape (compact Title, MORE, Gam
 phone footer on the Game Over tools, Profile, Shop, Titles and Achievements) and the portrait rotate screen are built (#496,
 spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). On phones the Settings rows, every Shop page,
 Titles and the Profile signatures (their own SIGNATURES screen) are scrolling lists of 32 px rows, at scale 2 wherever the
-row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Still open on phones: the Achievements pager and the
-course-archive search box. Decided in the Nov 27 design review (6A):
+row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Achievements is one scrolling list on phones (no
+key-only pager) and the course-archive search box sits at the top, clear of the on-screen keyboard, with 32 px targets.
+Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
   (1366×768). Every screen must read on both.
