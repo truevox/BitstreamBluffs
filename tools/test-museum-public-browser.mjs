@@ -21,9 +21,20 @@ try {
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||chromium.executablePath(),headless:true,args:['--no-sandbox']});
  enableDevMode(browser); // the Title MUSEUM chip is dev-mode gated
  const context=await browser.newContext({viewport:{width:960,height:540}});
- const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ // Every tab: the Museum opens in a NEW tab (window.open), so errors and requests are watched context-wide.
+ context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
  const museumRequests=[];
- page.on('request',r=>museumRequests.push({method:r.method(),url:r.url()}));
+ context.on('request',r=>museumRequests.push({method:r.method(),url:r.url()}));
+ let page=await context.newPage();
+ // The Museum must open in its own tab and leave the game tab (and any run in it) on the Title.
+ const openMuseumTab=async trigger=>{
+  const game=page,gameUrl=game.url();
+  const [tab]=await Promise.all([context.waitForEvent('page',{timeout:12000}),trigger()]);
+  await tab.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
+  assert.equal(game.url(),gameUrl,'opening the Museum must not navigate the game tab');
+  assert.equal(await game.evaluate(()=>window.__bbGame?.scene?.isActive('TitleScene')),true,'game tab stays on the Title');
+  page=tab;
+ };
  const boot=async()=>{
   await page.goto(origin+base+'index.html',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__bbGame?.scene?.isActive('TitleScene')&&
@@ -71,8 +82,7 @@ try {
  assert.equal(moreRows.nonoverlap,true,'MORE rows must not overlap');pass('MORE menu layout (BAD PHYSICS row)',moreRows);
  await page.keyboard.press('Escape');
  await page.waitForFunction(()=>!window.__bbGame.scene.getScene('TitleScene').view,null,{timeout:8000});
- await page.keyboard.press('m');
- await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
+ await openMuseumTab(()=>page.keyboard.press('m'));
  assert.match(await page.title(),/Museum of Bad Physics/);
  await page.waitForFunction(()=>document.querySelectorAll('#historical-gallery .historical-card').length===9||
   document.getElementById('historical-status').dataset.tone==='error',null,{timeout:15000});
@@ -105,7 +115,7 @@ try {
  pass('nine source-pinned SIM6 diagnostics remain distinct from current SIM9; no score rendering/conversion',
   {count:historical.length,fixtureIds:historical.map(x=>x.id),networkTapeFetches:0});
  const back=page.getByRole('link',{name:'Return to Bitstream Bluffs game'});
- assert.equal(await back.count(),1);pass('keyboard M opens compiled public Museum route');
+ assert.equal(await back.count(),1);pass('keyboard M opens compiled public Museum route in a new tab; the game tab stays put');
  await page.evaluate(()=>{const revoke=URL.revokeObjectURL.bind(URL);window.__museumRevoked=[];
   URL.revokeObjectURL=(url)=>{window.__museumRevoked.push(url);return revoke(url);};});
  const requests=[];page.on('request',r=>{if(!r.url().startsWith('blob:'))requests.push({method:r.method(),url:r.url()});});
@@ -161,8 +171,7 @@ try {
   const b=document.querySelector('canvas').getBoundingClientRect();
   return {x:b.x+pt.x*b.width/480,y:b.y+pt.y*b.height/270};
  });
- await page.mouse.click(target.x,target.y);
- await page.waitForURL('**/tools/museum-of-bad-physics.html',{timeout:12000});
+ await openMuseumTab(()=>page.mouse.click(target.x,target.y));
  await page.waitForFunction(()=>document.querySelectorAll('#historical-gallery .historical-card').length===9,null,{timeout:15000});
  pass('pointer click on the MORE > BAD PHYSICS row opens public route and historical archive');
  assert.deepEqual(errors,[],'browser runtime errors');pass('compiled game acceptance',{pageErrors:0,offline,base});

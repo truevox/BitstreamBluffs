@@ -152,7 +152,7 @@ export const TODAY_INNER_W = TITLE_BAND.card.w - TODAY.pad * 2;
  * full text, which the DAILY RUN screen still shows.
  */
 export const TODAY_SHORT_DESC = Object.freeze({
-  featherweight: 'GRAVITY -20%: FLOATY JUMPS, LOOSE GRIP.',
+  featherweight: 'GRAVITY -20%: FLOATY JUMPS, MORE GRIP.',
   airDancer: 'AIR CONTROL +50%, TUCK STEERING -25%.',
   turboTuck: 'TUCK +30% SPEED, FRICTION -20%, GRAVITY +10%.',
 });
