@@ -155,7 +155,7 @@ export function createAnalytics(o = {}) {
   function start() {
     if (started || !enabled()) return;
     started = true;
-    whenIdle(win, () => { void load(); });
+    whenIdle(win, () => { started = false; void load(); });
   }
 
   return {
