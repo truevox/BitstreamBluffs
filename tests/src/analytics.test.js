@@ -178,6 +178,17 @@ describe('queue and disable', () => {
     a.setEnabled(false); release(); await flush();
     expect(lib.init).not.toHaveBeenCalled();
   });
+  test('turning analytics back on after an idle startup was cancelled initializes it', async () => {
+    const { a, win, lib, loader } = await boot();
+    a.setEnabled(false);
+    await runIdle(win);
+    expect(loader).not.toHaveBeenCalled();
+    a.setEnabled(true);
+    a.track('first_run_complete', {});
+    await runIdle(win);
+    expect(lib.init).toHaveBeenCalledTimes(1);
+    expect(lib.capture).toHaveBeenCalledTimes(1);
+  });
   test('first_run_complete fires once and only while on', async () => {
     const { a, win, lib } = await boot({});
     await runIdle(win);
