@@ -42,12 +42,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
-      - name: Test enable matrix (GPC, opt-out, no key), schema whitelist, lazy import, key cleanup
+      - name: Test enable matrix (opt-out, local hosts, no key), personal-data filter, lazy import, key cleanup
         run: npm test -- --runInBand tests/src/analytics.test.js tests/src/settings-layout.test.js tests/src/data-reset.test.js
-      - name: Compile the production bundle without a key; analytics must be inert and legacy collectors absent
+      - name: Compile the production bundle; posthog-js stays a lazy chunk and legacy collectors are absent
         run: |
           npm run build
           if grep -R -l -E 'script\.google\.com|ipapi\.co/json' dist/assets; then echo 'Unexpected legacy collector shipped'; exit 1; fi
           # posthog-js must be its own lazy chunk, never inside the entry chunk
-          if grep -l -F '$pageleave' dist/assets/main-*.js; then echo 'posthog-js leaked into the entry chunk'; exit 1; fi
-          grep -l -F '$pageleave' dist/assets/*.js | grep -q . || { echo 'posthog-js lazy chunk missing'; exit 1; }
+          # 'PostHog syntheticException' exists only inside posthog-js (our own code names $pageleave etc.)
+          if grep -l -F 'PostHog syntheticException' dist/assets/main-*.js; then echo 'posthog-js leaked into the entry chunk'; exit 1; fi
+          grep -l -F 'PostHog syntheticException' dist/assets/*.js | grep -q . || { echo 'posthog-js lazy chunk missing'; exit 1; }

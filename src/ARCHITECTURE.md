@@ -331,7 +331,7 @@ Authoritative typedefs: `src/data/schemas.js` (terrain/content), `src/events.js`
 | `SaveStore` settings (`bb.settings`) | Not migrated | Sync `loadSettings`/`saveSettings` at boot and on every setting change; probes storage synchronously | Needs an async boot hydrate step and a legacy-key plan |
 | `ProfileStore` (`bb.profile`) | Not migrated | Sync atomic purchase/bank transactions with rollback on write failure; entitlement state must not lag | Async store redesign, then migrate |
 | `RunScene` tutorial/tuck hints (`bb.tutorialDone`, `bb.tuckShows`) | Not migrated | Read synchronously in `create()` and per-frame hint logic on the hot path | Hydrate before scene start, then migrate |
-| `systems/analytics` (`bb.analytics.*`, legacy opt-out `bb.playtest.disabled.v1`) | Not migrated | Facade reads the opt-out/GPC at boot; disabling erases `bb.analytics.*` immediately; legacy `bb.playtest.player/geo` keys are erased on boot | PostHog replaced the old Apps Script collector |
+| `systems/analytics` (`bb.analytics.*`, legacy opt-out `bb.playtest.disabled.v1`) | Not migrated | Facade reads the opt-out at boot (no GPC gate; never sends from local/preview hosts or WebDriver); disabling erases `bb.analytics.*` immediately; legacy `bb.playtest.player/geo` keys are erased on boot | PostHog replaced the old Apps Script collector |
 | `constants.js`, `ui/Views.js` | No storage use | Comments only | none |
 
 Per-run objects (**not** in the registry; created by `RunScene.create()` and dropped on shutdown): `Rng`-seeded

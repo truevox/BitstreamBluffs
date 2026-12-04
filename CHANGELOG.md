@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.34.1 — Industry-standard game analytics (2026-12-04)
+
+Analytics switch from minimal data to standard first-party game analytics, so players' real play can improve the game. They are never used for advertising, and nothing is sold or shared.
+
+### 🔧 Changed
+- **What is recorded:** visits and the page that sent the player, every run's raw distance, time, score, seed and run details, settings with their new values, load and responsiveness timings (web vitals), and full crash reports (message and stack) through PostHog error tracking.
+- **Personal-data filter:** instead of a fixed list of events, analytics drops anything that looks personal before sending: name, initials, e-mail, phone or address fields, e-mail- or phone-like text, and long free text.
+- **Feature flags and experiments** work. Session recording, surveys, autocapture and heatmaps stay off.
+- **PostHog's default IP handling:** PostHog sees the IP address, may store it and may derive location, as the privacy page says.
+- **Global Privacy Control** no longer switches analytics off; the Settings → DATA → ANALYTICS switch still does, and still erases the ID.
+- **The one-time Title analytics card is removed;** the PRIVACY page describes analytics.
+- **The PostHog US project key is built in.** Analytics never sends from `localhost`, `127.*`, `*.local`, Netlify previews or branch deploys, the dev server, or WebDriver browsers, so local play and CI stay silent. `BB_POSTHOG_KEY` overrides the key; `off` compiles analytics out.
+
 ## v2.34.0 — Launch hardening: saves that survive updates, a safe itch.io embed, honest analytics (2026-12-04)
 
 Before the first third-party (itch.io) release, after which keeping players' saves and records is a shipping obligation.
