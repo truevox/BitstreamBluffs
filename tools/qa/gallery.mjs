@@ -55,6 +55,13 @@ const SHOTS = [
   { name: '24-gameover-details', ctx: DESK, sc: 'gameover', o: { details: true } },
   { name: '25-gameover-offer', ctx: DESK, sc: 'gameover', o: { bank: 400 } },
   { name: '26-phone-gameover-details', ctx: LAND, sc: 'gameover', o: { details: true, bank: 400 } },
+  // v2.33.0 phone follow-ups: the jukebox player panel (one 32 px strip opens it) and the compact sub-views.
+  { name: '27-phone-title-jukebox', ctx: LAND, sc: 'title', o: { frames: 260, jukebox: true } },
+  { name: '28-phone-gameover-jukebox', ctx: LAND, sc: 'gameover', o: { jukebox: true } },
+  { name: '29-phone-title-more', ctx: LAND, sc: 'title', o: { frames: 260, more: true } },
+  { name: '30-phone-shop', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'SHOP' } },
+  { name: '31-phone-profile', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'PROFILE' } },
+  { name: '32-phone-settings', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'SETTINGS' } },
 ];
 if (flag('list')) { console.log(SHOTS.map((s) => s.name).join('\n')); process.exit(0); }
 const want = SHOTS.filter((s) => !only || only.some((o) => s.name === o || s.name.startsWith(o + '-') || s.name.startsWith(o)));

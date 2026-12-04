@@ -110,6 +110,7 @@
         meta.view = o.menu;
       }
     }
+    if (o.jukebox) { scn('TitleScene').jukebox._toggleQueue(); step(10, 2); meta.jukebox = true; }
     return meta;
   };
 
@@ -232,6 +233,8 @@
     }
     step(o.frames || 240, 0);
     if (o.details) { go._setTab('details'); step(4, 0); }
+    if (o.jukebox) { go.jukebox._toggleQueue(); step(10, 0); }
+    if (o.tools) { go._openTools?.(); step(10, 0); }
     const meta = { scene: 'GameOverScene', boardPending: go._reportBoardPending, entry: !!go.entry, seed: 'gallery-gameover' };
     if (o.report) {
       go._openLocalReport();
