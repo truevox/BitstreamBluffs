@@ -94,7 +94,7 @@ export function achievementsLayout(o = {}) {
     const done = Number.isFinite(at);
     const pr = progressFor(def, metrics);
     // Done rows read in lime and full alpha; pending rows are dimmer so a glance shows what is left.
-    items.push(box(`n-${def.id}`, def.name, PAD, y, done ? 'lime' : 'text', { alpha: done ? 1 : 0.75 }));
+    items.push(box(`n-${def.id}`, String(def.name).toUpperCase(), PAD, y, done ? 'lime' : 'text', { alpha: done ? 1 : 0.75 }));
     const pct = `${pr.value}/${pr.target}`;
     items.push(box(`p-${def.id}`, pct, ACH_PANEL.w - PAD, y, done ? 'lime' : 'cyan', { align: 'right', alpha: done ? 1 : 0.8 }));
     outRows.push({ kind: 'row', id: def.id, name: def.name, y, done, ratio: pr.ratio, progress: pct, desc: def.desc });
@@ -130,8 +130,8 @@ export function achievementsListRows(o = {}) {
     if (!def) continue;
     const done = Number.isFinite(unlocked[def.id]);
     const pr = progressFor(def, metrics);
-    out.push({ kind: 'row', id: def.id, label: def.name, sub: `${pr.value}/${pr.target}`, color: done ? 'lime' : 'text',
-      subColor: done ? 'lime' : 'cyan', alpha: done ? 1 : 0.8, done, desc: def.desc });
+    out.push({ kind: 'row', id: def.id, label: String(def.name).toUpperCase(), sub: `${pr.value}/${pr.target}`, color: done ? 'lime' : 'text',
+      subColor: done ? 'lime' : 'cyan', alpha: done ? 1 : 0.8, done, desc: String(def.desc || '').toUpperCase() });
   }
   return out;
 }

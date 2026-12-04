@@ -53,8 +53,9 @@ export class SettingsView extends View {
     const dev = isDevMode();
     const tabs = settingsTabs(dev);
     const L = settingsLayout({ touch, compact, tabs });
+    // keycap hints are keyboard / pad help: a phone (compact) shows none
     super(scene, theme, { w: L.panel.w, h: L.panel.h, y: L.panel.y, title: 'SETTINGS', color: 'amber', onClose: o.onClose,
-      hints: [{ keys: ['Q', 'E'], label: 'TAB' }, { keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['←', '→'], label: 'CHANGE' }] });
+      hints: compact ? [] : [{ keys: ['Q', 'E'], label: 'TAB' }, { keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['←', '→'], label: 'CHANGE' }] });
     this.touch = touch;
     this.compact = compact;
     this.tabs = tabs;
@@ -279,7 +280,7 @@ export class SettingsView extends View {
           { kind: 'action', label: 'HOW TO PLAY', color: 'cyan', sub: 'CONTROLS / GAMEPAD / TOUCH', desc: 'THE CONTROLS FOR YOUR LAYOUT, WITH ANY REMAPPED KEYS.', onSelect: () => this._openHowTo() },
           { kind: 'choice', label: 'TOUCH BUTTONS', options: [{ value: 'auto', label: 'AUTO' }, { value: 'on', label: 'ON' }, { value: 'off', label: 'OFF' }],
             desc: 'ON-SCREEN BUTTONS. AUTO SHOWS THEM ON TOUCH DEVICES.', get: () => st().touchOverlay || 'auto', set: (v) => this._set('touchOverlay', v) },
-          { kind: 'choice', label: 'TILT CONTROLS (90)', options: [{ value: false, label: 'OFF' }, { value: true, label: 'ON' }],
+          { kind: 'choice', label: 'TILT TO STEER', options: [{ value: false, label: 'OFF' }, { value: true, label: 'ON' }],
             desc: 'STEER BY TILTING YOUR PHONE LIKE A WHEEL. YOUR BROWSER MAY ASK FOR MOTION ACCESS.', get: () => !!st().touchRotate90, set: (v) => this._set('touchRotate90', v) },
         ];
       }

@@ -450,7 +450,7 @@ export class SeedView extends View {
       glowRectPx(this.slot, 12, 40, W - 24, BOX_H, pal.lime, 1.4);
       paintRule(this.slot, 12, this.w - 12, this.viewFrame.footerY - 8, pal.lime, 0.5);
     });
-    this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':'SHARE A SEED, OR OPEN A FRIENDS GHOST LINK.'), { color: 'text', outline: 'none' }).setAlpha(0.7));
+    this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':"SHARE A SEED, OR OPEN A FRIEND'S GHOST LINK."), { color: 'text', outline: 'none' }).setAlpha(0.7));
     this.box = new GamepadTextEntry(scene, theme, {
       x: px + 12, y: py + 40, w: W - 24, h: BOX_H, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
       color: 'lime', onSubmit: () => this.submit(), onCancel: () => this.close(),

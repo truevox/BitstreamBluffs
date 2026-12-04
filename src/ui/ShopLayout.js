@@ -453,7 +453,7 @@ export function courseArchiveManagerLayout(o={}) {
   const capacity=archiveCapacity(o.profile||{});
   const rows=[
     {kind:'head',key:'head',label:'',right:'BANK '+(o.profile?.bank||0)},
-    {kind:'archiveBack',key:'archiveBack',label:'← BACK TO UPGRADES'},
+    {kind:'archiveBack',key:'archiveBack',label:'← BACK TO SHOP'},
     {kind:'header',key:'archiveHeader',label:isFiltered
       ?`MATCHING COURSES ${archives.length}/${total} - ${capacity} SLOTS`
       :`COURSE ARCHIVES ${archives.length}/${capacity}`},
@@ -608,7 +608,7 @@ export function gymSetupLayout(o = {}) {
   ];
   const rows = [
     {kind:'head',key:'head',label:'',right:'BANK '+bank},
-    {kind:'gymSetupBack',key:'gymSetupBack',label:'← BACK TO UPGRADES'},
+    {kind:'gymSetupBack',key:'gymSetupBack',label:'← BACK TO SHOP'},
     {kind:'header',key:'gymSetupHead',label:'BSOD GYM / CUSTOM LAUNCH'},
     ...fields.map(f=>({kind:'gymSetupChoice',key:f.id,id:f.id,label:f.label,
       state:String(setup[f.id]),choices:GYM_SETUP_OPTIONS[f.id]})),
