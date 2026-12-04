@@ -131,8 +131,7 @@ test('artwork resolver: the catalog alone decides, with no allowlist and no per-
  expect(trackYoutubeId({id:'FEsxYVStla4',youtubeId:null})).toBeNull(); // explicit opt-out
  for(const bad of ['../../etc/pwd','short','toolongtoolong1','has space1',42,{}])
   expect(trackYoutubeId({id:'x',youtubeId:bad})).toBeNull();
- expect(youtubeArtSources('abcDEF_12-3')).toEqual(['music/thumbnails/abcDEF_12-3.jpg',
-  'https://i.ytimg.com/vi/abcDEF_12-3/mqdefault.jpg']);
+ expect(youtubeArtSources('abcDEF_12-3')).toEqual(['music/thumbnails/abcDEF_12-3.jpg']); // local only: no YouTube fallback (privacy)
  expect(youtubeArtSources('../x')).toEqual([]);
  // Event payload {id,title} is joined to the catalog row by id.
  expect(catalogTrack(catalog,{id:'FYImnz5-hXs',title:'Varmont Is Saved'}).youtubeId).toBe('FYImnz5-hXs');
@@ -150,17 +149,18 @@ const fakeImages=(outcomes,log=[])=>()=>{
 const fakeTextures=()=>{const keys=new Set();return {keys,exists:k=>keys.has(k),addImage:k=>keys.add(k)};};
 const flush=()=>new Promise(r=>setTimeout(r,0));
 
-test('thumbnail loader: bundled first, YouTube second, failure falls back, each ID loads once',async()=>{
+test('thumbnail loader: bundled copy only, failure stays generic, each ID loads once',async()=>{
  const tex=fakeTextures(),log=[];
- const id='abcDEF_12-3',[local,remote]=youtubeArtSources(id);
- const l=new BillboardArtLoader(tex,fakeImages({[remote]:'ok'},log));
+ const id='abcDEF_12-3',[local]=youtubeArtSources(id);
+ const l=new BillboardArtLoader(tex,fakeImages({[local]:'ok'},log));
  const done=jest.fn();
  expect(l.ensure(id,done)).toBe('loading');
  expect(l.ensure(id)).toBe('loading');          // no second request while loading
  await flush();await flush();
  expect(done).toHaveBeenCalledWith(true);
  expect(tex.exists(youtubeArtKey(id))).toBe(true);
- expect(log).toEqual([local,remote]);
+ expect(log).toEqual([local]);
+ expect(log.every(u=>!/ytimg|youtube/i.test(u))).toBe(true);
  expect(l.ensure(id)).toBe('ready');
  // Missing everywhere (offline / CORS / bad ID): settles false once, remembered, no retry storm.
  const missing='zzzzzzzzzzz',bad=jest.fn();
