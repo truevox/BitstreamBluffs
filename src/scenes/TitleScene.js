@@ -42,7 +42,7 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
-import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout, todayCardDesc } from '../ui/TitleLayout.js';
 import { TitleMoreView } from '../ui/TitleMoreView.js';
 import { useCompactLayout } from '../ui/TouchProfile.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
@@ -688,7 +688,7 @@ export class TitleScene extends Phaser.Scene {
       this.dailyRuleText.setScale(big ? 2 : 1);
       this.dailyRuleText.y = TODAY.ruleName + (big ? 0 : 4);
     }
-    this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
+    this.dailyDesc = event ? event.goal : (todayCardDesc(rule) || idToLabel(rule.id));
     if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TODAY_INNER_W, 2));
     if (this.cardG) this._paintCard(this.theme.pal);
   }

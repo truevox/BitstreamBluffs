@@ -381,3 +381,17 @@ describe('#496 phone: archive search box and the Achievements list', () => {
     for (const r of rows.filter((x) => x.kind === 'row')) expect(r.sub).toMatch(/^[\d.]+\/[\d.]+$/);
   });
 });
+
+describe('TODAY card: every daily rule and event fits its two description lines', () => {
+  test('no description is cut off (DailyPatch rules via todayCardDesc, and every event goal)', async () => {
+    const { DailyPatch } = await import('../../src/systems/DailyPatch.js');
+    const { dailyEventForDateKey } = await import('../../src/systems/DailyEvents.js');
+    const { wrapText } = await import('../../src/ui/PixelFont.js');
+    const lines = (t) => wrapText(String(t).toUpperCase(), TLm.TODAY_INNER_W, 99).split('\n').length;
+    for (const r of DailyPatch.RULES) expect(lines(TLm.todayCardDesc(r))).toBeLessThanOrEqual(2);
+    for (let d = 0; d < 400; d++) {
+      const e = dailyEventForDateKey(new Date(Date.UTC(2026, 0, 1) + d * 864e5).toISOString().slice(0, 10));
+      if (e) expect(lines(e.goal)).toBeLessThanOrEqual(2);
+    }
+  });
+});
