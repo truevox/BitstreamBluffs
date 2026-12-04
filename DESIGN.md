@@ -239,6 +239,10 @@ spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). On
 Titles and the Profile signatures (their own SIGNATURES screen) are scrolling lists of 32 px rows, at scale 2 wherever the
 row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Achievements is one scrolling list on phones (no
 key-only pager) and the course-archive search box sits at the top, clear of the on-screen keyboard, with 32 px targets.
+Every other Title sub-screen (Seed, Ghost Link, Leaderboard, Postcard, How To Play, Mission reroll, Daily and its Draft
+editor and board, Past Attempts, Manage Music, Music Library), Pause (jukebox strip) and the Game Over replay report
+use the phone footer or 32 px rows too; `tools/qa/phone-tap-audit.mjs` opens each in the real game at 667x375 touch and
+fails on any interactive object under 32x32. Phones show touch hints, never keycaps.
 Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
