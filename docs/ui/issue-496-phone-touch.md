@@ -36,6 +36,18 @@ landscape phone, "ROTATE YOUR DEVICE" at scale 2, body at scale 1). Palette-awar
 ## Pause (not built here)
 `PauseScene` / `PauseLayout` belong to P3; see the P9 report for the sizes the compact variant needs.
 
+## Jukebox (v2.33.0)
+On the compact profile the jukebox strip (Title 102x32 at x 372 y 6; Game Over 141x32 at x 335 y 3) is ONE tap target that
+opens the JUKEBOX panel (230x93, under the strip): NOW / NEXT lines and four 52x32 keys `<<`, play / pause, `>>`, BACK at
+scale 2 (`src/ui/JukeboxLayout.js`). While it is open its keys are the only targets (Game Over's tap-to-retry is blocked).
+
+## Secondary views (v2.33.0)
+`View` opt-in `compactBack` (`viewFrame` in `src/ui/View.js`): the panel grows 16 px at the bottom (moved up to stay on
+screen), BACK is 96x32 at scale 2 bottom-right, footer buttons use `compactFooter()` (32 px tall on BACK's row) and keycap
+hints are dropped. Opted in: the Game Over tools (course ghosts, local ranks, cemetery montage, crash coach, takeover picker),
+Profile, Shop, Titles and Achievements. The course-ghost lineup also gets 32 px SAVE / SHOW buttons at a 33 px pitch.
+The Title save chips read at scale 2 whenever the words fit (`Button` `fitScale`).
+
 ## Known gaps
-JukeboxHUD keys (about 12 px tall) on Title and Game Over, the Game Over modal views (montage, ghosts, local rankings,
-coach, takeover picker) and the Shop / Profile views keep their desktop button sizes.
+Shop item rows (11 px pitch), the Settings rows (scale-1 text in two columns), the Profile signature toggles and the
+Achievements pager need a scrolling list before they can be 32 px rows at scale 2.

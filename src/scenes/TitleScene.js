@@ -42,7 +42,7 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
-import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
 import { TitleMoreView } from '../ui/TitleMoreView.js';
 import { useCompactLayout } from '../ui/TouchProfile.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
@@ -139,7 +139,9 @@ export class TitleScene extends Phaser.Scene {
     this._bindIdleInputs();
     // Compact song/transport keys top-right, beside the logo; the queue opens under it, over the card.
     const jb = TITLE_BANDS.jukebox;
-    this.jukebox = new JukeboxHUD(this, theme, { x: jb.x, y: jb.y, variant: 'compact', queueAt: { x: GAME_WIDTH - 236, y: jb.y + jb.h + 4 } });
+    // Phone (#496): the strip is one 32 px tap target that opens the player panel (52x32 keys), not four 12 px keys.
+    this.jukebox = new JukeboxHUD(this, theme, { x: jb.x, y: jb.y, variant: 'compact', touch: this.compact === true,
+      queueAt: { x: GAME_WIDTH - 236, y: jb.y + (this.compact ? COMPACT_TITLE_JUKEBOX.h : jb.h) + 4 } });
     // One soundtrack across Title, Run and Game Over. Browser policy may
     // defer sound until the first gesture, but it is requested immediately.
     this.game.registry.get(REG.AUDIO)?.startMenuMusic?.();
@@ -415,10 +417,15 @@ export class TitleScene extends Phaser.Scene {
     sceneTransition(this, () => this.scene.start('LabScene'), { duration: 300 });
   }
 
-  /** MORE: supporting features, one tap away. Sub-screens opened from here return to it on back. */
-  _openMore() {
+  /**
+   * MORE: supporting features, one tap away. Sub-screens opened from here return to it on back.
+   * @param {number} [row] the row the cursor opens on: the row a sub-screen was opened from when backing out to MORE.
+   *   Opening MORE from the Title menu always starts on the first row.
+   */
+  _openMore(row) {
     if (this.starting) return;
-    const sel = (fn) => () => { this._pendingFromMore = true; fn(); };
+    let idx = 0;
+    const sel = (fn) => { const i = idx++; return () => { this._pendingFromMore = true; this._moreRow = i; fn(); }; };
     const items = [
       { kind: 'action', label: 'ENTER SEED', color: 'cyan', sub: 'GHOST LINK', onSelect: sel(() => this._openSeed()) },
       { kind: 'action', label: 'LEADERBOARD', color: 'amber', onSelect: sel(() => this._openView(new LeaderboardView(this, this.theme, { onClose: () => this._backFromView() }))) },
@@ -429,14 +436,14 @@ export class TitleScene extends Phaser.Scene {
     ];
     // The Museum of Bad Physics is a public page that ships in production: shown to everyone (M also opens it).
     items.push({ kind: 'action', label: 'BAD PHYSICS', color: 'amber', sub: 'MUSEUM  NEW TAB', onSelect: sel(() => this._openMuseum(true)) });
-    this._openView(new TitleMoreView(this, this.theme, { items, onClose: () => this._closeView() }));
+    this._openView(new TitleMoreView(this, this.theme, { items, selected: row, onClose: () => this._closeView() }));
   }
 
   /** Back out of a sub-screen: to MORE when it was opened from there, else to the Title. */
   _backFromView() {
     const toMore = this._fromMore === true;
     this._closeView();
-    if (toMore) this._openMore();
+    if (toMore) this._openMore(this._moreRow);
   }
 
   _openProfile() {
@@ -720,10 +727,12 @@ export class TitleScene extends Phaser.Scene {
     this.hint.setAlpha(0.72);
     const saveFull=this._compactLayout?this._compactLayout.chips.full:SAVE_FULL;
     const saveHalfW=this._compactLayout?compactTitleLayout({rows:this._compactLayout.menu.rows,save:'split'}).chips.left.w:titleSaveChips(true).left.w;
-    this.suspendButton=new Button(this,theme,{...saveFull,label:'R RESUME SAVE',color:'lime',
+    // Phone (#496 follow-up): the 32 px save chips read at scale 2 whenever the words fit (fitScale), else scale 1.
+    const chipFit=this._compactLayout?{fitScale:2}:{};
+    this.suspendButton=new Button(this,theme,{...saveFull,...chipFit,label:'R RESUME SAVE',color:'lime',
       onClick:()=>this._handleSuspendChip()});
     this.suspendButton.setVisible(false);
-    this.suspendBackupButton=new Button(this,theme,{...saveFull,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
+    this.suspendBackupButton=new Button(this,theme,{...saveFull,...chipFit,w:saveHalfW,label:'BACKUP SAVE',color:'cyan',
       onClick:()=>this._handleSuspendBackup()});
     this.suspendBackupButton.setVisible(false);
   }
@@ -932,11 +941,14 @@ export class TitleScene extends Phaser.Scene {
     this.dim = openDim(this, keepDim, 0.8);
     this.view = view;
     this._fromMore = fromMore;
+    // The Title hint row would read faintly through the dim under the view's own controls: hide it while a view is open.
+    this.hint?.setVisible(false);
   }
 
   _closeView() {
     if (this.view) this.view.destroy();
     this.view = null;
+    this.hint?.setVisible(true);
     this._fromMore = false;
     closeDim(this, this.dim);
     this.dim = null;

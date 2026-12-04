@@ -298,4 +298,14 @@ describe('jukebox: the title always fits its strip', () => {
     expect([...frames].some((f) => f.includes('REMIX LONG VERSION)'.slice(-8)))).toBe(true);
     expect(room('ON ')).toBeGreaterThan(60);
   });
+
+  test('the ticker holds on the start and on the tail and never shows a wrap-around seam', () => {
+    const at = (t) => JukeboxHUD.prototype._fitTitle.call(hud(true, t), LONG, 'ON ');
+    expect(at(0)).toBe(at(7)); // held on the start
+    expect(LONG.startsWith(at(0))).toBe(true);
+    const frames = Array.from({ length: 200 }, (_, t) => at(t));
+    for (const f of frames) expect(LONG.includes(f)).toBe(true); // a contiguous slice: no "   " seam, no wrap
+    const tail = frames.filter((f) => LONG.endsWith(f));
+    expect(tail.length).toBeGreaterThanOrEqual(8); // held on the tail
+  });
 });

@@ -15,7 +15,7 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__bbGame?.registry?.get('offlineMusicDownloads'),null,{timeout:30000});
  const result=await page.evaluate(async()=>{
   const g=window.__bbGame,t=g.scene.getScene('TitleScene'),act=(menu,label)=>{const i=menu.items.findIndex(x=>x.label===label);if(i<0)throw Error('Missing menu action '+label);menu.setSelected(i,true);menu.handleAction('confirm');};
-  act(t.menu,'SETTINGS');act(t.view.menu,'MANAGE SOUND');const sound=t.view.soundView;act(sound.menu,'OFFLINE MUSIC');const view=sound.offlineView;
+  act(t.menu,'MORE');act(t.view.menu,'SETTINGS');t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));act(t.view.menu,'MANAGE MUSIC');const sound=t.view.sub;act(sound.menu,'OFFLINE MUSIC');const view=sound.offlineView;
   for(let i=0;i<200&&(view.pending||view.controller.replanning||view.controller.state.status==='checking');i++)await new Promise(r=>setTimeout(r,50));
   if(view.pending||view.controller.state.status!=='download-required')throw Error('Menu never became available');
   const button=label=>view.menu.items.find(x=>x.label===label);

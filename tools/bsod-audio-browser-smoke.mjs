@@ -11,17 +11,21 @@ try {
   await page.waitForFunction(()=>window.__bbGame?.scene?.getScene('TitleScene')?.sys?.isActive(),null,{timeout:30000});
   const defaultSettings=await page.evaluate(()=>{
     const g=window.__bbGame,t=g.scene.getScene('TitleScene');
-    t.menu.items.find(x=>x.label==='SETTINGS').onSelect();
+    t.menu.items.find(x=>x.label==='MORE').onSelect();t.view.menu.items.find(x=>x.label==='SETTINGS').onSelect();
     const v=t.view, s=g.registry.get('settings');
+    // Settings is tabbed (GAME/VIDEO/AUDIO/CONTROLS/...): gather every tab's row labels, one tab at a time.
+    const byTab={};
+    v.tabs.forEach((tab,i)=>{v._gotoTab(i);byTab[tab.id]=v.menu.items.map(x=>x.label);});
+    v._gotoTab(v.tabs.findIndex(tab=>tab.id==='audio'));
     return { windEnabled:s.windEnabled, windVolume:s.windVolume, controlLayout:s.controlLayout,
-      choices:v.menu.items.map(x=>x.label), panelH:v.h };
+      choices:Object.values(byTab).flat(), byTab, panelH:v.h };
   });
   assert.equal(defaultSettings.windEnabled,true);
   assert.equal(defaultSettings.controlLayout,'tricksRight');
   assert.ok(defaultSettings.choices.includes('CONTROLS'));
-  assert.ok(defaultSettings.choices.includes('WIND'));
-  assert.ok(defaultSettings.choices.includes('MANAGE SOUND'));
-  assert.ok(defaultSettings.panelH<=200);
+  assert.ok(defaultSettings.choices.includes('SLED WIND'));
+  assert.ok(defaultSettings.byTab.audio.includes('MANAGE MUSIC'));
+  assert.ok(defaultSettings.panelH<=270); // tabbed Settings panel must fit the 270px GAME_HEIGHT (was a 200px flat list)
   console.log('COMBINED_SETTINGS_PASS',defaultSettings);
   await page.evaluate(()=>{
     const t=window.__bbGame.scene.getScene('TitleScene');

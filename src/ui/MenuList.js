@@ -56,6 +56,10 @@ export class MenuList extends Phaser.GameObjects.Container {
     this.colW = this.w / this.columns;
     this.selected = this.items.findIndex((i) => !i.disabled);
     if (this.selected < 0) this.selected = 0;
+    // o.selected: open with the cursor on a given row (e.g. MORE reopening on the row you came back from). Ignored when
+    // out of range or disabled, so a stale index can never land the cursor on a dead row.
+    const want = Number.isInteger(o.selected) ? o.selected : -1;
+    if (want >= 0 && want < this.items.length && !this.items[want].disabled) this.selected = want;
     this.dragging = -1;
     this.g = new Phaser.GameObjects.Graphics(scene);
     this.add(this.g);

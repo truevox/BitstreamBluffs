@@ -26,10 +26,10 @@ try {
 	const setup=await page.evaluate(()=>{
 		const g=window.__bbGame;
 		const title=g.scene.getScene('TitleScene');
-		title.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+		title.menu.items.find(i=>i.label==='MORE').onSelect();title.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
 		const settings=title.view;
-		settings.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-		const sound=settings.soundView;
+		settings._gotoTab(settings.tabs.findIndex(z=>z.id==='audio'));settings.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+		const sound=settings.sub;
 		const option=sound.menu.items.find(i=>i.label==='DYNAMIC ORCHESTRA');
 		const all=sound.menu.items.filter(i=>i.label.startsWith('TRACK '));
 		const rowIndex=sound.menu.items.indexOf(option);

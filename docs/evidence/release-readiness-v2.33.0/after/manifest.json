@@ -1,0 +1,169 @@
+{
+  "generated": "fixed-clock",
+  "reduced": false,
+  "effects": null,
+  "shots": [
+    {
+      "name": "18-gameover",
+      "file": "18-gameover.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "960x540"
+      },
+      "errors": [],
+      "ms": 5684
+    },
+    {
+      "name": "20-phone-landscape-title",
+      "file": "20-phone-landscape-title.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1975
+    },
+    {
+      "name": "22-phone-gameover",
+      "file": "22-phone-gameover.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3003
+    },
+    {
+      "name": "27-phone-title-jukebox",
+      "file": "27-phone-title-jukebox.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "jukebox": true,
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1915
+    },
+    {
+      "name": "28-phone-gameover-jukebox",
+      "file": "28-phone-gameover-jukebox.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3009
+    },
+    {
+      "name": "29-phone-title-more",
+      "file": "29-phone-title-more.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "MORE",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 2031
+    },
+    {
+      "name": "30-phone-shop",
+      "file": "30-phone-shop.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SHOP",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1976
+    },
+    {
+      "name": "31-phone-profile",
+      "file": "31-phone-profile.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "PROFILE",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1985
+    },
+    {
+      "name": "32-phone-settings",
+      "file": "32-phone-settings.png",
+      "ok": true,
+      "meta": {
+        "scene": "TitleScene",
+        "frames": 260,
+        "view": "SETTINGS",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 1954
+    },
+    {
+      "name": "33-phone-gameover-ghosts",
+      "file": "33-phone-gameover-ghosts.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 6314
+    },
+    {
+      "name": "34-phone-gameover-ranks",
+      "file": "34-phone-gameover-ranks.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3360
+    },
+    {
+      "name": "35-phone-gameover-montage",
+      "file": "35-phone-gameover-montage.png",
+      "ok": true,
+      "meta": {
+        "scene": "GameOverScene",
+        "boardPending": false,
+        "entry": false,
+        "seed": "gallery-gameover",
+        "viewport": "667x375"
+      },
+      "errors": [],
+      "ms": 3326
+    }
+  ],
+  "totalMs": 33604
+}

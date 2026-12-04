@@ -36,7 +36,7 @@ export class CrashCoachView extends View {
    *   ctx = CrashCoachModel.coachContext(...) (ok or a refusal)
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: W, h: H, title: 'CRASH COACH', color: 'amber', onClose: o.onClose });
+    super(scene, theme, { w: W, h: H, title: 'CRASH COACH', color: 'amber', onClose: o.onClose, compactBack: true });
     this.ctx = o.ctx;
     this.cause = o.cause;
     this.onPractice = o.onPractice;
@@ -67,8 +67,11 @@ export class CrashCoachView extends View {
     this.altG = scene.add.graphics();
     this.panel.add(this.altG);
     this.altObjs = [];
-    this.altBtn = new Button(scene, theme, { x: X0, y: BTN_Y, w: 128, h: 24, label: 'SHOW ALTERNATIVE', hint: 'ENTER', color: 'lime', onClick: () => this.toggleAlternative() });
-    this.practiceBtn = new Button(scene, theme, { x: X0 + 134, y: BTN_Y, w: 150, h: 24, label: 'PRACTICE THIS MOMENT', hint: 'N', color: 'cyan', onClick: () => this.practice() });
+    // Phone: 32 px tall on BACK's row, without the key hints (there is no keyboard to press).
+    const ab = this.compactFooter({ x: X0, y: BTN_Y, w: 128, h: 24 });
+    const pb = this.compactFooter({ x: X0 + 134, y: BTN_Y, w: 150, h: 24 });
+    this.altBtn = new Button(scene, theme, { ...ab, label: 'SHOW ALTERNATIVE', ...(this.compact ? {} : { hint: 'ENTER' }), color: 'lime', onClick: () => this.toggleAlternative() });
+    this.practiceBtn = new Button(scene, theme, { ...pb, label: 'PRACTICE THIS MOMENT', ...(this.compact ? {} : { hint: 'N' }), color: 'cyan', onClick: () => this.practice() });
     this.panel.add(this.altBtn);
     this.panel.add(this.practiceBtn);
     this.canPractice = !!(o.ctx && o.ctx.ok);

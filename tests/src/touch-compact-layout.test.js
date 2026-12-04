@@ -211,7 +211,7 @@ describe('Game Over compact layout', () => {
       const h = GOm.headerLayout({ headline: 'RUN ENDED', cause, context: 'DAILY PRACTICE  RULE NAME  EVENT NAME CLEAR', causeY: C.CAUSE_Y, contextY: C.CONTEXT_Y, headlineY: C.HEADLINE_Y });
       const named = [
         { name: 'headline', rect: h.headline }, { name: 'cause', rect: h.cause }, { name: 'context', rect: h.context },
-        { name: 'toast', rect: GOm.toastRect(3) }, { name: 'jukebox', rect: GOm.jukeboxRect() },
+        { name: 'toast', rect: GOm.toastRect(3) }, { name: 'jukebox', rect: C.JUKEBOX },
         { name: 'left-panel', rect: GOm.rect(C.LEFT_PANEL.x, C.LEFT_PANEL.y, C.LEFT_PANEL.w, C.LEFT_PANEL.h) },
         { name: 'right-panel', rect: GOm.rect(C.RIGHT_PANEL.x, C.RIGHT_PANEL.y, C.RIGHT_PANEL.w, C.RIGHT_PANEL.h) },
         ...Object.entries(C.toggles).map(([k, r]) => ({ name: `toggle-${k}`, rect: r })),
@@ -224,7 +224,7 @@ describe('Game Over compact layout', () => {
   const states = [
     ['summary', { tab: 'summary' }], ['details', { tab: 'details' }], ['entry', { entry: true }],
     ['no board toggle (daily draft)', { board: false }], ['tools open, all nine', { toolsOpen: true, tools: 9 }], ['tools open, three', { toolsOpen: true, tools: 3 }],
-    ['tools open, one', { toolsOpen: true, tools: 1 }],
+    ['tools open, one', { toolsOpen: true, tools: 1 }], ['jukebox player open', { jukeboxOpen: true }],
   ];
   test.each(states)('every target >= 32 native px, disjoint, on screen (%s)', (name, s) => {
     expectTargets(GOm.compactTargets(s), SCREEN);
@@ -291,5 +291,53 @@ describe('Game Over compact layout', () => {
     expect(E.height).toBeLessThanOrEqual(GOm.LEDGER.entry.h);
     const C = GOm.compactGameOverLayout();
     expect(C.RIGHT_PANEL.y + GOm.LEDGER.entry.y + E.height).toBeLessThanOrEqual(C.RIGHT_PANEL.y + GOm.PANEL_FLOOR);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ Jukebox (phone)
+const JLm = await import('../../src/ui/JukeboxLayout.js');
+
+describe('Jukebox phone layout (one 32 px strip, player panel with 52x32 keys)', () => {
+  test('the player panel keys are >= 32 px, disjoint, inside the panel and below its title tab', () => {
+    const L = JLm.jukeboxTouchPanelLayout();
+    expectTargets(L.keys.map((k) => ({ name: k.id, rect: k })), { x: 0, y: 0, w: L.panel.w, h: L.panel.h });
+    for (const k of L.keys) expect(k.y).toBeGreaterThanOrEqual(L.next.y + 9 + 4);
+  });
+  test('every key label fits its key at scale 2 (glyph keys, BACK)', () => {
+    const L = JLm.jukeboxTouchPanelLayout();
+    for (const label of ['<<', '▶', 'II', '>>', 'BACK']) expect(measureText(label) * 2 + 4).toBeLessThanOrEqual(L.keys[0].w);
+  });
+  test('the strip is one 32 px target on both screens', () => {
+    expect(GOm.COMPACT_JUKEBOX.h).toBe(32);
+    expect(TLm.COMPACT_TITLE_JUKEBOX.h).toBe(32);
+    expect(GOm.COMPACT_JUKEBOX.y + GOm.COMPACT_JUKEBOX.h).toBeLessThanOrEqual(GOm.compactGameOverLayout().CAUSE_Y);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ View phone footer
+const Vm = await import('../../src/ui/View.js');
+
+describe('View phone footer (compactBack): 96x32 BACK, panel stays on screen', () => {
+  // the opted-in views' desktop sizes: ghosts (compact h), local ranks, montage, coach, takeover, profile, shop, titles, achievements
+  const views = [[352, 244, null], [432, 232, null], [464, 258, 6], [456, 248, null], [360, 176, null], [416, 240, 22], [416, 236, 22], [300, 200, 40], [432, 244, 13]];
+  test.each(views)('w %i h %i: BACK >= 32 px, inside the panel, panel inside the screen', (w, h, y0) => {
+    const y = y0 === null ? undefined : y0;
+    const F = Vm.viewFrame({ w, h, y, compact: true });
+    expect(F.back.w).toBeGreaterThanOrEqual(32);
+    expect(F.back.h).toBeGreaterThanOrEqual(32);
+    expect(F.back.x + F.back.w).toBeLessThanOrEqual(w - 4);
+    expect(F.back.y + F.back.h).toBeLessThanOrEqual(F.h - 4);
+    expect(F.y).toBeGreaterThanOrEqual(2);
+    expect(F.y + F.h).toBeLessThanOrEqual(270 - 2);
+    expect(F.h).toBeGreaterThanOrEqual(h); // never shrinks the content area
+  });
+  test('a centred view stays centred on its grown height (the ghost-link smoke waits on this)', () => {
+    for (const h of [180, 200, 244, 250]) {
+      const F = Vm.viewFrame({ w: 400, h, compact: true });
+      expect(F.y).toBe(Math.round((270 - F.h) / 2));
+    }
+  });
+  test('desktop frame is the classic 68x16 BACK at h - 22, unchanged', () => {
+    expect(Vm.viewFrame({ w: 400, h: 200, compact: false }).back).toEqual({ x: 324, y: 178, w: 68, h: 16 });
   });
 });

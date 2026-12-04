@@ -229,7 +229,10 @@ export class GameOverScene extends Phaser.Scene {
     GlitchPipeline.install(this, { menu: true }); // shared CRT tube (before addScanlines so the overlay skips its duplicate)
     addScanlines(this);
     // End screen permits a soundtrack audition without starting a new run. The marquee keeps a long title readable.
-    this.jukebox=new JukeboxHUD(this,theme,{x:GL.JUKEBOX.x,y:GL.JUKEBOX.y,marquee:true});
+    // Phone (#496): one 32 px strip that opens a player panel with 52x32 keys, instead of four 12 px keys.
+    const jbx=this.compact?GL.COMPACT_JUKEBOX:GL.JUKEBOX;
+    this.jukebox=new JukeboxHUD(this,theme,{x:jbx.x,y:jbx.y,marquee:true,touch:this.compact,
+      ...(this.compact?{queueAt:GL.COMPACT_JUKEBOX_PANEL_AT}:{})});
     this._offerPlate = this.add.graphics();
     this._offerPlate.setVisible(false);
     this.offerKey = null;

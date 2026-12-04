@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.33.0 — Release readiness: phones, the jukebox and the last Title nits (2026-12-04)
+
+### ✨ Added
+- **A phone jukebox you can actually hit.** On a phone, the jukebox strip on the Title and Game Over is one 32 px button showing the song. It opens a JUKEBOX panel with NOW / NEXT and four big keys (back, play / pause, skip, BACK), replacing four 12 px keys.
+- **Phone-sized footers on the secondary screens.** The Game Over tools (course ghosts, local ranks, cemetery montage, crash coach, takeover picker), Profile, Shop, Titles and Achievements get a 96x32 BACK at scale 2 and 32 px footer buttons on phones. Keyboard keycap hints are left off there. The course ghost lineup gets 32 px SAVE / SHOW buttons.
+- **Phone save chips read at scale 2** whenever the words fit (RESUME SAVE, CHECK HELD SAVE, ...).
+
+### 🔧 Changed
+- **MORE remembers where you were.** Backing out of a screen opened from MORE puts the cursor back on that row instead of the first one.
+- **The Title hint row hides under open screens** instead of showing faintly through the dim.
+- **The Game Over music ticker behaves like a cabinet ticker.** A long song title holds on its start, scrolls to its end, holds, then snaps back. It never freezes on a mid-wrap seam like "ON N (THE BALLAD OF BITST".
+
+### 🧪 Tools
+- The phone gallery adds the jukebox panel, MORE, Shop, Profile, Settings and three Game Over tools (`node tools/qa/gallery.mjs <out> --only=27,28,...`).
+
+### Known gaps
+- On phones, Shop item rows, Settings row text and the Profile signature toggles still need a scrolling list before they can be 32 px rows at scale 2.
+- Presentation only: no physics, scoring, replay or SIM_REVISION change (SIM13, ruleset 776e76e2 unchanged). The title demo tape is re-pinned for the new build ID. [skip netlify]
+
 ## v2.32.1 — Perf pass: the CRT tube gets cheap (2026-12-03)
 
 ### ✨ Added

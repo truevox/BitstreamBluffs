@@ -110,6 +110,7 @@
         meta.view = o.menu;
       }
     }
+    if (o.jukebox) { scn('TitleScene').jukebox._toggleQueue(); step(10, 2); meta.jukebox = true; }
     return meta;
   };
 
@@ -232,6 +233,14 @@
     }
     step(o.frames || 240, 0);
     if (o.details) { go._setTab('details'); step(4, 0); }
+    if (o.jukebox) { go.jukebox._toggleQueue(); step(10, 0); }
+    if (o.tools) { go._openTools?.(); step(10, 0); }
+    // phone follow-ups: open one Game Over modal by its opener (o.modal = 'ghosts' | 'ranks' | 'montage')
+    if (o.modal) {
+      const open = { ghosts: '_openGhosts', ranks: '_openLocalRankings', montage: '_openMontage' }[o.modal];
+      if (!open || typeof go[open] !== 'function') throw new Error('no Game Over opener for ' + o.modal);
+      go[open](); step(40, 0); await sleep(300); step(20, 0);
+    }
     const meta = { scene: 'GameOverScene', boardPending: go._reportBoardPending, entry: !!go.entry, seed: 'gallery-gameover' };
     if (o.report) {
       go._openLocalReport();

@@ -60,15 +60,15 @@ try{
   await game.keyboard.press('x');
   await game.evaluate(()=>{
     const t=window.__bbGame.scene.getScene('TitleScene');
-    t.menu.items.find(i=>i.label==='SETTINGS').onSelect();
-    t.view.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-    t.view.soundView.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
+    t.menu.items.find(i=>i.label==='MORE').onSelect();t.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+    t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));t.view.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+    t.view.sub.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
   });
-  await game.waitForFunction(()=>!!window.__bbGame?.scene?.getScene('TitleScene')?.view?.soundView?.labView,null,{timeout:12000});
+  await game.waitForFunction(()=>!!window.__bbGame?.scene?.getScene('TitleScene')?.view?.sub?.labView,null,{timeout:12000});
   // Wait for the real Phaser modal's entry tween to finish before pointer QA.
   await game.waitForTimeout(850);
   const snapshot=await game.evaluate(()=>{
-    const g=window.__bbGame,t=g.scene.getScene('TitleScene'),v=t.view.soundView.labView;
+    const g=window.__bbGame,t=g.scene.getScene('TitleScene'),v=t.view.sub.labView;
     return {visible:v.pianoButton.visible,alive:v.alive,
       settingMusic:g.registry.get('audioSynth')?._stemMusic?.track?.id,
       sourceBus:!!v.sourceBus};
@@ -83,7 +83,7 @@ try{
   await game.mouse.click(canvasPoint.x,canvasPoint.y);
   await game.waitForTimeout(250);
   const afterClick=await game.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
     return {marker:v.markerStatus,pianoButtonVisible:v.pianoButton?.visible,
       pianoButtonActive:v.pianoButton?.active,labStarted:v.lab?.started};
   });
@@ -93,7 +93,7 @@ try{
   await popup.waitForLoadState('domcontentloaded');
   assert.ok(popup.url().includes('/music-review/piano-friendly/index.html'),popup.url());
   const after=await game.evaluate(()=>{
-    const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+    const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
     return {marker:v.markerStatus,labStarted:v.lab?.started};
   });
   assert.ok(after.marker.includes('PIANO'));

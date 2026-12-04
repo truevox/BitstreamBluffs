@@ -13,14 +13,14 @@ const gotoLab=async page=>{
 	await page.keyboard.press('x');
 	await page.evaluate(()=>{
 		const t=window.__bbGame.scene.getScene('TitleScene');
-		t.menu.items.find(i=>i.label==='SETTINGS').onSelect();
-		t.view.menu.items.find(i=>i.label==='MANAGE SOUND').onSelect();
-		t.view.soundView.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
+		t.menu.items.find(i=>i.label==='MORE').onSelect();t.view.menu.items.find(i=>i.label==='SETTINGS').onSelect();
+		t.view._gotoTab(t.view.tabs.findIndex(z=>z.id==='audio'));t.view.menu.items.find(i=>i.label==='MANAGE MUSIC').onSelect();
+		t.view.sub.menu.items.find(i=>i.label==='MUSIC LAB').onSelect();
 	});
 };
 const state=async page=>page.evaluate(()=>{
 	const game=window.__bbGame;
-	const v=game.scene.getScene('TitleScene').view.soundView.labView;
+	const v=game.scene.getScene('TitleScene').view.sub.labView;
 	return {
 		score:v.score?.scoreHash,
 		candidate:v.experimentalScore?.scoreHash,
@@ -42,7 +42,7 @@ try{
 	page.on('pageerror',e=>errors.push(String(e)));
 	await gotoLab(page);
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v?.score&&v.experimentalScore&&v.lab.activeNodes.size>=7;
 	},null,{timeout:45000});
 	const a=await state(page);
@@ -55,11 +55,11 @@ try{
 	console.log('ACTUAL_GAME_LOADS_DISTINCT_HASH_PINNED_RELEASE_AND_EXPERIMENTAL_SCORES_PASS',a);
 	const before=await page.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entries(localStorage))));
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v._openInspector();
 	});
 	const beforeDisplay=await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return {compare:v.inspector.comparison,
 			enabled:!v.inspector.controls.compare.disabled,
 			selection:v.inspector.selectedId,
@@ -74,11 +74,11 @@ try{
 	});
 	await page.mouse.click(point.x,point.y);
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v?.inspector?.comparison===true;
 	},null,{timeout:6000});
 	const visual=await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		const i=v.inspector;
 		i.setRole('piano');
 		const viewportStart=i.windowStart;
@@ -109,13 +109,13 @@ try{
 	console.log('SCORE_INSPECTOR_REAL_MOUSE_TOGGLE_PINK_V2_READ_ONLY_VISUAL_PASS',visual);
 	await page.mouse.click(point.x,point.y);
 	await page.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v?.inspector?.comparison===false;
 	},null,{timeout:6000});
 	assert.equal((await state(page)).comparison,false);
 	console.log('COMPARE_ON_OFF_NEVER_EDITED_SCORE_OR_AUDIO_PASS');
 	await page.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v._closeInspector();
 		v.close();
 	});
@@ -134,7 +134,7 @@ try{
 		});
 	await gotoLab(corrupted);
 	await corrupted.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v?.score&&v?.experimentalStatus.startsWith('V2 REJECTED')&&
 			v.lab.activeNodes.size>=7;
 	},null,{timeout:45000});
@@ -156,11 +156,11 @@ try{
 	await Promise.race([entered,new Promise((_,reject)=>setTimeout(
 		()=>reject(Error('never fetched candidate A')),18000))]);
 	await race.evaluate(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		v._song(1);
 	});
 	await race.waitForFunction(()=>{
-		const v=window.__bbGame.scene.getScene('TitleScene').view.soundView.labView;
+		const v=window.__bbGame.scene.getScene('TitleScene').view.sub.labView;
 		return v.score?.songId==='local-one-more-run-bitstream-bluffs'&&
 			v.experimentalScore?.songId===v.score.songId&&
 			v.lab.pack?.id===v.score.songId;

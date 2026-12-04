@@ -9,6 +9,7 @@
  * The hit zone is exactly the w x h box; the glow is paint only.
  */
 import Phaser from 'phaser';
+import { measureText } from './PixelFont.js';
 import { NeonText, strokeRectPx, glowRectPx } from './Neon.js';
 import { uiSfx } from './Sound.js';
 import { tweenProgress, Ease, isReducedMotion, REDUCED_MS } from './Motion.js';
@@ -19,7 +20,8 @@ export class Button extends Phaser.GameObjects.Container {
    * @param {import('./Theme.js').Theme} theme
    * @param {{x:number,y:number,w:number,h?:number,label:string,hint?:string,color?:string,onClick:function():void,parent?:Phaser.GameObjects.Container}} o
    * x,y = top-left. `scale` (integer, default 1) sizes the label; `primary` paints the brighter dominant-action face
-   * (Game Over RETRY, #495).
+   * (Game Over RETRY, #495). `fitScale` (integer): the label takes the largest integer scale up to this that fits the
+   * button with 4 px either side, re-chosen on every setLabel (phone save chips: scale 2 when the words fit, else 1).
    */
   constructor(scene, theme, o) {
     super(scene, o.x, o.y);
@@ -37,6 +39,8 @@ export class Button extends Phaser.GameObjects.Container {
       color: this.colorKey, anchor: 'center', vAnchor: 0.5, scale: o.scale || 1,
     });
     this.add(this.label);
+    this.fitScale = Number.isInteger(o.fitScale) && o.fitScale > 1 ? o.fitScale : 0;
+    if (this.fitScale) this._fitLabel(o.label);
     this.hintText = null;
     if (o.hint) {
       this.hintText = new NeonText(scene, theme, this.w / 2, this.h - 6, o.hint, {
@@ -69,7 +73,16 @@ export class Button extends Phaser.GameObjects.Container {
   /** @param {string} str @returns {this} */
   setLabel(str) {
     this.label.setText(str);
+    if (this.fitScale) this._fitLabel(str);
     return this;
+  }
+
+  /** fitScale: the largest integer label scale (<= fitScale) whose text fits w - 8. */
+  _fitLabel(str) {
+    const tw = measureText(String(str || ''));
+    let k = this.fitScale;
+    while (k > 1 && tw * k > this.w - 8) k -= 1;
+    this.label.setScale(k);
   }
 
   /** Change the width (hit zone, label centre and paint follow). @param {number} w @returns {this} */
@@ -78,6 +91,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.zone.setSize(w, this.h);
     this.label.x = w / 2;
     if (this.hintText) this.hintText.x = w / 2;
+    if (this.fitScale) this._fitLabel(this.label.main ? this.label.main.text : '');
     this._paint();
     return this;
   }

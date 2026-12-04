@@ -6,7 +6,7 @@ import { presentLocalRunRankings } from '../systems/local-ranking-presentation.j
 
 export class LocalRankingsView extends View {
   constructor(scene, theme, { onClose, record }) {
-    super(scene, theme, { w: 432, h: 232, title: 'LOCAL RUN COMPARISON', color: 'cyan', onClose });
+    super(scene, theme, { w: 432, h: 232, title: 'LOCAL RUN COMPARISON', color: 'cyan', onClose, compactBack: true });
     this.record = record;
     const text = (x,y,value,color='text',anchor='left') => {
       const t = new NeonText(scene,theme,x,y,value,{color,anchor,outline:'none'});

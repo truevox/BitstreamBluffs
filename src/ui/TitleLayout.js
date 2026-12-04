@@ -87,13 +87,17 @@ export function compactTitleLayout({ rows = 4, save = 'none' } = {}) {
   };
 }
 
+/** Phone jukebox strip: the compact strip's x / w, 32 px tall, one tap target (JukeboxHUD touch mode). */
+export const COMPACT_TITLE_JUKEBOX = Object.freeze({ x: TITLE_BAND.jukebox.x, y: TITLE_BAND.jukebox.y, w: TITLE_BAND.jukebox.w, h: 32 });
+
 /**
- * Every tappable rect of the compact Title, screen px, for the >= 32 px / disjoint tests. The jukebox keys (JukeboxHUD,
- * a shared widget) are NOT listed: they are still the 12 px compact transport row (a known gap, see the P9 report).
+ * Every tappable rect of the compact Title, screen px, for the >= 32 px / disjoint tests. The jukebox is one 32 px strip
+ * that opens its player panel (JukeboxHUD touch mode, keys in JukeboxLayout.jukeboxTouchPanelLayout).
  * @param {ReturnType<typeof compactTitleLayout>} L @param {{attract?:boolean}} [o] @returns {Array<{name:string,rect:object}>}
  */
 export function compactTitleTargets(L, { attract = false } = {}) {
   const out = [];
+  out.push({ name: 'jukebox', rect: rect(COMPACT_TITLE_JUKEBOX.x, COMPACT_TITLE_JUKEBOX.y, COMPACT_TITLE_JUKEBOX.w, COMPACT_TITLE_JUKEBOX.h) });
   const m = L.menu;
   for (let i = 0; i < m.rows; i++) {
     out.push({ name: `row-${i}`, rect: rect(m.x + 4 + Math.floor(i / m.rowsPerColumn) * m.colW, m.y + m.inset + (i % m.rowsPerColumn) * m.rowH, m.colW, m.rowH) });

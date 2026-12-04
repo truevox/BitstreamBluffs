@@ -292,6 +292,54 @@ describe('MenuList single column stays pixel-identical', () => {
   });
 });
 
+// ================================================================== MORE: cursor memory, Title hint under views
+
+describe('MORE reopens on the row you came from; the Title hint hides under views', () => {
+  const store = () => ({ getLeaderboard: async () => [] });
+  test('backing out of LEADERBOARD lands the MORE cursor on LEADERBOARD, not the first row', () => {
+    const t = titleHost({ [REG.SAVE_STORE]: store() });
+    item(t, 'LEADERBOARD').onSelect();
+    t._onAction('cancel');
+    expect(t.view).toBeInstanceOf(TitleMoreView);
+    const m = t.view.menu;
+    expect(m.items[m.selected].label).toBe('LEADERBOARD');
+  });
+
+  test('control: MORE opened from the Title menu always starts on the first row', () => {
+    const t = titleHost({ [REG.SAVE_STORE]: store() });
+    item(t, 'LEADERBOARD').onSelect();
+    t._onAction('cancel'); // MORE, on LEADERBOARD
+    t._onAction('cancel'); // Title
+    expect(t.view).toBeNull();
+    byLabel(t.menu.items, 'MORE').onSelect();
+    expect(t.view.menu.selected).toBe(0);
+  });
+
+  test('a hop inside a MORE screen (PROFILE -> SHOP -> PROFILE) still returns to PROFILE', () => {
+    const t = titleHost();
+    openProfile(t);
+    t._onAction('down');
+    t._onAction('confirm');
+    expect(t.view).toBeInstanceOf(ShopView);
+    t._onAction('cancel');
+    expect(t.view).toBeInstanceOf(ProfileView);
+    t._onAction('cancel');
+    expect(t.view).toBeInstanceOf(TitleMoreView);
+    expect(t.view.menu.items[t.view.menu.selected].label).toBe('PROFILE');
+  });
+
+  test('the Title hint row is hidden while a view is open and comes back on close', () => {
+    const t = titleHost({ [REG.SAVE_STORE]: store() });
+    let visible = true;
+    t.hint = { setVisible: (v) => { visible = v; return t.hint; } };
+    byLabel(t.menu.items, 'MORE').onSelect();
+    expect(visible).toBe(false);
+    t._onAction('cancel');
+    expect(t.view).toBeNull();
+    expect(visible).toBe(true);
+  });
+});
+
 // ================================================================== U1: Profile -> Achievements -> back
 
 describe('U1: Profile -> ACHIEVEMENTS -> BACK', () => {

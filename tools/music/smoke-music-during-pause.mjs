@@ -25,7 +25,7 @@ const pause=async(seed)=>{
 };
 const view=()=>page.evaluate(()=>{
   const g=window.__bbGame,p=g.scene.getScene('PauseScene'),r=g.scene.getScene('RunScene');
-  const menu=p.view?.soundView?.menu;
+  const menu=p.view?.sub?.menu;
   return {runPaused:r.sys.isPaused(),pauseScene:p.sys.isActive(),
     pauseMusic:g.registry.get('settings').musicDuringPause,
     sessionActive:!!g.registry.get('audioSynth')._vinylPauseSession,
@@ -37,9 +37,10 @@ const openSound=()=>page.evaluate(()=>{
   const p=window.__bbGame.scene.getScene('PauseScene');
   const settings=p.menu.items.find(i=>i.label==='SETTINGS');
   assertSetting(settings,'SETTINGS');settings.onSelect();
-  const sound=p.view.menu.items.find(i=>i.label==='MANAGE SOUND');
-  assertSetting(sound,'MANAGE SOUND');sound.onSelect();
-  const menu=p.view.soundView.menu;
+  p.view._gotoTab(p.view.tabs.findIndex(z=>z.id==='audio'));
+  const sound=p.view.menu.items.find(i=>i.label==='MANAGE MUSIC');
+  assertSetting(sound,'MANAGE MUSIC');sound.onSelect();
+  const menu=p.view.sub.menu;
   const index=menu.items.findIndex(i=>i.label==='MUSIC DURING PAUSE');
   if(index<0)throw Error('MUSIC DURING PAUSE absent from Sound Manager');
   menu.setSelected(index,true);
