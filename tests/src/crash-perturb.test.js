@@ -80,7 +80,7 @@ describe('enumerateCandidates', () => {
   });
   it('covers every perturbation kind', () => {
     const kinds = new Set(enumerateCandidates(tape, opts).map((c) => c.kind));
-    expect([...kinds].sort()).toEqual(['edge-shift', 'hop-add', 'hop-drop', 'hop-shift', 'lean-set', 'lean-shift']);
+    expect([...kinds].sort()).toEqual(['edge-shift', 'hop-add', 'hop-drop', 'hop-shift', 'lean-set', 'lean-shift', 'trick-add']);
   });
   it('caps the list by budget and the capped list is a prefix of the uncapped one', () => {
     const full = enumerateCandidates(tape, opts);
@@ -129,10 +129,22 @@ describe('enumerateCandidates', () => {
     expect(perturbableTape(tape)).toEqual({ ok: true });
     expect(perturbableTape(null).ok).toBe(false);
   });
-  it('a tape with no edges in the window yields no shift/drop candidates but still offers added hops', () => {
+  it('a tape with no edges in the window yields no shift/drop candidates but still offers added hops, parachute and air brake', () => {
     const t = makeTape({ endTick: 1000, hops: [[100, 110]] });
     const kinds = new Set(enumerateCandidates(t, opts).map((c) => c.kind));
-    expect([...kinds]).toEqual(['hop-add']);
+    expect([...kinds]).toEqual(['hop-add', 'trick-add']);
+  });
+  it('a small budget still tries the parachute and the air brake', () => {
+    const ids = enumerateCandidates(tape, { ...opts, budget: 20 }).map((c) => c.id);
+    expect(ids.some((id) => id.startsWith('trick-add:parachute:'))).toBe(true);
+    expect(ids.some((id) => id.startsWith('trick-add:airBrake:'))).toBe(true);
+  });
+  it('trick-add is not proposed where the run already held that tool', () => {
+    const t = makeTape({ endTick: 1000, hops: [[850, 866]], chutes: [[900, 1000]] });
+    const ids = enumerateCandidates(t, opts).filter((c) => c.kind === 'trick-add').map((c) => c.id);
+    expect(ids).not.toContain('trick-add:parachute:-90'); // tick 910: the parachute was already held
+    expect(ids).toContain('trick-add:parachute:-120'); // tick 880: it was not
+    expect(ids).toContain('trick-add:airBrake:-90');
   });
 });
 
@@ -180,6 +192,34 @@ describe('applyCandidate', () => {
     const out = applyCandidate(tape, add);
     expect(hopPresses(out, 640, 1000)).toContain(1000 + add.offsetTicks);
     expect(hopPresses(out, 640, 1000)).toContain(850);
+  });
+  it('trick-add holds the tool from the stated tick through the end of the tape, with exactly one press edge', () => {
+    const PARA = encodePad({ parachute: true, tilt: 0 })[0];
+    const PARA_EDGE = encodePad({ pressed: { parachute: true }, tilt: 0 })[0];
+    const c = get('trick-add:parachute:-45');
+    expect(c).toMatchObject({ kind: 'trick-add', offsetTicks: -45, label: 'hold parachute from 375 ms before the crash' });
+    const out = applyCandidate(tape, c);
+    const s = statesOf(out, 640, 1000);
+    for (let t = 640; t <= 1000; t++) {
+      expect(!!(s.bits[t - 640] & PARA)).toBe(t >= 955);
+      expect(!!(s.bits[t - 640] & PARA_EDGE)).toBe(t === 955);
+    }
+    // the last row keeps the hold, so it continues past the end of the tape
+    expect(out.inputs[out.inputs.length - 1][1] & PARA).toBeTruthy();
+    expect(get('trick-add:airBrake:-45').label).toBe('hold air brake from 375 ms before the crash');
+  });
+  it('a recorded quirk on a button the candidate did not edit does not make the candidate illegal', () => {
+    // the air brake held with no press edge (as some recorded tapes have it), across the whole window
+    const AB = encodePad({ airBrake: true, tilt: 0 })[0];
+    const t = clone(tape);
+    let at = 0;
+    for (const r of t.inputs) { at += r[0]; if (at >= 700) r[1] = (r[1] | AB) >>> 0; }
+    const c = enumerateCandidates(t, opts).find((x) => x.id === 'hop-shift:850:-6');
+    expect(() => applyCandidate(t, c)).not.toThrow();
+    // but an illegal edit of the same field is still refused
+    const s = padStates(t, 0, 1000);
+    expect(isLegalPadSequence(s).ok).toBe(false);
+    expect(isLegalPadSequence(s, { fields: ['hop'] }).ok).toBe(true);
   });
   it('tuck edge shift changes only the tuck field', () => {
     const c = list.find((x) => x.kind === 'edge-shift' && x.id.includes('tuck:950:press'));

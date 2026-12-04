@@ -34,7 +34,9 @@ export function butterflyData(results, { branchTick } = {}) {
     outcome: r.outcome,
     divergence: Number.isFinite(r.divergenceAt) ? Math.max(0, r.divergenceAt - (Number.isFinite(branchTick) ? branchTick : 0)) : null,
   }));
-  const shifts = points.filter((p) => SHIFT_KINDS.has(p.kind) && p.offsetTicks !== null);
+  // A variation that could not be simulated tested nothing: it never counts as a searched shift.
+  const tested = points.filter((p) => p.outcome !== 'error');
+  const shifts = tested.filter((p) => SHIFT_KINDS.has(p.kind) && p.offsetTicks !== null);
   const changedShifts = shifts.filter((p) => p.outcome === 'survived').sort((a, b) => Math.abs(a.offsetTicks) - Math.abs(b.offsetTicks));
   let summary;
   let changedAtTicks = null;
@@ -49,7 +51,8 @@ export function butterflyData(results, { branchTick } = {}) {
     const other = points.find((p) => p.outcome === 'survived');
     if (other) summary = `Sensitive: trying "${other.label}" changed the outcome`;
     else if (shifts.length) summary = `No shift of up to ${plural(Math.max(...shifts.map((p) => Math.abs(p.offsetTicks))))} that was searched changed the outcome`;
-    else if (points.length) summary = 'No searched variation changed the outcome';
+    else if (tested.length) summary = 'No searched variation changed the outcome';
+    else if (points.length) summary = 'No variation could be tested';
     else summary = 'No variations were searched';
   }
   return { points, summary, changedAtTicks };

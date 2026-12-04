@@ -162,8 +162,10 @@ export class CrashCoachView extends View {
       return;
     }
     const r = this.result;
-    this.progressText.setText(r.cancelled ? 'SEARCH CANCELLED' : 'SEARCH FINISHED');
-    this._summary(`${r.summary} ${COACH_ASSUMPTION}.`.toUpperCase());
+    // Every variation failed to simulate: nothing was tested, so say that and give the reason the room.
+    const untested = r.searched > 0 && r.errors === r.searched;
+    this.progressText.setText(r.cancelled ? 'SEARCH CANCELLED' : untested ? 'SEARCH COULD NOT RUN' : 'SEARCH FINISHED');
+    this._summary((untested ? r.summary : `${r.summary} ${COACH_ASSUMPTION}.`).toUpperCase());
     this.sensText.setText(String(r.sensitivity.summary).toUpperCase());
     this._paintStrip(r.sensitivity.points, r);
   }
