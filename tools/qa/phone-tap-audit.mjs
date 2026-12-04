@@ -36,6 +36,17 @@ const SCREENS = [
   { name: 'how-to-play', steps: [{ menu: 'HOW TO PLAY' }] },
   { name: 'settings', steps: [{ menu: 'SETTINGS' }] },
   { name: 'reroll', steps: [{ call: '_openReroll' }] },
+  { name: 'daily-draft', steps: [{ menu: 'DAILY RUN' }, { eval: 't.view.menu.activate(2)' }] },
+  { name: 'daily-board', steps: [{ menu: 'DAILY RUN' }, { eval: 't.view.menu.activate(3)' }] },
+  { name: 'titles', steps: [{ menu: 'PROFILE' }, { view: '_openTitles' }] },
+  { name: 'archive-manager', steps: [{ menu: 'SHOP' }, { view: '_openArchiveManager' }] },
+  { name: 'past-attempts', steps: [{ menu: 'SETTINGS' }, { view: '_openHistory' }] },
+  { name: 'sound', steps: [{ menu: 'SETTINGS' }, { view: '_openSound' }] },
+  { name: 'music-library', steps: [{ menu: 'SETTINGS' }, { view: '_openSound' }, { eval: 'await t.view.sub._openLibrary()' }] },
+  { name: 'offline-music', steps: [{ menu: 'SETTINGS' }, { view: '_openSound' }, { eval: 'await t.view.sub._openOfflineMusic()' }] },
+  { name: 'remap', steps: [{ menu: 'SETTINGS' }, { view: '_openRemap' }] },
+  { name: 'about', steps: [{ menu: 'SETTINGS' }, { view: '_openAbout' }] },
+  { name: 'privacy', steps: [{ menu: 'SETTINGS' }, { view: '_openPrivacy' }] },
 ];
 
 const b = await chromium.launch();
@@ -75,7 +86,7 @@ for (const s of SCREENS) {
         }
         if (st.call) await t[st.call]();
         if (st.view) await t.view[st.view]();
-        if (st.eval) await (new Function('t', st.eval))(t);
+        if (st.eval) await (new (Object.getPrototypeOf(async function () {}).constructor)('t', st.eval))(t);
         await sleep(700);
       }
       const shown = (o) => { for (let p = o; p; p = p.parentContainer) { if (p.visible === false || p.alpha === 0) return false; } return true; };
@@ -96,7 +107,9 @@ for (const s of SCREENS) {
           }
         }
       }
-      return { view: t.view ? t.view.constructor.name : null, small: out };
+      const sub = t.view && (t.view.sub || null);
+      const top = t.view && (sub?.libraryView || sub?.offlineView || sub || t.view);
+      return { view: top ? top.constructor.name : null, small: out };
     }, { steps: s.steps, MIN });
   } catch (e) { res = { error: String(e.message || e) }; }
   if (res.error) console.log(`${s.name}: ERROR ${res.error}`);

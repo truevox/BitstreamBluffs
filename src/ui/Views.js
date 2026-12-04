@@ -186,7 +186,7 @@ export { AboutView } from './AboutView.js';
 export class SongLibraryView extends View {
   constructor(scene,theme,o){
     super(scene,theme,{w:448,h:238,title:'MUSIC LIBRARY',
-      color:'cyan',onClose:o.onClose,y:15,
+      color:'cyan',onClose:o.onClose,y:15,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'ON/OFF'}]});
     const catalog=scene.game.registry.get('audioSynth')?._stemMusic?.catalog;
     this._catalogSignature=this._catalogKey(catalog);
@@ -214,30 +214,37 @@ export class SongLibraryView extends View {
   }
   _build(){
     const settings=()=>this.scene.game.registry.get(REG.SETTINGS)||{};
-    const count=songPageCount(this.tracks);
-    const current=songsForPage(this.page,this.tracks);
-    const start=this.page*SONGS_PER_PAGE;
+    // Phone (#496): every song in one scrolling list of 32 px rows (no pages), names cut to fit at scale 2.
+    const C=this.compact;
+    const count=C?1:songPageCount(this.tracks);
+    const current=C?this.tracks:songsForPage(this.page,this.tracks);
+    const start=C?0:this.page*SONGS_PER_PAGE;
+    // (4 px of slack: a measured prefix plus a measured name can run a pixel or two past their sum)
+    const nameW=C?Math.floor((432-MENU_SCROLLBAR_W-2-14-8-6-measureText('← OFF →')*2)/2)-measureText('00 ')-4:285;
     const items=[...current.map((song,i)=>({
-      kind:'choice',label:String(start+i+1).padStart(2,'0')+' '+ellipsize(song.label.toUpperCase(),285),
+      kind:'choice',label:String(start+i+1).padStart(2,'0')+' '+ellipsize(song.label.toUpperCase(),nameW),
       options:[{value:true,label:'ON'},{value:false,label:'OFF'}],
       get:()=>settings().musicEnabledSongs?.[song.id]!==false,
       set:value=>updateSetting(this.scene.game,'musicEnabledSongs',{
         ...(settings().musicEnabledSongs||{}),[song.id]:value,
       }),
     })),
-    {kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
-    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)},
+    ...(C?[]:[{kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
+    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)}]),
     // Credit Maxi (virtual artist) and link her launch soundtrack playlist.
-    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}];
+    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}]
+      .map(it=>{if(!C)return it;const f=fitMenuRow(it,432,{gutter:MENU_SCROLLBAR_W+2});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};});
     if(!this.pageText){
       this.pageText=new NeonText(this.scene,this.theme,12,21,'',{color:'amber',outline:'none'});
       this.panel.add(this.pageText);
     }
-    this.pageText.setText('TRACKS '+(start+1)+'-'+(start+current.length)+' OF '+this.tracks.length+
+    this.pageText.setText(C?this.tracks.length+' TRACKS':'TRACKS '+(start+1)+'-'+(start+current.length)+' OF '+this.tracks.length+
       '   PAGE '+(this.page+1)+'/'+count);
+    const keep=C&&this.menu?{sel:this.menu.selected,top:this.menu.top}:null;
     this.menu?.destroy();
-    this.menu=new MenuList(this.scene,this.theme,{x:8,y:33,w:432,
-      rowH:16,items,parent:this.panel,color:'lime'});
+    this.menu=new MenuList(this.scene,this.theme,{x:8,y:C?32:33,w:432,
+      rowH:C?32:16,items,parent:this.panel,color:'lime',...(C?{visibleRows:5,scale:2,valueScale:2}:{})});
+    if(keep){this.menu.setSelected(Math.min(keep.sel,items.length-1),true);this.menu.scrollTo(keep.top);}
   }
   _changePage(delta){
     this.page=(this.page+delta+songPageCount(this.tracks))%songPageCount(this.tracks);
@@ -258,8 +265,8 @@ export class SongLibraryView extends View {
 
 export class SoundManagerView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:448,h:238,title:'MANAGE SOUND',
-      color:'cyan',onClose:o.onClose,y:15,
+    super(scene,theme,{w:448,h:238,title:'MANAGE MUSIC',
+      color:'cyan',onClose:o.onClose,y:15,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'CHANGE'}]});
     this.labView=null;
     this.libraryView=null;
@@ -313,15 +320,20 @@ export class SoundManagerView extends View {
       ...(isDevMode()?[{kind:'action',label:'MUSIC LAB',color:'lime',
         sub:'USE REAL GAME ENGINE',onSelect:()=>this._openLab()}]:[]),
     ];
+    // Phone (#496): a scrolling window of five 32 px rows, each at the largest scale its words fit.
+    const C=this.compact;
+    const rows=C?menuItems.map(it=>{const f=fitMenuRow(it,428,{gutter:MENU_SCROLLBAR_W+2});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};}):menuItems;
     const selected=this.menu?.selected||0;
+    const top=this.menu?.top||0;
     this.menu?.destroy();
-    this.menu=new MenuList(this.scene,this.theme,{x:10,y:24,w:428,
-      rowH:17,items:menuItems,color:'cyan',parent:this.panel});
+    this.menu=new MenuList(this.scene,this.theme,{x:10,y:C?22:24,w:428,
+      rowH:C?32:17,items:rows,color:'cyan',parent:this.panel,...(C?{visibleRows:5,scale:2,valueScale:2}:{})});
     this.menu.setSelected(Math.min(selected,menuItems.length-1),true);
+    if(C)this.menu.scrollTo(top);
     if(!this._revealed){this._revealed=true;staggerMenuRows(this.scene,this.menu);}
     if(!this.note){
-      this.note=new NeonText(this.scene,this.theme,12,this.h-39,
-        'ORIGINAL STEMS + BIOME MELODY + ALL GAME DSP',{
+      this.note=new NeonText(this.scene,this.theme,12,this.compact?this.viewFrame.footerY+12:this.h-39,
+        'EACH SONG PLUS ITS BIOME MELODY, MIXED LIVE',{
           color:'text',outline:'none',
         });
       this.note.setAlpha(.6);
@@ -2147,7 +2159,7 @@ export class DailyModesView extends View {
  */
 export class DailyDraftEditorView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y});
+    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y,compactBack:true});
     this.store=scene.registry.get(REG.PROGRESSION)?.store;
     this.onPlay=o.onPlay;
     this.selected=0;
@@ -2159,9 +2171,10 @@ export class DailyDraftEditorView extends View {
     this.unbindDeco=theme.bind(()=>this._paintDeco());
     this.remaining=new NeonText(scene,theme,13,25,'',{color:'lime'});
     this.panel.add(this.remaining);
-    this.errorText=new NeonText(scene,theme,13,36,'LEFT/RIGHT ADJUST RANKS - NO SHARDS SPENT',{
+    this.errorText=new NeonText(scene,theme,13,36,this.compact?'PICK AN UPGRADE, THEN - / + - NO SHARDS SPENT':'LEFT/RIGHT ADJUST RANKS - NO SHARDS SPENT',{
       color:'text',outline:'none'});
     this.panel.add(this.errorText);
+    if(this.compact){this._buildCompact();this._paint();return;}
     DRAFT_UPGRADES.forEach((spec,i)=>{
       const y=this._rowY(i);
       const name=new NeonText(scene,theme,14,y,spec.label,{color:'text'});
@@ -2183,12 +2196,31 @@ export class DailyDraftEditorView extends View {
     this.panel.add(this.resetBtn);this.panel.add(this.playBtn);
     this._paint();
   }
+  /**
+   * Phone (#496): the twelve upgrades are one scrolling list of 32 px rows (rank or lock in the sub-label), and one
+   * pair of 44x32 - / + keys on the footer row changes the selected upgrade. A tap on a row selects it and adds a rank,
+   * like a click on any choice row. RESET and PLAY share the footer with BACK.
+   */
+  _buildCompact(){
+    const scene=this.scene,theme=this.theme,F=this.viewFrame;
+    // Each row's scales are fitted to its longest sub-label (the lock note), so a lock never overlaps the name.
+    const items=DRAFT_UPGRADES.map((spec,i)=>{
+      const f=fitMenuRow({kind:'action',label:spec.label,sub:upgradeLockText(spec.id)||'R8'},420,{gutter:MENU_SCROLLBAR_W+2});
+      return {kind:'action',label:spec.label,color:'lime',sub:'R0',subColor:'cyan',scale:f.scale,valueScale:f.valueScale,onSelect:()=>this._adjust(i,1)};
+    });
+    this.cmenu=new MenuList(scene,theme,{x:10,y:48,w:420,rowH:32,items,parent:this.panel,color:'lime',visibleRows:5,scale:2,valueScale:2});
+    const key=(x,w,label,color,fn)=>{const b=new Button(scene,theme,{x,y:F.footerY,w,h:32,label,color,fitScale:2,onClick:fn});this.panel.add(b);return b;};
+    this.minusBtn=key(12,44,'-','magenta',()=>this._adjust(this.cmenu.selected,-1));
+    this.plusBtn=key(60,44,'+','lime',()=>this._adjust(this.cmenu.selected,1));
+    this.resetBtn=key(116,96,'RESET','amber',()=>this._reset());
+    this.playBtn=key(216,F.footerRight-216,'PLAY','lime',()=>this.onPlay());
+  }
   /** Row baseline: DRAFT_ROW_GAP px apart from DRAFT_ROW0_Y; see draftEditorLayout() for the fit proof. */
   _rowY(i){return DRAFT_ROW0_Y+i*DRAFT_ROW_GAP;}
   _locked(id){return !upgradePrereqMet(id,this._ranks());}
   _ranks(){return this.store?.profile?.dailyDraft?.ranks||{};}
   _adjust(i,delta){
-    const id=this.itemRows[i]?.id;
+    const id=this.cmenu?DRAFT_UPGRADES[i]?.id:this.itemRows[i]?.id;
     if(!id)return;
     const changed=changeDraftRank(this._ranks(),id,delta);
     if(!changed.ok){
@@ -2217,6 +2249,16 @@ export class DailyDraftEditorView extends View {
   _paint(){
     const ranks=this._ranks();
     this.remaining.setText(`DRAFT ${DRAFT_BUDGET}  SPENT ${draftCost(ranks)}  LEFT ${DRAFT_BUDGET-draftCost(ranks)}`);
+    if(this.cmenu){
+      this.cmenu.items.forEach((it,i)=>{
+        const id=DRAFT_UPGRADES[i].id,locked=this._locked(id);
+        it.sub=locked?upgradeLockText(id):`R${ranks[id]||0}`;it.subColor=locked?'text':'cyan';it.tint=locked?undefined:'text';
+        const row=this.cmenu.rows?.[i];row?.sub?.setText?.(it.sub);row?.sub?.setColorKey?.(it.subColor);
+      });
+      this.cmenu.refresh();
+      this._paintDeco();
+      return;
+    }
     this.itemRows.forEach((row,i)=>{
       const locked=this._locked(row.id);
       row.name.setColorKey(i===this.selected?'lime':'text');
@@ -2234,7 +2276,7 @@ export class DailyDraftEditorView extends View {
   }
   _paintDeco(){
     const g=this.deco;
-    if(!g||!this.itemRows.length)return;
+    if(!g||(!this.itemRows.length&&!this.cmenu))return;
     const pal=this.theme.pal;
     const ranks=this._ranks();
     g.clear();
@@ -2268,6 +2310,10 @@ export class DailyDraftEditorView extends View {
   }
   handleAction(action){
     if(action==='cancel'){this.close();return true;}
+    if(this.cmenu){
+      if(action==='left'||action==='right'){this._adjust(this.cmenu.selected,action==='left'?-1:1);return true;}
+      return this.cmenu.handleAction(action);
+    }
     if(action==='up'||action==='down'){
       const slots=this.itemRows.length+3;
       this.selected=(this.selected+(action==='up'?-1:1)+slots)%slots;
@@ -2294,10 +2340,10 @@ export class DailyDraftEditorView extends View {
  */
 export class DailyDraftLeaderboardView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:202,title:"DAILY DRAFT // TODAY'S TOP 10",color:'amber',onClose:o.onClose});
+    super(scene,theme,{w:440,h:202,title:"DAILY DRAFT // TODAY'S TOP 10",color:'amber',onClose:o.onClose,compactBack:true});
     this.highlightId=o.highlightId;
     this.board=new LeaderboardTable(scene,theme,{x:12,y:25,w:416,entries:null,parent:this.panel});
-    this.panel.add(new NeonText(scene,theme,12,180,`RULES V${DRAFT_RULES_VERSION}  BUDGET ${DRAFT_BUDGET}  CLASSIC EXCLUDED`,{
+    this.panel.add(new NeonText(scene,theme,12,this.compact?this.viewFrame.footerY+12:180,`RULES V${DRAFT_RULES_VERSION}  BUDGET ${DRAFT_BUDGET}  CLASSIC EXCLUDED`,{
       color:'cyan',outline:'none'}));
     this.loadToken=0;
     this._load();

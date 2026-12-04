@@ -1239,6 +1239,30 @@ describe('#496 phone sub-screens: every tap target is at least 32 px (tools/qa/p
     v.destroy();
   }));
 
+  test('Daily Draft editor: a scrolling list of 32 px rows, and the footer - / + change the selected upgrade', () => phone(() => {
+    const s = scene();
+    let profile = { dailyDraft: { ranks: {} } };
+    const store = { get profile() { return profile; }, setDailyDraftRanks: (ranks) => { profile = { dailyDraft: { ranks } }; return { ok: true, profile }; } };
+    s.registry.set(REG.PROGRESSION, { store });
+    const onPlay = jest.fn();
+    const v = new Views.DailyDraftEditorView(s, s.theme, { onClose() {}, onPlay });
+    expectBig(v);
+    expect(v.cmenu.windowed).toBe(true);
+    expect(v.cmenu.rowH).toBe(32);
+    v.handleAction('down'); // HOP HEIGHT (no prerequisite)
+    const id = v.cmenu.items[v.cmenu.selected].label;
+    v.plusBtn.zone.emit('pointerdown');
+    v.plusBtn.zone.emit('pointerdown');
+    v.minusBtn.zone.emit('pointerdown');
+    const ranks = profile.dailyDraft.ranks;
+    expect(Object.values(ranks).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(texts(v.panel)).toContain('R1');
+    expect(id).toBe('HOP HEIGHT');
+    v.playBtn.zone.emit('pointerdown');
+    expect(onPlay).toHaveBeenCalled();
+    v.destroy();
+  }));
+
   test('Mission reroll: the rows are 32 px tap targets that select (touch could only reroll the first mission)', () => phone(() => {
     const s = scene();
     const rows = [{ id: 'a', title: 'GRAB 15 SHARDS IN A RUN' }, { id: 'b', title: 'LAND A FRONTFLIP' }, { id: 'c', title: '0.9 S OF AIR IN ONE JUMP' }];
