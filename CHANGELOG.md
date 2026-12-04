@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.34.1 — Industry-standard game analytics (2026-12-04)
+
+Analytics switch from minimal data to standard first-party game analytics, so players' real play can improve the game. They are never used for advertising, and nothing is sold or shared.
+
+### 🔧 Changed
+- **What is recorded:** visits and the page that sent the player, every run's raw distance, time, score, seed and run details, settings with their new values, load and responsiveness timings (web vitals), and full crash reports (message and stack) through PostHog error tracking.
+- **Personal-data filter:** instead of a fixed list of events, analytics drops anything that looks personal before sending: name, initials, e-mail, phone or address fields, e-mail- or phone-like text, and long free text.
+- **Feature flags and experiments** work. Session recording, surveys, autocapture and heatmaps stay off.
+- **PostHog's default IP handling:** PostHog sees the IP address, may store it and may derive location, as the privacy page says.
+- **Global Privacy Control** no longer switches analytics off; the Settings → DATA → ANALYTICS switch still does, and still erases the ID.
+- **The one-time Title analytics card is removed;** the PRIVACY page describes analytics.
+- **The PostHog US project key is built in.** Analytics never sends from `localhost`, `127.*`, `*.local`, Netlify previews or branch deploys, the dev server, or WebDriver browsers, so local play and CI stay silent. `BB_POSTHOG_KEY` overrides the key; `off` compiles analytics out.
+
 ## v2.34.0 — Launch hardening: saves that survive updates, a safe itch.io embed, honest analytics (2026-12-04)
 
 Before the first third-party (itch.io) release, after which keeping players' saves and records is a shipping obligation.
@@ -7,7 +20,7 @@ Before the first third-party (itch.io) release, after which keeping players' sav
 ### ✨ Added
 - **IMPORT SAVE** in Settings → DATA. It restores a file made with EXPORT SAVE (settings, profile and run history), shows level, Shards and run count before you confirm, backs up the current save first, then reloads. Runs are checked against their ledger hash; duplicates are skipped.
 - **Save migrations.** A small migration runner (`src/systems/migrations.js`) upgrades older profiles step by step. A save from a NEWER build is kept aside untouched and the game runs read-only with a `SAVE FROM A NEWER VERSION` chip, instead of resetting it to a blank profile and overwriting it. A golden v1 save fixture (`tests/fixtures/save/`) must keep loading with no field lost, and a version bump without a migration step fails the tests.
-- **Anonymous gameplay analytics (PostHog, US cloud)** replace the friends-and-family telemetry. On by default with a one-time notice, an ANALYTICS ON / OFF row in Settings → DATA, and the browser's Global Privacy Control honoured. It sends only a random ID and coarse events (run start / end buckets, settings key changed, an error hash), with no autocapture, session recording, names, typed text or IP storage. It is compiled out unless `BB_POSTHOG_KEY` is set at build time.
+- **Anonymous gameplay analytics (PostHog, US cloud)** replace the friends-and-family telemetry. On by default with a one-time notice, an ANALYTICS ON / OFF row in Settings → DATA, and the browser's Global Privacy Control honoured. It sends only a random ID and coarse events (run start / end buckets, settings key changed, an error hash), with no autocapture, session recording, names or typed text. PostHog sees the connecting IP address, may store it and may derive location, as the privacy page says. It is compiled out unless `BB_POSTHOG_KEY` is set at build time.
 - **itch.io share codes.** In the itch build, ghost and postcard SHARE copy a short message with the itch page link (`BB_ITCH_PAGE_URL`) and a paste code, since itch cannot pass a link into the game. Pasting the whole message into OPEN GHOST LINK or POSTCARD works.
 - **itch.io package CI** (`itch-package-qa.yml`): builds the ZIP and runs the game in a cross-site iframe (host and game on different sites) with an outbound-host allowlist.
 

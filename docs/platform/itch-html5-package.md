@@ -17,14 +17,20 @@ Optional build-time environment variables:
 
 - `BB_ITCH_PAGE_URL`: the itch.io project page URL. When set, it is included
   in the share text so pasted codes link back to the game page.
-- `BB_POSTHOG_KEY`: the PostHog **public** project key. Analytics is a no-op
-  without it. Never put a private or personal API key here.
+- `BB_POSTHOG_KEY`: overrides the PostHog **public** project key committed in
+  `src/systems/analytics/config.js`; `off` compiles analytics out. Never put a
+  private or personal API key here.
 
 Both are read by `tools/platform/build-itch-html5.mjs` (Vite defines
 `__BB_ITCH_PAGE_URL__` and `__BB_POSTHOG_KEY__`). posthog-js is a separate lazy
-chunk that is only fetched when a key is present and analytics is enabled. In
-the PostHog project settings, turn on **Discard client IP data**: the browser
-library cannot stop the ingestion server from seeing the request IP.
+chunk that is only fetched when a key is present and analytics is enabled.
+Analytics never sends from `localhost`, `127.*`, `*.local`, Netlify deploy
+previews or branch deploys, the Vite dev server, or a WebDriver-controlled
+browser, so local runs and CI stay silent.
+The PostHog project uses its default IP handling: the ingestion server records
+the request IP and may derive location, which the privacy page discloses.
+**Discard client IP data** is an optional stricter project setting: GeoIP and
+bot detection can still process the IP before it is discarded from events.
 
 Outputs `dist-itch/` and `bitstream-bluffs-itch-html5.zip` (both ignored by
 Git); `index.html` is at the **root** of the ZIP. The separate artifact build
@@ -46,12 +52,12 @@ the actual itch.io CDN iframe's storage, audio gesture and sandbox behavior.
 
 - The build sets `BB_HIDE_QA_HOOK=1` (no `window.__bbGame` unless `?qa=1`), refuses `BB_INCLUDE_TOOLS=1`, ships
   `music/thumbnails/` (no YouTube fallback) and defines `__BB_SHARE_MODE__='code'`. Optional build env:
-  `BB_ITCH_PAGE_URL` (included in share text) and `BB_POSTHOG_KEY` (plumbed to `__BB_POSTHOG_KEY__`).
+  `BB_ITCH_PAGE_URL` (included in share text) and `BB_POSTHOG_KEY` (overrides the committed key, or `off`).
 - itch cannot pass a hash/query into the iframe, so ghost and postcard sharing copies text instead of a link:
   `Ride my ghost in Bitstream Bluffs! <page>` / `In the game: MORE → ENTER SEED → OPEN GHOST LINK, then paste:` / code.
 - The splash watchdog keys off `window.__bbBooted` (set by `src/main.js`), not the hidden QA hook.
 - `npm run test:itch` serves host and game from different sites with itch's `allow=` list and fails on any
-  outbound host other than the R2 music host (plus PostHog US when `BB_POSTHOG_KEY` is set for the test as at build).
+  outbound host other than the R2 music host. It runs on `localhost`/`127.0.0.1`, where analytics never sends.
   Set `CHROMIUM_EXECUTABLE` if Playwright's own Chromium is not installed.
 
 ## Publication gates (not yet performed)
@@ -92,8 +98,9 @@ Record each outcome (pass, fail, or the observed behavior) in the release notes.
 - [ ] **DELETE ALL DATA does not affect another itch game's save.** Test with
       any other HTML5 itch game open in the same browser.
 - [ ] **No requests to `i.ytimg.com`** in the Network tab.
-- [ ] **Analytics is silent** when Settings → DATA → ANALYTICS is OFF or the
-      browser sends Global Privacy Control: no PostHog requests. Applies only
-      to builds that include analytics (see the environment variables above).
+- [ ] **Analytics arrives:** play one run, then check PostHog's Activity
+      page for `$pageview`, `run_start` and `run_end` from the itch origin.
+- [ ] **Analytics is silent** when Settings → DATA → ANALYTICS is OFF: no
+      PostHog requests in the Network tab.
 
 Official requirements: https://itch.io/docs/creators/html5
