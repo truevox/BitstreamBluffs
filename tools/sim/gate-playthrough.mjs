@@ -32,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { titleRequiredTexts } from './title-copy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -1381,6 +1382,7 @@ async function main() {
           const lastRow = rows[rows.length - 1] || null;
           return {
             count: rects.length,
+            dateKey: t.daily && t.daily.dateKey, // the TODAY card header depends on it (title-copy.mjs)
             // The exact Title strings the probe must have read, so "the probe measured the screen" is proven by finding the
             // screen's own copy rather than by a raw glyph count (the decluttered Title legitimately has only ~22 words).
             texts: rects.map((r) => r.text),
@@ -1401,9 +1403,10 @@ async function main() {
         // The probe must have really read the screen. The #494 Title is deliberately decluttered (four menu words, the TODAY card,
         // tagline, status line, hint and jukebox: ~22 glyph strings), so a >= 30 count no longer means "read the screen"; it
         // meant "counted lots of menu rows". Keep a sanity floor (>= 15) AND require the probe to find the specific Title copy it
-        // must find: every menu label, the tagline, the TODAY card's DAILY EVENT header and the hint line.
-        else if (out.count < 15 || ['START RUN', 'DAILY RUN', 'SHOP', 'MORE', TITLE_TAGLINE_TEXT, 'DAILY EVENT', 'MISSIONS'].some((x) => !out.texts.includes(x)) || !out.texts.some((x) => /^LV \d+ /.test(x)) || !out.texts.some((x) => /ENTER \/ A CONFIRM/.test(x))) {
-          fail('title: the probe actually measured the screen', `${out.count} glyphs read, missing ${JSON.stringify(['START RUN', 'DAILY RUN', 'SHOP', 'MORE', TITLE_TAGLINE_TEXT, 'DAILY EVENT', 'MISSIONS'].filter((x) => !out.texts.includes(x)))}; texts ${JSON.stringify(out.texts)}`);
+        // must find: every menu label, the tagline, the TODAY card's header (DAILY EVENT on an event day, TODAY otherwise; the game's
+        // own calendar decides, see tools/sim/title-copy.mjs) and the hint line.
+        else if (out.count < 15 || titleRequiredTexts(out.dateKey, TITLE_TAGLINE_TEXT).some((x) => !out.texts.includes(x)) || !out.texts.some((x) => /^LV \d+ /.test(x)) || !out.texts.some((x) => /ENTER \/ A CONFIRM/.test(x))) {
+          fail('title: the probe actually measured the screen', `${out.count} glyphs read, missing ${JSON.stringify(titleRequiredTexts(out.dateKey, TITLE_TAGLINE_TEXT).filter((x) => !out.texts.includes(x)))}; texts ${JSON.stringify(out.texts)}`);
         }
         else if (out.menuRows !== 4 || out.labels.join('|') !== 'START RUN|DAILY RUN|SHOP|MORE') fail('title: the menu has four rows (START RUN, DAILY RUN, SHOP, MORE)', `${out.menuRows}: ${JSON.stringify(out.labels)}`);
         else if (out.bad.length) fail('title: no two glyphs overlap', out.bad.slice(0, 4).join(' | '));
