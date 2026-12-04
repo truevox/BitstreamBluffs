@@ -30,6 +30,7 @@ import { HowToPlayView } from './HowToPlayView.js';
 import { AttemptHistoryView } from './AttemptHistoryView.js';
 import { SoundManagerView } from './Views.js';
 import { isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
+import { softwareRenderer } from '../systems/EffectsLevel.js';
 import { fullscreenSupport, isFullscreen, toggleFullscreen, applyScaleMode } from './DisplayMode.js';
 import { isDevMode, unlockDevMode } from '../systems/DevMode.js';
 import { defaultSettings } from '../systems/SaveStore.js';
@@ -293,9 +294,11 @@ export class SettingsView extends View {
   _cosmeticSlot() {
     const st = () => this._settings();
     return [
-      { kind: 'choice', label: 'SCREEN FX', options: [{ value: 'full', label: 'FULL' }, { value: 'reduced', label: 'REDUCED' }, { value: 'off', label: 'OFF' }],
-        desc: 'THE OLD-TV GLOW, DANGER AND SPEED EFFECTS. REDUCE MOTION LIMITS THIS TO REDUCED.',
-        get: () => st().effects || 'full', set: (v) => this._set('effects', v) },
+      { kind: 'choice', label: 'SCREEN FX', options: [{ value: 'auto', label: 'AUTO' }, { value: 'full', label: 'FULL' }, { value: 'reduced', label: 'REDUCED' }, { value: 'off', label: 'OFF' }],
+        desc: () => ((st().effects || 'auto') === 'auto'
+          ? `AUTO: FULL WITH A GRAPHICS CARD, REDUCED WITHOUT ONE. THIS DEVICE: ${softwareRenderer() ? 'REDUCED' : 'FULL'}.`
+          : 'THE OLD-TV GLOW, DANGER AND SPEED EFFECTS. REDUCE MOTION LIMITS THIS TO REDUCED.'),
+        get: () => st().effects || 'auto', set: (v) => this._set('effects', v) },
       { kind: 'choice', label: 'FLASHES', options: [{ value: 'on', label: 'ON' }, { value: 'reduced', label: 'REDUCED' }],
         desc: 'FULL-SCREEN FLASHES ON CRASHES AND BIG MOMENTS. REDUCED MAKES THEM SOFTER.',
         get: () => (st().flashes === 'reduced' ? 'reduced' : 'on'), set: (v) => this._set('flashes', v) },

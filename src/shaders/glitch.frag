@@ -26,6 +26,12 @@ uniform float uSpeed;    // 0..1 speed tier / velocity
 uniform float uCrash;    // 0 = none, else 0..1 progress of the crash beat window
 uniform float uCurve;    // CRT barrel strength (0 = flat; menus and off)
 uniform vec2 uResolution; // render size in px (set by Phaser PostFXPipeline)
+// Per-frame values derived from the uniforms above, computed once on the CPU (postUniforms.js) instead of per pixel
+uniform float uThSplit;     // threat RGB split in whole texels (0, 1 or 2)
+uniform float uCrashPx;     // crash RGB split in whole texels (0 = none)
+uniform float uSpeedFringe; // speed edge-fringe texels at the top tiers (0 = none)
+uniform float uThreatTear;  // 1 = threat tear bands and row jitter on
+uniform float uPulse;       // danger vignette pulse factor (1 = steady)
 
 varying vec2 outTexCoord;
 
@@ -76,8 +82,11 @@ void main() {
   }
   vec2 baseUv = uv;
   float I = uIntensity * mix(1.0, 0.4, uSafe);
-  vec3 col;
+  vec3 col = vec3(0.0);
 
+  // The glitch layer is compiled only into the variant used while a glitch runs (GLITCH_LAYER, see postUniforms.js):
+  // software GL (SwiftShader) cannot skip a branch it cannot prove uniform, so the lean variant leaves it out entirely.
+#ifdef GLITCH_LAYER
   if (I > 0.003) {
     float wRgb = kindIs(1.0);
     float wWob = kindIs(2.0);
@@ -137,20 +146,25 @@ void main() {
     float whole = step(0.9, hash11(tick * 2.3 + seed * 3.0)) * step(0.8, I);
     float inv = (1.0 - uSafe) * step(0.3, I) * max(flick * inBand * (0.4 + wStat + wDrop), whole * 0.8);
     col = mix(col, vec3(1.0) - col, clamp(inv, 0.0, 1.0));
-  } else {
-    col = tex(uv);
   }
+  bool glitched = I > 0.003;
+#else
+  bool glitched = false;
+#endif
+  // Without a glitch the plain sample is taken below, and only when the colour split does not already replace it.
+  bool sampled = glitched;
 
   // --- post layer driven by gameplay state (all scaled by the effects level; integer texel offsets only)
+  vec2 q0 = outTexCoord - 0.5;
+  float r2 = dot(q0, q0) * 2.0;
   if (uLevel > 0.0) {
-    float full = step(0.99, uLevel) * uMotion;
     float tick8 = floor(uTime * 8.0);
     float tick12 = floor(uTime * 12.0);
     vec2 puv = baseUv;
 
     // threat: horizontal tear bands + subtle row jitter, integer texels only (animated, full level only)
-    float th = uThreat * uThreat;
-    if (full > 0.5 && uThreat > 0.12) {
+    if (uThreatTear > 0.5) {
+      float th = uThreat * uThreat;
       float band = floor(baseUv.y * 14.0);
       float tb = hash21(vec2(band, tick8 + 41.0));
       float tearOn = step(1.0 - th * 0.22, tb);
@@ -160,25 +174,19 @@ void main() {
       float dirn = hash21(vec2(row2, tick12)) < 0.5 ? -1.0 : 1.0;
       puv += texel(tearOn * tearPx * dirn + jit * dirn, 0.0);
     }
-    // threat: RGB split grows 1 -> 2 whole texels (3 smeared the 12 px sled past reading at max threat)
-    float thSplit = (uLevel > 0.99 && uThreat > 0.35) ? floor(1.0 + clamp((uThreat - 0.35) / 0.65, 0.0, 1.0) * 1.999) : 0.0;
     // speed: faint chromatic fringe at the screen edges at the top tiers (whole texel, outward)
-    vec2 q0 = outTexCoord - 0.5;
-    float edge = smoothstep(0.62, 0.95, dot(q0, q0) * 2.0);
-    float spFringe = (uLevel > 0.99 && uSpeed > 0.66 && edge > 0.0) ? 1.0 + step(0.9, uSpeed) : 0.0;
-    float rgbPx = max(thSplit, spFringe);
-    // crash: hard frozen split during the hit-stop, easing out over the beat
-    float crashPx = 0.0;
-    if (uCrash > 0.0) crashPx = (uHard > 0.5 ? 5.0 : 2.0) * uLevel * (uCrash < 0.22 ? 1.0 : 1.0 - smoothstep(0.22, 1.0, uCrash));
-    crashPx = floor(crashPx + 0.5);
-    float splitPx = max(rgbPx, crashPx);
+    float spFringe = 0.0;
+    if (uSpeedFringe > 0.0) spFringe = smoothstep(0.62, 0.95, r2) > 0.0 ? uSpeedFringe : 0.0;
+    float splitPx = max(max(uThSplit, spFringe), uCrashPx);
     if (splitPx > 0.0 || puv != baseUv) {
       float sgn = (outTexCoord.x < 0.5) ? -1.0 : 1.0;
-      float sx = (crashPx > 0.0 || thSplit > 0.0) ? 1.0 : sgn;
+      float sx = (uCrashPx > 0.0 || uThSplit > 0.0) ? 1.0 : sgn;
       vec3 split = vec3(tex(puv + texel(splitPx * sx, 0.0)).r, tex(puv).g, tex(puv - texel(splitPx * sx, 0.0)).b);
-      // keep the glitch layer's result where a glitch is running (it already split the channels)
-      col = (uIntensity > 0.003) ? mix(col, split, 0.5) : split;
+      // keep the glitch layer's result where a glitch is running (uIntensity, not I: a faint reduced glitch still blends)
+      col = uIntensity > 0.003 ? mix(glitched ? col : tex(baseUv), split, 0.5) : split;
+      sampled = true;
     }
+    if (!sampled) { col = tex(baseUv); sampled = true; }
 
     // crash: inversion band sweeping top to bottom (hard flashes only), soft dark band otherwise
     if (uCrash > 0.0 && uCrash < 0.7) {
@@ -189,12 +197,12 @@ void main() {
     }
 
     // stepped (quantised) edge darkening: speed (neutral black) and threat (palette danger tint, 2 Hz pulse near max)
-    float d = clamp(dot(q0, q0) * 2.0, 0.0, 1.0);
+    float d = clamp(r2, 0.0, 1.0);
     float steps = floor(smoothstep(0.30, 0.95, d) * 4.0) / 4.0; // 4 hard steps, no gradient
-    float pulse = (uThreat > 0.8 && uMotion > 0.5) ? (0.7 + 0.3 * step(0.5, fract(uTime * 2.0))) : 1.0;
     col *= 1.0 - steps * uSpeed * 0.34 * uLevel;
-    col = mix(col, uDanger, steps * uThreat * 0.38 * uLevel * pulse);
+    col = mix(col, uDanger, steps * uThreat * 0.38 * uLevel * uPulse);
   }
+  if (!sampled) col = tex(baseUv);
 
   // --- always-on subtle CRT: alt-row scanlines, a faint phosphor mask, a gentle vignette, corners fade to the bg colour
   float crt = uCrt * uLevel;
@@ -203,8 +211,7 @@ void main() {
   float m = mod(floor(outTexCoord.x * uResolution.x), 3.0);
   vec3 mask = vec3(m < 0.5 ? 1.0 : 0.955, abs(m - 1.0) < 0.5 ? 1.0 : 0.955, m > 1.5 ? 1.0 : 0.955);
   col *= mix(vec3(1.0), mask * 1.015, crt * 0.8);
-  vec2 q = outTexCoord - 0.5;
-  col *= 1.0 - crt * 0.16 * smoothstep(0.35, 0.85, dot(q, q) * 2.0);
+  col *= 1.0 - crt * 0.16 * smoothstep(0.35, 0.85, r2);
   // rounded tube corners (hard-edged, integer pixels)
   if (uCurve > 0.0 && crtOn > 0.5) {
     vec2 px = abs(outTexCoord - 0.5) * uResolution;

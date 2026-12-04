@@ -41,7 +41,9 @@ import {DRAFT_BUDGET,DRAFT_RULES_VERSION,draftCost,validDraftRanks} from './Dail
  * @property {number} shakeIntensity     SHAKE INTENSITY 0..100 in steps of 25 (accessibility). Old saves: screenShake:false -> 0.
  * @property {boolean} screenShake       DERIVED (shakeIntensity > 0); false disables shake. Existing readers keep using it.
  * @property {number} shakeScale         DERIVED (shakeIntensity / 100): presentation-side camera shake multiplier.
- * @property {'full'|'reduced'|'off'} effects  post-process / screen-effect level (EffectsLevel.js); Reduce Motion caps it at 'reduced'.
+ * @property {'auto'|'full'|'reduced'|'off'} effects  post-process / screen-effect level (EffectsLevel.js); 'auto' = full with a GPU,
+ *                                     reduced on a software renderer; Reduce Motion caps it at 'reduced'.
+ * @property {1} fxAuto                 marks settings saved since SCREEN FX AUTO existed (see sanitizeSettings).
  * @property {'on'|'reduced'} flashes  full-screen flash strength (EffectsLevel.js flashAlphaMul).
  * @property {boolean} pauseOnBlur       pause a live run when the window loses focus (default on).
  * @property {'fit'|'integer'} scaleMode  FIT fills the window; integer = whole-number pixel-perfect scaling.
@@ -93,7 +95,7 @@ const IDB_TIMEOUT_MS = 2500;
 export function defaultSettings() {
   return {
     version: STORAGE.saveVersion, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.9, windVolume: 1, windEnabled: true, screenShake: true, shakeIntensity: 100, shakeScale: 1,
-    effects: 'full', flashes: 'on', pauseOnBlur: true, scaleMode: 'fit', keyBindings: {},
+    pauseOnBlur: true, scaleMode: 'fit', keyBindings: {},
     ghostBest: true, ghostLatest: true, kodiakPacks: 'same', telemetry: 'unset',
     attemptHistoryKeep: DEFAULT_ATTEMPT_KEEP, cemeteryMontage: DEFAULT_MONTAGE_STYLE,
     palette: 'default', controlLayout: DEFAULT_CONTROL_LAYOUT, touchOverlay: 'auto', touchRotate90: false, lastInitials: '',
@@ -105,7 +107,8 @@ export function defaultSettings() {
     dynamicOrchestra: false,
     pulp: 'original',
     reduceMotion: 'auto',
-    effects: 'full',
+    effects: 'auto',
+    fxAuto: 1,
     flashes: 'on',
     worldDance: true,
     musicVocals: false,
@@ -163,7 +166,11 @@ export function sanitizeSettings(raw) {
     screenShake: shakeIntensity > 0,
     shakeIntensity,
     shakeScale: shakeIntensity / 100,
-    effects: ['full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
+    // AUTO arrived after v2.32.0 wrote effects: 'full' into every save as its default: read that FULL as AUTO once
+    // (fxAuto marks settings saved since), so an explicit FULL chosen later is kept.
+    effects: raw.effects === 'full' && raw.fxAuto !== 1 ? 'auto'
+      : ['auto', 'full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
+    fxAuto: 1,
     flashes: raw.flashes === 'reduced' || raw.flashes === 'on' ? raw.flashes : d.flashes,
     pauseOnBlur: typeof raw.pauseOnBlur === 'boolean' ? raw.pauseOnBlur : d.pauseOnBlur,
     scaleMode: raw.scaleMode === 'integer' || raw.scaleMode === 'fit' ? raw.scaleMode : d.scaleMode,
@@ -187,8 +194,6 @@ export function sanitizeSettings(raw) {
     dynamicOrchestra: false,
     pulp: ['less','original','drone'].includes(raw.pulp) ? raw.pulp : d.pulp,
     reduceMotion: ['auto', 'on', 'off'].includes(raw.reduceMotion) ? raw.reduceMotion : d.reduceMotion,
-    effects: ['full', 'reduced', 'off'].includes(raw.effects) ? raw.effects : d.effects,
-    flashes: ['on', 'reduced'].includes(raw.flashes) ? raw.flashes : d.flashes,
     worldDance: typeof raw.worldDance === 'boolean' ? raw.worldDance : d.worldDance,
     musicVocals: raw.musicVocals === true,
     vocalGain: num(raw.vocalGain, d.vocalGain, 0, 1),
