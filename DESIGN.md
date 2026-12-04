@@ -477,8 +477,11 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
   ACCESSIBILITY, DATA (Q / E switch tabs). Every row has a one-line description. New rows: FULLSCREEN,
   SCALING (FIT WINDOW / PIXEL-PERFECT), SHAKE INTENSITY (0-100% in 25% steps; replaces the on/off toggle, old saves map
   `screenShake:false` to 0), PAUSE WHEN UNFOCUSED, KEYBOARD REMAP (key -> pad-button layer only, `KeyBindings.js`, with
-  conflict detection and per-action reset), ABOUT / CREDITS, PRIVACY, EXPORT SAVE, RESET SETTINGS (keeps progress) and
-  DELETE ALL DATA (offers EXPORT FIRST, then a hold-to-delete button). WIND and SLED WIND are one slider. Developer tools
+  conflict detection and per-action reset), ABOUT / CREDITS, PRIVACY, ANALYTICS (ON / OFF; locked OFF when the browser
+  sends Global Privacy Control; ANALYTICS ID row shows the anonymous id while on), EXPORT SAVE, IMPORT SAVE (file
+  picker, confirm dialog with level / bank / runs, backup first, then reload), RESET SETTINGS (keeps progress) and
+  DELETE ALL DATA (offers EXPORT FIRST, then a hold-to-delete button; erases only the game's own exact keys and
+  databases, never another game's on a shared origin). WIND and SLED WIND are one slider. Developer tools
   (MUSIC LAB, KODIAK PACKS, MUSEUM tools) sit in a hidden DEVELOPER tab (tap the version 7 times, or `?dev=1`).
 - **Destructive actions are confirmed** with `SettingsDialog`, focus on the safe choice, Esc / pad B cancels. Pause RESTART
   and QUIT TO TITLE ask first; on an Official Daily the copy is stronger (`GIVE UP DAILY ATTEMPT?`, danger colour).
@@ -491,7 +494,10 @@ Reading order: WHAT HAPPENED (CRASHED + the crash-cause line), HOW YOU DID (scor
 - **Safety net** (`src/platform/crashGuard.js`, `webglSupport.js`): an uncaught error shows an on-brand crash screen with a
   copyable report, version and RELOAD, never a blank canvas; no WebGL shows a styled explanation; a profile that cannot be
   read is quarantined under a backup key instead of overwritten, and the player is told; memory-only storage shows a
-  persistent `PROGRESS NOT SAVED` chip (`StorageNotice.js`). Boot shows an inline palette splash and a Preload progress bar.
+  persistent `PROGRESS NOT SAVED` chip (`StorageNotice.js`); a save from a NEWER build is kept aside untouched, the store
+  goes read-only and the chip reads `SAVE FROM A NEWER VERSION - PROGRESS NOT SAVED`. A one-time, dismissible analytics
+  card (`AnalyticsNotice.js`) points to Settings > DATA; it never blocks play. Boot shows an inline palette splash and a
+  Preload progress bar.
 - **About** (`AboutView.js`): credits (game, music by Maxi), stable version, `ALL RIGHTS RESERVED.` (no LICENSE file yet; the
   owner decides), and the privacy note. The version is always shown in a corner of Settings and About.
 

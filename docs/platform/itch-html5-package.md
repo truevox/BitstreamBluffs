@@ -20,9 +20,11 @@ Optional build-time environment variables:
 - `BB_POSTHOG_KEY`: the PostHog **public** project key. Analytics is a no-op
   without it. Never put a private or personal API key here.
 
-Note: at the commit where this section was written, no source file in the
-repository reads either variable, and no PostHog client is bundled. Confirm
-against the current `src/` before relying on either one.
+Both are read by `tools/platform/build-itch-html5.mjs` (Vite defines
+`__BB_ITCH_PAGE_URL__` and `__BB_POSTHOG_KEY__`). posthog-js is a separate lazy
+chunk that is only fetched when a key is present and analytics is enabled. In
+the PostHog project settings, turn on **Discard client IP data**: the browser
+library cannot stop the ingestion server from seeing the request IP.
 
 Outputs `dist-itch/` and `bitstream-bluffs-itch-html5.zip` (both ignored by
 Git); `index.html` is at the **root** of the ZIP. The separate artifact build
