@@ -38,7 +38,12 @@ try {
     for(const type of ['keydown','keyup']) window.dispatchEvent(new KeyboardEvent(type,{code:'KeyC',key:'c',keyCode:67,which:67,bubbles:true,cancelable:true}));
     tk.step(5);
   },{hazard,flaky});
-  pass('Game Over C opens Coach',await page.evaluate(()=>!!window.__tk.g.scene.getScene('GameOverScene').coachView));
+  // The coach session is a lazy chunk (CrashCoachHook): C opens it once the import resolves, so wait for it.
+  pass('Game Over C opens Coach',await page.evaluate(async()=>{
+    const tk=window.__tk,deadline=performance.now()+10000;
+    while(!tk.g.scene.getScene('GameOverScene').coachView&&performance.now()<deadline){tk.step(1);await new Promise(r=>setTimeout(r,0));}
+    return !!tk.g.scene.getScene('GameOverScene').coachView;
+  }));
   const result=await page.evaluate(async()=>{
     const tk=window.__tk;
     const deadline=performance.now()+45000;
@@ -52,6 +57,7 @@ try {
   });
   console.log('COACH',JSON.stringify({timings:result.timings,failure:result.failure,scenes:result.scenes,errors:result.errors,summary:result.result?.summary,searched:result.result?.searched,errorsCount:result.result?.errors,cause:result.cause}));
   pass('real engine searched candidates',!!result.result&&result.result.searched>0&&result.result.errors<result.result.searched);
+  pass('every searched candidate was really simulated (no errors)',result.result.errors===0);
   if(flaky){
     pass('flaky engine candidate was rejected',result.result.unstable>0&&result.result.survivors.length===0);
     pass('no alternative shown',await page.evaluate(()=>{const v=window.__tk.g.scene.getScene('GameOverScene').coachView;return v.result.survivors.length===0&&v.result.unstable>0&&v.altBtn.disabled===true;}));

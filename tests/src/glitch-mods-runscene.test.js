@@ -334,6 +334,22 @@ describe('record, ledger and replay', () => {
     // an unknown id in a foreign tape is dropped
     expect(runScene(base([[REG.GHOST_REPLAY, { ...tape, glitchMod: 'bogus' }]])).glitchModId).toBeNull();
   });
+
+  test('a replay applies the RECORDED boosts exactly as the live run did (Head Start once desynced every replay at tick 4)', () => {
+    const live = runScene(base([[REG.PROFILE, BOOSTED_PROFILE]]));
+    expect(live.appliedBoosts).toEqual(['errorCorrection', 'headStart']);
+    const header = withBody(live)._ghostHeader();
+    expect(header.boosts).toEqual(['errorCorrection', 'headStart']);
+    const tape = { ...header, inputs: [], checkpoints: [] };
+    // the replaying device owns NO boosts and has none switched on: only the tape decides
+    const replay = runScene(base([[REG.GHOST_REPLAY, tape], [REG.PROFILE, UP_ON]]));
+    expect(replay.appliedBoosts).toEqual(live.appliedBoosts);
+    expect(replay.opening).toEqual(live.opening);
+    expect(replay.opening.speedMul).toBeGreaterThan(1);
+    expect(replay.boostFx).toEqual(live.boostFx);
+    expect(replay.shieldCharges).toBe(live.shieldCharges);
+    expect(replay.modded).toBe(true);
+  });
 });
 
 describe('#424 Resume: the suspended run\'s ranks and mod come from the SAVE (REG.RESUME_LOADOUT), never the live profile', () => {

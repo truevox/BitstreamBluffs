@@ -99,7 +99,25 @@ describe('runCoach', () => {
     const out = await runCoach({ ...base, simulate: boom, budget: 4 });
     expect(out.survivors).toEqual([]);
     expect(out.errors).toBe(4);
-    expect(out.summary).toContain('4 could not be simulated');
+    // nothing was simulated, so the summary must not say "none survived"
+    expect(out.summary).toBe('Could not test any of 4 nearby input variations: boom. This says nothing about whether you could have survived.');
+    expect(out.errorReason).toBe('boom');
+    expect(out.errorReasons).toEqual({ boom: 4 });
+    expect(out.sensitivity.summary).toBe('No variation could be tested');
+  });
+  it('a partial failure keeps the result and names the most common reason in player words', async () => {
+    const ok = fakeSimulator({ winLo: 9000, winHi: 9001 });
+    let n = 0;
+    const flaky = async (...a) => {
+      n++;
+      if (n % 2 === 0) throw new Error('desync at tick 1200 (checkpoint): the engine did not reproduce the tape\'s prefix');
+      return ok.simulate(...a);
+    };
+    const out = await runCoach({ ...base, simulate: flaky, budget: 6 });
+    expect(out.errors).toBe(3);
+    expect(out.errorReason).toBe('the replay engine did not reproduce your run (it drifted at 10.0 s, checkpoint check)');
+    expect(out.summary).toMatch(/none survived\. This search is not exhaustive\. 3 could not be simulated \(the replay engine did not reproduce your run \(it drifted at 10\.0 s, checkpoint check\)\)\./);
+    expect(out.sensitivity.points.filter((p) => p.outcome === 'error')).toHaveLength(3);
   });
   it('an unsupported tape searches nothing, says why, and never calls simulate', async () => {
     const sim = fakeSimulator({ winLo: 842, winHi: 846 });
@@ -199,7 +217,9 @@ describe('butterflyData', () => {
   it('tiers by size, and ignores unstable and error candidates', () => {
     expect(butterflyData([r('hop-shift', 5, 'survived', 'hop 42 ms later')]).summary).toBe('Sensitive: shifting your hop by 42 ms changed the outcome');
     expect(butterflyData([r('hop-shift', 10, 'survived', 'hop 83 ms later')]).summary).toMatch(/^Somewhat sensitive/);
-    expect(butterflyData([r('hop-shift', 1, 'unstable', 'hop 8 ms later'), r('hop-shift', 2, 'error')]).summary).toMatch(/^No shift of up to 17 ms/);
+    // an errored shift tested nothing, so it does not widen the "searched" range
+    expect(butterflyData([r('hop-shift', 1, 'unstable', 'hop 8 ms later'), r('hop-shift', 2, 'error')]).summary).toMatch(/^No shift of up to 8 ms/);
+    expect(butterflyData([r('hop-shift', 1, 'error'), r('hop-shift', 2, 'error')]).summary).toBe('No variation could be tested');
     expect(butterflyData([r('edge-shift', -1, 'survived', 'tuck press 8 ms earlier')]).summary).toBe('Very sensitive: shifting your tuck press by 8 ms changed the outcome');
   });
   it('falls back honestly for non-shift survivors and empty input', () => {

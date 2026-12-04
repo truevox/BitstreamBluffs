@@ -349,7 +349,9 @@ export class RunScene extends Phaser.Scene {
       this.upgradeRun = { enabled: Object.keys(ranks).length > 0, ranks, effects: upgradeEffects(ranks) };
       const boosts = Array.isArray(replay.boosts) ? replay.boosts : [];
       this.loadout = { boosts: Object.fromEntries(boosts.map((id) => [id, true])) };
-      this.unlockedBoosts = Object.fromEntries(boosts.map((id) => [id, true]));
+      // Owned means a positive number (Boosts.boostUnlocked, like the profile's unlocked.boosts): `true` reads as NOT owned,
+      // which silently dropped every recorded boost on replay (Head Start desynced every takeover / coach replay at tick 4).
+      this.unlockedBoosts = Object.fromEntries(boosts.map((id) => [id, 1]));
     }
     // RUN GLITCH MOD (GlitchMods.js): the pre-run draft pick, a run constant frozen here exactly like the loadout. Read-and-clear of
     // the one-shot registry key keeps a later start that skips the draft (Daily, a start that bypasses the draft) stock; Pause RESTART re-sets it to keep the run's mod. Only an ELIGIBLE run may carry

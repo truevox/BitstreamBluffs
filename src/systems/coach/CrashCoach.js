@@ -46,15 +46,46 @@ const survivedAll = (res, untilTick) => !!res && res.survived === true && !(isIn
 
 const seconds = (ms) => `${ms < 10000 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)} s`;
 
-function summaryOf({ searched, survivors, unstable, errors, budgetExhausted, unsupported, cancelled, elapsedMs }) {
+/**
+ * A simulator error in player words, with the raw detail kept (a player can read it back to us). Ticks become seconds.
+ * @param {unknown} e
+ * @returns {string}
+ */
+export function errorReason(e) {
+  const raw = String((e && e.message) || e || 'unknown error').replace(/\s+/g, ' ').trim();
+  const at = (tick) => `${(Number(tick) / SIM_TICK_HZ).toFixed(1)} s`;
+  let m = raw.match(/^desync at tick (\d+) \((pose|checkpoint)\)/);
+  if (m) return `the replay engine did not reproduce your run (it drifted at ${at(m[1])}, ${m[2]} check)`;
+  m = raw.match(/^the engine refused this tape(?: \((.+)\))?/);
+  if (m) return `the replay engine refused the edited run${m[1] ? ` (${m[1]})` : ''}`;
+  m = raw.match(/^illegal candidate: (.+)$/);
+  if (m) return `an edited input was not one a player could make (${m[1]})`;
+  if (/did not start/.test(raw)) return 'the hidden replay did not start';
+  return raw.length > 120 ? `${raw.slice(0, 117)}...` : raw;
+}
+
+/** The most common error reason, or null. Ties go to the one seen first. */
+function topReason(reasons) {
+  let best = null;
+  for (const [r, n] of reasons) if (!best || n > best[1]) best = [r, n];
+  return best ? best[0] : null;
+}
+
+function summaryOf({ searched, survivors, unstable, errors, errorReason: why, budgetExhausted, unsupported, cancelled, elapsedMs }) {
   const noun = searched === 1 ? 'variation' : 'variations';
   const took = elapsedMs > 0 ? ` in ${seconds(elapsedMs)}` : '';
+  // Nothing was actually simulated: "none survived" would claim a result the search never got.
+  if (searched > 0 && errors === searched) {
+    let s = `Could not test any of ${searched} nearby input ${noun}: ${why || 'every simulation failed'}. This says nothing about whether you could have survived.`;
+    if (cancelled) s += ' Search was cancelled.';
+    return s;
+  }
   let s = survivors.length
     ? `Searched ${searched} nearby input ${noun}${took}; ${survivors.length} survived.`
     : `Searched ${searched} nearby input ${noun}${took}; none survived. This search is not exhaustive.`;
   if (cancelled) s += ' Search was cancelled.';
   if (unstable) s += ` ${unstable} ${unstable === 1 ? 'was' : 'were'} dropped because the result did not repeat.`;
-  if (errors) s += ` ${errors} could not be simulated.`;
+  if (errors) s += ` ${errors} could not be simulated${why ? ` (${why})` : ''}.`;
   if (budgetExhausted) s += ' Search stopped at its budget.';
   if (unsupported) s += ` No variations were generated: ${unsupported}.`;
   return s;
@@ -103,6 +134,8 @@ export async function runCoach({
   let searched = 0;
   let unstable = 0;
   let errors = 0;
+  /** reason -> count, in first-seen order */
+  const errorReasons = new Map();
 
   for (const c of candidates) {
     if (shouldStop && shouldStop()) { cancelled = true; break; }
@@ -130,6 +163,8 @@ export async function runCoach({
     } catch (e) {
       if (e && e.name === 'CoachCancelled') { cancelled = true; searched--; results.pop(); break; }
       rec.outcome = 'error';
+      rec.error = errorReason(e);
+      errorReasons.set(rec.error, (errorReasons.get(rec.error) || 0) + 1);
       errors++;
     }
     if (onProgress) {
@@ -139,9 +174,11 @@ export async function runCoach({
   const elapsedMs = hasClock ? now() - t0 : 0;
 
   const unsupported = support.ok ? null : support.reason;
+  const why = topReason(errorReasons);
   return {
-    cause, searched, survivors, unstable, errors, budgetExhausted, unsupported, cancelled, elapsedMs, branchTick, untilTick,
-    summary: summaryOf({ searched, survivors, unstable, errors, budgetExhausted, unsupported, cancelled, elapsedMs }),
+    cause, searched, survivors, unstable, errors, errorReason: why, errorReasons: Object.fromEntries(errorReasons),
+    budgetExhausted, unsupported, cancelled, elapsedMs, branchTick, untilTick,
+    summary: summaryOf({ searched, survivors, unstable, errors, errorReason: why, budgetExhausted, unsupported, cancelled, elapsedMs }),
     sensitivity: butterflyData(results, { branchTick }),
   };
 }

@@ -3,7 +3,8 @@
  * pure and deterministic, and none mutates the tape it is given.
  *
  * A tape stores pad rows `[tickDelta, bits, tilt127]` (GhostTape.js). This module reads them tick by tick, proposes small
- * edits near the end of the run (hop earlier/later, no hop, an extra hop, a different lean, an edge of tuck/trick moved)
+ * edits near the end of the run (hop earlier/later, no hop, an extra hop, a different lean, an edge of tuck/trick moved, a
+ * parachute or air brake held from a moment before the crash)
  * and builds a NEW tape for each edit, re-encoded the way GhostRecorder writes rows (dedup, every-tick edge rows).
  *
  * "Legal" = a pad a real player could produce, in the encodePad bit semantics:
@@ -34,13 +35,17 @@ const BITS_MAX = 0xfffff;
 
 /** Where an extra hop may be added, in ticks before the crash. */
 export const ADD_HOP_OFFSETS = Object.freeze([-120, -90, -60, -45, -30, -20, -12]);
+/** Where a parachute / air brake hold may start, in ticks before the crash (it is then held through the end of the tape). */
+export const ADD_TRICK_OFFSETS = Object.freeze([-90, -60, -45, -30, -20, -120, -12]);
+/** Airborne tools a candidate may switch on that the run did not use. */
+export const ADD_TRICK_FIELDS = Object.freeze(['parachute', 'airBrake']);
 /** Analog tilt tweaks, in 1/127 units, smallest first. */
 export const TILT_DELTAS_127 = Object.freeze([-16, 16, -48, 48]);
 const KEYBOARD_TILTS = Object.freeze([-127, 0, 127]);
 const DEFAULT_HOP_HOLD_TICKS = 12;
 /** Candidates taken from each group per round-robin round (hop timing is the main lever, so it gets the most). */
-const ROUND_WEIGHTS = Object.freeze({ 'hop-shift': 4, 'hop-drop': 1, 'hop-add': 1, 'edge-shift': 1, 'lean-shift': 1, 'lean-set': 1 });
-const GROUP_ORDER = Object.freeze(['hop-shift', 'hop-drop', 'hop-add', 'edge-shift', 'lean-shift', 'lean-set']);
+const ROUND_WEIGHTS = Object.freeze({ 'hop-shift': 4, 'hop-drop': 1, 'hop-add': 1, 'trick-add': 2, 'edge-shift': 1, 'lean-shift': 1, 'lean-set': 1 });
+const GROUP_ORDER = Object.freeze(['hop-shift', 'hop-drop', 'hop-add', 'trick-add', 'edge-shift', 'lean-shift', 'lean-set']);
 
 const isInt = (v) => typeof v === 'number' && Number.isSafeInteger(v);
 // A span of sim ticks in player units (a tick is 1/120 s): '50 ms', never 'ticks'.
@@ -93,21 +98,23 @@ export function padStates(tape, lo, hi) {
 
 /**
  * Is this per-tick pad sequence something a real player could produce? Checks every adjacent pair in [from, to] (indices;
- * default all).
+ * default all). `fields` limits the press/edge pairing check to those held fields (default all of them): a candidate
+ * answers for the inputs it edited, not for how the recorded run's other buttons were encoded.
  * @param {{bits:number[], tilt:number[]}} s
- * @param {{from?:number, to?:number}} [range]
+ * @param {{from?:number, to?:number, fields?:string[]}} [range]
  * @returns {{ok:true}|{ok:false, reason:string, index:number}}
  */
 export function isLegalPadSequence(s, range = {}) {
   const from = Math.max(0, range.from ?? 0);
   const to = Math.min(s.bits.length - 1, range.to ?? s.bits.length - 1);
+  const fields = Array.isArray(range.fields) ? EDGE_HELD_FIELDS.filter((f) => range.fields.includes(f)) : EDGE_HELD_FIELDS;
   for (let i = from; i <= to; i++) {
     const b = s.bits[i];
     if (!(b >>> 0 === b) || b > BITS_MAX) return { ok: false, reason: 'bits outside the 20 defined pad bits', index: i };
     if (!isInt(s.tilt[i]) || s.tilt[i] < -127 || s.tilt[i] > 127) return { ok: false, reason: 'tilt outside [-127, 127]', index: i };
     if (i === 0) continue;
     const p = s.bits[i - 1];
-    for (const f of EDGE_HELD_FIELDS) {
+    for (const f of fields) {
       const edge = (b & EDGE_BIT[f]) !== 0;
       const held = (b & HELD_BIT[f]) !== 0;
       const wasHeld = (p & HELD_BIT[f]) !== 0;
@@ -156,9 +163,10 @@ export function lastInputEdges(tape, crashTick, windowTicks) {
 /**
  * @typedef {Object} Candidate
  * @property {string} id stable id, e.g. 'hop-shift:850:-6'
- * @property {'hop-shift'|'hop-drop'|'hop-add'|'edge-shift'|'lean-shift'|'lean-set'} kind
+ * @property {'hop-shift'|'hop-drop'|'hop-add'|'trick-add'|'edge-shift'|'lean-shift'|'lean-set'} kind
  * @property {string} label human text, e.g. 'hop 6 ticks earlier'
- * @property {number|null} offsetTicks signed shift (negative = earlier); for hop-add the tick offset from the crash; else null
+ * @property {number|null} offsetTicks signed shift (negative = earlier); for hop-add / trick-add the tick offset from the crash;
+ *   else null
  * @property {number} branchTick first tick that may differ from the tape
  * @property {Array<{field:string, from:number, to:number, value:boolean|number}>} sets edits: field = value on ticks [from, to)
  */
@@ -175,7 +183,7 @@ function* edgesNearestFirst(edges) {
 
 /**
  * Deterministic, ordered list of legal perturbations. The list interleaves the groups (hop timing, no hop, extra hop,
- * tuck/trick edges, lean timing, lean value) so a small budget still samples every lever.
+ * parachute / air brake held, tuck/trick edges, lean timing, lean value) so a small budget still samples every lever.
  * @param {object} tape
  * @param {{branchTick:number, crashTick:number, maxShift?:number, budget?:number}} o
  * @returns {Candidate[]}
@@ -234,6 +242,19 @@ export function enumerateCandidates(tape, { branchTick, crashTick, maxShift = 12
     if (!ok) continue;
     groups['hop-add'].push(mk({ id: `hop-add:${off}`, kind: 'hop-add', label: `add a hop ${plural(-off)} before the crash`, offsetTicks: off,
       sets: [{ field: 'hop', from: a, to: b, value: true }] }));
+  }
+
+  // trick-add: hold the parachute or the air brake from a moment before the crash through the end of the tape (past the
+  // last row the pad keeps that hold). Only where the run was not already holding it there; the engine decides whether it
+  // does anything (both only act in the air).
+  for (const off of ADD_TRICK_OFFSETS) {
+    for (const f of ADD_TRICK_FIELDS) {
+      const a = crashTick + off;
+      if (a < branchTick || a > hi || held(f, a - 1) || held(f, a)) continue;
+      const name = f === 'airBrake' ? 'air brake' : f;
+      groups['trick-add'].push(mk({ id: `trick-add:${f}:${off}`, kind: 'trick-add', label: `hold ${name} from ${plural(-off)} before the crash`,
+        offsetTicks: off, sets: [{ field: f, from: a, to: END, value: true }] }));
+    }
   }
 
   // --- tuck / trick edges: each transition moves on its own -------------------------------------------------------
@@ -380,7 +401,7 @@ export function applyCandidate(tape, candidate) {
     }
   }
   if (minT <= maxT) {
-    const legal = isLegalPadSequence(S, { from: Math.max(0, minT - 1 - lo), to: Math.min(S.bits.length - 1, maxT + 1 - lo) });
+    const legal = isLegalPadSequence(S, { from: Math.max(0, minT - 1 - lo), to: Math.min(S.bits.length - 1, maxT + 1 - lo), fields: Object.keys(touched) });
     if (!legal.ok) throw illegal(`${legal.reason} (tick ${lo + legal.index})`);
   }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Boosted runs replay again; Crash Coach tries parachute / air brake (2026-12-04)
+
+### 🐛 Fixed (headline)
+- **Practice, the Crash Coach and replays now work for boosted runs.** A replay rebuilt the run's owned boosts as `true` where ownership is a positive number, so it silently dropped every recorded boost. A Head Start run replayed slower from the first frame and desynced at tick 4 ("THE TAPE DESYNCED AT TICK 4 (POSE)"), which also made every Crash Coach variation fail; Error Correction runs desynced the first time the shield saved them. Live runs are unchanged (no SIM_REVISION bump; existing tapes now replay correctly).
+
+### ✨ Added
+- **Crash Coach tries the parachute and the air brake.** The search now also holds the parachute or the air brake from several moments before the crash (100 ms to 1 s), not only moving inputs you already made. In the hazard browser proof the engine finds "hold air brake from 750 ms before the crash" as a re-validated survivor.
+
+### 🐛 Fixed
+- **Crash Coach no longer says "none survived" when it simulated nothing.** If every variation fails to simulate, the screen says SEARCH COULD NOT RUN and gives the reason (e.g. the replay engine drifted from your run at 12.3 s). A partial failure names its most common reason. The Butterfly line ignores variations that could not be simulated.
+- **A recorded quirk on one button no longer rejects edits to another.** Candidate legality checks only the buttons the candidate changed.
+- **The Crash Coach Chromium proof works again** (it waits for the lazily loaded coach) and now fails if any variation could not be simulated.
+
 ## v2.34.1 — Industry-standard game analytics (2026-12-04)
 
 Analytics switch from minimal data to standard first-party game analytics, so players' real play can improve the game. They are never used for advertising, and nothing is sold or shared.

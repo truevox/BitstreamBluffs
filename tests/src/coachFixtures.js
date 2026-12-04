@@ -10,17 +10,19 @@ import { lastInputEdges } from '../../src/systems/coach/Perturb.js';
  * @param {number[][]} [o.tucks] same, for tuck
  * @param {number[][]} [o.corks] same, for corkscrew
  * @param {number[][]} [o.leans] [fromTick, toTick, tilt127]; tilt held on [from, to)
+ * @param {number[][]} [o.chutes] same as hops, for the parachute (held, with its press edge)
  */
-export function makeTape({ endTick, hops = [], tucks = [], corks = [], leans = [], header = {} }) {
+export function makeTape({ endTick, hops = [], tucks = [], corks = [], leans = [], chutes = [], header = {} }) {
   const inPulse = (list, t) => list.some(([a, b]) => t >= a && t < b);
   const rec = new GhostRecorder({ seed: 'coach-seed', biomeMask: 0, mode: 'normal', ...header });
   for (let t = 1; t <= endTick; t++) {
     const hop = inPulse(hops, t);
+    const chute = inPulse(chutes, t);
     const lean = leans.find(([a, b]) => t >= a && t < b);
     rec.input(t, {
-      push: true, hop, tuck: inPulse(tucks, t), corkscrew: inPulse(corks, t),
+      push: true, hop, tuck: inPulse(tucks, t), corkscrew: inPulse(corks, t), parachute: chute,
       tilt: lean ? lean[2] / 127 : 0, heli: 0,
-      pressed: { hop: hop && !inPulse(hops, t - 1) },
+      pressed: { hop: hop && !inPulse(hops, t - 1), parachute: chute && !inPulse(chutes, t - 1) },
     });
   }
   rec.lastTick = endTick;
