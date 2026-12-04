@@ -17,6 +17,7 @@
  */
 import { measureText, FONT_LINE_H } from './PixelFont.js';
 import { rect, overlaps, insideScreen } from './MissionsLayout.js';
+import { jukeboxTouchPanelLayout } from './JukeboxLayout.js';
 
 export { rect, overlaps, insideScreen };
 
@@ -74,6 +75,13 @@ export function toastRect(lines = TOAST.lines) {
 /** The jukebox mini player (JukeboxHUD default strip 141x31), top right. */
 export const JUKEBOX = Object.freeze({ x: 335, y: 4, w: 141, h: 31 });
 export const jukeboxRect = () => rect(JUKEBOX.x, JUKEBOX.y, JUKEBOX.w, JUKEBOX.h);
+/**
+ * Phone (compact) jukebox: the strip is ONE 32 px tap target that opens the player panel (JukeboxHUD touch mode). It is
+ * lifted to y 3 so its 32 px still end above the compact cause line (y 36).
+ */
+export const COMPACT_JUKEBOX = Object.freeze({ x: 335, y: 3, w: 141, h: 32 });
+/** Where the phone player panel opens (JukeboxHUD queueAt): right-aligned under the strip, over the panels. */
+export const COMPACT_JUKEBOX_PANEL_AT = Object.freeze({ x: 476 - 230, y: 40 });
 
 // ---------------------------------------------------------------------------- the two panels (y 66..178)
 
@@ -440,6 +448,7 @@ export function compactGameOverLayout() {
     }),
     HINT,
     OFFER: null,
+    JUKEBOX: COMPACT_JUKEBOX,
     toggles: Object.freeze(toggles),
   };
 }
@@ -521,6 +530,13 @@ export function compactTargets(s = {}) {
     add('tools-back', T.back, 'tools');
     return out;
   }
+  if (s.jukeboxOpen) {
+    // the player panel is modal over the screen: its four keys are the targets while it is open
+    const at = COMPACT_JUKEBOX_PANEL_AT;
+    for (const k of jukeboxTouchPanelLayout().keys) add(`jukebox-${k.id}`, rect(at.x + k.x, at.y + k.y, k.w, k.h), 'jukebox');
+    return out;
+  }
+  add('jukebox', rect(COMPACT_JUKEBOX.x, COMPACT_JUKEBOX.y, COMPACT_JUKEBOX.w, COMPACT_JUKEBOX.h), 'header');
   add('toggle-report', C.toggles.report, 'row');
   if (s.board !== false && !s.entry) add('toggle-board', C.toggles.board, 'row');
   add('toggle-tools', C.toggles.tools, 'row');

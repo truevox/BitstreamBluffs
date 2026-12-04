@@ -42,7 +42,7 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
-import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
 import { TitleMoreView } from '../ui/TitleMoreView.js';
 import { useCompactLayout } from '../ui/TouchProfile.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
@@ -139,7 +139,9 @@ export class TitleScene extends Phaser.Scene {
     this._bindIdleInputs();
     // Compact song/transport keys top-right, beside the logo; the queue opens under it, over the card.
     const jb = TITLE_BANDS.jukebox;
-    this.jukebox = new JukeboxHUD(this, theme, { x: jb.x, y: jb.y, variant: 'compact', queueAt: { x: GAME_WIDTH - 236, y: jb.y + jb.h + 4 } });
+    // Phone (#496): the strip is one 32 px tap target that opens the player panel (52x32 keys), not four 12 px keys.
+    this.jukebox = new JukeboxHUD(this, theme, { x: jb.x, y: jb.y, variant: 'compact', touch: this.compact === true,
+      queueAt: { x: GAME_WIDTH - 236, y: jb.y + (this.compact ? COMPACT_TITLE_JUKEBOX.h : jb.h) + 4 } });
     // One soundtrack across Title, Run and Game Over. Browser policy may
     // defer sound until the first gesture, but it is requested immediately.
     this.game.registry.get(REG.AUDIO)?.startMenuMusic?.();
