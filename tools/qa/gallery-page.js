@@ -89,6 +89,14 @@
     await init(o);
     step(o.frames || 260, 2);
     const meta = { scene: 'TitleScene', frames: o.frames || 260 };
+    // o.level: a profile at that Sync Level with every biome up to it unlocked (so Profile has signature toggles)
+    if (o.level) {
+      const t0 = scn('TitleScene');
+      const lv = (t0.registry.get('content')?.progression?.levels || []);
+      const row = lv.find((l) => l.level === o.level);
+      t0.registry.set('profile', { ...(t0.registry.get('profile') || {}), xp: row ? row.xpMin : 0, level: o.level, bank: o.bank ?? 1500,
+        pendingBiomes: lv.filter((l) => l.biome && l.level <= o.level).map((l) => l.biome) });
+    }
     if (o.menu || o.more) {
       const t = scn('TitleScene');
       let i = o.menu ? t.menu.items.findIndex((x) => x.label === o.menu) : -1;
@@ -111,6 +119,11 @@
       }
     }
     if (o.jukebox) { scn('TitleScene').jukebox._toggleQueue(); step(10, 2); meta.jukebox = true; }
+    // o.call: call a method on the open view (e.g. Profile's _openSignatures); o.down: press DOWN n times on the view
+    if (o.call) { const t = scn('TitleScene'); t.view[o.call](); step(45, 2); meta.call = o.call; }
+    // o.scroll: scroll the open view's list window to that first row (clamped), the way a drag would
+    if (o.scroll !== undefined) { const t = scn('TitleScene'); t.view.menu.scrollTo(o.scroll); step(20, 2); meta.scroll = t.view.menu.top; }
+    if (o.down) { const t = scn('TitleScene'); for (let k = 0; k < o.down; k++) { t.view.handleAction('down'); step(4, 2); } step(20, 2); meta.down = o.down; }
     return meta;
   };
 
