@@ -45,6 +45,34 @@ export function toggleLabel(row) {
  * returned separately and so is not covered by `overlappingPairs(items)`, that overflowed.
  */
 export const PROFILE_PANEL = Object.freeze({ w: 416, h: 240 });
+/** Phone Profile (#496): the one 32 px button that opens the SIGNATURES list, under the SIGNATURES heading (y 132). */
+export const PROFILE_SIG_BUTTON = Object.freeze({ x: 12, y: 146, w: 392, h: 32 });
+/**
+ * Phone SIGNATURES screen (#496): a scrolling list of every biome at a 32 px pitch, scale 2. Desktop size; the View
+ * phone frame grows it 16 px (to 246) and puts a 96x32 BACK at y 208, under the list (24 + 5 * 32 = 184) and the
+ * summary line (y 190).
+ */
+export const SIGNATURES_VIEW = Object.freeze({ w: 416, h: 230, list: { x: 10, y: 24, w: 396 }, rowH: 32, visibleRows: 5, summaryY: 190 });
+
+/**
+ * Rows of the phone SIGNATURES list, in order: the toggles first (what a player can change), then a heading and
+ * every other signature as a read-only line (name, LVL n while locked, SEEN / DONE).
+ * @param {{toggles:object[], nameRows:object[]}} o toggles = biome toggle rows (toggleLabel input), nameRows from profileLayout
+ * @returns {Array<{kind:'toggle'|'heading'|'name', id?:string, text:string, color:string, alpha?:number, sub?:string, subColor?:string, row?:object}>}
+ */
+export function signatureListRows({ toggles = [], nameRows = [] } = {}) {
+  const out = toggles.map((r) => ({ kind: 'toggle', id: r.id, text: toggleLabel(r).text, color: toggleLabel(r).color, row: r }));
+  if (nameRows.length) {
+    out.push({ kind: 'heading', text: toggles.length ? 'OTHER SIGNATURES' : 'SIGNATURES', color: 'magenta' });
+    for (const n of nameRows) {
+      // The name on the left, LVL n / SEEN / DONE right-aligned (a row `sub`), so the name keeps scale 2 longer.
+      const tail = [n.lvl ? `LVL ${n.lvl}` : '', n.state ? BIOME_STATE_TAGS[n.state] : ''].filter(Boolean).join('  ');
+      out.push({ kind: 'name', id: n.id, text: n.name, sub: tail || undefined, subColor: n.state ? STATE_COLORS[n.state] : 'text',
+        color: n.reached ? 'amber' : 'text', alpha: n.reached ? 1 : 0.55 });
+    }
+  }
+  return out;
+}
 
 /**
  * Screen position of the Title level badge: the top of the right-hand cabinet card (MissionsLayout.TITLE_CARD),
@@ -220,7 +248,18 @@ export function profileLayout(o = {}) {
   };
   const prog = sanitizeBiomeProgress(p.biomeProgress);
   const namedOnly = order.filter((id) => !isToggle(id));
-  namedOnly.forEach((id, i) => {
+  // Phone (#496): the names and the 9 px toggle rows cannot be 32 px targets in this panel, so the whole list moves
+  // to its own scrolling SIGNATURES screen (signatureListRows) and one 32 px button opens it.
+  const compact = o.compact === true;
+  // The same facts per name row, for that screen: name, LVL n while locked, SEEN / DONE.
+  const nameRows = [];
+  namedOnly.forEach((id) => {
+    const has = reached.has(id);
+    const lv = levelOf(id);
+    const st = prog.completed.includes(id) ? 'completed' : prog.encountered.includes(id) ? 'encountered' : null;
+    nameRows.push({ id, name: label(id), reached: has, lvl: !has && lv ? lv : null, state: st });
+  });
+  if (!compact) namedOnly.forEach((id, i) => {
     const x = NAME_COL_X[i % NAME_COLS];
     const y = NAME_TOP + Math.floor(i / NAME_COLS) * NAME_PITCH;
     const has = reached.has(id);
@@ -243,9 +282,9 @@ export function profileLayout(o = {}) {
   // The toggle menu's band: below the last name row, sized so the deepest row still clears the panel
   // floor. Five signatures is the worst case; a sixth would push past h, which is why the height is
   // computed from `order` rather than hardcoded.
-  const nameRows = Math.max(1, Math.ceil(namedOnly.length / NAME_COLS));
+  const nameRowCount = Math.max(1, Math.ceil(namedOnly.length / NAME_COLS));
   const lastNameBottom = namedOnly.length
-    ? NAME_TOP + (nameRows - 1) * NAME_PITCH + GLYPH_H
+    ? NAME_TOP + (nameRowCount - 1) * NAME_PITCH + GLYPH_H
     : NAME_TOP - NAME_PITCH + GLYPH_H; // no plain rows: sit directly under the header
   // W6: eleven signatures cannot stack in one column. At 9px pitch, 11 rows from y 142 reach 241 while
   // BACK starts at 218, so the last three would be covered by a button the player cannot see through —
@@ -292,9 +331,16 @@ export function profileLayout(o = {}) {
   // Physical rows the menu occupies: with two columns that is the taller column, not the row count, which
   // is what the overlap test has to measure.
   const togglePhysicalRows = toggleCount ? TOGGLE_ROWS_PER_COL : 0;
+  if (compact) {
+    return {
+      w: PROFILE_PANEL.w, h: PROFILE_PANEL.h, items, bar, toggleMenu: null, compact: true,
+      toggleRowCount: 0, togglePhysicalRows: 0, achButton, achUnlocked, achTotal, shopButton, titlesButton,
+      sigButton: { ...PROFILE_SIG_BUTTON }, nameRows, signatureToggleCount: toggleCount,
+    };
+  }
   return {
     w: PROFILE_PANEL.w, h: PROFILE_PANEL.h, items, bar, toggleMenu,
-    toggleRowCount: toggleCount, togglePhysicalRows, achButton, achUnlocked, achTotal, shopButton, titlesButton,
+    toggleRowCount: toggleCount, togglePhysicalRows, achButton, achUnlocked, achTotal, shopButton, titlesButton, nameRows,
   };
 }
 
