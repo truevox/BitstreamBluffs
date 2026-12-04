@@ -27,3 +27,16 @@ export function shareText(kind, code, page = itchPageUrl()) {
   const where = kind === 'postcard' ? POSTCARD_PASTE_PATH : GHOST_PASTE_PATH;
   return `${headline}${page ? ' ' + page : ''}\nIn the game: ${where}, then paste:\n${code}`;
 }
+
+/**
+ * A recipient often pastes the WHOLE copied share message, not just its last line. When the pasted text spans
+ * several lines and carries `marker` (e.g. 'bbghost=' or 'BBPC1.'), return everything from the LAST marker on (a
+ * wrapped code keeps its continuation lines; callers already strip whitespace); otherwise return the text
+ * unchanged, so single-line codes and web links behave exactly as before.
+ */
+export function extractPastedCode(text, marker) {
+  const raw = String(text ?? '');
+  if (!/[\r\n]/.test(raw)) return raw;
+  const at = raw.lastIndexOf(marker);
+  return at >= 0 ? raw.slice(at) : raw;
+}

@@ -82,3 +82,20 @@ describe('postcard share paths',()=>{
   expect(c.code).toBe('BBPC1.abc');
  });
 });
+
+describe('extractPastedCode (whole share message pasted)', () => {
+  test('single-line input is returned unchanged', async () => {
+    const { extractPastedCode } = await import('../../src/platform/shareMode.js');
+    expect(extractPastedCode('  https://x.test/#bbghost=1.abc ', 'bbghost=')).toBe('  https://x.test/#bbghost=1.abc ');
+    expect(extractPastedCode('BBPC1.abc', 'BBPC1.')).toBe('BBPC1.abc');
+  });
+  test('the full ghost and postcard messages yield their codes', async () => {
+    const { extractPastedCode, shareText } = await import('../../src/platform/shareMode.js');
+    expect(extractPastedCode(shareText('ghost', 'bbghost=1.ab.cd', 'https://x.itch.io/bsb'), 'bbghost=')).toBe('bbghost=1.ab.cd');
+    expect(extractPastedCode(shareText('postcard', 'BBPC1.xyz', ''), 'BBPC1.').replace(/\s+/g, '')).toBe('BBPC1.xyz');
+  });
+  test('a wrapped code keeps its continuation lines', async () => {
+    const { extractPastedCode } = await import('../../src/platform/shareMode.js');
+    expect(extractPastedCode('BBPC1.abc\ndef\nghi', 'BBPC1.').replace(/\s+/g, '')).toBe('BBPC1.abcdefghi');
+  });
+});

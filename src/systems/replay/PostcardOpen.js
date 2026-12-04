@@ -3,6 +3,7 @@
  * decode -> postcardCompatible -> fingerprint-only takeover descriptor -> validateTakeoverDescriptor. The trust check itself is the
  * fingerprint at tick N, made by RunScene's seek; this module only refuses what can be refused up front.
  */
+import { extractPastedCode } from '../../platform/shareMode.js';
 import { decodePostcard, postcardCompatible, buildPostcardDescriptor, MAX_ENCODED_POSTCARD_CHARS, POSTCARD_PREFIX } from './Postcard.js';
 import { validateTakeoverDescriptor } from './Takeover.js';
 
@@ -18,7 +19,7 @@ export async function openPostcardText(text, o = {}) {
     const raw = String(text === undefined || text === null ? '' : text);
     // Bound the work before touching the text: a huge paste is refused, not scanned.
     if (raw.length > MAX_ENCODED_POSTCARD_CHARS * 2) return fail('too-large', 'this is too large to be a postcard');
-    const code = raw.replace(/^﻿/, '').replace(/\s+/g, '');
+    const code = extractPastedCode(raw.replace(/^\ufeff/, ''), POSTCARD_PREFIX).replace(/\s+/g, '');
     if (!code) return fail('empty', 'paste a postcard code or open a .bbpostcard file');
     const dec = await decodePostcard(code, o.codec ? { codec: o.codec } : {});
     if (!dec.ok) return dec;
