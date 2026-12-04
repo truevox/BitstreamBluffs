@@ -20,6 +20,11 @@ import { View } from './View.js';
  * Music Lab (developer surface). Split out of Views.js so it is lazy-loaded with the Lab views behind dev mode.
  */
 
+/** True only in a Vite dev build, where /music-review/ is served. Production (and ?dev=1 on a shipped build) has no such page. */
+export const PIANO_REVIEW_IN_BUILD = (() => {
+  try { return import.meta.env?.DEV === true; } catch { return false; }
+})();
+
 
 /** Actual-engine research lab. The only trusted place to check note-event
  * transcription, exact media lengths and timing, sound swap alignment,
@@ -110,10 +115,12 @@ export class SoundLabView extends View {
     }).setDisabled(true);
     // A separate, research-only A/B/C audio page. It does not swap any
     // game stem, modify the published score, change user settings or save.
-    this.pianoButton=new Button(scene,theme,{
+    // public/music-review is stripped from production builds (vite.config.js),
+    // so the button is offered only where the page is served (Vite dev).
+    this.pianoButton=PIANO_REVIEW_IN_BUILD?new Button(scene,theme,{
       x:340,y:235,w:48,h:14,label:'PIANO',color:'amber',
       onClick:()=>this._openPianoReview(),parent:this.panel,
-    });
+    }):null;
     this._markKey=event=>{
       if(!this.alive||this.inspector||this.mixerView||event?.repeat)return;
       if(this.lab?.pack)this._markIssue();
