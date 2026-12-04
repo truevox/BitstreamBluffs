@@ -425,7 +425,12 @@ export class SettingsView extends View {
   async _deleteAll() {
     this.dialog?.bodyText.setText('DELETING..');
     try { this.game.registry.get(REG.SAVE_STORE)?._db?.close?.(); } catch { /* best effort */ }
-    await deleteAllGameData({ win: window });
+    try {
+      await deleteAllGameData({ win: window });
+    } catch {
+      this.dialog?.bodyText.setText('DELETE FAILED - STORAGE BLOCKED.\nHOLD THE RED BUTTON TO TRY AGAIN.');
+      return;
+    }
     window.location.reload();
   }
 
