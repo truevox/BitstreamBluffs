@@ -331,6 +331,12 @@ describe('View phone footer (compactBack): 96x32 BACK, panel stays on screen', (
     expect(F.y + F.h).toBeLessThanOrEqual(270 - 2);
     expect(F.h).toBeGreaterThanOrEqual(h); // never shrinks the content area
   });
+  test('a centred view stays centred on its grown height (the ghost-link smoke waits on this)', () => {
+    for (const h of [180, 200, 244, 250]) {
+      const F = Vm.viewFrame({ w: 400, h, compact: true });
+      expect(F.y).toBe(Math.round((270 - F.h) / 2));
+    }
+  });
   test('desktop frame is the classic 68x16 BACK at h - 22, unchanged', () => {
     expect(Vm.viewFrame({ w: 400, h: 200, compact: false }).back).toEqual({ x: 324, y: 178, w: 68, h: 16 });
   });

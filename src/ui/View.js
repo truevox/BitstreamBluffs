@@ -28,7 +28,9 @@ export function viewFrame({ w, h, y, compact }) {
   const y0 = y !== undefined ? y : Math.round((GAME_HEIGHT - h) / 2);
   if (!compact) return { w, h, y: y0, back: { x: w - 76, y: h - 22, w: 68, h: 16 }, footerY: h - 22, footerRight: w - 76 - 6 };
   const H = Math.min(GAME_HEIGHT - 4, h + COMPACT_GROW);
-  const Y = Math.max(2, Math.min(y0, GAME_HEIGHT - 2 - H));
+  // A centred view stays centred on its grown height (smokes and the open animation expect round((270-h)/2));
+  // an explicit y is kept, clamped so the grown panel stays on screen.
+  const Y = y === undefined ? Math.round((GAME_HEIGHT - H) / 2) : Math.max(2, Math.min(y0, GAME_HEIGHT - 2 - H));
   const B = COMPACT_BACK;
   const back = { x: w - B.inset - B.w, y: H - B.bottom - B.h, w: B.w, h: B.h };
   return { w, h: H, y: Y, back, footerY: back.y, footerRight: back.x - 6 };
