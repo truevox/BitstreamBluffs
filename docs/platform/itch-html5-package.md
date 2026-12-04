@@ -22,9 +22,11 @@ Optional build-time environment variables:
 
 Both are read by `tools/platform/build-itch-html5.mjs` (Vite defines
 `__BB_ITCH_PAGE_URL__` and `__BB_POSTHOG_KEY__`). posthog-js is a separate lazy
-chunk that is only fetched when a key is present and analytics is enabled. In
-the PostHog project settings, turn on **Discard client IP data**: the browser
-library cannot stop the ingestion server from seeing the request IP.
+chunk that is only fetched when a key is present and analytics is enabled.
+The PostHog project uses its default IP handling: the ingestion server records
+the request IP and derives an approximate location (state or country), which
+the privacy page discloses. **Discard client IP data** is an optional stricter
+project setting; it removes location breakdowns.
 
 Outputs `dist-itch/` and `bitstream-bluffs-itch-html5.zip` (both ignored by
 Git); `index.html` is at the **root** of the ZIP. The separate artifact build

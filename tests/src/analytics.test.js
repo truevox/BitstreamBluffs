@@ -101,6 +101,8 @@ describe('lazy load and privacy config', () => {
       capture_pageleave: false, disable_session_recording: true, disable_surveys: true, advanced_disable_flags: true,
       persistence: 'localStorage', persistence_name: PERSISTENCE_NAME, person_profiles: 'identified_only', mask_all_text: true,
     });
+    // PostHog's default IP handling (approximate location) is intentional: no deprecated `ip` override.
+    expect(cfg).not.toHaveProperty('ip');
     expect(lib.capture).toHaveBeenCalledWith('run_start', { biome: 'debutmont', mode: 'normal', app_version: '1.2.3', build: 'web' });
     expect(a.status().anonymousId).toMatch(/^abcd1234/);
     expect(a._queueLength()).toBe(0);

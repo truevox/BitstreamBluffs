@@ -123,7 +123,7 @@ export function createAnalytics(o = {}) {
         save_referrer: false, save_campaign_params: false,
         persistence: 'localStorage', persistence_name: PERSISTENCE_NAME, consent_persistence_name: CONSENT_NAME,
         person_profiles: 'identified_only', mask_all_text: true, mask_all_element_attributes: true,
-        ip: false, property_denylist: ['$ip', '$referrer', '$referring_domain', '$pathname'],
+        property_denylist: ['$ip', '$referrer', '$referring_domain', '$pathname'],
         before_send: (ev) => scrubEvent(ev, origin),
       });
       ph = lib;
