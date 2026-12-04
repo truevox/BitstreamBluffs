@@ -9,6 +9,30 @@ import { Button } from './Button.js';
 import { uiSfx } from './Sound.js';
 import { transitionIn, transitionOut } from './Motion.js';
 import { measureText } from './PixelFont.js';
+import { useCompactLayout } from './TouchProfile.js';
+
+/**
+ * Phone (compact) footer for views that opt in with `compactBack: true` (#496 follow-up): the panel grows by
+ * COMPACT_GROW px at the bottom (moved up if it would leave the screen) and BACK becomes a 96x32 scale-2 target in
+ * the bottom-right corner. Footer buttons of the view use `compactFooter()` for the same 32 px row.
+ */
+export const COMPACT_GROW = 16;
+export const COMPACT_BACK = Object.freeze({ w: 96, h: 32, inset: 8, bottom: 6 });
+
+/**
+ * Pure geometry of an opted-in view (tests read it). y is the panel's screen top.
+ * @param {{w:number,h:number,y?:number,compact:boolean}} o
+ * @returns {{w:number,h:number,y:number,back:{x:number,y:number,w:number,h:number},footerY:number,footerRight:number}}
+ */
+export function viewFrame({ w, h, y, compact }) {
+  const y0 = y !== undefined ? y : Math.round((GAME_HEIGHT - h) / 2);
+  if (!compact) return { w, h, y: y0, back: { x: w - 76, y: h - 22, w: 68, h: 16 }, footerY: h - 22, footerRight: w - 76 - 6 };
+  const H = Math.min(GAME_HEIGHT - 4, h + COMPACT_GROW);
+  const Y = Math.max(2, Math.min(y0, GAME_HEIGHT - 2 - H));
+  const B = COMPACT_BACK;
+  const back = { x: w - B.inset - B.w, y: H - B.bottom - B.h, w: B.w, h: B.h };
+  return { w, h: H, y: Y, back, footerY: back.y, footerRight: back.x - 6 };
+}
 
 /**
  * Base: centred panel with a BACK button.
@@ -28,35 +52,53 @@ export class View {
    *          hints?:Array<{keys?:string[],key?:string,label?:string}>, hintsAt?:'tab'|'foot'}} o
    *   `hints` draws a keycap row: in the title-tab line (right-aligned, the default) or at the panel foot,
    *   left of BACK. A tab-row hint that would run into the title tab is dropped, never overlapped.
+   *   `compactBack` opts the view into the phone footer (see viewFrame): on a compact touch layout the panel grows
+   *   and BACK is 96x32 at scale 2. `this.compact` tells the view which profile it is in.
    */
   constructor(scene, theme, o) {
     this.scene = scene;
     this.theme = theme;
     this.onClose = o.onClose;
     this.alive = true;
+    this.compact = o.compactBack === true && useCompactLayout(scene);
+    const F = viewFrame({ w: o.w, h: o.h, y: o.y, compact: this.compact });
+    this.viewFrame = F; // (not `frame`: CemeteryMontageView owns a graphics by that name)
     const x = Math.round((GAME_WIDTH - o.w) / 2);
-    const y = o.y !== undefined ? o.y : Math.round((GAME_HEIGHT - o.h) / 2);
+    const y = F.y;
     this.frameColorKey = o.color || 'cyan';
-    this.panel = new Panel(scene, theme, { x, y, w: o.w, h: o.h, title: o.title, color: this.frameColorKey, fillAlpha: 1 });
+    this.panel = new Panel(scene, theme, { x, y, w: o.w, h: F.h, title: o.title, color: this.frameColorKey, fillAlpha: 1 });
     this.panel.setDepth(500);
     this.w = o.w;
-    this.h = o.h;
+    this.h = F.h;
     this.back = new Button(scene, theme, {
-      x: o.w - 76, y: o.h - 22, w: 68, h: 16, label: o.backLabel || 'BACK', color: 'magenta', onClick: () => this.close(),
+      x: F.back.x, y: F.back.y, w: F.back.w, h: F.back.h, label: o.backLabel || 'BACK', color: 'magenta',
+      scale: this.compact ? 2 : 1, onClick: () => this.close(),
     });
     this.panel.add(this.back);
     this.hintRow = null;
     if (o.hints && o.hints.length) {
       const foot = o.hintsAt === 'foot';
       const caps = new Keycaps(scene, theme, {
-        x: foot ? 12 : o.w - 10, y: foot ? o.h - 19 : 2, items: o.hints, align: foot ? 'left' : 'right', color: this.frameColorKey,
+        x: foot ? 12 : o.w - 10, y: foot ? this.h - 19 : 2, items: o.hints, align: foot ? 'left' : 'right', color: this.frameColorKey,
       });
       // the tab is the title plus 16 px padding, a 10 px slant and the three data ticks (~26 px)
       const tabEnd = measureText(String(o.title || '')) + 16 + 10 + 26;
       if (!foot && caps.x < tabEnd) caps.destroy();
       else { this.panel.add(caps); this.hintRow = caps; }
     }
-    transitionIn(scene, this.panel, { w: o.w, h: o.h, color: theme.color(this.frameColorKey) });
+    // Keycap hints are keyboard / pad help: on a phone they only crowd the footer, so the compact profile drops them.
+    if (this.compact && this.hintRow && o.hintsAt === 'foot') { this.hintRow.destroy(); this.hintRow = null; }
+    transitionIn(scene, this.panel, { w: o.w, h: this.h, color: theme.color(this.frameColorKey) });
+  }
+
+  /**
+   * A footer button rect: on the compact profile a 32 px tall button on BACK's row, else the given desktop rect.
+   * @param {{x:number,y:number,w:number,h:number}} desk the desktop rect @param {number} [w] compact width (default desk.w)
+   * @param {number} [x] compact x (default desk.x)
+   */
+  compactFooter(desk, w = desk.w, x = desk.x) {
+    if (!this.compact) return desk;
+    return { x, y: this.viewFrame.footerY, w, h: COMPACT_BACK.h };
   }
 
   close() {

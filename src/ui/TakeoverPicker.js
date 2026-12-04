@@ -24,7 +24,7 @@ export class TakeoverPicker extends View {
    * @param {{tape:object, rulesetId:string, onClose:function():void, onLaunch:function(number):void}} o
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 360, h: 176, title: 'REPLAY TAKEOVER', color: 'amber', onClose: o.onClose,
+    super(scene, theme, { w: 360, h: 176, title: 'REPLAY TAKEOVER', color: 'amber', onClose: o.onClose, compactBack: true,
       hints: [{ keys: ['←', '→'], label: '1 S' }, { keys: ['SHIFT'], label: '5 S' }, { keys: [',', '.'], label: '1 TICK' }], hintsAt: 'foot' });
     this.tape = o.tape;
     this.onLaunch = o.onLaunch;
@@ -50,10 +50,10 @@ export class TakeoverPicker extends View {
     this.map = this.scene.add.graphics();
     this.panel.add(this.map);
     this.trace = decodeTrace(o.tape);
-    this.goBtn = new Button(scene, theme, { x: 12, y: 142, w: 130, h: 16, label: 'TAKE CONTROL', color: 'lime', onClick: () => this.launch() });
+    this.goBtn = new Button(scene, theme, { ...this.compactFooter({ x: 12, y: 142, w: 130, h: 16 }), label: 'TAKE CONTROL', color: 'lime', onClick: () => this.launch() });
     this.panel.add(this.goBtn);
     this.momentBtn = new Button(scene, theme, {
-      x: 152, y: 142, w: 120, h: 16, label: 'NEXT MOMENT', color: 'cyan', onClick: () => this.nextMoment(),
+      ...this.compactFooter({ x: 152, y: 142, w: 120, h: 16 }, 102, 148), label: 'NEXT MOMENT', color: 'cyan', onClick: () => this.nextMoment(),
     });
     this.momentBtn.setDisabled(this.moments.length < 2);
     this.panel.add(this.momentBtn);

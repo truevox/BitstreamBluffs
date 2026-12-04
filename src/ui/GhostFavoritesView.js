@@ -11,10 +11,25 @@ import { ellipsize } from './PixelFont.js';
 import { copyText } from './Clipboard.js';
 import { createGhostLink, createGhostFile, GHOST_LINK_RECOMMENDED_URL, GhostLinkError } from '../systems/ghost/GhostLink.js';
 import { GHOST_COURSE_ROWS, readGhostCourseRows } from './ghost-course-rows.js';
+import { useCompactLayout } from './TouchProfile.js';
 
 const ROW_Y = 49;
 const ROW_H = 19;
 const FAV_GAP = 6;
+/**
+ * Phone (compact) geometry: 32 px tall SAVE / SHOW targets at a 33 px pitch, the footer actions on BACK's row and the
+ * explanatory footer lines dropped (the status line takes the subtitle's place while it has something to say).
+ */
+export const GHOSTS_COMPACT = Object.freeze({
+  h: 244, rowY: 46, rowH: 33, btnH: 32, favGap: 6, textDy: 12,
+  save: { x: 236, w: 60 }, show: { x: 300, w: 40 },
+  archive: { x: 12, w: 102 }, share: { x: 124, w: 116 },
+});
+/** Row tops of the compact lineup (panel-local). */
+export function ghostsCompactRowY(i, slot) {
+  const C = GHOSTS_COMPACT;
+  return C.rowY + i * C.rowH + (slot === undefined ? 0 : C.favGap);
+}
 
 export class GhostFavoritesView extends View {
   /**
@@ -23,7 +38,8 @@ export class GhostFavoritesView extends View {
    * @param {{library:import('../systems/ghost/GhostLibrary.js').GhostLibrary, tape:object, onClose:function():void}} o
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 352, h: 194, title: 'COURSE GHOSTS', color: 'magenta', onClose: o.onClose,
+    const compact = useCompactLayout(scene);
+    super(scene, theme, { w: 352, h: compact ? GHOSTS_COMPACT.h : 194, title: 'COURSE GHOSTS', color: 'magenta', onClose: o.onClose, compactBack: true,
       hints: [{ keys: ['↑', '↓'], label: 'ROW' }, { keys: ['←', '→'], label: 'SHOW' }, { keys: ['ENTER'], label: 'SELECT' }] });
     this.library = o.library;
     this.onEvidence = o.onEvidence || null;
@@ -40,47 +56,58 @@ export class GhostFavoritesView extends View {
     const text = (x, y, value, color = 'text') => this.panel.add(
       new NeonText(scene, theme, x, y, value, { color, outline: 'none' }));
     text(12, 22, `THIS RUN  ${fmtInt(this.tape.distanceM || 0)} M`);
-    text(12, 34, 'FOR THE NEXT RUN ON THIS COURSE', 'cyan');
-    text(314, 34, 'SHOW', 'cyan');
+    const C = GHOSTS_COMPACT;
+    this.subtitle = new NeonText(scene, theme, 12, 34, 'FOR THE NEXT RUN ON THIS COURSE', { color: 'cyan', outline: 'none' });
+    this.panel.add(this.subtitle);
+    text(this.compact ? C.show.x + 6 : 314, 34, 'SHOW', 'cyan');
     this.rows = GHOST_COURSE_ROWS.map(({ label, slot }, i) => {
-      const y = ROW_Y + i * ROW_H + (slot === undefined ? 0 : FAV_GAP);
-      const mark = new NeonText(scene, theme, 6, y + 3, '>', { color: 'magenta', outline: 'none' });
-      const name = new NeonText(scene, theme, 16, y + 3, label, { color: 'magenta', outline: 'none' });
-      const info = new NeonText(scene, theme, 65, y + 3, 'LOADING', { color: 'text', outline: 'none' });
-      const detail = new NeonText(scene, theme, 158, y + 3, '', { color: 'amber', outline: 'none' });
+      const y = this.compact ? ghostsCompactRowY(i, slot) : ROW_Y + i * ROW_H + (slot === undefined ? 0 : FAV_GAP);
+      const ty = y + (this.compact ? C.textDy : 3);
+      const bh = this.compact ? C.btnH : 15;
+      const mark = new NeonText(scene, theme, 6, ty, '>', { color: 'magenta', outline: 'none' });
+      const name = new NeonText(scene, theme, 16, ty, label, { color: 'magenta', outline: 'none' });
+      const info = new NeonText(scene, theme, 65, ty, 'LOADING', { color: 'text', outline: 'none' });
+      const detail = new NeonText(scene, theme, 158, ty, '', { color: 'amber', outline: 'none' });
       const save = slot === undefined ? null : new Button(scene, theme, {
-        x: 249, y, w: 56, h: 15, label: 'SAVE', color: 'lime', onClick: () => this._select(i, true),
+        ...(this.compact ? { x: C.save.x, w: C.save.w } : { x: 249, w: 56 }), y, h: bh, label: 'SAVE', color: 'lime', onClick: () => this._select(i, true),
       });
       const show = new Button(scene, theme, {
-        x: 311, y, w: 29, h: 15, label: '...', color: 'cyan', onClick: () => this._select(i, false),
+        ...(this.compact ? { x: C.show.x, w: C.show.w } : { x: 311, w: 29 }), y, h: bh, label: '...', color: 'cyan', onClick: () => this._select(i, false),
       });
       for (const item of [mark, name, info, detail, save, show]) if (item) this.panel.add(item);
       return { mark, info, detail, save, show };
     });
-    text(12, 149, 'SHARED: DRAWS ONCE IF ANY ROLE CAN SHOW.');
+    if (!this.compact) text(12, 149, 'SHARED: DRAWS ONCE IF ANY ROLE CAN SHOW.');
     // #69 sharing and #244 private evidence coexist without overlapping the
     // fixed-size 352px panel: two distinct selectable footer actions.
     this.archiveButton = null;
     this.archiveArrow = null;
     if (this.onEvidence) {
+      const ar = this.compactFooter({ x: 12, y: 157, w: 96, h: 15 }, C.archive.w, C.archive.x);
       this.archiveButton = new Button(scene, theme, {
-        x: 12, y: 157, w: 96, h: 15, label: 'LOCAL EVIDENCE', color: 'cyan',
+        ...ar, label: 'LOCAL EVIDENCE', color: 'cyan',
         onClick: () => this._openEvidence(),
       });
       this.panel.add(this.archiveButton);
-      text(115, 160, 'PRIVATE - NO UPLOAD', 'cyan');
-      this.archiveArrow = new NeonText(scene, theme, 4, 160, '>', { color: 'cyan', outline: 'none' });
+      if (!this.compact) text(115, 160, 'PRIVATE - NO UPLOAD', 'cyan');
+      this.archiveArrow = new NeonText(scene, theme, 4, ar.y + Math.floor((ar.h - 7) / 2), '>', { color: 'cyan', outline: 'none' });
       this.panel.add(this.archiveArrow);
-    } else text(12, 160, 'LINK SHARES INPUTS + SCORE.');
+    } else if (!this.compact) text(12, 160, 'LINK SHARES INPUTS + SCORE.');
+    const sr = this.compactFooter({ x: 249, y: 157, w: 92, h: 15 }, C.share.w, C.share.x);
     this.shareBtn = new Button(scene, theme, {
-      x: 249, y: 157, w: 92, h: 15, label: 'SHARE LINK', color: 'cyan',
+      ...sr, label: 'SHARE LINK', color: 'cyan',
       onClick: () => { this.focus = this.rows.length; this._markFocus(); this._shareGhost(); },
     });
     this.panel.add(this.shareBtn);
-    this.shareArrow = new NeonText(scene, theme, 240, 160, '>', { color: 'cyan', outline: 'none' });
+    this.shareArrow = new NeonText(scene, theme, sr.x - 9, sr.y + Math.floor((sr.h - 7) / 2), '>', { color: 'cyan', outline: 'none' });
     this.panel.add(this.shareArrow);
-    this.status = new NeonText(scene, theme, 12, this.h - 18, '', { color: 'lime', outline: 'none' });
+    // Phone: the status line replaces the subtitle while it has something to say (the footer row is BACK's).
+    this.status = new NeonText(scene, theme, 12, this.compact ? 34 : this.h - 18, '', { color: 'lime', outline: 'none' });
     this.panel.add(this.status);
+    if (this.compact) {
+      const setText = this.status.setText.bind(this.status);
+      this.status.setText = (t) => { this.subtitle?.setVisible(!t); return setText(t); };
+    }
     this._markFocus();
     this._refresh();
   }

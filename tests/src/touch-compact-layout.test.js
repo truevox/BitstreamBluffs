@@ -313,3 +313,25 @@ describe('Jukebox phone layout (one 32 px strip, player panel with 52x32 keys)',
     expect(GOm.COMPACT_JUKEBOX.y + GOm.COMPACT_JUKEBOX.h).toBeLessThanOrEqual(GOm.compactGameOverLayout().CAUSE_Y);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ View phone footer
+const Vm = await import('../../src/ui/View.js');
+
+describe('View phone footer (compactBack): 96x32 BACK, panel stays on screen', () => {
+  // the opted-in views' desktop sizes: ghosts (compact h), local ranks, montage, coach, takeover, profile, shop, titles, achievements
+  const views = [[352, 244, null], [432, 232, null], [464, 258, 6], [456, 248, null], [360, 176, null], [416, 240, 22], [416, 236, 22], [300, 200, 40], [432, 244, 13]];
+  test.each(views)('w %i h %i: BACK >= 32 px, inside the panel, panel inside the screen', (w, h, y0) => {
+    const y = y0 === null ? undefined : y0;
+    const F = Vm.viewFrame({ w, h, y, compact: true });
+    expect(F.back.w).toBeGreaterThanOrEqual(32);
+    expect(F.back.h).toBeGreaterThanOrEqual(32);
+    expect(F.back.x + F.back.w).toBeLessThanOrEqual(w - 4);
+    expect(F.back.y + F.back.h).toBeLessThanOrEqual(F.h - 4);
+    expect(F.y).toBeGreaterThanOrEqual(2);
+    expect(F.y + F.h).toBeLessThanOrEqual(270 - 2);
+    expect(F.h).toBeGreaterThanOrEqual(h); // never shrinks the content area
+  });
+  test('desktop frame is the classic 68x16 BACK at h - 22, unchanged', () => {
+    expect(Vm.viewFrame({ w: 400, h: 200, compact: false }).back).toEqual({ x: 324, y: 178, w: 68, h: 16 });
+  });
+});

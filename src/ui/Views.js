@@ -615,8 +615,10 @@ export class ProfileView extends View {
       playableBiomeIds: biomeDefs.map((d) => d.id),
       achievementTotal: visibleAchievements(scene.registry.get(REG.PROFILE)).length,
     });
-    super(scene, theme, { w: layout.w, h: layout.h, title: 'PILOT PROFILE', color: 'lime', onClose: o.onClose, y: 22, backLabel: 'BACK' });
+    super(scene, theme, { w: layout.w, h: layout.h, title: 'PILOT PROFILE', color: 'lime', onClose: o.onClose, y: 22, backLabel: 'BACK', compactBack: true });
     this._onShop = o.onShop;
+    // Phone: the three footer buttons are 32 px tall on BACK's row, packed left of it (4 px gaps).
+    const foot = (b, i) => this.compactFooter(b, 96, 12 + i * 100);
 
     // Decoration UNDER the text: zebra stripes behind the stat rows and a fading rule after each section
     // heading (LIFETIME, SIGNATURES), drawn from the layout's own boxes so they cannot drift from the text.
@@ -675,7 +677,7 @@ export class ProfileView extends View {
     // was the seventh (it overran the DAILY PATCH strip). It sits on this screen because Profile is where
     // you already look at what you own and what it looks like.
     if (layout.shopButton) {
-      const sb = layout.shopButton;
+      const sb = foot(layout.shopButton, 1);
       this.shopButton = new Button(scene, theme, {
         x: sb.x, y: sb.y, w: sb.w, h: sb.h, label: 'SHARD SHOP', color: 'amber',
         onClick: () => this._openShop(),
@@ -721,7 +723,7 @@ export class ProfileView extends View {
     // sits bottom-left because BACK owns bottom-right; the layout module owns both boxes so the two can
     // never be drawn on top of each other.
     if (layout.achButton) {
-      const bb = layout.achButton;
+      const bb = foot(layout.achButton, 0);
       this.achButton = new Button(scene, theme, {
         x: bb.x, y: bb.y, w: bb.w, h: bb.h, label: 'ACHIEVEMENTS', color: 'amber',
         onClick: () => this._openAchievements(),
@@ -732,7 +734,7 @@ export class ProfileView extends View {
     // SHOP-2: TITLES, third in the bottom strip. Opens the title picker, which replaces this view the way
     // the achievements grid does and returns here on BACK.
     if (layout.titlesButton) {
-      const tb = layout.titlesButton;
+      const tb = foot(layout.titlesButton, 2);
       this.titlesButton = new Button(scene, theme, {
         x: tb.x, y: tb.y, w: tb.w, h: tb.h, label: 'TITLES', color: 'lime',
         onClick: () => this._openTitles(),
@@ -975,7 +977,7 @@ export class AchievementsView extends View {
       // explicit caller figure is passed through.
       biomeCount: o.biomeCount,
     });
-    super(scene, theme, { w: layout.w, h: layout.h, title: 'ACHIEVEMENTS', color: 'amber', onClose: o.onClose, y: 13, backLabel: 'BACK' });
+    super(scene, theme, { w: layout.w, h: layout.h, title: 'ACHIEVEMENTS', color: 'amber', onClose: o.onClose, y: 13, backLabel: 'BACK', compactBack: true });
     this.profile = profile;
     this.biomeDefs = biomeDefs;
     this.biomeCount = o.biomeCount;
@@ -1234,7 +1236,7 @@ export class ShopView extends View {
   constructor(scene, theme, o) {
     const layout = shopLayout({ profile: scene.registry.get(REG.PROFILE), levels: (scene.registry.get(REG.CONTENT) || {}).progression, page: 0 });
     super(scene, theme, {
-      w: layout.w, h: layout.h, title: 'SHARD SHOP', color: 'amber', onClose: o.onClose, y: 22, backLabel: 'BACK',
+      w: layout.w, h: layout.h, title: 'SHARD SHOP', color: 'amber', onClose: o.onClose, y: 22, backLabel: 'BACK', compactBack: true,
     });
 
     this.service = scene.registry.get(REG.PROGRESSION);
@@ -1269,9 +1271,10 @@ export class ShopView extends View {
     this.panel.add(this.deco);
     this._layout = null;
     this.unbindDeco = theme.bind((pal) => this._paintDeco(pal));
-    this.hintRow = new Keycaps(scene, theme, { x: 12, y: this.h - 19, color: 'amber',
+    // Keyboard help; a phone has no keys to name (and BACK's 32 px row needs the space).
+    this.hintRow = this.compact ? null : new Keycaps(scene, theme, { x: 12, y: this.h - 19, color: 'amber',
       items: [{ keys: ['←', '→'], label: 'PAGE' }, { keys: ['ENTER'], label: 'BUY / EQUIP' }] });
-    this.panel.add(this.hintRow);
+    if (this.hintRow) this.panel.add(this.hintRow);
     this._build();
   }
 
@@ -1795,7 +1798,7 @@ export class TitlesView extends View {
   /** @param {Phaser.Scene} scene @param {import('./Theme.js').Theme} theme @param {{onClose:function():void}} o */
   constructor(scene, theme, o) {
     const layout = titlesLayout({ profile: scene.registry.get(REG.PROFILE), levels: (scene.registry.get(REG.CONTENT) || {}).progression });
-    super(scene, theme, { w: layout.w, h: layout.h, title: 'TITLES', color: 'lime', onClose: o.onClose, y: 40, backLabel: 'BACK' });
+    super(scene, theme, { w: layout.w, h: layout.h, title: 'TITLES', color: 'lime', onClose: o.onClose, y: 40, backLabel: 'BACK', compactBack: true });
     const service = scene.registry.get(REG.PROGRESSION);
     this.store = (service && service.store) || null;
     this.menu = null;
@@ -1804,9 +1807,9 @@ export class TitlesView extends View {
     this.panel.add(this.deco);
     this._layout = null;
     this.unbindDeco = theme.bind((pal) => this._paintDeco(pal));
-    this.hintRow = new Keycaps(scene, theme, { x: 12, y: this.h - 19, color: 'lime',
+    this.hintRow = this.compact ? null : new Keycaps(scene, theme, { x: 12, y: this.h - 19, color: 'lime',
       items: [{ keys: ['ENTER'], label: 'EQUIP' }] });
-    this.panel.add(this.hintRow);
+    if (this.hintRow) this.panel.add(this.hintRow);
     this._build();
   }
 

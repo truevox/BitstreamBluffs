@@ -69,7 +69,7 @@ export class CemeteryMontageView extends View {
    */
   constructor(scene, theme, o) {
     const reduced = isReducedMotion(scene);
-    super(scene, theme, { w: MONTAGE_VIEW.w, h: MONTAGE_VIEW.h, y: MONTAGE_VIEW.y, title: 'CEMETERY', color: 'lime', onClose: o.onClose,
+    super(scene, theme, { w: MONTAGE_VIEW.w, h: MONTAGE_VIEW.h, y: MONTAGE_VIEW.y, title: 'CEMETERY', color: 'lime', onClose: o.onClose, compactBack: true,
       hints: reduced ? [{ keys: ['←', '→'], label: 'STEP' }]
         : [{ keys: ['ENTER'], label: 'PLAY' }, { keys: ['←', '→'], label: 'STEP' }, { keys: ['↑', '↓'], label: 'VIEW' }] });
     this.reduced = reduced;
@@ -83,8 +83,8 @@ export class CemeteryMontageView extends View {
     this.frame.fillStyle(theme.color('bg'), 1).fillRect(a.x, a.y, a.w, a.h);
     this.frame.lineStyle(1, theme.color('lime'), 0.35).strokeRect(a.x - 0.5, a.y - 0.5, a.w + 1, a.h + 1);
     this.panel.add(this.frame);
-    this.legend = new NeonText(scene, theme, 10, MONTAGE_VIEW.h - 38, 'LOADING PAST ATTEMPTS', { color: 'text', outline: 'none' });
-    this.status = new NeonText(scene, theme, 10, MONTAGE_VIEW.h - 19, reduced ? 'STILL VIEW: REDUCE MOTION' : '', { color: 'cyan', outline: 'none' });
+    this.legend = new NeonText(scene, theme, 10, this.h - 38, 'LOADING PAST ATTEMPTS', { color: 'text', outline: 'none' });
+    this.status = new NeonText(scene, theme, 10, this.h - 19, reduced ? 'STILL VIEW: REDUCE MOTION' : '', { color: 'cyan', outline: 'none' });
     this.panel.add(this.legend);
     this.panel.add(this.status);
     this._onUpdate = (_t, dt) => { if (this.montage && this.alive) { this.montage.update(dt); this._status(); } };
