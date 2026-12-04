@@ -3,7 +3,7 @@
  * Nothing here reads seeds, run IDs, initials, ghost codes or free text; only coarse enums and buckets leave this file.
  */
 import { EVT } from '../../events.js';
-import { SCENES, REG } from '../../constants.js';
+import { SCENES, REG, STORAGE } from '../../constants.js';
 import { initAnalytics, setAnalyticsEnabled, track, firstRunComplete } from './Analytics.js';
 import { distanceBucket, durationBucket } from './schema.js';
 
@@ -18,10 +18,23 @@ export function runMode(p) {
   return 'normal';
 }
 
+/**
+ * The player's stored analytics choice at boot. installAnalytics runs from main.js BEFORE the settings service has
+ * put SETTINGS in the registry, so the registry alone would always read 'unset' (default ON) and ignore a saved OFF.
+ * Read the persisted settings blob directly as well; an explicit OFF anywhere wins.
+ */
+export function bootSettings(game, win) {
+  let reg = null;
+  try { reg = game?.registry?.get?.(REG.SETTINGS) || null; } catch { /* defaults */ }
+  let stored = null;
+  try { stored = JSON.parse(win?.localStorage?.getItem(STORAGE.settingsKey) || 'null'); } catch { /* unreadable or blocked */ }
+  const pick = (v) => (v === 'on' || v === 'off' ? v : null);
+  const a = pick(reg?.telemetry), b = pick(stored?.telemetry);
+  return { telemetry: a === 'off' || b === 'off' ? 'off' : (a || b || 'unset') };
+}
+
 export function installAnalytics(game, version, win = window) {
-  let settings = {};
-  try { settings = game.registry?.get?.(REG.SETTINGS) || {}; } catch { /* defaults */ }
-  initAnalytics({ win, settings, version });
+  initAnalytics({ win, settings: bootSettings(game, win), version });
   const ev = game.events;
   if (!ev?.on) return;
   let pending = null; // run_start waits for the run's first BIOME_ENTER so it can carry the start biome

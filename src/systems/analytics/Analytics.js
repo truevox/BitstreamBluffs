@@ -14,6 +14,8 @@ export const LEGACY_OPTOUT_KEY = 'bb.playtest.disabled.v1';
 export const ANALYTICS_PREFIX = 'bb.analytics.';
 export const PERSISTENCE_NAME = 'bb.analytics.ph';
 export const CONSENT_NAME = 'bb.analytics.consent';
+/** posthog-js stores its persistence under 'ph_' + persistence_name (and session keys with that stem). */
+export const PH_STORAGE_PREFIX = 'ph_bb.analytics.';
 export const NOTICE_SEEN_KEY = 'bb.analytics.noticeSeen';
 export const FIRST_RUN_KEY = 'bb.analytics.firstRun';
 export const API_HOST = 'https://us.i.posthog.com';
@@ -46,7 +48,7 @@ export function scrubEvent(ev, origin) {
   if (!ev || validateEvent(ev.event, ev.properties) === null) return null;
   const p = { ...(ev.properties || {}) };
   for (const k of Object.keys(p)) {
-    if (k === '$ip' || k === '$pathname' || k === '$referrer' || k === '$referring_domain' || k === '$host' || k.startsWith('$initial_')) delete p[k];
+    if (k === '$ip' || k === '$pathname' || k === '$referrer' || k === '$referring_domain' || k === '$host' || k.startsWith('$initial_') || k.startsWith('$session_entry_')) delete p[k];
   }
   if ('$current_url' in p) p.$current_url = origin || '';
   const out = { ...ev, properties: p };
@@ -80,11 +82,16 @@ export function createAnalytics(o = {}) {
 
   function eraseKeys() {
     try {
-      const s = ls();
-      if (!s) return;
-      const doomed = [];
-      for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(ANALYTICS_PREFIX) && !KEEP_KEYS.has(k)) doomed.push(k); }
-      for (const k of doomed) s.removeItem(k);
+      const ss = (() => { try { return win.sessionStorage; } catch { return null; } })();
+      for (const s of [ls(), ss]) {
+        if (!s) continue;
+        const doomed = [];
+        for (let i = 0; i < s.length; i++) {
+          const k = s.key(i);
+          if (k && (k.startsWith(PH_STORAGE_PREFIX) || (k.startsWith(ANALYTICS_PREFIX) && !KEEP_KEYS.has(k)))) doomed.push(k);
+        }
+        for (const k of doomed) s.removeItem(k);
+      }
     } catch { /* storage blocked */ }
   }
 

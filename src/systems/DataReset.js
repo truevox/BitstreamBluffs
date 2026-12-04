@@ -37,7 +37,8 @@ export const OWNED_LS_PREFIXES = Object.freeze([
   'bb.profile.bak.', // ProfileStore quarantine / import backups
   'bb.settings.bak.', // DataImport: settings backup written before an import
   'bb.platform.v1.', // platform adapter namespace
-  'bb.analytics.', // analytics: PostHog persistence (anonymous ID), notice and first-run markers
+  'bb.analytics.', // analytics: consent, notice and first-run markers
+  'ph_bb.analytics.', // posthog-js persistence ('ph_' + persistence_name): the anonymous ID; also its session keys
 ]);
 
 /** The IndexedDB databases the game owns. The only databases a wipe deletes. */

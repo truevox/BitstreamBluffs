@@ -45,7 +45,8 @@ describe('delete-all key list', () => {
       expect(OWNED_LS_KEYS).toContain(k);
       expect(isOwnedKey(k)).toBe(true);
     }
-    for (const k of ['bb.profile.bak.123', 'bb.settings.bak.123', 'bb.platform.v1.x', 'bb.analytics.ph', 'bb.analytics.noticeSeen', 'bb.analytics.consent', 'bb.analytics.firstRun']) expect(isOwnedKey(k)).toBe(true);
+    for (const k of ['bb.profile.bak.123', 'bb.settings.bak.123', 'bb.platform.v1.x', 'bb.analytics.ph', 'bb.analytics.noticeSeen', 'bb.analytics.consent', 'bb.analytics.firstRun', 'ph_bb.analytics.ph', 'ph_bb.analytics.ph_window_id']) expect(isOwnedKey(k)).toBe(true);
+    expect(isOwnedKey('ph_phc_other_game_posthog')).toBe(false);
     expect(ownedKeys(['bb.settings', 'theme', 'bbx', 'other.bb.key', 'bb-lab', 'bb.profile.bak.7'])).toEqual(['bb.settings', 'bb.profile.bak.7']);
   });
   test('every exact key is written by src/ (or documented as derived or local-only)', () => {
@@ -61,7 +62,7 @@ describe('delete-all key list', () => {
   });
   test('every owned prefix is narrow and is written by src/', () => {
     for (const p of OWNED_LS_PREFIXES) {
-      expect(p).toMatch(/^bb\.[^.]+\./);
+      expect(p).toMatch(/^(ph_)?bb\.[^.]+\./);
       expect(SOURCE_TEXT).toContain(`'${p}'`);
     }
   });

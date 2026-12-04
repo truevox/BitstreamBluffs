@@ -263,3 +263,28 @@ describe('privacy gate: no other data path ships', () => {
     expect(read('src/systems/analytics/Analytics.js')).not.toMatch(/^import .*posthog-js/m);
   });
 });
+
+describe('boot reads the stored analytics choice (installAnalytics runs before the settings service)', () => {
+  const fakeWin = (blob) => ({ localStorage: { getItem: (k) => (k === 'bb.settings' ? blob : null) } });
+  test('a saved OFF wins even when the registry has no settings yet', async () => {
+    const { bootSettings } = await import('../../src/systems/analytics/install.js');
+    expect(bootSettings({ registry: { get: () => undefined } }, fakeWin(JSON.stringify({ telemetry: 'off' })))).toEqual({ telemetry: 'off' });
+  });
+  test('nothing stored means unset (default on); registry OFF also wins', async () => {
+    const { bootSettings } = await import('../../src/systems/analytics/install.js');
+    expect(bootSettings({ registry: { get: () => undefined } }, fakeWin(null))).toEqual({ telemetry: 'unset' });
+    expect(bootSettings({ registry: { get: () => ({ telemetry: 'off' }) } }, fakeWin(JSON.stringify({ telemetry: 'on' })))).toEqual({ telemetry: 'off' });
+  });
+  test('blocked storage falls back to the registry', async () => {
+    const { bootSettings } = await import('../../src/systems/analytics/install.js');
+    const win = { get localStorage() { throw new Error('blocked'); } };
+    expect(bootSettings({ registry: { get: () => ({ telemetry: 'on' }) } }, win)).toEqual({ telemetry: 'on' });
+  });
+});
+
+test('scrubEvent strips session-entry URL, path and referrer properties', async () => {
+  const { scrubEvent } = await import('../../src/systems/analytics/Analytics.js');
+  const out = scrubEvent({ event: 'run_start', properties: { biome: 'snow', mode: 'normal', $session_entry_url: 'https://a.test/x?y', $session_entry_referrer: 'https://itch.io/z', $session_entry_pathname: '/x', $current_url: 'https://a.test/x?y' } }, 'https://a.test');
+  expect(Object.keys(out.properties).filter((k) => k.startsWith('$session_entry_'))).toEqual([]);
+  expect(out.properties.$current_url).toBe('https://a.test');
+});

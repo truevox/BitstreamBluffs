@@ -3,9 +3,10 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 13,
-  "attestation": "no-behavior-change: merge of the #635 polish pass (auto-pause hook, hand-off wipe, shake read) with the #636 cosmetic pass (presentation-only BSOD wall, crash FX, echoes); both sides were attested separately",
+  "attestation": "no-behavior-change: RunScene stamps simRevision/rulesetId on run records outside every ledger hash; DailyPatch rule selection moved to a dated era table whose single era reproduces the legacy day-modulo mapping exactly (pinned by tests/src/daily-rule-eras.test.js)",
   "changedFiles": [
-    "src/scenes/RunScene.js"
+    "src/scenes/RunScene.js",
+    "src/systems/DailyPatch.js"
   ],
   "files": {
     "src/constants.js": "sha256:a93142d6ae8300c1e0a64bb77ae1370101a41bbcaf61c054681f2f4ebcf9ef5a",
@@ -14,14 +15,14 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:c230a34b6ec5015fedd0fddbad712332d29fce5c574c46d30f7e057007de66ce",
     "src/entities/TerrainMesh.js": "sha256:16d9fec0827dadb143abd2b42b24c81c642a59e0e41b912af09d5963cc845f16",
-    "src/scenes/RunScene.js": "sha256:a951e9e6881ec8021b2f62c6e77ae80b881fa986055acd4b5e132debe65d7665",
+    "src/scenes/RunScene.js": "sha256:951aa7e7396125f3285f6dac92e9b609f789522ec9d8794e4371673f26104f22",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",
     "src/systems/BsodBluffTracker.js": "sha256:5864ba78934609faea37fa8193161edb25ccd05e39b3c1ba7a985c0a67c2638f",
     "src/systems/BsodPursuit.js": "sha256:1ad4778ed093566562f3132e170cc9e16ef720899236848f7911e2d916af13ee",
     "src/systems/DailyDraft.js": "sha256:a0265a7deb227aacfd7f7b567ad4b3431fe72c451a29f2adf2ecaa26cccad909",
-    "src/systems/DailyPatch.js": "sha256:220a6e1f227988bcb8ea87bc0ce683d6b5a034c1beb14dd8f8f26a268d3a1e1c",
+    "src/systems/DailyPatch.js": "sha256:86a8aca8c99500e5e39dedc79027c54fa050f5917e0ec11d5b319a7b80627575",
     "src/systems/HazardMotion.js": "sha256:448d21f50a945d2130f61637b448ad2b4e6ec24186454ed205a218a82cb9ad71",
     "src/systems/Kodiaks.js": "sha256:fa7cce50cea0eeaa8c5ae4b4950aa9a5c2f599d9829937ccb887a2aa3618f134",
     "src/systems/MarkerLayout.js": "sha256:97f7d45f0ad7bf3a930a594053ed69f3c73c47a2389a8e262645f5db1821ac2e",
