@@ -10,8 +10,9 @@
  *   touch:   26 px row pitch (about 36 CSS px on the 667x375 phone reference), 6 rows, two-line description,
  *            taller tabs and buttons. The row count per tab is capped so the touch list never scrolls.
  *   compact: (#496) phone landscape: every tappable rect is at least 32 native px (about 44 CSS px). Tabs and DONE
- *            are 32 tall, the list is TWO columns of 4 rows at a 32 px pitch (8 rows of capacity, no scrolling),
- *            the prev/next tab marks are dropped (the tabs span the bar), and DONE is a scale-2 decision button.
+ *            are 32 tall, the list is ONE full-width column showing a window of 4 rows at a 32 px pitch that scrolls
+ *            (8 rows of capacity), rows read at scale 2 where their words fit (MenuGeometry.fitMenuRow), the
+ *            prev/next tab marks are dropped (the tabs span the bar), and DONE is a scale-2 decision button.
  *
  * Coordinates are panel-local (the panel's top-left is 0,0 and its title tab fills y 0..15, see Panel.js).
  */
@@ -41,7 +42,7 @@ export const ROW_CAPACITY = Object.freeze({ desktop: 8, touch: 6 });
 const PROFILE = Object.freeze({
   desktop: { rowH: 16, cap: ROW_CAPACITY.desktop, tabH: 14, descLines: 3, backH: 16, backW: 68, tabPad: 6 },
   touch: { rowH: 26, cap: ROW_CAPACITY.touch, tabH: 20, descLines: 2, backH: 24, backW: 84, tabPad: 6 },
-  compact: { rowH: 32, cap: 8, tabH: 32, descLines: 2, backH: 32, backW: 96, tabPad: 6, columns: 2, rowsPerColumn: 4 },
+  compact: { rowH: 32, cap: 8, tabH: 32, descLines: 2, backH: 32, backW: 96, tabPad: 6, visibleRows: 4, scale: 2 },
 });
 /** The smallest tappable rect (native px) the compact profile allows: 32 native is about 44 CSS px on a 667x375 phone. */
 export const COMPACT_MIN_TARGET = 32;
@@ -81,7 +82,7 @@ export function settingsLayout(o = {}) {
     return r;
   });
   const listY = TAB_Y + p.tabH + 4;
-  const list = { x: 8, y: listY, w: SETTINGS_W - 16, h: (p.rowsPerColumn || p.cap) * p.rowH };
+  const list = { x: 8, y: listY, w: SETTINGS_W - 16, h: (p.visibleRows || p.cap) * p.rowH };
   const rule = { x: 8, y: list.y + list.h + 3, w: SETTINGS_W - 16 };
   const desc = { x: 8, y: rule.y + 3, w: SETTINGS_W - 16, h: p.descLines * LINE_H + 2 };
   const footY = desc.y + desc.h + 4;
@@ -93,7 +94,7 @@ export function settingsLayout(o = {}) {
     touch, panel: { w: SETTINGS_W, h, y: Math.max(2, Math.round((GAME_HEIGHT - h) / 2)) },
     rowH: p.rowH, capacity: p.cap, tabBar, prev, next, tabs: tabRects, list, rule, desc, descLines: p.descLines,
     version, back, bands,
-    ...(compact ? { compact: true, columns: p.columns, rowsPerColumn: p.rowsPerColumn } : {}),
+    ...(compact ? { compact: true, visibleRows: p.visibleRows, scale: p.scale } : {}),
   };
 }
 
@@ -107,12 +108,10 @@ export function settingsCompactTargets(L) {
   if (L.prev) out.push({ name: 'prev', rect: L.prev });
   if (L.next) out.push({ name: 'next', rect: L.next });
   L.tabs.forEach((t) => out.push({ name: `tab-${t.id}`, rect: { x: t.x, y: t.y, w: t.w, h: t.h } }));
-  const cols = L.columns || 1;
-  const per = L.rowsPerColumn || L.capacity;
-  const colW = L.list.w / cols;
-  for (let i = 0; i < L.capacity; i++) {
-    const col = Math.floor(i / per);
-    out.push({ name: `row-${i}`, rect: { x: L.list.x + col * colW, y: L.list.y + (i % per) * L.rowH, w: colW, h: L.rowH } });
+  // One cell per visible row slot (a windowed list scrolls its rows through these same cells).
+  const slots = L.visibleRows || L.capacity;
+  for (let i = 0; i < slots; i++) {
+    out.push({ name: `row-${i}`, rect: { x: L.list.x, y: L.list.y + i * L.rowH, w: L.list.w, h: L.rowH } });
   }
   out.push({ name: 'done', rect: L.back });
   out.push({ name: 'version-zone', rect: { x: L.version.x, y: L.version.y, w: Math.min(56, L.version.w), h: L.version.h } });
@@ -179,16 +178,6 @@ export function privacyLayout({ touch = false, compact = false } = {}) {
   const back = { x: w - 8 - bw, y: body.y + body.h + 6, w: bw, h: bh };
   const h = back.y + bh + 6;
   return { panel: { w, h, y: Math.max(2, Math.round((GAME_HEIGHT - h) / 2)) }, body, bodyLines: Math.floor(body.h / 10), back, bands: [body, back] };
-}
-
-/**
- * Compact two-column list: a row's right-hand `sub` text is kept only when it fits beside the label inside the column
- * (14 px chevron inset, 8 px right pad, 6 px gap); otherwise it is dropped (the description strip carries the meaning).
- * @param {string} label @param {string|undefined} sub @param {number} colW @returns {string|undefined}
- */
-export function fitRowSub(label, sub, colW) {
-  if (!sub) return sub;
-  return 14 + measureText(label) + 6 + measureText(sub) + 8 <= colW ? sub : undefined;
 }
 
 /** @returns {boolean} true when two rects overlap (touching edges do not). */

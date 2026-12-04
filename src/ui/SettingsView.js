@@ -18,7 +18,8 @@ import { Button } from './Button.js';
 import { NeonText, strokeRectPx } from './Neon.js';
 import { paintRule, paintFocusRing } from './ViewChrome.js';
 import { uiSfx } from './Sound.js';
-import { fitRowSub, settingsLayout, settingsTabs } from './SettingsLayout.js';
+import { settingsLayout, settingsTabs } from './SettingsLayout.js';
+import { fitMenuRow, MENU_SCROLLBAR_W } from './MenuGeometry.js';
 import { useTouchLayout, useCompactLayout } from './TouchProfile.js';
 import { SettingsDialog, HOLD_MS } from './SettingsDialog.js';
 import { RemapView } from './RemapView.js';
@@ -47,7 +48,7 @@ const onOff = (a = 'ON', b = 'OFF') => [{ value: true, label: a }, { value: fals
 
 export class SettingsView extends View {
   constructor(scene, theme, o) {
-    const compact = useCompactLayout(scene); // #496 phone landscape: 32 px targets, two columns
+    const compact = useCompactLayout(scene); // #496 phone landscape: 32 px targets, a scrolling scale-2 list
     const touch = useTouchLayout(scene) || compact;
     const dev = isDevMode();
     const tabs = settingsTabs(dev);
@@ -195,11 +196,17 @@ export class SettingsView extends View {
     const items = this._itemsFor(id);
     const L = this.L;
     if (items.length > L.capacity) throw new Error(`Settings tab ${id} has ${items.length} rows; capacity is ${L.capacity}`);
-    // Compact: a sub-label that cannot share its 216 px column cell with the label is dropped, never overlapped.
-    if (L.columns) for (const it of items) if (it.sub) it.sub = fitRowSub(it.label, it.sub, L.list.w / L.columns);
+    // Compact (phone): each row reads at the largest scale its words fit (2 where they do); a sub-label that cannot
+    // share the row with its label is dropped, never overlapped. The list scrolls a window of L.visibleRows.
+    if (L.visibleRows) {
+      for (const it of items) {
+        const f = fitMenuRow(it, L.list.w, { gutter: MENU_SCROLLBAR_W + 2, max: L.scale });
+        it.scale = f.scale; it.valueScale = f.valueScale; it.sub = f.sub;
+      }
+    }
     this.items = items;
     this.menu = new MenuList(this.scene, this.theme, { x: L.list.x, y: L.list.y, w: L.list.w, rowH: L.rowH, items, color: 'amber', parent: this.panel,
-      ...(L.columns ? { columns: L.columns, rowsPerColumn: L.rowsPerColumn } : {}) });
+      ...(L.visibleRows ? { visibleRows: L.visibleRows } : {}) });
     const setSelected = this.menu.setSelected.bind(this.menu);
     this.menu.setSelected = (n, silent) => { this.note = ''; setSelected(n, silent); this._syncDesc(); };
     const refresh = this.menu.refresh.bind(this.menu);
