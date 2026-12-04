@@ -67,14 +67,14 @@ try {
     const bankAfter=g.registry.get('profile').bank;
     const visibleRow=view.menu.rows.filter(x=>x.value).length===5;
     // Exercise the real nested BACK controls and preserve category context.
-    view.menu.items.find(i=>i.label==='← BACK TO UPGRADES').onSelect();
+    view.menu.items.find(i=>i.label==='← BACK TO SHOP').onSelect();
     view.menu.items.find(i=>i.label==='← BACK TO SHOP').onSelect();
     view._turnPage(1);
     view._turnPage(1);
     const pageBefore=view.page;
     view.menu.items.find(i=>i.label==='PERMANENT UPGRADES').onSelect();
     view.menu.items.find(i=>i.id==='bsodGymSetup').onSelect();
-    view.menu.items.find(i=>i.label==='← BACK TO UPGRADES').onSelect();
+    view.menu.items.find(i=>i.label==='← BACK TO SHOP').onSelect();
     view.menu.items.find(i=>i.label==='← BACK TO SHOP').onSelect();
     return {
       opened:true,handled,labels,before,next,reversed,

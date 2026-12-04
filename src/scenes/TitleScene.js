@@ -42,7 +42,7 @@ import { Backdrop } from '../ui/Backdrop.js';
 import { MissionRerollView } from '../ui/MissionRerollView.js';
 import { rerollQuote } from '../systems/MissionReroll.js';
 import { TITLE_BANDS, TITLE_HORIZON, overlaps, titleChaseText } from '../ui/MissionsLayout.js';
-import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout } from '../ui/TitleLayout.js';
+import { TITLE_BAND, TITLE_TAGLINE, TODAY, TODAY_INNER_W, titleRowIds, labRowVisible, titleMenuGeometry, titleMenuTextRects, titleSaveChips, compactTitleLayout, COMPACT_TITLE_JUKEBOX, playerLineText, missionPips, todayCardLayout, todayCardDesc } from '../ui/TitleLayout.js';
 import { TitleMoreView } from '../ui/TitleMoreView.js';
 import { useCompactLayout } from '../ui/TouchProfile.js';
 import { GlitchPipeline } from '../shaders/GlitchPipeline.js';
@@ -94,6 +94,8 @@ const BLEND_ADD = 1;
 const LOGO_DEPTH = 5;
 
 const HINT_TEXT = hintRow([{ keys: ['↑↓'], label: 'SELECT' }, { keys: ['ENTER', 'A'], label: 'CONFIRM' }, { keys: ['H', 'X'], label: 'HOW TO PLAY' }]);
+/** Phone (compact) footer: what to tap, not key names (a phone has no ENTER or H). */
+const HINT_TEXT_COMPACT = 'TAP A ROW TO CHOOSE.  TAP TODAY OR MISSIONS FOR MORE.';
 // #85 limited Museum preview: no saved-data reads or physics execution.
 export const MUSEUM_GALLERY_PATH = 'tools/museum-of-bad-physics.html';
 import { showStorageNotices } from '../ui/StorageNotice.js';
@@ -613,7 +615,7 @@ export class TitleScene extends Phaser.Scene {
       }
       const countText = `${done}/${Math.min(3, rows.length)}`;
       this.missionCountText.setText(countText).setColorKey(done ? 'lime' : 'text');
-      const hint = 'X REROLL';
+      const hint = this._compactLayout ? 'TAP TO REROLL' : 'X REROLL'; // phone: the missions block itself is the tap target
       const hintRight = C.w - T.pad - measureText(countText) - 8;
       this.missionHintText.x = hintRight;
       this.missionHintText.setText(measureText('MISSIONS') + 8 + measureText(hint) <= hintRight - T.pad ? hint : '');
@@ -688,7 +690,7 @@ export class TitleScene extends Phaser.Scene {
       this.dailyRuleText.setScale(big ? 2 : 1);
       this.dailyRuleText.y = TODAY.ruleName + (big ? 0 : 4);
     }
-    this.dailyDesc = event ? event.goal : (rule.description || idToLabel(rule.id));
+    this.dailyDesc = event ? event.goal : (todayCardDesc(rule) || idToLabel(rule.id));
     if (this.dailyDescText) this.dailyDescText.setText(wrapText(this.dailyDesc.toUpperCase(), TODAY_INNER_W, 2));
     if (this.cardG) this._paintCard(this.theme.pal);
   }
@@ -721,7 +723,7 @@ export class TitleScene extends Phaser.Scene {
 
   _buildFooter() {
     const theme = this.theme;
-    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, TITLE_BANDS.hint.y + 4, HINT_TEXT, {
+    this.hint = new NeonText(this, theme, GAME_WIDTH / 2, TITLE_BANDS.hint.y + 4, this._compactLayout ? HINT_TEXT_COMPACT : HINT_TEXT, {
       color: 'text', anchor: 'center', vAnchor: 0.5, outline: 'dark',
     });
     this.hint.setAlpha(0.72);
@@ -862,9 +864,10 @@ export class TitleScene extends Phaser.Scene {
     this._pendingFromMore = false;
     if (!fromButton) uiSfx(this, 'uiSelect');
     if (fromButton && this.attract) { this._exitAttract(); return; }
-    // A public page in its own tab, so the game (and any open save) is left untouched.
-    try { if (window.open(MUSEUM_GALLERY_PATH, '_blank', 'noopener')) return; } catch (e) { /* popup blocked */ }
-    window.location.assign(MUSEUM_GALLERY_PATH);
+    // A public page in its own tab, so the game (and any open save) is left untouched. window.open with
+    // 'noopener' always returns null, so its result says nothing about a blocked popup: never fall back to
+    // navigating this tab, which would end the run in progress.
+    try { window.open(MUSEUM_GALLERY_PATH, '_blank', 'noopener'); } catch (e) { /* popup blocked: stay in the game */ }
   }
 
   /** #74: consume only our fragment and queue inert preview after the Title's

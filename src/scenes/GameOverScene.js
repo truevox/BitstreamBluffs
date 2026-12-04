@@ -1392,7 +1392,8 @@ export class GameOverScene extends Phaser.Scene {
     }
     const f = this.footer;
     if (f && typeof f.setText === 'function') {
-      this.footerBeforeShop = { text: f.text, depth: f.depth || 0 };
+      // NeonText keeps its string on .main (the container has no .text): reading f.text restored the footer as "undefined"
+      this.footerBeforeShop = { text: f.main ? f.main.text : f.text, depth: f.depth || 0 };
       f.setText(SHOP_FOOTER);
       if (typeof f.setDepth === 'function') f.setDepth(501);
     }

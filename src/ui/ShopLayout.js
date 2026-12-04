@@ -44,6 +44,23 @@ export function compactShopFrame({ w, footerY }) {
   return { band: { x: 6, y, w: w - 12, h: visibleRows * rowH }, rowH, visibleRows, bank: { right: w - 12, y: 4 } };
 }
 
+/**
+ * FIND LOCAL COURSE SEEDS search box over the archive page. Screen coordinates for the panel and the text entry,
+ * panel-local for the hint lines and the APPLY / CLEAR / BACK buttons. Desktop keeps the original geometry. Phone
+ * (#496): the panel sits at the top of the screen, so the on-screen keyboard (which covers the lower half) never hides
+ * the entry, and the entry and buttons are 32 px tall with the buttons at scale 2.
+ * @param {{compact?:boolean}} [o]
+ */
+export function archiveSearchLayout({ compact = false } = {}) {
+  if (!compact) {
+    return { panel: { x: 55, y: 75, w: 370, h: 118 }, hints: [29, 40], entry: { x: 72, y: 126, w: 336, h: 20 },
+      buttons: [14, 110, 206].map((x) => ({ x, y: 82, w: 90, h: 17 })), scale: 1 };
+  }
+  const panel = { x: 24, y: 4, w: 432, h: 132 };
+  return { panel, hints: [21, 31], entry: { x: panel.x + 12, y: panel.y + 44, w: panel.w - 24, h: 32 },
+    buttons: [12, 152, 292].map((x) => ({ x, y: 88, w: 128, h: 32 })), scale: 2 };
+}
+
 export const SHOP_PAGES = Object.freeze(['trail', 'glow', 'rider', 'theme']);
 
 const GLYPH_H = 8;
@@ -436,7 +453,7 @@ export function courseArchiveManagerLayout(o={}) {
   const capacity=archiveCapacity(o.profile||{});
   const rows=[
     {kind:'head',key:'head',label:'',right:'BANK '+(o.profile?.bank||0)},
-    {kind:'archiveBack',key:'archiveBack',label:'← BACK TO UPGRADES'},
+    {kind:'archiveBack',key:'archiveBack',label:'← BACK TO SHOP'},
     {kind:'header',key:'archiveHeader',label:isFiltered
       ?`MATCHING COURSES ${archives.length}/${total} - ${capacity} SLOTS`
       :`COURSE ARCHIVES ${archives.length}/${capacity}`},
@@ -591,7 +608,7 @@ export function gymSetupLayout(o = {}) {
   ];
   const rows = [
     {kind:'head',key:'head',label:'',right:'BANK '+bank},
-    {kind:'gymSetupBack',key:'gymSetupBack',label:'← BACK TO UPGRADES'},
+    {kind:'gymSetupBack',key:'gymSetupBack',label:'← BACK TO SHOP'},
     {kind:'header',key:'gymSetupHead',label:'BSOD GYM / CUSTOM LAUNCH'},
     ...fields.map(f=>({kind:'gymSetupChoice',key:f.id,id:f.id,label:f.label,
       state:String(setup[f.id]),choices:GYM_SETUP_OPTIONS[f.id]})),

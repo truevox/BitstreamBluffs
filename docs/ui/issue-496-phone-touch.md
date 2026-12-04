@@ -65,5 +65,18 @@ fit, 2 then 1 (`fitMenuRow`); a sub-label that fits at no scale is dropped, neve
   by one 32 px BIOME SIGNATURES button: the toggles first, then a heading and every other signature (name, LVL n while
   locked, SEEN / DONE), five 32 px rows at a time.
 
+- **Achievements:** no key-only pager on phones: the whole visible catalogue is one scrolling list, five 32 px rows at a time
+  (`AchievementsLayout.ACH_COMPACT`, `achievementsListRows`), a heading per group, name left and progress right. Up/down or a
+  tap selects a row and shows its description on the two lines under the list; left/right jump a window.
+- **Course-archive search:** the FIND LOCAL COURSE SEEDS box moves to the top of the screen on phones, clear of the
+  on-screen keyboard, with a 32 px entry and 128x32 APPLY / CLEAR / BACK at scale 2 (`ShopLayout.archiveSearchLayout`).
+
+## Release audit (2026-12-04)
+`tools/qa/phone-tap-audit.mjs` (needs a dev server) opens 34 screens on a 667x375 touch viewport, lists every visible
+interactive object under 32x32 native px, and exits 1 on any. It found 13 screens with small targets; all are fixed:
+Seed, Ghost Link (`ghostLinkLayout`), Leaderboard, Postcard, How To Play, Mission reroll (rows were not tappable at all),
+Daily, Daily Draft editor (a scrolling list with footer - / +), Draft board, Past Attempts, Manage Music, Music Library
+(one list, no pages), Pause (the jukebox is one 32 px strip), the Glitch Mod NO MOD button (132x32) and the replay report.
+
 ## Known gaps
-The Achievements pager and the course-archive search box are not yet phone-sized.
+None tracked for the compact layout; feel (drag scrolling, tap on release) still needs a real-phone check.

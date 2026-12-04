@@ -866,6 +866,32 @@ describe('#496 phone Shop: one scrolling list of 32 px rows at scale 2, BANK pin
   }));
 });
 
+describe('#496 phone Achievements: one scrolling list, no key-only pager', () => {
+  test('rows are 32 px, the window scrolls, a selected row shows its description, left/right jump a window', () => {
+    const keep = { w: window.innerWidth, h: window.innerHeight };
+    const set = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    set(667, 375);
+    try {
+      const s = makeScene(null, { [REG.PROFILE]: { ...defaultProfile() }, [REG.SETTINGS]: { touchOverlay: 'on' } });
+      const v = new AchievementsView(s, new Theme(s), { onClose: () => {} });
+      expect(v.compact).toBe(true);
+      const m = v.menu;
+      expect(m.windowed).toBe(true);
+      expect(m.rowH).toBe(32);
+      expect(texts(v.panel).some((t) => /^PAGE \d/.test(t))).toBe(false); // no pager on a phone
+      const first = m.selected;
+      expect(m.items[first].kind).toBe('action');
+      expect(texts(v.descText).join("").length).toBeGreaterThan(0);
+      v.handleAction('down');
+      expect(m.selected).not.toBe(first);
+      v.handleAction('right');
+      expect(m.top).toBe(Math.min(m.visibleRows, m.items.length - m.visibleRows));
+      v.handleAction('confirm'); // read-only: nothing closes
+      expect(v.alive).not.toBe(false);
+    } finally { set(keep.w, keep.h); }
+  });
+});
+
 // ================================================================== F3: shop boost gate (view half)
 
 describe('F3: ShopView does not let a locked boost be switched on', () => {
@@ -1168,4 +1194,86 @@ test('Music Library credits Maxi and opens only her soundtrack playlist, changin
   expect(open).toHaveBeenCalledWith(MAXI_SOUNDTRACK_URL,'_blank','noopener,noreferrer');
   expect(t.registry.get(REG.SETTINGS)).toEqual({musicEnabledSongs:{a:false}});
   v.destroy();
+});
+
+// ================================================================== #496 release audit: phone tap targets on the Title sub-screens
+const { MissionRerollView } = await import('../../src/ui/MissionRerollView.js');
+describe('#496 phone sub-screens: every tap target is at least 32 px (tools/qa/phone-tap-audit.mjs in the real game)', () => {
+  const phone = (fn) => {
+    const keep = { w: window.innerWidth, h: window.innerHeight };
+    const set = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: w }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: h }); };
+    set(667, 375);
+    try { return fn(); } finally { set(keep.w, keep.h); }
+  };
+  /** Every enabled interactive zone under a view's panel, with its panel-local rect. */
+  const zones = (obj, ox = 0, oy = 0, out = []) => {
+    for (const c of obj.list || []) {
+      if (c instanceof FakePhaser.GameObjects.Zone && c.input && c.input.enabled && c.visible !== false) out.push({ x: ox + c.x, y: oy + c.y, w: c.width, h: c.height });
+      if (c.list && c.list.length) zones(c, ox + c.x, oy + c.y, out);
+    }
+    return out;
+  };
+  const scene = () => { const s = makeScene(null, { [REG.SETTINGS]: { touchOverlay: 'on' } }); s.theme = new Theme(s); return s; };
+  const expectBig = (v) => {
+    const zs = zones(v.panel);
+    expect(zs.length).toBeGreaterThan(0);
+    for (const z of zs) {
+      expect(z.h).toBeGreaterThanOrEqual(32);
+      expect(z.w).toBeGreaterThanOrEqual(32);
+      expect(z.x).toBeGreaterThanOrEqual(0); expect(z.x + z.w).toBeLessThanOrEqual(v.w);
+      expect(z.y).toBeGreaterThanOrEqual(0); expect(z.y + z.h).toBeLessThanOrEqual(v.h);
+    }
+    expect(v.panel.y).toBeGreaterThanOrEqual(0);
+    expect(v.panel.y + v.h).toBeLessThanOrEqual(GAME_HEIGHT);
+  };
+
+  test.each([
+    ['SeedView', (s) => new Views.SeedView(s, s.theme, { onClose() {}, onSubmit() {}, onGhostLink() {} })],
+    ['LeaderboardView', (s) => new LeaderboardView(s, s.theme, { onClose() {} })],
+    ['DailyModesView', (s) => new Views.DailyModesView(s, s.theme, { onClose() {}, onClassic() {}, onDraft() {}, onEdit() {}, onBoard() {} })],
+  ])('%s', (_, make) => phone(() => {
+    const s = scene();
+    const v = make(s);
+    expect(v.compact).toBe(true);
+    expectBig(v);
+    v.destroy();
+  }));
+
+  test('Daily Draft editor: a scrolling list of 32 px rows, and the footer - / + change the selected upgrade', () => phone(() => {
+    const s = scene();
+    let profile = { dailyDraft: { ranks: {} } };
+    const store = { get profile() { return profile; }, setDailyDraftRanks: (ranks) => { profile = { dailyDraft: { ranks } }; return { ok: true, profile }; } };
+    s.registry.set(REG.PROGRESSION, { store });
+    const onPlay = jest.fn();
+    const v = new Views.DailyDraftEditorView(s, s.theme, { onClose() {}, onPlay });
+    expectBig(v);
+    expect(v.cmenu.windowed).toBe(true);
+    expect(v.cmenu.rowH).toBe(32);
+    v.handleAction('down'); // HOP HEIGHT (no prerequisite)
+    const id = v.cmenu.items[v.cmenu.selected].label;
+    v.plusBtn.zone.emit('pointerdown');
+    v.plusBtn.zone.emit('pointerdown');
+    v.minusBtn.zone.emit('pointerdown');
+    const ranks = profile.dailyDraft.ranks;
+    expect(Object.values(ranks).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(texts(v.panel)).toContain('R1');
+    expect(id).toBe('HOP HEIGHT');
+    v.playBtn.zone.emit('pointerdown');
+    expect(onPlay).toHaveBeenCalled();
+    v.destroy();
+  }));
+
+  test('Mission reroll: the rows are 32 px tap targets that select (touch could only reroll the first mission)', () => phone(() => {
+    const s = scene();
+    const rows = [{ id: 'a', title: 'GRAB 15 SHARDS IN A RUN' }, { id: 'b', title: 'LAND A FRONTFLIP' }, { id: 'c', title: '0.9 S OF AIR IN ONE JUMP' }];
+    const onReroll = jest.fn(() => ({ ok: true, free: true }));
+    const v = new MissionRerollView(s, s.theme, { onClose() {}, read: () => ({ rows, quote: { free: true, cost: 0 }, shards: 0 }), onReroll });
+    expectBig(v);
+    expect(v.rowZones.map((z) => z.height)).toEqual([32, 32, 32]);
+    v.rowZones[2].emit('pointerdown');
+    expect(v.sel).toBe(2);
+    v.reroll.zone.emit('pointerdown');
+    expect(onReroll).toHaveBeenCalledWith(2);
+    v.destroy();
+  }));
 });

@@ -9,6 +9,8 @@ import { REG } from '../constants.js';
 import { updateSetting } from '../services.js';
 import { View } from './View.js';
 import { MenuList } from './MenuList.js';
+import { fitMenuRow } from './MenuGeometry.js';
+import { useCompactLayout } from './TouchProfile.js';
 import { NeonText } from './Neon.js';
 import { uiSfx } from './Sound.js';
 import { MAX_ATTEMPT_KEEP, sanitizeAttemptKeep, sanitizeMontageStyle } from '../systems/ghost/montageSettings.js';
@@ -30,7 +32,9 @@ export function fmtBytes(n) {
 
 export class AttemptHistoryView extends View {
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 380, h: 196, title: 'PAST ATTEMPTS', color: 'lime', onClose: o.onClose,
+    // Phone (#496): wider, three 32 px rows at the largest scale that fits, the notes below, status beside BACK.
+    const C = useCompactLayout(scene);
+    super(scene, theme, { w: C ? 440 : 380, h: C ? 218 : 196, title: 'PAST ATTEMPTS', color: 'lime', onClose: o.onClose, compactBack: true,
       hints: [{ keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['←', '→'], label: 'CHANGE' }] });
     const game = scene.game;
     this.game = game;
@@ -47,20 +51,24 @@ export class AttemptHistoryView extends View {
         set: (v) => { updateSetting(game, 'attemptHistoryKeep', v); this._later(() => this._stats(), 60); } },
       { kind: 'action', label: 'CLEAR HISTORY', color: 'magenta', sub: 'ALL COURSES', onSelect: () => this._clear() },
     ];
-    this.menu = new MenuList(scene, theme, { x: 10, y: 22, w: 360, rowH: 16, items, color: 'lime', parent: this.panel });
+    const LW = this.w - 20;
+    const rows = this.compact ? items.map((it) => { const f = fitMenuRow(it, LW); return { ...it, scale: f.scale, valueScale: f.valueScale, sub: f.sub }; }) : items;
+    this.menu = new MenuList(scene, theme, { x: 10, y: 22, w: LW, rowH: this.compact ? 32 : 16, items: rows, color: 'lime', parent: this.panel,
+      ...(this.compact ? { scale: 2, valueScale: 2 } : {}) });
     const line = (y, text, color = 'text', alpha = 0.75) => {
       const t = new NeonText(scene, theme, 14, y, text, { color, outline: 'none' });
       t.setAlpha(alpha);
       this.panel.add(t);
       return t;
     };
-    this.statsLine = line(78, '', 'cyan', 1);
-    line(94, `KEEPS UP TO ${MAX_ATTEMPT_KEEP} PER COURSE, 12 MB IN ALL. 0 KEEPS NONE.`);
-    line(106, 'LOWERING THE NUMBER DELETES THE OLDEST AT ONCE;');
-    line(118, 'RAISING IT CANNOT BRING DELETED ATTEMPTS BACK.');
-    line(130, 'POSES ONLY, ON THIS DEVICE. NEVER UPLOADED. BEST,');
-    line(142, 'FAVORITE AND REPLAY-EVIDENCE GHOSTS ARE SEPARATE.');
-    this.status = line(this.h - 19, '', 'lime', 1);
+    const y0 = this.compact ? 122 : 78, ly = (i) => y0 + (this.compact ? 14 : 16) + i * 12;
+    this.statsLine = line(y0, '', 'cyan', 1);
+    line(ly(0), `KEEPS UP TO ${MAX_ATTEMPT_KEEP} PER COURSE, 12 MB IN ALL. 0 KEEPS NONE.`);
+    line(ly(1), 'LOWERING THE NUMBER DELETES THE OLDEST AT ONCE;');
+    line(ly(2), 'RAISING IT CANNOT BRING DELETED ATTEMPTS BACK.');
+    line(ly(3), 'POSES ONLY, ON THIS DEVICE. NEVER UPLOADED. BEST,');
+    line(ly(4), 'FAVORITE AND REPLAY-EVIDENCE GHOSTS ARE SEPARATE.');
+    this.status = line(this.compact ? this.viewFrame.footerY + 12 : this.h - 19, '', 'lime', 1);
     this._stats();
   }
 

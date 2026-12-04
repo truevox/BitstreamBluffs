@@ -8,6 +8,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {resolve,join} from 'node:path';
 import {chromium} from 'playwright';
+import {todayCardDesc} from '../src/ui/TitleLayout.js';
 
 const root=resolve(import.meta.dirname,'..');
 const port=await new Promise((yes,no)=>{
@@ -137,10 +138,11 @@ try{
  const fallback=await normal.page.evaluate(()=>{
   const s=window.__bbGame.scene.getScene('TitleScene');
   return {date:s.daily.dateKey,headline:s.dailyHeadText.main.text,
-   desc:s.dailyDesc,rule:s.daily.rule.description};
+   desc:s.dailyDesc,rule:{id:s.daily.rule.id,description:s.daily.rule.description}};
  });
  assert.equal(fallback.headline,'TODAY'); // #494: the non-event card header is TODAY (was DAILY PATCH)
- assert.equal(fallback.desc,fallback.rule);
+ // The card shows the rule's own text, or its short card form when the full one would not fit (TitleLayout TODAY_SHORT_DESC).
+ assert.equal(fallback.desc,todayCardDesc(fallback.rule));
  console.log('REAL_OLD_DATE_FALLS_BACK_TO_UNCHANGED_DAILY_PASS',fallback);
  await normal.ctx.close();
  assert.deepEqual(errors,[]);

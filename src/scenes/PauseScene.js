@@ -29,7 +29,7 @@ import { guestPracticeEligible } from '../systems/ghost/GuestPractice.js';
 import { pauseRestartTakeover, pauseQuitTakeover } from '../ui/TakeoverLauncher.js';
 import { rollbackPatchAvailable, prepareRollbackPatch } from '../systems/replay/RollbackPatch.js';
 import { commitRollbackPatch } from '../ui/RollbackPatchLauncher.js';
-import { pauseLayout, compactPauseLayout, confirmLayout } from '../ui/PauseLayout.js';
+import { pauseLayout, compactPauseLayout, confirmLayout, COMPACT_PAUSE_JUKEBOX, COMPACT_PAUSE_JUKEBOX_PANEL_AT } from '../ui/PauseLayout.js';
 import { pauseConfirmCopy, PAUSE_HINT, PAUSE_HINT_COMPACT, PAUSE_CONFIRM_HINT } from '../ui/PauseConfirm.js';
 import { SettingsDialog } from '../ui/SettingsDialog.js';
 import { useTouchLayout, useCompactLayout } from '../ui/TouchProfile.js';
@@ -125,7 +125,7 @@ export class PauseScene extends Phaser.Scene {
       col(24, 'RUN TIME', fmtClock(this.runTimeMs), 'lime', 2);
       col(54, 'SEED', ellipsize(seed, 172), 'cyan');
       col(80, 'DAILY RULE', ellipsize(rule.name.toUpperCase(), 172), 'amber');
-      panel.add(new NeonText(this, theme, 236, 102, wrapText(rule.description || '', 176, 3), { color: 'text', outline: 'none' }).setAlpha(0.7));
+      panel.add(new NeonText(this, theme, 236, 102, wrapText(String(rule.description || '').toUpperCase(), 176, 3), { color: 'text', outline: 'none' }).setAlpha(0.7));
     }
     // W2: the three active missions. Keep the full three-line rule description clear; the panel is
     // extended so the mission bars and ledger line fit without colliding with the hint below.
@@ -141,7 +141,7 @@ export class PauseScene extends Phaser.Scene {
         // Ellipsized to the row's own text box (which already excludes the inline bar), not to the
         // whole panel width: a title that ran under its bar would be the same class of defect as a bar
         // drawn over a title.
-        const label = new NeonText(this, theme, r.x, r.y, ellipsize(row.title, geom.textW), {
+        const label = new NeonText(this, theme, r.x, r.y, ellipsize(String(row.title || '').toUpperCase(), geom.textW), {
           color: row.done ? 'lime' : 'text', outline: 'none',
         });
         label.setAlpha(0.9);
@@ -186,7 +186,10 @@ export class PauseScene extends Phaser.Scene {
 
     this.input_ = new MenuInput(this, (a, source) => this._onAction(a, source), { graceMs: 250 });
     // The same shared soundtrack; pause scene does not own a music player.
-    this.jukebox=new JukeboxHUD(this,theme,{x:335,y:4});
+    // Phone (#496): one 32 px strip that opens the player panel (52x32 keys), as on Game Over and the Title.
+    this.jukebox=this.compact
+      ?new JukeboxHUD(this,theme,{x:COMPACT_PAUSE_JUKEBOX.x,y:COMPACT_PAUSE_JUKEBOX.y,marquee:true,touch:true,queueAt:COMPACT_PAUSE_JUKEBOX_PANEL_AT})
+      :new JukeboxHUD(this,theme,{x:335,y:4});
     this.events.once('shutdown',()=>{
       this.jukebox?.destroy();this.jukebox=null;
       if (this.dialog) { this.dialog.destroy(); this.dialog = null; }

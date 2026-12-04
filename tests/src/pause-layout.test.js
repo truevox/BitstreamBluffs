@@ -2,7 +2,7 @@
 // and the restart / quit confirm dialog fits inside the panel with disjoint bands.
 import { describe, expect, test } from '@jest/globals';
 import { pauseLayout, confirmLayout, pauseMenuCount, PAUSE_PANEL } from '../../src/ui/PauseLayout.js';
-import { compactPauseLayout, compactPauseTargets } from '../../src/ui/PauseLayout.js';
+import { compactPauseLayout, compactPauseTargets, COMPACT_PAUSE_JUKEBOX } from '../../src/ui/PauseLayout.js';
 import { expectTargets } from './touch-compact-layout.test.js';
 import { measureText } from '../../src/ui/PixelFont.js';
 import { rectsOverlap } from '../../src/ui/SettingsLayout.js';
@@ -82,6 +82,13 @@ describe('compactPauseLayout', () => {
     expect(L.hint.y + 9).toBeLessThanOrEqual(GAME_HEIGHT);
     expect(L.hint.y).toBeGreaterThanOrEqual(L.panel.y + L.panel.h);
     expect(L.panel.y).toBeGreaterThanOrEqual(24);
+  });
+  test.each(variants)('the 32 px jukebox strip sits above the panel and on screen %j', (v) => {
+    const L = compactPauseLayout(v);
+    const J = COMPACT_PAUSE_JUKEBOX;
+    expect(J.h).toBeGreaterThanOrEqual(32);
+    expect(J.y + J.h).toBeLessThanOrEqual(L.panel.y);
+    expect(J.x + J.w).toBeLessThanOrEqual(GAME_WIDTH);
   });
   test('two columns hold the worst case (9 rows) column-major, RESUME first', () => {
     const L = compactPauseLayout({ canSuspend: true, canRollback: true });

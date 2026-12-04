@@ -42,15 +42,23 @@ export function practiceDescriptor(ctx, rulesetId) {
   return { ok: true, descriptor: buildTakeoverDescriptor({ tape: ctx.tape, tick: ctx.branchTick, source: 'coach' }) };
 }
 
-const fmtValue = (v) => {
-  if (v && typeof v === 'object') return Object.entries(v).map(([k, x]) => `${k} ${x}`).join(', ');
-  return String(v);
-};
+/**
+ * Where a claim's evidence comes from, in player words. The raw field and value (ticks, radians, `tape.inputs`) stay in
+ * the claim object for tests and tools; the sentence above already states the value in plain units.
+ * @param {string} field
+ */
+export function evidenceSource(field) {
+  const f = String(field || '');
+  if (f.startsWith('tape.')) return 'FROM: YOUR INPUTS ON THE REPLAY';
+  if (f.startsWith('sledAtCrash.')) return 'FROM: THE SLED AT IMPACT';
+  if (f.startsWith('lastCrash.')) return 'FROM: THE CRASH RECORD';
+  return 'FROM: THE REPLAY';
+}
 
-/** The claims as display rows: the sentence, and the field that backs it in a muted sub-line. Uppercase (the pixel font). */
+/** The claims as display rows: the sentence, and where its evidence comes from in a muted sub-line. Uppercase (the pixel font). */
 export function claimRows(cause, max = MAX_CLAIM_ROWS) {
   const claims = (cause && Array.isArray(cause.claims) ? cause.claims : []).slice(0, max);
-  return claims.map((c) => ({ main: c.text.toUpperCase(), sub: `EVIDENCE: ${c.evidence.field} = ${fmtValue(c.evidence.value)}`.toUpperCase() }));
+  return claims.map((c) => ({ main: c.text.toUpperCase(), sub: evidenceSource(c.evidence && c.evidence.field) }));
 }
 
 /** Greedy word wrap by measured width. */

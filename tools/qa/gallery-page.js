@@ -120,7 +120,11 @@
     }
     if (o.jukebox) { scn('TitleScene').jukebox._toggleQueue(); step(10, 2); meta.jukebox = true; }
     // o.call: call a method on the open view (e.g. Profile's _openSignatures); o.down: press DOWN n times on the view
-    if (o.call) { const t = scn('TitleScene'); t.view[o.call](); step(45, 2); meta.call = o.call; }
+    if (o.call) {
+      // one method name, or a list called in turn (each may be async, e.g. the Shop's archive manager)
+      for (const name of [].concat(o.call)) { const t = scn('TitleScene'); await t.view[name](); step(45, 2); }
+      meta.call = o.call;
+    }
     // o.scroll: scroll the open view's list window to that first row (clamped), the way a drag would
     if (o.scroll !== undefined) { const t = scn('TitleScene'); t.view.menu.scrollTo(o.scroll); step(20, 2); meta.scroll = t.view.menu.top; }
     if (o.down) { const t = scn('TitleScene'); for (let k = 0; k < o.down; k++) { t.view.handleAction('down'); step(4, 2); } step(20, 2); meta.down = o.down; }

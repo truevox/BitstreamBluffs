@@ -6,6 +6,7 @@
 import { View } from './View.js';
 import { NeonText } from './Neon.js';
 import { Button } from './Button.js';
+import { useCompactLayout } from './TouchProfile.js';
 import { uiSfx } from './Sound.js';
 import { ellipsize } from './PixelFont.js';
 import { LocalEvidenceActions } from '../systems/replay/localEvidenceActions.js';
@@ -28,7 +29,9 @@ export class ReplayEvidenceView extends View {
   /** @param {Phaser.Scene} scene @param {object} theme
    *  @param {{tape:object,onClose:function():void}} o */
   constructor(scene,theme,o) {
-    super(scene,theme,{w:352,h:194,title:'LOCAL REPLAY EVIDENCE',color:'cyan',onClose:o.onClose,
+    // Phone (#496): wider, the four actions are 98x32 at scale 2, every line below moves down by the extra row height.
+    const C=useCompactLayout(scene);
+    super(scene,theme,{w:C?440:352,h:C?204:194,title:'LOCAL REPLAY EVIDENCE',color:'cyan',onClose:o.onClose,compactBack:true,
       hints:[{keys:['←','→'],label:'ACTION'},{keys:['ENTER'],label:'SELECT'}]});
     this.tape=o.tape;
     this.busy=false;
@@ -42,16 +45,18 @@ export class ReplayEvidenceView extends View {
     const text=(x,y,v,color='text')=>this.panel.add(new NeonText(scene,theme,x,y,v,{color,outline:'none'}));
     text(12,24,'PRIVATE TO THIS DEVICE. NEVER UPLOADED.','cyan');
     text(12,38,'A CHECKSUM DOES NOT PROVE WHO PLAYED.','amber');
-    this.digestText=new NeonText(scene,theme,12,53,'EVIDENCE: CHECKING',{color:'text',outline:'none'});
+    const dy=this.compact?15:0;
+    this.digestText=new NeonText(scene,theme,12,53,'FINGERPRINT: CHECKING',{color:'text',outline:'none'});
     this.panel.add(this.digestText);
+    const bw=this.compact?98:77,bx=(i)=>12+i*(bw+(this.compact?6:5));
     const specs=[
-      {x:12,label:'KEEP',run:()=>this._keepOrUnpin()},
-      {x:94,label:'EXPORT',run:()=>this._export()},
-      {x:176,label:'IMPORT',run:()=>this._import()},
-      {x:258,label:'REFRESH',run:()=>this._refresh()},
+      {x:bx(0),label:'KEEP',run:()=>this._keepOrUnpin()},
+      {x:bx(1),label:'EXPORT',run:()=>this._export()},
+      {x:bx(2),label:'IMPORT',run:()=>this._import()},
+      {x:bx(3),label:'REFRESH',run:()=>this._refresh()},
     ];
     this.buttons=specs.map(({x,label,run},i)=>{
-      const button=new Button(scene,theme,{x,y:76,w:77,h:17,label,color:'lime',onClick:()=>{
+      const button=new Button(scene,theme,{x,y:this.compact?68:76,w:bw,h:this.compact?32:17,label,color:'lime',fitScale:this.compact?2:1,onClick:()=>{
         this.focus=i;this.buttons.forEach((b,j)=>b.setHover(i===j));run();
       }});
       this.panel.add(button);
@@ -60,15 +65,15 @@ export class ReplayEvidenceView extends View {
     // #78: informed sharing decision, not an invisible telemetry export.
     // Native 1x 352x194 panel: the row fits y97..104, strictly between
     // action buttons ending at y93 and dynamic status starting at y109.
-    text(12,97,'FILE HAS SEED, INPUTS AND GEAR. SHARE BY CHOICE.','amber');
-    this.status=new NeonText(scene,theme,12,109,'READING LOCAL EVIDENCE...', {color:'lime',outline:'none'});
-    this.detail=new NeonText(scene,theme,12,124,'', {color:'text',outline:'none'});
+    text(12,97+dy,'FILE HAS SEED, INPUTS AND GEAR. SHARE BY CHOICE.','amber');
+    this.status=new NeonText(scene,theme,12,109+dy,'READING LOCAL EVIDENCE...', {color:'lime',outline:'none'});
+    this.detail=new NeonText(scene,theme,12,124+dy,'', {color:'text',outline:'none'});
     this.panel.add(this.status);this.panel.add(this.detail);
     this.buttons[0].setDisabled(true);
     this.buttons[1].setDisabled(true);
     this.buttons[0].setHover(true);
-    text(12,144,'IMPORTS REMAIN LOCAL AND UNVERIFIED.','amber');
-    text(12,156,'KEEP DOES NOT PREVENT CLEARING SITE DATA.','text');
+    text(12,144+dy,'IMPORTS REMAIN LOCAL AND UNVERIFIED.','amber');
+    text(12,156+dy,'KEEP DOES NOT PREVENT CLEARING SITE DATA.','text');
     // Status capture is deferred after Game Over. A player can open REPORT
     // before the write finishes: when that SAME run's status arrives, recheck
     // the local store read-only. No implicit retry, download, Keep, or upload.
@@ -143,14 +148,14 @@ export class ReplayEvidenceView extends View {
     this._lastCaptureStatus=status;
     const capture=currentRunEvidence(status,this.tape.runId,{allowFailed:true});
     if (!status) {
-      this.digestText.setText('EVIDENCE: STILL SAVING / RETRY');
+      this.digestText.setText('FINGERPRINT: STILL SAVING, TRY AGAIN SOON');
       this._show('NOT READY','SELECT REFRESH AFTER THE RUN IS SAVED');return;
     }
     if (!capture) {
-      this.digestText.setText('EVIDENCE: NOT AVAILABLE');
+      this.digestText.setText('FINGERPRINT: NOT AVAILABLE');
       this._show(`SAVE FAILED: ${status.code || 'UNAVAILABLE'}`,'NO RECOVERABLE INPUT PACKAGE');return;
     }
-    this.digestText.setText(`SHA256: ${capture.digest.slice(7,31).toUpperCase()}...`);
+    this.digestText.setText(`FINGERPRINT: ${capture.digest.slice(7,31).toUpperCase()}...`);
     try {
       // Action-triggered reconciliation must never reopen IndexedDB or flush
       // pending bytes. Only an explicitly selected Refresh may do that.

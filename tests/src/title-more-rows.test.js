@@ -52,3 +52,13 @@ test.each(['_openHelp', '_openPostcard', '_openMuseum'])('%s still refuses over 
   expect(t._openView).not.toHaveBeenCalled();
   expect(opened).toEqual([]);
 });
+
+test('BAD PHYSICS never navigates the game tab, even when window.open returns null (noopener)', () => {
+  const t = fromMore();
+  const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const href = window.location.href;
+  try { t._openMuseum(true); expect(open).toHaveBeenCalledTimes(1); } finally { open.mockRestore(); }
+  expect(window.location.href).toBe(href);
+  // jsdom cannot really navigate, so also pin the source: no location fallback in the opener.
+  expect(t._openMuseum.toString()).not.toMatch(/location\.(assign|replace|href\s*=)/);
+});

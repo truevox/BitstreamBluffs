@@ -75,8 +75,8 @@ describe('enumerateCandidates', () => {
     expect(new Set(list.map((c) => c.id)).size).toBe(list.length);
     expect(list.every((c) => typeof c.label === 'string' && c.label.length > 3)).toBe(true);
     const six = list.find((c) => c.id === 'hop-shift:850:-6');
-    expect(six).toMatchObject({ kind: 'hop-shift', offsetTicks: -6, label: 'hop 6 ticks earlier', branchTick: 640 });
-    expect(list.find((c) => c.id === 'hop-shift:850:1').label).toBe('hop 1 tick later');
+    expect(six).toMatchObject({ kind: 'hop-shift', offsetTicks: -6, label: 'hop 50 ms earlier', branchTick: 640 });
+    expect(list.find((c) => c.id === 'hop-shift:850:1').label).toBe('hop 8 ms later');
   });
   it('covers every perturbation kind', () => {
     const kinds = new Set(enumerateCandidates(tape, opts).map((c) => c.kind));

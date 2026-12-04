@@ -146,6 +146,22 @@ export const TODAY = Object.freeze({
 });
 export const TODAY_INNER_W = TITLE_BAND.card.w - TODAY.pad * 2;
 
+/**
+ * Card-length wording for the daily rules whose full DailyPatch description runs past the TODAY card's two lines at
+ * TODAY_INNER_W (it was cut off mid-sentence). Presentation only: DailyPatch.js (a ruleset tripwire file) keeps the
+ * full text, which the DAILY RUN screen still shows.
+ */
+export const TODAY_SHORT_DESC = Object.freeze({
+  featherweight: 'GRAVITY -20%: FLOATY JUMPS, MORE GRIP.',
+  airDancer: 'AIR CONTROL +50%, TUCK STEERING -25%.',
+  turboTuck: 'TUCK +30% SPEED, FRICTION -20%, GRAVITY +10%.',
+});
+/** The TODAY card's description for a rule: the short form when there is one, else the rule's own description. */
+export function todayCardDesc(rule) {
+  if (!rule) return '';
+  return TODAY_SHORT_DESC[rule.id] || String(rule.description || '');
+}
+
 /** Every drawn rect of the card in screen px. @returns {Object<string,{x:number,y:number,w:number,h:number}>} */
 export function todayCardLayout() {
   const C = TITLE_BAND.card;

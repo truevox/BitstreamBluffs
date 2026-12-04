@@ -69,6 +69,8 @@ const SHOTS = [
   { name: '36-phone-shop-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, bank: 1500, menu: 'SHOP', scroll: 99 } },
   { name: '37-phone-settings-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'SETTINGS', scroll: 99 } },
   { name: '38-phone-profile-signatures', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, menu: 'PROFILE', call: '_openSignatures' } },
+  { name: '40-phone-achievements', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'PROFILE', call: '_openAchievements' } },
+  { name: '41-phone-archive-search', ctx: LAND, sc: 'title', o: { frames: 260, menu: 'SHOP', call: ['_openArchiveManager', '_openArchiveSearch'] } },
   { name: '39-phone-signatures-scrolled', ctx: LAND, sc: 'title', o: { frames: 260, level: 20, menu: 'PROFILE', call: '_openSignatures', down: 8 } },
 ];
 if (flag('list')) { console.log(SHOTS.map((s) => s.name).join('\n')); process.exit(0); }

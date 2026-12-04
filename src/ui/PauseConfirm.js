@@ -8,8 +8,8 @@ import { hintRow } from './HintGrammar.js';
 
 /** The Pause menu hint row (also restored when the confirm closes). */
 export const PAUSE_HINT = hintRow([{ keys: ['ESC', 'B'], label: 'RESUME' }, { keys: ['↑↓'], label: 'SELECT' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]);
-/** The compact phone Pause has two columns, so left / right move too. */
-export const PAUSE_HINT_COMPACT = hintRow([{ keys: ['ESC', 'B'], label: 'RESUME' }, { keys: ['↑↓←→'], label: 'SELECT' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]);
+/** The compact phone Pause: a touch hint, not key names (a phone has no ESC or ENTER to press). */
+export const PAUSE_HINT_COMPACT = 'TAP A ROW TO CHOOSE.  RESUME GOES BACK TO THE RUN.';
 /** The hint row while the confirm is open: Esc / pad B cancels, left and right choose. */
 export const PAUSE_CONFIRM_HINT = hintRow([{ keys: ['ESC', 'B'], label: 'CANCEL' }, { keys: ['←→'], label: 'CHOOSE' }, { keys: ['ENTER', 'SPACE', 'A'], label: 'CONFIRM' }]);
 

@@ -23,14 +23,14 @@ import { searchArchiveCourses, normalizeArchiveSearch } from '../systems/ghost/C
 import { generatedTerrainTraits, isTerrainTraitQuery } from '../systems/ghost/CourseTerrainTraits.js';
 import { uiSfx } from './Sound.js';
 import { isReducedMotion, REDUCE_MOTION_QUERY } from './Motion.js';
-import { ellipsize, measureText } from './PixelFont.js';
+import { ellipsize, measureText, wrapText } from './PixelFont.js';
 import { profileLayout, toggleLabel, signatureListRows } from './ProfileLayout.js';
 import { SignaturesView } from './SignaturesView.js';
 import { useCompactLayout } from './TouchProfile.js';
 import { fitMenuRow, MENU_SCROLLBAR_W } from './MenuGeometry.js';
-import { achievementsLayout } from './AchievementsLayout.js';
+import { achievementsLayout, achievementsListRows, ACH_COMPACT } from './AchievementsLayout.js';
 import { visibleAchievements } from '../systems/Achievements.js';
-import { compactShopFrame, shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
+import { archiveSearchLayout, compactShopFrame, shopLayout, upgradeShopLayout, upgradeLockText, courseArchiveManagerLayout, shopMenuItems, titlesLayout, titlesMenuItems, gymSetupLayout } from './ShopLayout.js';
 import { toggleBiome, biomeToggleRows, purchase, equip, unequip, isOwned, shopItem } from '../systems/ProfileStore.js';
 import { VOCALS_UNLOCK_SHARDS } from '../systems/ProfileStore.js';
 import { HowToPlayView } from './HowToPlayView.js';
@@ -58,7 +58,7 @@ export class LeaderboardView extends View {
   constructor(scene, theme, o) {
     // 188, not 178: the board switch needs an on-screen key hint, and the only free line is between the
     // tenth table row (panel y ~146) and the button strip. At y 40 the panel still ends at 228 of 270.
-    super(scene, theme, { w: 440, h: 188, title: 'LEDGER // TOP 10 ON THIS DEVICE', color: 'cyan', onClose: o.onClose, y: 40,
+    super(scene, theme, { w: 440, h: 188, title: 'LEDGER // TOP 10 ON THIS DEVICE', color: 'cyan', onClose: o.onClose, y: 40, compactBack: true,
       hints: [{ keys: ['← →', 'N', 'PAD X'], label: 'SWITCH BOARD' }] });
     // opt-in: a host that knows the player's latest run can pass its id to light that row up
     this.highlightId = o.highlightId;
@@ -67,11 +67,13 @@ export class LeaderboardView extends View {
     // the short half stays on the button row (it ends at x 129, MODDED starts at 292) and the rule-flag
     // note moves to the free line above, left of the key hint.
     // Names the board on screen (and what is allowed on it); updated by _loadBoard on every switch.
-    this.boardNote = new NeonText(scene, theme, 12, this.h - 18, '', {
+    // Phone (compactBack): the board note sits left of the 32 px PURE/BACK row, the rule note just above it.
+    const F = this.viewFrame;
+    this.boardNote = new NeonText(scene, theme, 12, this.compact ? F.footerY + 12 : this.h - 18, '', {
       color: 'text', outline: 'none',
     }).setAlpha(0.55);
     this.panel.add(this.boardNote);
-    this.panel.add(new NeonText(scene, theme, 12, this.h - 38, 'MAGENTA RULE FLAG = DAILY PATCH ACTIVE.', {
+    this.panel.add(new NeonText(scene, theme, 12, this.compact ? F.footerY - 14 : this.h - 38, 'MAGENTA RULE FLAG = DAILY PATCH ACTIVE.', {
       color: 'text', outline: 'none',
     }).setAlpha(0.55));
     // Two boards (2026-12-02): OPEN holds every run (upgrades, boosts and mods allowed); PURE holds only stock
@@ -82,7 +84,7 @@ export class LeaderboardView extends View {
     this.emptyText = null;
     this.loadToken = 0;
     this.tabBtn = new Button(scene, theme, {
-      x: this.w - 148, y: this.h - 24, w: 68, h: 16, label: 'PURE', color: 'amber',
+      ...this.compactFooter({ x: this.w - 148, y: this.h - 24, w: 68, h: 16 }, 96, F.footerRight - 96), label: 'PURE', color: 'amber', fitScale: this.compact ? 2 : 1,
       onClick: () => this._toggleBoard(),
     });
     this.panel.add(this.tabBtn);
@@ -184,7 +186,7 @@ export { AboutView } from './AboutView.js';
 export class SongLibraryView extends View {
   constructor(scene,theme,o){
     super(scene,theme,{w:448,h:238,title:'MUSIC LIBRARY',
-      color:'cyan',onClose:o.onClose,y:15,
+      color:'cyan',onClose:o.onClose,y:15,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'ON/OFF'}]});
     const catalog=scene.game.registry.get('audioSynth')?._stemMusic?.catalog;
     this._catalogSignature=this._catalogKey(catalog);
@@ -212,30 +214,37 @@ export class SongLibraryView extends View {
   }
   _build(){
     const settings=()=>this.scene.game.registry.get(REG.SETTINGS)||{};
-    const count=songPageCount(this.tracks);
-    const current=songsForPage(this.page,this.tracks);
-    const start=this.page*SONGS_PER_PAGE;
+    // Phone (#496): every song in one scrolling list of 32 px rows (no pages), names cut to fit at scale 2.
+    const C=this.compact;
+    const count=C?1:songPageCount(this.tracks);
+    const current=C?this.tracks:songsForPage(this.page,this.tracks);
+    const start=C?0:this.page*SONGS_PER_PAGE;
+    // (4 px of slack: a measured prefix plus a measured name can run a pixel or two past their sum)
+    const nameW=C?Math.floor((432-MENU_SCROLLBAR_W-2-14-8-6-measureText('← OFF →')*2)/2)-measureText('00 ')-4:285;
     const items=[...current.map((song,i)=>({
-      kind:'choice',label:String(start+i+1).padStart(2,'0')+' '+ellipsize(song.label.toUpperCase(),285),
+      kind:'choice',label:String(start+i+1).padStart(2,'0')+' '+ellipsize(song.label.toUpperCase(),nameW),
       options:[{value:true,label:'ON'},{value:false,label:'OFF'}],
       get:()=>settings().musicEnabledSongs?.[song.id]!==false,
       set:value=>updateSetting(this.scene.game,'musicEnabledSongs',{
         ...(settings().musicEnabledSongs||{}),[song.id]:value,
       }),
     })),
-    {kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
-    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)},
+    ...(C?[]:[{kind:'action',label:'PREVIOUS PAGE',color:'cyan',onSelect:()=>this._changePage(-1)},
+    {kind:'action',label:'NEXT PAGE',color:'cyan',onSelect:()=>this._changePage(1)}]),
     // Credit Maxi (virtual artist) and link her launch soundtrack playlist.
-    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}];
+    {kind:'action',label:'SOUNDTRACK BY MAXI - YOUTUBE',color:'magenta',onSelect:()=>openMaxiSoundtrack()}]
+      .map(it=>{if(!C)return it;const f=fitMenuRow(it,432,{gutter:MENU_SCROLLBAR_W+2});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};});
     if(!this.pageText){
       this.pageText=new NeonText(this.scene,this.theme,12,21,'',{color:'amber',outline:'none'});
       this.panel.add(this.pageText);
     }
-    this.pageText.setText('TRACKS '+(start+1)+'-'+(start+current.length)+' OF '+this.tracks.length+
+    this.pageText.setText(C?this.tracks.length+' TRACKS':'TRACKS '+(start+1)+'-'+(start+current.length)+' OF '+this.tracks.length+
       '   PAGE '+(this.page+1)+'/'+count);
+    const keep=C&&this.menu?{sel:this.menu.selected,top:this.menu.top}:null;
     this.menu?.destroy();
-    this.menu=new MenuList(this.scene,this.theme,{x:8,y:33,w:432,
-      rowH:16,items,parent:this.panel,color:'lime'});
+    this.menu=new MenuList(this.scene,this.theme,{x:8,y:C?32:33,w:432,
+      rowH:C?32:16,items,parent:this.panel,color:'lime',...(C?{visibleRows:5,scale:2,valueScale:2}:{})});
+    if(keep){this.menu.setSelected(Math.min(keep.sel,items.length-1),true);this.menu.scrollTo(keep.top);}
   }
   _changePage(delta){
     this.page=(this.page+delta+songPageCount(this.tracks))%songPageCount(this.tracks);
@@ -256,8 +265,8 @@ export class SongLibraryView extends View {
 
 export class SoundManagerView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:448,h:238,title:'MANAGE SOUND',
-      color:'cyan',onClose:o.onClose,y:15,
+    super(scene,theme,{w:448,h:238,title:'MANAGE MUSIC',
+      color:'cyan',onClose:o.onClose,y:15,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['←','→'],label:'CHANGE'}]});
     this.labView=null;
     this.libraryView=null;
@@ -311,15 +320,20 @@ export class SoundManagerView extends View {
       ...(isDevMode()?[{kind:'action',label:'MUSIC LAB',color:'lime',
         sub:'USE REAL GAME ENGINE',onSelect:()=>this._openLab()}]:[]),
     ];
+    // Phone (#496): a scrolling window of five 32 px rows, each at the largest scale its words fit.
+    const C=this.compact;
+    const rows=C?menuItems.map(it=>{const f=fitMenuRow(it,428,{gutter:MENU_SCROLLBAR_W+2});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};}):menuItems;
     const selected=this.menu?.selected||0;
+    const top=this.menu?.top||0;
     this.menu?.destroy();
-    this.menu=new MenuList(this.scene,this.theme,{x:10,y:24,w:428,
-      rowH:17,items:menuItems,color:'cyan',parent:this.panel});
+    this.menu=new MenuList(this.scene,this.theme,{x:10,y:C?22:24,w:428,
+      rowH:C?32:17,items:rows,color:'cyan',parent:this.panel,...(C?{visibleRows:5,scale:2,valueScale:2}:{})});
     this.menu.setSelected(Math.min(selected,menuItems.length-1),true);
+    if(C)this.menu.scrollTo(top);
     if(!this._revealed){this._revealed=true;staggerMenuRows(this.scene,this.menu);}
     if(!this.note){
-      this.note=new NeonText(this.scene,this.theme,12,this.h-39,
-        'ORIGINAL STEMS + BIOME MELODY + ALL GAME DSP',{
+      this.note=new NeonText(this.scene,this.theme,12,this.compact?this.viewFrame.footerY+12:this.h-39,
+        'EACH SONG PLUS ITS BIOME MELODY, MIXED LIVE',{
           color:'text',outline:'none',
         });
       this.note.setAlpha(.6);
@@ -420,7 +434,10 @@ export class SeedView extends View {
    * @param {{onClose:function():void, onSubmit:function(string):void, initial?:string}} o
    */
   constructor(scene, theme, o) {
-    super(scene, theme, { w: 340, h: 118, title: 'ENTER SEED', color: 'lime', onClose: o.onClose, y: 70 });
+    // Phone (#496): a wider panel so GO and OPEN GHOST LINK sit on BACK's 32 px row at scale 2, and a 32 px field.
+    const C = useCompactLayout(scene);
+    const W = C ? 400 : 340, BOX_H = C ? 32 : 20;
+    super(scene, theme, { w: W, h: C ? 112 : 118, title: 'ENTER SEED', color: 'lime', onClose: o.onClose, y: 70, compactBack: true });
     this.onSubmit = o.onSubmit;
     this.onGhostLink = o.onGhostLink;
     const px = this.panel.x;
@@ -430,12 +447,12 @@ export class SeedView extends View {
     this.panel.add(this.slot);
     this._unbindSlot = theme.bind((pal) => {
       this.slot.clear();
-      glowRectPx(this.slot, 12, 40, 316, 20, pal.lime, 1.4);
-      paintRule(this.slot, 12, this.w - 12, this.h - 30, pal.lime, 0.5);
+      glowRectPx(this.slot, 12, 40, W - 24, BOX_H, pal.lime, 1.4);
+      paintRule(this.slot, 12, this.w - 12, this.viewFrame.footerY - 8, pal.lime, 0.5);
     });
-    this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':'SHARE A SEED, OR OPEN A FRIENDS GHOST LINK.'), { color: 'text', outline: 'none' }).setAlpha(0.7));
+    this.panel.add(new NeonText(scene, theme, 12, 24, (typeof location!=='undefined'&&location.hash.startsWith('#bbghost=')?'GHOST LINK DETECTED - OPEN TO PREVIEW.':"SHARE A SEED, OR OPEN A FRIEND'S GHOST LINK."), { color: 'text', outline: 'none' }).setAlpha(0.7));
     this.box = new GamepadTextEntry(scene, theme, {
-      x: px + 12, y: py + 40, w: 316, h: 20, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
+      x: px + 12, y: py + 40, w: W - 24, h: BOX_H, value: o.initial || '', maxLength: 32, placeholder: 'TYPE A SEED (EMPTY = RANDOM)',
       color: 'lime', onSubmit: () => this.submit(), onCancel: () => this.close(),
       onShortcut: (e) => {
         if (e.key === 'Enter' && e.shiftKey && this.onGhostLink) {
@@ -445,13 +462,17 @@ export class SeedView extends View {
         return false;
       },
     });
-    this.panel.add(new Keycaps(scene, theme, { x: 12, y: 66, color: 'lime',
-      items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['SHIFT+ENTER'], label: 'GHOST' }, { keys: ['ESC'], label: 'BACK' }] }));
-    this.go = new Button(scene, theme, { x: 12, y: this.h - 22, w: 96, h: 16, label: 'GO!', color: 'lime', onClick: () => this.submit() });
+    if (!this.compact) {
+      this.panel.add(new Keycaps(scene, theme, { x: 12, y: 66, color: 'lime',
+        items: [{ keys: ['ENTER'], label: 'GO' }, { keys: ['SHIFT+ENTER'], label: 'GHOST' }, { keys: ['ESC'], label: 'BACK' }] }));
+    }
+    const fs = this.compact ? 2 : 1;
+    this.go = new Button(scene, theme, { ...this.compactFooter({ x: 12, y: this.h - 22, w: 96, h: 16 }), label: 'GO!', color: 'lime', fitScale: fs, onClick: () => this.submit() });
     this.panel.add(this.go);
     if(this.onGhostLink){
-      this.ghostLinkBtn=new Button(scene,theme,{x:125,y:this.h-22,w:132,h:16,
-        label:'OPEN GHOST LINK',color:'magenta',onClick:()=>this.onGhostLink()});
+      const gx = this.compact ? 114 : 125;
+      this.ghostLinkBtn=new Button(scene,theme,{...this.compactFooter({x:125,y:this.h-22,w:132,h:16}, this.viewFrame.footerRight-gx, gx),
+        label:'OPEN GHOST LINK',color:'magenta',fitScale:fs,onClick:()=>this.onGhostLink()});
       this.panel.add(this.ghostLinkBtn);
     }
     scene.time.delayedCall(30, () => this.alive && this.box.focus());
@@ -1037,20 +1058,60 @@ export class AchievementsView extends View {
     const txt = `${got}/${total}`;
     const sumText = new NeonText(scene, theme, this.summary.x - 6 - measureText(txt), 4, txt, { color: 'amber', outline: 'none' });
     this.panel.add(sumText);
-    const caps = new Keycaps(scene, theme, { x: sumText.x - 14, y: 2, align: 'right', color: 'amber',
-      items: [{ keys: ['←', '→'], label: 'PAGE' }] });
-    this.panel.add(caps);
+    // Phone: no keys to name, and no pages: the whole catalogue is one scrolling list (_buildCompact).
+    if (!this.compact) {
+      const caps = new Keycaps(scene, theme, { x: sumText.x - 14, y: 2, align: 'right', color: 'amber',
+        items: [{ keys: ['←', '→'], label: 'PAGE' }] });
+      this.panel.add(caps);
+    }
     this.unbindDeco = theme.bind((pal) => this._paintDeco(pal));
-    this._paint();
+    if (this.compact) this._buildCompact();
+    else this._paint();
+  }
+
+  /**
+   * Phone (#496): every visible achievement in one windowed list of 32 px rows at scale 2 where the words fit, in
+   * place of 13-row pages turned by keys. Rows are selectable so a tap (or up/down) shows that achievement's
+   * description on the two lines under the list; nothing here writes the profile.
+   */
+  _buildCompact() {
+    const C = ACH_COMPACT;
+    const rows = achievementsListRows({ profile: this.scene.registry.get(REG.PROFILE) || this.profile, biomeCount: this.biomeCount });
+    this.listRows = rows;
+    const items = rows.map((r) => {
+      const it = r.kind === 'header'
+        ? { kind: 'static', label: r.label, color: r.color, heading: true, disabled: true }
+        : { kind: 'action', label: r.label, sub: r.sub, color: r.color, tint: r.done ? 'lime' : undefined, subColor: r.subColor, subAlpha: 1,
+          onSelect: () => this._showDesc() };
+      const f = fitMenuRow(it, C.list.w, { gutter: MENU_SCROLLBAR_W + 2 });
+      return { ...it, scale: f.scale, valueScale: f.valueScale, sub: f.sub };
+    });
+    this.menu = new MenuList(this.scene, this.theme, {
+      x: C.list.x, y: C.list.y, w: C.list.w, rowH: C.rowH, items, color: 'amber', parent: this.panel, visibleRows: C.visibleRows,
+    });
+    const setSelected = this.menu.setSelected.bind(this.menu);
+    this.menu.setSelected = (n, silent) => { setSelected(n, silent); this._showDesc(); };
+    this.descText = new NeonText(this.scene, this.theme, C.desc.x, C.desc.y, '', { color: 'text', alpha: 0.85, outline: 'none' });
+    this.panel.add(this.descText);
+    this._showDesc();
+  }
+
+  /** The selected achievement's description, wrapped to the two lines under the phone list. */
+  _showDesc() {
+    if (!this.menu || !this.descText || !this.descText.scene) return;
+    const r = this.listRows[this.menu.selected];
+    const C = ACH_COMPACT;
+    this.descText.setText(r && r.desc ? wrapText(String(r.desc).toUpperCase(), C.desc.w, C.desc.lines) : '');
   }
 
   /** Painted under the row texts; repainted on page turns and palette swaps. */
   _paintDeco(pal) {
     const g = this.deco;
     const L = this._layout;
-    if (!g || !L) return;
+    if (!g) return;
     g.clear();
     paintGlowBar(g, pal, this.summary, this.summary.ratio, 'amber', { segments: 0, glow: 0.6 });
+    if (!L) return; // phone list: MenuList paints its own rows
     const left = 12;
     const right = this.w - 12;
     const byKey = new Map(L.items.map((it) => [it.key, it]));
@@ -1139,6 +1200,12 @@ export class AchievementsView extends View {
   handleAction(action) {
     if (action === 'cancel') {
       this.close();
+      return true;
+    }
+    if (this.compact && this.menu) {
+      // phone list: up/down walk it, left/right jump a window's worth, confirm only shows the description
+      if (action === 'left' || action === 'right') { this.menu.scrollBy((action === 'left' ? -1 : 1) * this.menu.visibleRows); return true; }
+      if (action === 'up' || action === 'down') return this.menu.handleAction(action);
       return true;
     }
     if (action === 'left') return this._turn(-1);
@@ -1718,25 +1785,28 @@ export class ShopView extends View {
     if(!this.archivePage||this.archiveBusy||this.archiveSearchBox||!this.alive)return;
     this.archiveSearchDim=this.scene.add.rectangle(0,0,GAME_WIDTH,GAME_HEIGHT,0x000000,0.7)
       .setOrigin(0,0).setDepth(700).setInteractive();
+    // Geometry: ShopLayout.archiveSearchLayout (phone: at the top, clear of the on-screen keyboard; 32 px targets).
+    const S=archiveSearchLayout({compact:this.compact});
     this.archiveSearchPanel=new Panel(this.scene,this.theme,{
-      x:55,y:75,w:370,h:118,title:'FIND LOCAL COURSE SEEDS',color:'cyan',fillAlpha:1,
+      ...S.panel,title:'FIND LOCAL COURSE SEEDS',color:'cyan',fillAlpha:1,
     }).setDepth(701);
     const text=(y,value,color='text')=>this.archiveSearchPanel.add(
       new NeonText(this.scene,this.theme,14,y,value,{color,outline:'none'}));
-    text(29,'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
-    text(40,'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
-    const control=(x,label,fn)=>{
-      const b=new Button(this.scene,this.theme,{x,y:82,w:90,h:17,label,color:'lime',onClick:fn});
+    text(S.hints[0],'SEED @MASK #FAV #GAP #HAZARD #LAUNCH','cyan');
+    text(S.hints[1],'#BIGGAP #BUSY #CLEAR #TRICK #BIOME:ID');
+    const control=(i,label,fn)=>{
+      const r=S.buttons[i];
+      const b=new Button(this.scene,this.theme,{...r,label,color:'lime',scale:S.scale,onClick:fn});
       this.archiveSearchPanel.add(b);
     };
     this.archiveSearchBox=new GamepadTextEntry(this.scene,this.theme,{
-      x:72,y:126,w:336,h:20,value:this.archiveQuery,maxLength:48,
+      ...S.entry,value:this.archiveQuery,maxLength:48,
       placeholder:'SEED / @MASK / #FAV',onSubmit:value=>this._applyArchiveSearch(value),
       onCancel:()=>this._closeArchiveSearch(),
     });
-    control(14,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
-    control(110,'CLEAR',()=>this._applyArchiveSearch(''));
-    control(206,'BACK',()=>this._closeArchiveSearch());
+    control(0,'APPLY',()=>this._applyArchiveSearch(this.archiveSearchBox?.getValue()||''));
+    control(1,'CLEAR',()=>this._applyArchiveSearch(''));
+    control(2,'BACK',()=>this._closeArchiveSearch());
     this.archiveSearchBox.focus();
   }
 
@@ -2030,8 +2100,10 @@ export class TitlesView extends View {
  */
 export class DailyModesView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,
+    super(scene,theme,{w:432,h:242,title:'DAILY CHALLENGE // TWO LANES',color:'magenta',onClose:o.onClose,compactBack:true,
       hints:[{keys:['↑','↓'],label:'SELECT'},{keys:['ENTER'],label:'GO'}]});
+    // Phone (#496): 32 px lanes from y 58, labels at scale 2 where the row fits (fitMenuRow); BACK on the 32 px footer.
+    const C=this.compact,ROW=C?32:31,Y0=C?58:62;
     // A curated event adds a personal goal, not a new seed, physics mode,
     // shard reward or ranking. Both official Daily lanes remain unchanged.
     const event=o.event||null;
@@ -2052,7 +2124,7 @@ export class DailyModesView extends View {
       const g=this.cards;
       g.clear();
       LANES.forEach(([k,n],i)=>{
-        const y=62+i*31+2,w=408,h=26,x=12;
+        const y=Y0+i*ROW+2,w=408,h=ROW-5,x=12;
         g.fillStyle(pal[k],0.05);g.fillRect(x,y,w,h);
         strokeRectPx(g,x,y,w,h,pal[k],0.4);
         g.fillStyle(pal[k],0.8);g.fillRect(x+w-3,y+1,2,h-2);
@@ -2060,12 +2132,13 @@ export class DailyModesView extends View {
         g.fillStyle(pal.text,0.8);g.fillRect(x,y,1,1);g.fillRect(x+w-1,y,1,1);
       });
     });
-    this.menu=new MenuList(scene,theme,{x:12,y:62,w:408,rowH:31,parent:this.panel,items:[
+    const items=[
       {kind:'action',label:'DAILY CLASSIC',color:'lime',sub:'NO UPGRADES',tint:'lime',onSelect:o.onClassic},
       {kind:'action',label:'DAILY DRAFT',color:'magenta',sub:'EQUAL-BUDGET BUILDS',tint:'magenta',onSelect:o.onDraft},
       {kind:'action',label:'BUILD / REBUILD DRAFT',color:'cyan',sub:'FREE - NO SHARDS',tint:'cyan',onSelect:o.onEdit},
       {kind:'action',label:'DAILY DRAFT BOARD',color:'amber',sub:'TODAY ONLY',tint:'amber',onSelect:o.onBoard},
-    ]});
+    ].map(it=>{if(!C)return it;const f=fitMenuRow(it,408,{gutter:6});return{...it,scale:f.scale,valueScale:f.valueScale,sub:f.sub};});
+    this.menu=new MenuList(scene,theme,{x:12,y:Y0,w:408,rowH:ROW,parent:this.panel,items,...(C?{scale:2,valueScale:2}:{})});
     this.menu.refresh();
     staggerMenuRows(scene,this.menu);
   }
@@ -2086,7 +2159,7 @@ export class DailyModesView extends View {
  */
 export class DailyDraftEditorView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y});
+    super(scene,theme,{w:440,h:DRAFT_PANEL_H,title:'DAILY DRAFT // BUILD A SLED',color:'cyan',onClose:o.onClose,y:DRAFT_PANEL_Y,compactBack:true});
     this.store=scene.registry.get(REG.PROGRESSION)?.store;
     this.onPlay=o.onPlay;
     this.selected=0;
@@ -2098,9 +2171,10 @@ export class DailyDraftEditorView extends View {
     this.unbindDeco=theme.bind(()=>this._paintDeco());
     this.remaining=new NeonText(scene,theme,13,25,'',{color:'lime'});
     this.panel.add(this.remaining);
-    this.errorText=new NeonText(scene,theme,13,36,'LEFT/RIGHT ADJUST RANKS - NO SHARDS SPENT',{
+    this.errorText=new NeonText(scene,theme,13,36,this.compact?'PICK AN UPGRADE, THEN - / + - NO SHARDS SPENT':'LEFT/RIGHT ADJUST RANKS - NO SHARDS SPENT',{
       color:'text',outline:'none'});
     this.panel.add(this.errorText);
+    if(this.compact){this._buildCompact();this._paint();return;}
     DRAFT_UPGRADES.forEach((spec,i)=>{
       const y=this._rowY(i);
       const name=new NeonText(scene,theme,14,y,spec.label,{color:'text'});
@@ -2122,12 +2196,31 @@ export class DailyDraftEditorView extends View {
     this.panel.add(this.resetBtn);this.panel.add(this.playBtn);
     this._paint();
   }
+  /**
+   * Phone (#496): the twelve upgrades are one scrolling list of 32 px rows (rank or lock in the sub-label), and one
+   * pair of 44x32 - / + keys on the footer row changes the selected upgrade. A tap on a row selects it and adds a rank,
+   * like a click on any choice row. RESET and PLAY share the footer with BACK.
+   */
+  _buildCompact(){
+    const scene=this.scene,theme=this.theme,F=this.viewFrame;
+    // Each row's scales are fitted to its longest sub-label (the lock note), so a lock never overlaps the name.
+    const items=DRAFT_UPGRADES.map((spec,i)=>{
+      const f=fitMenuRow({kind:'action',label:spec.label,sub:upgradeLockText(spec.id)||'R8'},420,{gutter:MENU_SCROLLBAR_W+2});
+      return {kind:'action',label:spec.label,color:'lime',sub:'R0',subColor:'cyan',scale:f.scale,valueScale:f.valueScale,onSelect:()=>this._adjust(i,1)};
+    });
+    this.cmenu=new MenuList(scene,theme,{x:10,y:48,w:420,rowH:32,items,parent:this.panel,color:'lime',visibleRows:5,scale:2,valueScale:2});
+    const key=(x,w,label,color,fn)=>{const b=new Button(scene,theme,{x,y:F.footerY,w,h:32,label,color,fitScale:2,onClick:fn});this.panel.add(b);return b;};
+    this.minusBtn=key(12,44,'-','magenta',()=>this._adjust(this.cmenu.selected,-1));
+    this.plusBtn=key(60,44,'+','lime',()=>this._adjust(this.cmenu.selected,1));
+    this.resetBtn=key(116,96,'RESET','amber',()=>this._reset());
+    this.playBtn=key(216,F.footerRight-216,'PLAY','lime',()=>this.onPlay());
+  }
   /** Row baseline: DRAFT_ROW_GAP px apart from DRAFT_ROW0_Y; see draftEditorLayout() for the fit proof. */
   _rowY(i){return DRAFT_ROW0_Y+i*DRAFT_ROW_GAP;}
   _locked(id){return !upgradePrereqMet(id,this._ranks());}
   _ranks(){return this.store?.profile?.dailyDraft?.ranks||{};}
   _adjust(i,delta){
-    const id=this.itemRows[i]?.id;
+    const id=this.cmenu?DRAFT_UPGRADES[i]?.id:this.itemRows[i]?.id;
     if(!id)return;
     const changed=changeDraftRank(this._ranks(),id,delta);
     if(!changed.ok){
@@ -2156,6 +2249,16 @@ export class DailyDraftEditorView extends View {
   _paint(){
     const ranks=this._ranks();
     this.remaining.setText(`DRAFT ${DRAFT_BUDGET}  SPENT ${draftCost(ranks)}  LEFT ${DRAFT_BUDGET-draftCost(ranks)}`);
+    if(this.cmenu){
+      this.cmenu.items.forEach((it,i)=>{
+        const id=DRAFT_UPGRADES[i].id,locked=this._locked(id);
+        it.sub=locked?upgradeLockText(id):`R${ranks[id]||0}`;it.subColor=locked?'text':'cyan';it.tint=locked?undefined:'text';
+        const row=this.cmenu.rows?.[i];row?.sub?.setText?.(it.sub);row?.sub?.setColorKey?.(it.subColor);
+      });
+      this.cmenu.refresh();
+      this._paintDeco();
+      return;
+    }
     this.itemRows.forEach((row,i)=>{
       const locked=this._locked(row.id);
       row.name.setColorKey(i===this.selected?'lime':'text');
@@ -2173,7 +2276,7 @@ export class DailyDraftEditorView extends View {
   }
   _paintDeco(){
     const g=this.deco;
-    if(!g||!this.itemRows.length)return;
+    if(!g||(!this.itemRows.length&&!this.cmenu))return;
     const pal=this.theme.pal;
     const ranks=this._ranks();
     g.clear();
@@ -2207,6 +2310,10 @@ export class DailyDraftEditorView extends View {
   }
   handleAction(action){
     if(action==='cancel'){this.close();return true;}
+    if(this.cmenu){
+      if(action==='left'||action==='right'){this._adjust(this.cmenu.selected,action==='left'?-1:1);return true;}
+      return this.cmenu.handleAction(action);
+    }
     if(action==='up'||action==='down'){
       const slots=this.itemRows.length+3;
       this.selected=(this.selected+(action==='up'?-1:1)+slots)%slots;
@@ -2233,10 +2340,10 @@ export class DailyDraftEditorView extends View {
  */
 export class DailyDraftLeaderboardView extends View {
   constructor(scene,theme,o){
-    super(scene,theme,{w:440,h:202,title:"DAILY DRAFT // TODAY'S TOP 10",color:'amber',onClose:o.onClose});
+    super(scene,theme,{w:440,h:202,title:"DAILY DRAFT // TODAY'S TOP 10",color:'amber',onClose:o.onClose,compactBack:true});
     this.highlightId=o.highlightId;
     this.board=new LeaderboardTable(scene,theme,{x:12,y:25,w:416,entries:null,parent:this.panel});
-    this.panel.add(new NeonText(scene,theme,12,180,`RULES V${DRAFT_RULES_VERSION}  BUDGET ${DRAFT_BUDGET}  CLASSIC EXCLUDED`,{
+    this.panel.add(new NeonText(scene,theme,12,this.compact?this.viewFrame.footerY+12:180,`RULES V${DRAFT_RULES_VERSION}  BUDGET ${DRAFT_BUDGET}  CLASSIC EXCLUDED`,{
       color:'cyan',outline:'none'}));
     this.loadToken=0;
     this._load();

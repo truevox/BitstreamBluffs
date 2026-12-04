@@ -17,6 +17,17 @@ import { REG, PIXELS_PER_METER, GAME_WIDTH, GAME_HEIGHT } from '../constants.js'
 import {guestPracticeEligible} from '../systems/ghost/GuestPractice.js';
 
 const PLOT={x:12,y:94,w:394,h:54};
+/**
+ * Geometry. Desktop is the original layout. Phone (#496, compact touch profile): a shorter paste box and plot so the
+ * transport row is 32 px tall at scale 2 and OPEN .BBGHOST sits on BACK's 32 px footer row (View compactBack).
+ * @param {boolean} compact
+ */
+export function ghostLinkLayout(compact){
+ if(!compact)return{box:{y:39,h:45},plot:PLOT,metaY:155,posY:168,
+  row:{y:185,h:16,preview:[12,105],prev:[126,38],next:[170,38],play:[215,81],race:[302,106]},file:{x:12,y:207,w:116,h:16},scale:1};
+ return{box:{y:36,h:36},plot:{x:12,y:76,w:394,h:40},metaY:122,posY:134,
+  row:{y:150,h:32,preview:[12,88],prev:[104,40],next:[148,40],play:[192,76],race:[272,136]},file:{x:12,y:0,w:152,h:32},scale:2};
+}
 const MAX_PLOT_STEPS=300;
 const SAMPLE_MS=1000*TRACE_EVERY/SIM_TICK_HZ;
 
@@ -120,7 +131,7 @@ function messageFor(e){
  */
 export class GhostLinkView extends View {
  constructor(scene,theme,o){
-  super(scene,theme,{w:420,h:232,y:18,title:'GUEST GHOST // UNVERIFIED',color:'magenta',
+  super(scene,theme,{w:420,h:232,y:18,title:'GUEST GHOST // UNVERIFIED',color:'magenta',compactBack:true,
    onClose:o.onClose,hints:[{keys:['CTRL+ENTER'],label:'PREVIEW'},{keys:['CTRL+ALT+ENTER','PAD LB'],label:'RACE'}]});
   this.preview=null;
   this.localPreview=null;
@@ -133,11 +144,14 @@ export class GhostLinkView extends View {
   this.elapsedMs=0;
   this.practiceArmed=false;
   this.onPractice=o.onPractice||null;
+  const L=ghostLinkLayout(this.compact);
+  if(this.compact)L.file.y=this.viewFrame.footerY;
+  this.L=L;
   this.status=new NeonText(scene,theme,12,24,
    'PASTE A LINK. NOTHING IS SAVED OR SUBMITTED.',{color:'cyan',outline:'none'});
   this.panel.add(this.status);
   this.box=new GamepadTextEntry(scene,theme,{
-   x:this.panel.x+PLOT.x,y:this.panel.y+39,w:394,h:45,maxLength:GHOST_LINK_MAX_URL,
+   x:this.panel.x+L.plot.x,y:this.panel.y+L.box.y,w:394,h:L.box.h,maxLength:GHOST_LINK_MAX_URL,
    multiline:true,value:o.initial||'',placeholder:'PASTE GHOST LINK HERE (CTRL+V)',
    color:'magenta',onSubmit:()=>this.inspect(),onCancel:()=>this.close(),
    onChange:()=>this._inputChanged(),
@@ -154,28 +168,28 @@ export class GhostLinkView extends View {
    },
   });
   this.plot=scene.add.graphics();this.panel.add(this.plot);
-  this.meta=new NeonText(scene,theme,12,155,'NO GHOST LOADED',{color:'amber',outline:'none'});
+  this.meta=new NeonText(scene,theme,12,L.metaY,'NO GHOST LOADED',{color:'amber',outline:'none'});
   this.panel.add(this.meta);
-  this.position=new NeonText(scene,theme,12,168,
+  this.position=new NeonText(scene,theme,12,L.posY,
    'PREVIEW ONLY. NO SCORE / REWARD / GHOST SAVE.',{color:'text',outline:'none'});
   this.panel.add(this.position);
-  this.previewBtn=new Button(scene,theme,{x:12,y:185,w:105,h:16,
-   label:'PREVIEW LINK',color:'lime',onClick:()=>this.inspect()});
+  this.previewBtn=new Button(scene,theme,{x:L.row.preview[0],y:L.row.y,w:L.row.preview[1],h:L.row.h,fitScale:L.scale,
+   label:this.compact?'PREVIEW':'PREVIEW LINK',color:'lime',onClick:()=>this.inspect()});
   this.panel.add(this.previewBtn);
-  this.prevBtn=new Button(scene,theme,{x:126,y:185,w:38,h:16,
+  this.prevBtn=new Button(scene,theme,{x:L.row.prev[0],y:L.row.y,w:L.row.prev[1],h:L.row.h,fitScale:L.scale,
    label:'<<',color:'cyan',onClick:()=>this.scrub(-1)});
   this.panel.add(this.prevBtn);
-  this.nextBtn=new Button(scene,theme,{x:170,y:185,w:38,h:16,
+  this.nextBtn=new Button(scene,theme,{x:L.row.next[0],y:L.row.y,w:L.row.next[1],h:L.row.h,fitScale:L.scale,
    label:'>>',color:'cyan',onClick:()=>this.scrub(1)});
   this.panel.add(this.nextBtn);
-  this.playBtn=new Button(scene,theme,{x:215,y:185,w:81,h:16,
+  this.playBtn=new Button(scene,theme,{x:L.row.play[0],y:L.row.y,w:L.row.play[1],h:L.row.h,fitScale:L.scale,
    label:'WATCH',color:'magenta',onClick:()=>this.togglePlayback()});
   this.panel.add(this.playBtn);
-  this.practiceBtn=new Button(scene,theme,{x:302,y:185,w:106,h:16,
+  this.practiceBtn=new Button(scene,theme,{x:L.row.race[0],y:L.row.y,w:L.row.race[1],h:L.row.h,fitScale:L.scale,
    label:'RACE GUEST',color:'amber',onClick:()=>this.startGuestPractice()});
   this.practiceBtn.setDisabled(true);
   this.panel.add(this.practiceBtn);
-  this.fileBtn=new Button(scene,theme,{x:12,y:207,w:116,h:16,
+  this.fileBtn=new Button(scene,theme,{...L.file,fitScale:L.scale,
    label:'OPEN .BBGHOST',color:'cyan',onClick:()=>this.fileInput?.click()});
   this.panel.add(this.fileBtn);
   this._onUpdate=(_,delta)=>{this._tickPlayback(delta);this._positionFileInput();};
@@ -320,10 +334,11 @@ export class GhostLinkView extends View {
   if(!this.alive||!input||!canvas||!this.panel)return;
   const r=canvas.getBoundingClientRect();
   const sx=r.width/GAME_WIDTH,sy=r.height/GAME_HEIGHT;
-  input.style.left=`${r.left+(this.panel.x+12)*sx}px`;
-  input.style.top=`${r.top+(this.panel.y+207)*sy}px`;
-  input.style.width=`${116*sx}px`;
-  input.style.height=`${16*sy}px`;
+  const F=this.L.file;
+  input.style.left=`${r.left+(this.panel.x+F.x)*sx}px`;
+  input.style.top=`${r.top+(this.panel.y+F.y)*sy}px`;
+  input.style.width=`${F.w*sx}px`;
+  input.style.height=`${F.h*sy}px`;
  }
  /** One initial click discloses the unranked consequences; the next click
   * starts a NEW live player-controlled practice run. Never writes the guest. */
@@ -395,6 +410,7 @@ export class GhostLinkView extends View {
  _draw(){
   if(!this.plot||!this.alive)return;
   const g=this.plot,c=this.theme.color('cyan'),m=this.theme.color('magenta');
+  const PLOT=this.L.plot;
   g.clear().fillStyle(this.theme.color('bg'),.85).fillRect(PLOT.x,PLOT.y,PLOT.w,PLOT.h);
   g.lineStyle(1,c,.55).strokeRect(PLOT.x,PLOT.y,PLOT.w,PLOT.h);
   if(!this.preview)return;

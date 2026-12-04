@@ -236,7 +236,7 @@ export class TouchOverlay {
           <span class="bb-thumb-guide bb-guide-left">${keys[1]}</span>
           <span class="bb-thumb-guide bb-guide-down">${keys[2]}</span>
           <span class="bb-thumb-guide bb-guide-right">${keys[3]}</span>
-          <span class="bb-thumb-label">${side === 'right' ? 'TOUCH TO HOP' : 'AERO'}</span>
+          <span class="bb-thumb-label">${side === 'right' ? 'TOUCH<br>TO HOP' : 'AERO'}</span>
           <span class="bb-thumb-origin"><span class="bb-thumb-nub"></span></span>`;
         root.appendChild(el);
       }
@@ -268,14 +268,14 @@ export class TouchOverlay {
         background:rgba(8,32,42,0.28);opacity:0.73;pointer-events:auto;touch-action:none}
       .bb-touch-overlay .bb-thumb-right{border-color:var(--bb-magenta);background:rgba(45,10,44,0.27)}
       .bb-touch-overlay .bb-thumb-guide,.bb-touch-overlay .bb-thumb-label{position:absolute;pointer-events:none;
-        font:700 clamp(8px,2.3vmin,12px) monos;color:var(--bb-cyan);text-shadow:0 0 5px #001}
+        font:700 clamp(8px,2.3vmin,12px) monospace;color:var(--bb-cyan);text-shadow:0 0 5px #001}
       .bb-touch-overlay .bb-thumb-right .bb-thumb-guide,.bb-touch-overlay .bb-thumb-right .bb-thumb-label{color:var(--bb-magenta)}
       .bb-touch-overlay .bb-guide-up{top:7%;left:50%;transform:translateX(-50%)}
       .bb-touch-overlay .bb-guide-down{bottom:7%;left:50%;transform:translateX(-50%)}
       .bb-touch-overlay .bb-guide-left{left:4%;top:50%;transform:translateY(-50%)}
       .bb-touch-overlay .bb-guide-right{right:4%;top:50%;transform:translateY(-50%)}
       .bb-touch-overlay .bb-thumb-label{top:50%;left:50%;transform:translate(-50%,-50%);
-        font-size:clamp(7px,1.9vmin,10px);white-space:nowrap;opacity:0.8}
+        font-size:clamp(7px,1.9vmin,10px);white-space:nowrap;text-align:center;line-height:1.15;opacity:0.8}
       .bb-touch-overlay .bb-thumb-origin{position:absolute;display:none;pointer-events:none;
         width:38px;height:38px;border-radius:50%;border:2px solid currentColor;
         left:50%;top:50%;transform:translate(-50%,-50%);color:var(--bb-cyan)}

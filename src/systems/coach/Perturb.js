@@ -15,6 +15,7 @@
  * tapes lost repeated edges, so the pad of a tick is not recoverable), `heli` is never edited, and the held-pad tail after
  * `endTick` is whatever the last row says (the tape has no inputs after the crash).
  */
+import { SIM_TICK_HZ } from '../SimClock.js';
 import { encodePad, decodeTrace, TRACE_EVERY } from '../ghost/GhostTape.js';
 
 /** Fields that have a held bit and a one-shot edge bit. */
@@ -42,7 +43,8 @@ const ROUND_WEIGHTS = Object.freeze({ 'hop-shift': 4, 'hop-drop': 1, 'hop-add': 
 const GROUP_ORDER = Object.freeze(['hop-shift', 'hop-drop', 'hop-add', 'edge-shift', 'lean-shift', 'lean-set']);
 
 const isInt = (v) => typeof v === 'number' && Number.isSafeInteger(v);
-const plural = (n) => `${n} tick${n === 1 ? '' : 's'}`;
+// A span of sim ticks in player units (a tick is 1/120 s): '50 ms', never 'ticks'.
+const plural = (n) => `${Math.max(1, Math.round((n * 1000) / SIM_TICK_HZ))} ms`;
 
 /** Can this tape be perturbed faithfully? @returns {{ok:true}|{ok:false, reason:string}} */
 export function perturbableTape(tape) {

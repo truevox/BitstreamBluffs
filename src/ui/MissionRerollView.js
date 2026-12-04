@@ -6,12 +6,14 @@
  * Opened from the Title (keyboard X, pad RT, or a tap on the MISSIONS list). Outside the run loop, so the
  * Game Over retry loop is not involved.
  */
+import Phaser from 'phaser';
 import { View } from './View.js';
 import { NeonText } from './Neon.js';
 import { ellipsize, measureText } from './PixelFont.js';
 import { Button } from './Button.js';
 import { SHARD_GLYPH, paintPattern } from './ViewChrome.js';
 import { uiSfx } from './Sound.js';
+import { useCompactLayout } from './TouchProfile.js';
 
 const REASON = Object.freeze({
   'insufficient-shards': 'NOT ENOUGH SHARDS',
@@ -20,6 +22,8 @@ const REASON = Object.freeze({
 });
 
 export const REROLL_VIEW = Object.freeze({ w: 300, h: 150, rowY: 24, rowH: 18 });
+/** Phone (#496, compact touch profile): wider, 32 px tappable rows with scale-2 titles where they fit, REROLL on BACK's row. */
+export const REROLL_VIEW_COMPACT = Object.freeze({ w: 440, h: 170, rowY: 22, rowH: 32 });
 
 /**
  * The text of one row's cost tag, without the shard icon: 'FREE' or the number of shards.
@@ -48,12 +52,14 @@ export class MissionRerollView extends View {
    *          onReroll:function(number):Object}} o
    */
   constructor(scene, theme, o) {
+    const G = useCompactLayout(scene) ? REROLL_VIEW_COMPACT : REROLL_VIEW;
     super(scene, theme, {
-      w: REROLL_VIEW.w,
-      h: REROLL_VIEW.h,
+      w: G.w,
+      h: G.h,
       title: 'REROLL A MISSION',
       color: 'cyan',
       onClose: o.onClose,
+      compactBack: true,
       hints: [{ keys: ['↑', '↓'], label: 'SELECT' }, { keys: ['ENTER'], label: 'REROLL' }],
     });
     this.read = o.read;
@@ -61,10 +67,21 @@ export class MissionRerollView extends View {
     this.sel = 0;
     this.notice = rerollNotice(null);
     this.drawn = [];
+    this.G = this.compact ? REROLL_VIEW_COMPACT : REROLL_VIEW;
     this.reroll = new Button(scene, theme, {
-      x: 12, y: REROLL_VIEW.h - 22, w: 86, h: 16, label: 'REROLL', color: 'lime', onClick: () => this.doReroll(),
+      ...this.compactFooter({ x: 12, y: REROLL_VIEW.h - 22, w: 86, h: 16 }, 128), label: 'REROLL', color: 'lime', fitScale: this.compact ? 2 : 1,
+      onClick: () => this.doReroll(),
     });
     this.panel.add(this.reroll);
+    // A tap on a row selects it (touch had no other way to pick anything but the first mission). Built once, sized to
+    // the row pitch; draw() never rebuilds them.
+    this.rowZones = [0, 1, 2].map((i) => {
+      const z = new Phaser.GameObjects.Zone(scene, 8, this.G.rowY + i * this.G.rowH - (this.compact ? 0 : 3), this.w - 16, this.G.rowH).setOrigin(0, 0);
+      z.setInteractive({ useHandCursor: true });
+      z.on('pointerdown', () => this.select(i));
+      this.panel.add(z);
+      return z;
+    });
     this.draw();
   }
 
@@ -77,43 +94,66 @@ export class MissionRerollView extends View {
     const rows = (view.rows || []).slice(0, 3);
     const tag = rerollCostLabel(view.quote);
     const priced = !view.quote.free;
+    (this.rowZones || []).forEach((z, i) => { if (z.input) z.input.enabled = i < rows.length; });
+    const G = this.G;
+    const k = this.compact ? 2 : 1;
     rows.forEach((row, i) => {
-      const y = REROLL_VIEW.rowY + i * REROLL_VIEW.rowH;
+      // compact rows are 32 px: text is centred in them (scale 2 is 14 px tall, scale 1 about 7)
+      const y = G.rowY + i * G.rowH + (this.compact ? 9 : 0);
       const selected = i === this.sel;
-      const cursor = new NeonText(this.scene, this.theme, 10, y, selected ? '▶' : ' ', { color: 'cyan', outline: 'none' });
-      const titleW = REROLL_VIEW.w - 24 - 74;
-      const label = new NeonText(this.scene, this.theme, 22, y, ellipsize(String(row.title || '').toUpperCase(), titleW), {
-        color: row.done ? 'lime' : 'text', outline: 'none',
+      if (this.compact && selected) {
+        const hl = this.scene.add.graphics();
+        hl.fillStyle(this.theme.color('cyan'), 0.12);
+        hl.fillRect(8, G.rowY + i * G.rowH + 1, this.w - 16, G.rowH - 2);
+        this.panel.add(hl);
+        this.drawn.push(hl);
+      }
+      const cursor = new NeonText(this.scene, this.theme, 10, y, selected ? '▶' : ' ', { color: 'cyan', outline: 'none', scale: k });
+      const tagW = measureText(tag) * k;
+      const titleW = G.w - 22 - 12 - tagW - 9 * k - 8;
+      const title = String(row.title || '').toUpperCase();
+      const ts = this.compact && measureText(title) * 2 <= titleW ? 2 : 1; // scale 2 where the words fit, never clipped
+      const label = new NeonText(this.scene, this.theme, 10 + 12 * k, y + (ts < k ? 4 : 0), ellipsize(title, Math.floor(titleW / ts)), {
+        color: row.done ? 'lime' : 'text', outline: 'none', scale: ts,
       });
       label.setAlpha(selected ? 1 : 0.8);
-      const right = REROLL_VIEW.w - 12;
-      const tagW = measureText(tag);
+      const right = G.w - 12;
       const tagText = new NeonText(this.scene, this.theme, right, y, tag, {
-        color: priced ? 'amber' : 'lime', anchor: 'right', outline: 'none',
+        color: priced ? 'amber' : 'lime', anchor: 'right', outline: 'none', scale: k,
       });
       this.panel.add(cursor); this.panel.add(label); this.panel.add(tagText);
       this.drawn.push(cursor, label, tagText);
       if (priced) {
         // the shard icon sits left of the number (rendered as the pixel glyph, not a font character)
-        const g = this.scene.add.graphics();
-        g.fillStyle(this.theme.color('amber'), 1);
-        paintPattern(g, right - tagW - 9, y + 1, SHARD_GLYPH, this.theme.color('amber'), 1);
+        // painted at the origin of its own graphics, so the scale-2 icon is a plain setScale
+        const g = this.scene.add.graphics().setPosition(right - tagW - 9 * k, y + k).setScale(k);
+        paintPattern(g, 0, 0, SHARD_GLYPH, this.theme.color('amber'), 1);
         this.panel.add(g);
         this.drawn.push(g);
       }
     });
-    const note = new NeonText(this.scene, this.theme, 12, REROLL_VIEW.h - 52, this.notice, {
+    const noteY = this.compact ? G.rowY + 3 * G.rowH + 4 : REROLL_VIEW.h - 52;
+    const note = new NeonText(this.scene, this.theme, 12, noteY, this.notice, {
       color: 'text', outline: 'none',
     });
     note.setAlpha(0.9);
     this.panel.add(note);
     this.drawn.push(note);
-    const foot = new NeonText(this.scene, this.theme, 12, REROLL_VIEW.h - 40, view.quote.free ? 'ONE FREE REROLL A DAY (UTC)' : 'FREE REROLL USED TODAY (UTC)', {
+    const foot = new NeonText(this.scene, this.theme, 12, noteY + 12, view.quote.free ? 'ONE FREE REROLL A DAY (UTC)' : 'FREE REROLL USED TODAY (UTC)', {
       color: 'cyan', outline: 'none',
     });
     foot.setAlpha(0.6);
     this.panel.add(foot);
     this.drawn.push(foot);
+  }
+
+  /** Select row i (a tap on it). */
+  select(i) {
+    const n = (this.read() || { rows: [] }).rows.length;
+    if (i < 0 || i >= Math.min(3, n) || i === this.sel) return;
+    this.sel = i;
+    uiSfx(this.scene, 'uiMove');
+    this.draw();
   }
 
   /** Reroll the selected row. Reports through the notice line and redraws. */

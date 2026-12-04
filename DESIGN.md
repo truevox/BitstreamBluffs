@@ -237,8 +237,13 @@ invariant, and the four input methods. Phone landscape (compact Title, MORE, Gam
 phone footer on the Game Over tools, Profile, Shop, Titles and Achievements) and the portrait rotate screen are built (#496,
 spec `docs/ui/issue-496-phone-touch.md`, selection `src/ui/TouchProfile.js`). On phones the Settings rows, every Shop page,
 Titles and the Profile signatures (their own SIGNATURES screen) are scrolling lists of 32 px rows, at scale 2 wherever the
-row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Still open on phones: the Achievements pager and the
-course-archive search box. Decided in the Nov 27 design review (6A):
+row's words fit (`fitMenuRow` steps down to scale 1 rather than overlap). Achievements is one scrolling list on phones (no
+key-only pager) and the course-archive search box sits at the top, clear of the on-screen keyboard, with 32 px targets.
+Every other Title sub-screen (Seed, Ghost Link, Leaderboard, Postcard, How To Play, Mission reroll, Daily and its Draft
+editor and board, Past Attempts, Manage Music, Music Library), Pause (jukebox strip) and the Game Over replay report
+use the phone footer or 32 px rows too; `tools/qa/phone-tap-audit.mjs` opens each in the real game at 667x375 touch and
+fails on any interactive object under 32x32. Phones show touch hints, never keycaps.
+Decided in the Nov 27 design review (6A):
 
 - **Reference devices:** phone landscape (about 667×375 CSS px) and a Kompanio Chromebook
   (1366×768). Every screen must read on both.
@@ -402,7 +407,7 @@ UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym,
 (`GlitchMods.glitchDraftEligible`, `ModDraftLayout.startRunOrDraft`); otherwise the menu goes straight to the run, no overlay.
 
 - **Layout (480x270, `ui/ModDraftLayout.js`).** Title `PICK A GLITCH` (magenta, scale 2), one note line, three 146 x 112 cards side by side
-  (8 px gap, top y 52), a 132 x 24 NO MOD button under them, a keycap legend at y 238. Card = colour bar (the mod's palette key), number
+  (8 px gap, top y 52), a 132 x 32 NO MOD button under them (y 180, label scale 2), a keycap legend at y 238. Card = colour bar (the mod's palette key), number
   badge (scale 2), name (scale 2, wrapped to at most 2 lines), description (scale 1, at most 3 lines), `SPACE` on the highlighted card.
   Highlight = card lifted 6 px with a glow ring and a full-alpha frame; the others sit at 62% alpha. Reduced motion: no lift animation or pulse.
 - **Input.** `1 2 3`; left / right + Space / Enter; pad d-pad / stick + A; tap or click a card (the whole card is the hit area, 146 x 118);
