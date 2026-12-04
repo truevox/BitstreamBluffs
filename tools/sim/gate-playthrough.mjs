@@ -567,6 +567,9 @@ async function main() {
               };
             }
             await wait(1800); // > SHOP_PROMPT_MS
+            // SHOP_PROMPT_MS is a game-time delayedCall: on a loaded runner game time lags the wall clock, so give a due popup up to
+            // 4 s more to land instead of racing it. A player who must NOT get one is checked after the same longer wait (stricter).
+            for (let i = 0; i < 20 && !over.shopOpen; i += 1) await wait(200);
             const openAfterDelay = Boolean(over.shopOpen);
             const hasShopTitle = texts().some((t) => /SHARD SHOP/i.test(t));
             // Retry while the shop is open must close it and start a run. Decision 7: confirm buys in an armed shop, so retry is its own action (Space / pad RB).
@@ -1099,6 +1102,8 @@ async function main() {
             for (let i = 1; i < (pages || 1); i++) {
               v._turn(1);
               await wait(220);
+              // The page rebuild runs on game frames: on a loaded runner 220 ms can sample it half drawn. Wait for real glyphs (<= 3 s).
+              for (let k = 0; k < 14 && audit().count < 8; k += 1) await wait(200);
               audits.push(audit());
             }
             // Return to page 1 so the caller's later assertions read a stable state.
