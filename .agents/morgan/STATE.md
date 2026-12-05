@@ -1,10 +1,12 @@
 # Morgan — Bitstream Bluffs working checkpoint
 
-Last reconciled: 2026-12-04 22:40 UTC. Main `7a260c148b78f5fd708cdb17702b3e4eafddc176` (v2.34.2/SIM13) [exact Pages build/deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/47434347213) passed. No independent installed-client update check.
+Last reconciled: 2026-12-05 14:30 UTC. Main `434b5a98895ee6d8479a7fc3f21c6d20f45845e6` (v2.34.4/SIM13) [exact Pages build/deploy](https://github.com/truevox/BitstreamBluffs/actions/runs/47472977897) passed. No independent installed-client update check.
 Goal: advance the handed [#168](https://github.com/truevox/BitstreamBluffs/issues/168)
 portfolio one independently testable Morgan slice at a time. The tracker is a closed historical report, not feature completion. “Keep going” means reconcile the two open issues and six owned draft dispositions, not take over another lane or merge a draft.
 
 ## Next actions
+
+- **v2.34.4 shipped on Pages:** v2.34.3 frames terrain during big air in the Original camera; v2.34.4 saves its two new camera fields for mid-air restores. Exact-main [restore equivalence](https://github.com/truevox/BitstreamBluffs/actions/runs/47472977961), [interactive demo](https://github.com/truevox/BitstreamBluffs/actions/runs/47472977783) and [identity](https://github.com/truevox/BitstreamBluffs/actions/runs/47472977982) passed. SIM13 stays unchanged. The release does not revalidate #375's historical forced-cue fixture or supply human evidence for #127. No scoring source change; #287 still differs by one test file, and no review of its current head has arrived. Preserve the exact review target.
 
 - **v2.34.2 shipped on Pages:** [#651](https://github.com/truevox/BitstreamBluffs/pull/651) restores recorded boost ownership in replay and expands Crash Coach candidate inputs; [#652](https://github.com/truevox/BitstreamBluffs/pull/652) bumps version and requires future merges to main to include a version bump (bundled PRs can share one). SIM13 and #287's scoring/tracker/constants blobs are unchanged; keep the exact test-only review target. No new local Jest receipt or first publicly playable third-party release established.
 
