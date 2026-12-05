@@ -1,0 +1,71 @@
+name: Lab Phase 0 crash-first selector — real Matter integrity QA
+on:
+  pull_request:
+    paths:
+      - 'tools/lab/spike/phase0-survival-selector-*'
+      - 'docs/lab/phase0-survival-selector-counterfactual-20261129.md'
+      - 'docs/lab/evidence/phase0-survival-selector-20261129.json.gz'
+      - 'tests/lab/phase0-survival-selector-evidence.test.js'
+      - '.github/workflows/lab-phase0-survival-selector-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-source-audit-and-fresh-physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert exact source head for all real Matter evidence
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Pure selector contract, historical source-bound evidence, game identity
+        run: |
+          node --test tools/lab/spike/phase0-survival-selector-core.test.mjs
+          node tools/lab/spike/phase0-matched64-audit.mjs docs/lab/evidence/phase0-matched64-20261129.json.gz
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Audit full 30-start archived real holdout if present
+        run: |
+          if test -f docs/lab/evidence/phase0-survival-selector-20261129.json.gz; then
+            npm test -- --runInBand tests/lab/phase0-survival-selector-evidence.test.js
+          fi
+      - name: Install genuine Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Fresh 2-start REAL compiled Phaser/Matter smoke — no learning-success claim
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-survival-selector-run.mjs \
+            --starts 2 --out /tmp/bsb24-survival-two-start-ci.json
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const p=JSON.parse(readFileSync(process.argv[1],"utf8"));
+            assert.equal(p.episodes,20); // 4 reference + 2 * 8 paired
+            assert.equal(p.rows.length,2);
+            assert.equal(p.sourceDirty,false);
+            assert.equal(p.summary.partial,true);
+            assert.equal(p.summary.acceptanceMet,false);
+            assert.equal(p.safety.noNewTrainingEpisodes,true);
+            assert.deepEqual(p.browserErrors,[]);
+            console.log("ACTUAL_MATTER_TWO_START_INTEGRITY_PASS_NO_PLAYER_LEARNING_CLAIM");
+          ' /tmp/bsb24-survival-two-start-ci.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-survival-selection-two-start-qa
+          path: /tmp/bsb24-survival-two-start-ci.json
+          retention-days: 14
+          if-no-files-found: ignore

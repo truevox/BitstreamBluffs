@@ -1,0 +1,38 @@
+{
+  "kind": "PHASE0_P0_24_PREREGISTERED_SELECTION_ONLY_COUNTERFACTUAL",
+  "protocol": "phase0-p0-24-survival-selection-20261129-v1",
+  "originalReceipt": "docs/lab/evidence/phase0-matched64-20261129.json.gz",
+  "originalUncompressedSha256": "a2f83dcbb4b101d971cbab2c973f6ede873f39e6d1a0d45272942dfd90cb4202",
+  "sourceStudy": "#529 exact real Matter 30 independently initialized x 64 episodes, already publicly evaluated on DIFFERENT seeds",
+  "inspiredByEarlierFailures": "#529 exposed that 10 promising-distance winners had excess fatal crashes. This hypothesis is exploratory, informed by those already revealed results, NOT a confirmatory independent algorithm search.",
+  "originalSelector": "#529 mean training fitness; tie by candidate index",
+  "intervention": "Final-generation champion selection ONLY: choose the candidate with FEWEST crashes across its four pre-recorded training episodes; break ties by HIGHEST mean existing training fitness; then lowest candidate index. Do not alter gen1, rollout, policy weights, 64 training episodes/start, simulator, or original #529 archive.",
+  "freezeBeforeHoldout": true,
+  "selectionGenomeSource": "#529 final-generation eight original stored candidate weight vectors only",
+  "validation": {
+    "starts": 30,
+    "newBlindCourses": 4,
+    "ticksPerEpisode": 1200,
+    "courseSeedSalt": "p0-24-fresh-blind-20261129-crashfirst-439f2e5e-v1",
+    "baseline": "original #529 scripted neutral control",
+    "original": "original #529 frozen champion",
+    "candidate": "selection-only crash-first frozen 27-weight champion",
+    "meanDistanceGainM": 10,
+    "minimumPositiveCourses": 3,
+    "maximumAdditionalCrashes": 0,
+    "populationTarget": 27,
+    "expectedRealEpisodes": 244,
+    "fullStartsRequiredForAnyOutcomeClaim": 30
+  },
+  "safety": {
+    "phase0DevOnly": true,
+    "noNewTrainingEpisodes": true,
+    "noPreexisting529BlindUseForSelection": true,
+    "noPlayerRewards": true,
+    "noModelAbiLock": true,
+    "noSimRevisionChange": true,
+    "noAIOrTASDemonstrationTraining": true,
+    "notPhysicalChromebook": true,
+    "notTwoMinutePlayerLearning": true
+  }
+}
