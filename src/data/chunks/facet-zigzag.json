@@ -1,0 +1,58 @@
+{
+  "id": "facet-zigzag",
+  "kind": "spline",
+  "weight": 3,
+  "minDistanceM": 0,
+  "lengthPx": 1100,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.1,
+      "y": 30
+    },
+    {
+      "x": 0.2,
+      "y": 34
+    },
+    {
+      "x": 0.3,
+      "y": 80
+    },
+    {
+      "x": 0.4,
+      "y": 84
+    },
+    {
+      "x": 0.5,
+      "y": 130
+    },
+    {
+      "x": 0.6,
+      "y": 136
+    },
+    {
+      "x": 0.7,
+      "y": 180
+    },
+    {
+      "x": 0.8,
+      "y": 188
+    },
+    {
+      "x": 1,
+      "y": 230
+    }
+  ],
+  "tags": [
+    "jump-lip"
+  ],
+  "modIds": [
+    "highBandwidth"
+  ],
+  "biomes": [
+    "crystal-cavern"
+  ]
+}

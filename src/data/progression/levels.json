@@ -1,0 +1,259 @@
+{
+  "_doc": "Sync Level thresholds and rewards. Data-driven (W1). xpMin is the cumulative XP needed to REACH that level. Cap is the last entry. Biomes unlock in this order; W1 only lists them (W3/W6 make them playable). Debutmont is the base biome (issue #65): granted at level 1, so it is unlocked from the first run.",
+  "cap": 30,
+  "levels": [
+    {
+      "level": 1,
+      "xpMin": 0,
+      "title": "Signal Virgin",
+      "biome": "debutmont",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 2,
+      "xpMin": 80,
+      "title": "Bit Runner",
+      "biome": null,
+      "cosmetic": "trail-cyan",
+      "boost": null
+    },
+    {
+      "level": 3,
+      "xpMin": 180,
+      "title": "Packet Jockey",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 4,
+      "xpMin": 340,
+      "title": "Frame Pusher",
+      "biome": "garbage-dump-glacier",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 5,
+      "xpMin": 442,
+      "title": "Cache Rider",
+      "biome": null,
+      "cosmetic": "glow-lime",
+      "boost": null
+    },
+    {
+      "level": 6,
+      "xpMin": 575,
+      "title": "Latency Ghost",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 7,
+      "xpMin": 747,
+      "title": "Buffer Bandit",
+      "biome": "pyramid-peak",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 8,
+      "xpMin": 971,
+      "title": "Parity Pilot",
+      "biome": null,
+      "cosmetic": null,
+      "boost": "headStart"
+    },
+    {
+      "level": 9,
+      "xpMin": 1262,
+      "title": "Checksum Kid",
+      "biome": null,
+      "cosmetic": "rider-amber",
+      "boost": null
+    },
+    {
+      "level": 10,
+      "xpMin": 1641,
+      "title": "Sync Surfer",
+      "biome": "underwater-mountain",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 11,
+      "xpMin": 2050,
+      "title": "Handshake Hero",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 12,
+      "xpMin": 2575,
+      "title": "Uplink Runner",
+      "biome": null,
+      "cosmetic": "theme-magenta",
+      "boost": null
+    },
+    {
+      "level": 13,
+      "xpMin": 3250,
+      "title": "Downlink Diver",
+      "biome": "crystal-cavern",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 14,
+      "xpMin": 4075,
+      "title": "Bitstream Baron",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 15,
+      "xpMin": 5100,
+      "title": "Packet Storm",
+      "biome": null,
+      "cosmetic": "trail-magenta",
+      "boost": "errorCorrection"
+    },
+    {
+      "level": 16,
+      "xpMin": 6425,
+      "title": "Wireless Wraith",
+      "biome": "space-mountain",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 17,
+      "xpMin": 8050,
+      "title": "Compression King",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 18,
+      "xpMin": 10100,
+      "title": "Bandwidth Banshee",
+      "biome": null,
+      "cosmetic": "glow-cyan",
+      "boost": null
+    },
+    {
+      "level": 19,
+      "xpMin": 12675,
+      "title": "Terabit Titan",
+      "biome": "candy-cane-canyon",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 20,
+      "xpMin": 15925,
+      "title": "Resonance Rider",
+      "biome": null,
+      "cosmetic": "rider-lime",
+      "boost": null
+    },
+    {
+      "level": 21,
+      "xpMin": 19975,
+      "title": "Nightshade Node",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 22,
+      "xpMin": 25075,
+      "title": "Quantum Quill",
+      "biome": "sky-jellyfish-mountain",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 23,
+      "xpMin": 31475,
+      "title": "Overclock Oracle",
+      "biome": null,
+      "cosmetic": "theme-amber",
+      "boost": null
+    },
+    {
+      "level": 24,
+      "xpMin": 39500,
+      "title": "Teraflop Trickster",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 25,
+      "xpMin": 49575,
+      "title": "Jellyfish Signal",
+      "biome": "steampunk-slopes",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 26,
+      "xpMin": 62200,
+      "title": "Steam Circuit",
+      "biome": "micro-mountain",
+      "cosmetic": "trail-amber",
+      "boost": null
+    },
+    {
+      "level": 27,
+      "xpMin": 78075,
+      "title": "Micronaut",
+      "biome": "vertigo-vents",
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 28,
+      "xpMin": 97975,
+      "title": "Vent Diver",
+      "biome": null,
+      "cosmetic": null,
+      "boost": null
+    },
+    {
+      "level": 29,
+      "xpMin": 122975,
+      "title": "Full Duplex",
+      "biome": null,
+      "cosmetic": "glow-magenta",
+      "boost": null
+    },
+    {
+      "level": 30,
+      "xpMin": 154350,
+      "title": "BITSTREAM LEGEND",
+      "biome": null,
+      "cosmetic": "theme-legend",
+      "boost": null
+    }
+  ],
+  "biomeOrder": [
+    "debutmont",
+    "garbage-dump-glacier",
+    "pyramid-peak",
+    "underwater-mountain",
+    "crystal-cavern",
+    "space-mountain",
+    "candy-cane-canyon",
+    "sky-jellyfish-mountain",
+    "steampunk-slopes",
+    "micro-mountain",
+    "vertigo-vents"
+  ]
+}

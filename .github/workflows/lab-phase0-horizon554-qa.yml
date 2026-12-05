@@ -1,0 +1,57 @@
+name: Phase0 #554 20s and 60s frozen multistart real Matter survival evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-horizon554-qa.yml'
+      - 'tools/lab/spike/phase0-horizon554-*'
+      - 'docs/lab/evidence/phase0-horizon554-*'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-horizon554-qa.yml'
+      - 'tools/lab/spike/phase0-horizon554-*'
+      - 'docs/lab/evidence/phase0-horizon554-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-head-independent-evidence-and-causal-physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check exact SHA and immutable first preregistration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          git show ca03cbd41e78c41b7f4a368aeb225dedf76063ec:tools/lab/spike/phase0-horizon554-plan.json | cmp - tools/lab/spike/phase0-horizon554-plan.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Original ruleset/identity and frozen 720-episode independent audit with adversarial evidence tamper tests
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node --test tools/lab/spike/phase0-horizon554-core.test.mjs tools/lab/spike/phase0-horizon554-audit.test.mjs
+          node tools/lab/spike/phase0-horizon554-audit.mjs docs/lab/evidence/phase0-horizon554-20261129.json.gz
+      - name: Install real Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Independently replay nine real RunScene/Matter physical episodes and 60s smoke on known pretraining seed
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-horizon554-browser-replay.mjs
+          node tools/lab/spike/phase0-horizon554-run.mjs --smoke

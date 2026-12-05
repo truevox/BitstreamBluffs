@@ -1,0 +1,42 @@
+{
+  "id": "geode-hollow",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1300,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.2,
+      "y": 120
+    },
+    {
+      "x": 0.4,
+      "y": 200
+    },
+    {
+      "x": 0.55,
+      "y": 210
+    },
+    {
+      "x": 0.75,
+      "y": 170
+    },
+    {
+      "x": 1,
+      "y": 200
+    }
+  ],
+  "tags": [
+    "drop"
+  ],
+  "modIds": [
+    "compression"
+  ],
+  "biomes": [
+    "crystal-cavern"
+  ]
+}

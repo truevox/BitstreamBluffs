@@ -1,0 +1,89 @@
+name: P1 BSOD historical SIM9 long-horizon pursuit closure evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/bsod-sim9-pursuit-closure-qa.yml'
+      - 'tools/sim/verify-bsod-sim9-closure.mjs'
+      - 'tests/sim/bsod-sim9-pursuit-closure.test.mjs'
+      - 'docs/qa/issue128-current-sim9-*'
+      - 'docs/qa/issue247-current-sim9-*'
+      - 'src/systems/BsodPursuit.js'
+      - 'src/systems/BsodAerodynamics.js'
+      - 'src/constants.js'
+      - 'src/systems/PhysicsTuner.js'
+      - 'src/systems/replay/ruleset.js'
+      - 'src/scenes/RunScene.js'
+      - 'tools/exploits/**'
+      - 'tools/sim/browser.js'
+      - 'tools/sim/run.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bsod-sim9-pursuit-closure-qa.yml'
+      - 'tools/sim/verify-bsod-sim9-closure.mjs'
+      - 'tests/sim/bsod-sim9-pursuit-closure.test.mjs'
+      - 'docs/qa/issue128-current-sim9-*'
+      - 'src/systems/BsodPursuit.js'
+      - 'src/systems/replay/ruleset.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-matter-pursuit-recapture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0 # both original SIM9 evidence-producing source SHAs must be present
+      - name: Exact tested Git HEAD
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Verify ruleset and source identity (live tree, current SIM_REVISION)
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Audit full 96 plus 32 recorded SIM9 physics records as historical evidence (hashes, pinned source, paired outcomes, negative tests; no live-code equivalence)
+        run: |
+          node tools/sim/verify-bsod-sim9-closure.mjs --historical
+          node --test tests/sim/bsod-sim9-pursuit-closure.test.mjs
+      - name: Decide whether a live recapture is comparable to the SIM9 records
+        id: comparable
+        run: |
+          live="$(node --input-type=module -e "import {SIM_REVISION} from './src/systems/replay/ruleset.js'; console.log(SIM_REVISION)")"
+          if [ "$live" = "9" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Live SIM_REVISION is 9: the recapture is comparable to the SIM9 records and WILL run."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=BSOD live recapture SKIPPED by design::Live SIM_REVISION is $live, the records are SIM9. A fresh run of the current sim cannot be compared with SIM9 records. Re-run and re-approve BSOD closure under revision $live (follow-up), then update this gate."
+          fi
+      - name: Install actual Chromium engine
+        if: steps.comparable.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Independently reproduce six critical actual native-Matter pursuit episodes (240 s ceiling, only while live SIM_REVISION is 9)
+        if: steps.comparable.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifactdir="$(mktemp -d)"
+          OUT_DIR="$artifactdir" REPORT_MD="$artifactdir/report.md" \
+            node tools/exploits/run-exploits.mjs \
+              --seeds sim-02,sim-04 \
+              --policies flip,canopyHop,canopyFlip \
+              --baseline flip --maxM 100000 --maxSec 240 \
+              --workers 2 --biomeMask 0 >"$artifactdir/stdout.md"
+          mapfile -t records < <(find "$artifactdir" -maxdepth 1 -name 'run-*.json' -type f)
+          test "${#records[@]}" -eq 1
+          node tools/sim/verify-bsod-sim9-closure.mjs --historical --compare-recapture "${records[0]}"

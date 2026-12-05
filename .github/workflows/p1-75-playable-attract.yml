@@ -1,0 +1,63 @@
+name: 'P1 #75 playable attract exact-head acceptance'
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/attract/**'
+      - 'tools/ruleset/**'
+      - 'package*.json'
+      - 'vite.config.*'
+      - '.github/workflows/p1-75-playable-attract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/attract/**'
+      - 'tools/ruleset/**'
+      - 'package*.json'
+      - 'vite.config.*'
+      - '.github/workflows/p1-75-playable-attract.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-source-and-live-browser:
+    name: compiled RunScene / GhostTape / unranked handoff
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Exact ruleset source and build identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Focused source, gameplay, Title and replay regressions
+        run: >-
+          npm test -- --runInBand
+          tests/attract/issue75-playable-demo.test.js
+          tests/attract/issue75-playable-runscene.test.js
+          tests/src/input-router-handoff.test.js
+          tests/src/analytics.test.js
+          tests/src/title-howtoplay.test.js
+          tests/src/title-physics-attract-reel.test.js
+          tests/src/takeover-runscene.test.js
+          tests/src/takeover-ui.test.js
+      - name: Build actual production Phaser/Matter bundle
+        run: npm run build
+      - name: Verify pinned synthetic GhostTape is reproducible from real production game
+        run: node tools/attract/capture-compiled-production.mjs
+      - name: Live compiled Chromium keyboard, touch, gamepad and no-save acceptance
+        run: node tools/attract/test-compiled-title-reel-browser.mjs

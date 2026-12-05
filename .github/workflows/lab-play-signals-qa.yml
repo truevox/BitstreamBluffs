@@ -1,0 +1,36 @@
+name: P0 #453 Lab play-signal governor QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-play-signals-qa.yml'
+      - 'src/systems/lab/labPlaySignals.js'
+      - 'src/systems/lab/LabResourceGovernor.js'
+      - 'tests/lab/play-signals.test.js'
+      - 'tools/lab/test-play-signals-browser.mjs'
+      - 'tools/lab/governed-worker-batch.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play-signals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - run: npm test -- --runInBand tests/lab/play-signals.test.js tests/lab/resource-governor.test.js
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Real built game -> governor admission (title, Ride, title, hidden)
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          BSB_BUILD=1 node tools/lab/test-play-signals-browser.mjs

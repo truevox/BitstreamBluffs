@@ -1,0 +1,113 @@
+name: Issue 127 real-Matter biome reachability advisory QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue127-biome-matter-reachability-qa.yml'
+      - 'tools/qa/issue127-matter-reachability-*'
+      - 'tools/qa/issue127-human-playtest.html'
+      - 'tools/qa/issue127-route-layer-graph*'
+      - 'tests/qa/issue127-*'
+      - 'docs/issue-127-real-matter-reachability.md'
+      - 'docs/evidence/issue127-*.json.gz'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-real-physics-advisory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Source lock
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit --ignore-scripts
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Validate honest interpretation and current game identity
+        run: |
+          node --test tools/qa/issue127-matter-reachability-core.test.mjs tools/qa/issue127-route-layer-graph.test.mjs tests/qa/issue127-human-candidate.test.mjs tests/qa/issue127-human-candidate-evidence.test.mjs
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          if test -f docs/evidence/issue127-matter-reachability-20261129.json.gz; then
+            npm test -- --runInBand tests/qa/issue127-matter-reachability-evidence.test.js
+          fi
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Execute actual Matter with two identical replays for each candidate
+        env:
+          # QA runner intentionally accepts only /tmp/*.json to avoid accidental repo mutations.
+          EVIDENCE_OUT: /tmp/issue127-reachability-ci.json
+          ISSUE127_TAPE_REPLAY: '1'
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/qa/issue127-matter-reachability-run.mjs \
+            --cases early --policies stock-push,oracle-hop-200,warn-response-250,go-response-150,go-response-250 \
+            --repeats 2 --out "$EVIDENCE_OUT"
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync(process.env.EVIDENCE_OUT,"utf8"));
+            assert.equal(r.kind,"ISSUE127_DEV_ONLY_REAL_MATTER_REACHABILITY_ADVISORY");
+            assert.equal(r.sourceDirty,false);
+            assert.equal(r.entries.length,15);
+            for(const e of r.entries.filter(e=>(e.policy.startsWith("warn-response-")||e.policy.startsWith("go-response-")))) {
+              assert.equal(e.run.reactionEvidence.idealOracleDisabled,true);
+              assert.equal(e.run.reactionEvidence.signalDerivedFromActualTracker,true);
+            }
+            assert(r.entries.every(e=>e.repeatEqual===true&&e.repeatCount===2));
+            assert.deepEqual(r.browserErrors,[]);
+            assert.equal(r.nativeReplay.kind,"issue127-native-GhostRecorder-TapePlayer-Matter-verified");
+            assert.equal(r.nativeReplay.noPlayerRewards,true);
+            assert(r.nativeReplay.checked>0&&r.nativeReplay.inputEdges>0);
+            assert.deepEqual(r.nativeReplay.original,r.nativeReplay.reproduced);
+            assert.equal(r.safety.noImpossibilityClaim,true);
+            assert.equal(r.safety.noHumanReactionProof,true);
+            console.log("ISSUE127_REAL_MATTER_REACHABILITY_PROTOCOL_PASS",r.summary);
+            console.log("::warning::Observing scripted passage or crashes does NOT prove human fairness or unreachable terrain");
+          '
+      - name: Revalidate clean first-fatal candidate and its native tape replay
+        env:
+          HUMAN_EVIDENCE_OUT: /tmp/issue127-human-candidate-ci.json
+          ISSUE127_TAPE_REPLAY: '1'
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/qa/issue127-matter-reachability-run.mjs \
+            --cases human --policies stock-push,warn-response-250,go-response-150,go-response-250 \
+            --repeats 2 --out "$HUMAN_EVIDENCE_OUT"
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync(process.env.HUMAN_EVIDENCE_OUT,"utf8"));
+            assert.equal(r.sourceDirty,false);
+            assert.equal(r.cases.length,1);
+            assert.equal(r.cases[0].id,"human127-first-glitch-chasm");
+            assert.equal(r.entries.length,4);
+            assert(r.entries.every(e=>e.repeatEqual&&e.repeatCount===2));
+            assert.equal(r.entries.find(e=>e.policy==="go-response-150").interpretation.status,"passed-target-unprotected");
+            assert.equal(r.entries.find(e=>e.policy==="go-response-250").interpretation.status,"died-near-pinned-target");
+            assert.equal(r.nativeReplay.kind,"issue127-native-GhostRecorder-TapePlayer-Matter-verified");
+            assert.deepEqual(r.nativeReplay.original,r.nativeReplay.reproduced);
+            assert.equal(r.safety.noHumanReactionProof,true);
+            console.log("ISSUE127_HUMAN_CANDIDATE_PROTOCOL_PASS",r.summary);
+            console.log("::warning::This remains scripted-response evidence, not a human fairness verdict");
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue127-real-matter-advisory
+          path: |
+            /tmp/issue127-reachability-ci.json
+            /tmp/issue127-human-candidate-ci.json
+          retention-days: 14
+          if-no-files-found: ignore

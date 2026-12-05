@@ -1,0 +1,77 @@
+name: Museum local-file player-preview QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/museum-public-preview-qa.yml'
+      - 'src/systems/museum-of-bad-physics.js'
+      - 'src/systems/museum/historicalArchive.js'
+      - 'tools/museum/historical-archive.js'
+      - 'tools/museum/verify-historical-archive.mjs'
+      - 'tools/conformance/fixtures/cross-engine-sim6/*.tape.json'
+      - 'tools/conformance/fixtures/cross-engine-sim6/provenance-v1.json'
+      - 'tools/ruleset/archive/03c7d7c987c2523ae61c1e4dc4c47699b21069d2355bdabdedcf3d0fb85bcb6b.json'
+      - 'tests/src/museum-historical-archive.test.js'
+      - 'src/systems/downhill-run-strip.js'
+      - 'src/ui/PostcardOpenView.js'
+      - 'src/scenes/TitleScene.js'
+      - 'tools/museum-of-bad-physics.html'
+      - 'tools/museum-of-bad-physics.js'
+      - 'tools/test-museum-public-browser.mjs'
+      - 'tests/src/museum-of-bad-physics.test.js'
+      - 'vite.config.js'
+      - 'docs/museum-of-bad-physics.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  museum-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact submitted source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Exact source identity
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Fetch original SIM6 source commit for provenance verification
+        run: git fetch --no-tags --depth=1 origin 35ad8ac36d4f05a5866a81bf305aee2d600544cc
+      - name: Verify source-pinned historical SIM6 archive, original source ruleset and all nine tape hashes
+        run: node tools/museum/verify-historical-archive.mjs
+      - name: Gallery, historical provenance, GhostTape, trace and Title regressions
+        run: npm test -- --runInBand tests/src/museum-of-bad-physics.test.js tests/src/museum-historical-archive.test.js tests/src/downhill-run-strip.test.js tests/src/ghost-tapes.test.js tests/src/title-howtoplay.test.js
+      - name: Compile actual production game and Museum HTML
+        run: |
+          BB_INCLUDE_TOOLS=1 npm run build
+          test -s dist/tools/museum-of-bad-physics.html
+      - name: Install real Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Real browser Title keyboard, pointer, local-only gallery and back navigation
+        run: node tools/test-museum-public-browser.mjs
+      - name: "Offline PWA from public root: Title, local tape, Back to Game"
+        run: |
+          rm -rf dist
+          node tools/pwa/build-pages-site.mjs / dist
+          MUSEUM_REQUIRE_OFFLINE=1 node tools/test-museum-public-browser.mjs
+      - name: Offline PWA from Pages repository subpath
+        run: |
+          rm -rf dist
+          node tools/pwa/build-pages-site.mjs /BitstreamBluffs/ dist
+          MUSEUM_PREVIEW_BASE=/BitstreamBluffs/ MUSEUM_REQUIRE_OFFLINE=1 node tools/test-museum-public-browser.mjs

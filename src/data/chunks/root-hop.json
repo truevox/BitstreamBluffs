@@ -1,0 +1,54 @@
+{
+  "id": "root-hop",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 900,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.1,
+      "y": 14
+    },
+    {
+      "x": 0.2,
+      "y": 6
+    },
+    {
+      "x": 0.32,
+      "y": 36
+    },
+    {
+      "x": 0.42,
+      "y": 30
+    },
+    {
+      "x": 0.6,
+      "y": 70
+    },
+    {
+      "x": 0.7,
+      "y": 66
+    },
+    {
+      "x": 0.85,
+      "y": 100
+    },
+    {
+      "x": 1,
+      "y": 108
+    }
+  ],
+  "tags": [
+    "bumps"
+  ],
+  "modIds": [
+    "compression"
+  ],
+  "biomes": [
+    "micro-mountain"
+  ]
+}

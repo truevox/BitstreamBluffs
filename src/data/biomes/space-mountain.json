@@ -1,0 +1,15 @@
+{
+  "id": "space-mountain",
+  "bit": 32,
+  "name": "Space Mountain",
+  "unlockLevel": 16,
+  "lore": "The whole mountain is in freefall and so are you. Land late, land long.",
+  "background": "stars",
+  "mod": "lowGravity",
+  "chunks": ["crater-bowl", "orbit-ramp", "big-air-drop", "valley-launch"],
+  "terrain": {"jumpChance": 0.6, "jump": {"approachPx": 1300}},
+  "palettes": {
+    "default": { "bg": "#06021a", "bgAlt": "#140a3a", "cyan": "#6fd8ff", "magenta": "#b07cff", "lime": "#8dffd0", "amber": "#ffd98a", "text": "#e6f2ff" },
+    "colorblind": { "bg": "#06021a", "bgAlt": "#140a3a", "cyan": "#7fb8dc", "magenta": "#a48cd0", "lime": "#86dcc0", "amber": "#dcc08a", "text": "#eef4fb" }
+  }
+}

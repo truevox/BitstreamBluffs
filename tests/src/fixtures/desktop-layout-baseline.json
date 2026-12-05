@@ -1,0 +1,3576 @@
+{
+ "title": {
+  "band": {
+   "logo": {
+    "x": 110,
+    "y": 2,
+    "w": 260,
+    "h": 92
+   },
+   "jukebox": {
+    "x": 372,
+    "y": 6,
+    "w": 102,
+    "h": 30
+   },
+   "hint": {
+    "x": 0,
+    "y": 258,
+    "w": 480,
+    "h": 9
+   },
+   "tagline": {
+    "x": 100,
+    "y": 96,
+    "w": 280,
+    "h": 8
+   },
+   "player": {
+    "x": 90,
+    "y": 108,
+    "w": 300,
+    "h": 8
+   },
+   "attract": {
+    "x": 170,
+    "y": 118,
+    "w": 140,
+    "h": 30
+   },
+   "saveSpot": {
+    "x": 8,
+    "y": 152,
+    "w": 208,
+    "h": 16
+   },
+   "card": {
+    "x": 316,
+    "y": 120,
+    "w": 156,
+    "h": 130
+   }
+  },
+  "centre": {
+   "x": 216,
+   "y": 118,
+   "w": 100,
+   "h": 140
+  },
+  "geo4": {
+   "x": 8,
+   "y": 170,
+   "w": 208,
+   "h": 68,
+   "rowH": 16,
+   "scale": 2,
+   "rows": 4,
+   "inset": 2,
+   "lastRowBottom": 236,
+   "fits": true
+  },
+  "geo5": {
+   "x": 8,
+   "y": 170,
+   "w": 208,
+   "h": 84,
+   "rowH": 16,
+   "scale": 2,
+   "rows": 5,
+   "inset": 2,
+   "lastRowBottom": 252,
+   "fits": true
+  },
+  "text5": [
+   {
+    "label": {
+     "x": 26,
+     "y": 172,
+     "w": 100,
+     "h": 16
+    },
+    "sub": null,
+    "row": {
+     "x": 8,
+     "y": 172,
+     "w": 208,
+     "h": 16
+    }
+   },
+   {
+    "label": {
+     "x": 26,
+     "y": 188,
+     "w": 96,
+     "h": 16
+    },
+    "sub": null,
+    "row": {
+     "x": 8,
+     "y": 188,
+     "w": 208,
+     "h": 16
+    }
+   },
+   {
+    "label": {
+     "x": 26,
+     "y": 204,
+     "w": 60,
+     "h": 16
+    },
+    "sub": null,
+    "row": {
+     "x": 8,
+     "y": 204,
+     "w": 208,
+     "h": 16
+    }
+   },
+   {
+    "label": {
+     "x": 26,
+     "y": 220,
+     "w": 46,
+     "h": 16
+    },
+    "sub": null,
+    "row": {
+     "x": 8,
+     "y": 220,
+     "w": 208,
+     "h": 16
+    }
+   },
+   {
+    "label": {
+     "x": 26,
+     "y": 236,
+     "w": 46,
+     "h": 16
+    },
+    "sub": null,
+    "row": {
+     "x": 8,
+     "y": 236,
+     "w": 208,
+     "h": 16
+    }
+   }
+  ],
+  "chipsFull": {
+   "full": {
+    "x": 8,
+    "y": 152,
+    "w": 208,
+    "h": 16
+   },
+   "left": {
+    "x": 8,
+    "y": 152,
+    "w": 208,
+    "h": 16
+   },
+   "right": {
+    "x": 8,
+    "y": 152,
+    "w": 208,
+    "h": 16
+   }
+  },
+  "chipsSplit": {
+   "full": {
+    "x": 8,
+    "y": 152,
+    "w": 208,
+    "h": 16
+   },
+   "left": {
+    "x": 8,
+    "y": 152,
+    "w": 102,
+    "h": 16
+   },
+   "right": {
+    "x": 114,
+    "y": 152,
+    "w": 102,
+    "h": 16
+   }
+  },
+  "card": {
+   "card": {
+    "x": 316,
+    "y": 120,
+    "w": 156,
+    "h": 130
+   },
+   "head": {
+    "x": 324,
+    "y": 126,
+    "w": 140,
+    "h": 8
+   },
+   "ruleName": {
+    "x": 324,
+    "y": 137,
+    "w": 140,
+    "h": 16
+   },
+   "desc1": {
+    "x": 324,
+    "y": 157,
+    "w": 140,
+    "h": 8
+   },
+   "desc2": {
+    "x": 324,
+    "y": 166,
+    "w": 140,
+    "h": 8
+   },
+   "rule1": {
+    "x": 324,
+    "y": 177,
+    "w": 140,
+    "h": 1
+   },
+   "next": {
+    "x": 324,
+    "y": 181,
+    "w": 140,
+    "h": 8
+   },
+   "chase": {
+    "x": 324,
+    "y": 191,
+    "w": 140,
+    "h": 8
+   },
+   "rule2": {
+    "x": 324,
+    "y": 203,
+    "w": 140,
+    "h": 1
+   },
+   "missionsHead": {
+    "x": 324,
+    "y": 208,
+    "w": 140,
+    "h": 8
+   },
+   "pips": {
+    "x": 324,
+    "y": 220,
+    "w": 50,
+    "h": 8
+   },
+   "missionLine": {
+    "x": 324,
+    "y": 233,
+    "w": 140,
+    "h": 8
+   },
+   "missionsZone": {
+    "x": 316,
+    "y": 206,
+    "w": 156,
+    "h": 37
+   },
+   "dailyZone": {
+    "x": 316,
+    "y": 120,
+    "w": 156,
+    "h": 86
+   }
+  },
+  "rowsLab": [
+   "start",
+   "daily",
+   "lab",
+   "shop",
+   "more"
+  ],
+  "rows": [
+   "start",
+   "daily",
+   "shop",
+   "more"
+  ]
+ },
+ "more": {
+  "m3": {
+   "panel": {
+    "x": 90,
+    "y": 83,
+    "w": 300,
+    "h": 104
+   },
+   "menu": {
+    "x": 10,
+    "y": 24,
+    "w": 280,
+    "h": 48
+   },
+   "back": {
+    "x": 224,
+    "y": 82,
+    "w": 68,
+    "h": 16
+   },
+   "rowH": 16,
+   "scale": 2,
+   "rows": 3
+  },
+  "m7": {
+   "panel": {
+    "x": 90,
+    "y": 51,
+    "w": 300,
+    "h": 168
+   },
+   "menu": {
+    "x": 10,
+    "y": 24,
+    "w": 280,
+    "h": 112
+   },
+   "back": {
+    "x": 224,
+    "y": 146,
+    "w": 68,
+    "h": 16
+   },
+   "rowH": 16,
+   "scale": 2,
+   "rows": 7
+  },
+  "ids": [
+   "seed",
+   "leaderboard",
+   "profile",
+   "postcard",
+   "help",
+   "settings",
+   "museum"
+  ]
+ },
+ "gameover": {
+  "header": {
+   "headline": {
+    "x": 179,
+    "y": 4,
+    "w": 123,
+    "h": 24
+   },
+   "cause": {
+    "x": 103,
+    "y": 36,
+    "w": 274,
+    "h": 16
+   },
+   "causeScale": 2,
+   "context": {
+    "x": 202,
+    "y": 54,
+    "w": 76,
+    "h": 8
+   }
+  },
+  "report": {
+   "toggle": {
+    "x": 144,
+    "y": 1,
+    "w": 74,
+    "h": 12
+   },
+   "scoreLabel": {
+    "x": 8,
+    "y": 19,
+    "w": 40,
+    "h": 8
+   },
+   "chase": {
+    "x": 64,
+    "y": 19,
+    "w": 154,
+    "h": 8
+   },
+   "scoreBox": {
+    "x": 8,
+    "y": 32,
+    "w": 118,
+    "h": 24
+   },
+   "best1": {
+    "x": 130,
+    "y": 32,
+    "w": 88,
+    "h": 8
+   },
+   "best2": {
+    "x": 130,
+    "y": 42,
+    "w": 88,
+    "h": 8
+   },
+   "rowsY": 61,
+   "rowH": 9,
+   "maxRows": 5
+  },
+  "details": {
+   "linesY": 20,
+   "lineH": 8,
+   "maxLines": 7,
+   "cellW": 98,
+   "idY": 78,
+   "seedY": 96,
+   "evidence": {
+    "x": 155,
+    "y": 76,
+    "w": 63,
+    "h": 12
+   },
+   "copy": {
+    "x": 182,
+    "y": 93,
+    "w": 36,
+    "h": 14
+   }
+  },
+  "ledger": {
+   "boardBtn": {
+    "x": 154,
+    "y": 1,
+    "w": 58,
+    "h": 12
+   },
+   "board": {
+    "x": 8,
+    "y": 19,
+    "w": 200,
+    "h": 50
+   },
+   "boardRows": 5,
+   "boardRowH": 10,
+   "rule": {
+    "x": 8,
+    "y": 72,
+    "w": 200,
+    "h": 1
+   },
+   "missionsY": 76,
+   "missionRowH": 11,
+   "missionRows": 3,
+   "missionTitleW": 138,
+   "missionCellW": 58,
+   "entryLabel": {
+    "x": 8,
+    "y": 19,
+    "w": 200,
+    "h": 8
+   },
+   "entry": {
+    "x": 8,
+    "y": 28,
+    "w": 200,
+    "h": 76
+   }
+  },
+  "primary": {
+   "retry": {
+    "x": 14,
+    "y": 198,
+    "w": 232,
+    "h": 28
+   },
+   "newSeed": {
+    "x": 254,
+    "y": 198,
+    "w": 106,
+    "h": 28
+   },
+   "title": {
+    "x": 368,
+    "y": 198,
+    "w": 98,
+    "h": 28
+   }
+  },
+  "offer": {
+   "x": 14,
+   "y": 229,
+   "w": 452,
+   "h": 12
+  },
+  "xp": {
+   "band": {
+    "x": 14,
+    "y": 244,
+    "w": 452,
+    "h": 12
+   },
+   "textY": 244,
+   "barY": 254,
+   "barH": 2,
+   "xp": {
+    "x": 14,
+    "y": 244,
+    "w": 52,
+    "h": 8
+   },
+   "level": {
+    "x": 72,
+    "y": 244,
+    "w": 84,
+    "h": 8
+   },
+   "rewards": {
+    "x": 166,
+    "y": 244,
+    "w": 300,
+    "h": 8
+   },
+   "bar": {
+    "x": 14,
+    "y": 254,
+    "w": 452,
+    "h": 2
+   }
+  },
+  "hint": {
+   "x": 14,
+   "y": 259,
+   "w": 452,
+   "h": 8
+  },
+  "more": [
+   {
+    "label": "H POSTCARD",
+    "rect": {
+     "x": 14,
+     "y": 181,
+     "w": 69,
+     "h": 14
+    }
+   },
+   {
+    "label": "M NEW BEST",
+    "rect": {
+     "x": 87,
+     "y": 181,
+     "w": 66,
+     "h": 14
+    }
+   },
+   {
+    "label": "G GHOSTS",
+    "rect": {
+     "x": 157,
+     "y": 181,
+     "w": 57,
+     "h": 14
+    }
+   },
+   {
+    "label": "L LOCAL RANKS",
+    "rect": {
+     "x": 218,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    }
+   },
+   {
+    "label": "C CRASH COACH",
+    "rect": {
+     "x": 306,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    }
+   },
+   {
+    "label": "T TAKEOVER",
+    "rect": {
+     "x": 394,
+     "y": 181,
+     "w": 72,
+     "h": 14
+    }
+   }
+  ],
+  "rows": [
+   {
+    "key": {
+     "x": 8,
+     "y": 61,
+     "w": 94,
+     "h": 8
+    },
+    "value": {
+     "x": 106,
+     "y": 61,
+     "w": 68,
+     "h": 8
+    },
+    "valueWide": {
+     "x": 106,
+     "y": 61,
+     "w": 112,
+     "h": 8
+    },
+    "pts": {
+     "x": 176,
+     "y": 61,
+     "w": 42,
+     "h": 8
+    }
+   },
+   {
+    "key": {
+     "x": 8,
+     "y": 70,
+     "w": 94,
+     "h": 8
+    },
+    "value": {
+     "x": 106,
+     "y": 70,
+     "w": 68,
+     "h": 8
+    },
+    "valueWide": {
+     "x": 106,
+     "y": 70,
+     "w": 112,
+     "h": 8
+    },
+    "pts": {
+     "x": 176,
+     "y": 70,
+     "w": 42,
+     "h": 8
+    }
+   },
+   {
+    "key": {
+     "x": 8,
+     "y": 79,
+     "w": 94,
+     "h": 8
+    },
+    "value": {
+     "x": 106,
+     "y": 79,
+     "w": 68,
+     "h": 8
+    },
+    "valueWide": {
+     "x": 106,
+     "y": 79,
+     "w": 112,
+     "h": 8
+    },
+    "pts": {
+     "x": 176,
+     "y": 79,
+     "w": 42,
+     "h": 8
+    }
+   },
+   {
+    "key": {
+     "x": 8,
+     "y": 88,
+     "w": 94,
+     "h": 8
+    },
+    "value": {
+     "x": 106,
+     "y": 88,
+     "w": 68,
+     "h": 8
+    },
+    "valueWide": {
+     "x": 106,
+     "y": 88,
+     "w": 112,
+     "h": 8
+    },
+    "pts": {
+     "x": 176,
+     "y": 88,
+     "w": 42,
+     "h": 8
+    }
+   },
+   {
+    "key": {
+     "x": 8,
+     "y": 97,
+     "w": 94,
+     "h": 8
+    },
+    "value": {
+     "x": 106,
+     "y": 97,
+     "w": 68,
+     "h": 8
+    },
+    "valueWide": {
+     "x": 106,
+     "y": 97,
+     "w": 112,
+     "h": 8
+    },
+    "pts": {
+     "x": 176,
+     "y": 97,
+     "w": 42,
+     "h": 8
+    }
+   }
+  ],
+  "missions": [
+   {
+    "title": {
+     "x": 8,
+     "y": 76,
+     "w": 138,
+     "h": 8
+    },
+    "cell": {
+     "x": 150,
+     "y": 76,
+     "w": 58,
+     "h": 8
+    },
+    "bar": {
+     "x": 178,
+     "y": 79,
+     "w": 30,
+     "h": 2
+    }
+   },
+   {
+    "title": {
+     "x": 8,
+     "y": 87,
+     "w": 138,
+     "h": 8
+    },
+    "cell": {
+     "x": 150,
+     "y": 87,
+     "w": 58,
+     "h": 8
+    },
+    "bar": {
+     "x": 178,
+     "y": 90,
+     "w": 30,
+     "h": 2
+    }
+   },
+   {
+    "title": {
+     "x": 8,
+     "y": 98,
+     "w": 138,
+     "h": 8
+    },
+    "cell": {
+     "x": 150,
+     "y": 98,
+     "w": 58,
+     "h": 8
+    },
+    "bar": {
+     "x": 178,
+     "y": 101,
+     "w": 30,
+     "h": 2
+    }
+   }
+  ],
+  "packed": {
+   "lines": [
+    [
+     {
+      "item": {
+       "key": "BEST FLOW",
+       "value": "x1.5"
+      },
+      "cell": {
+       "x": 8,
+       "y": 20,
+       "w": 98,
+       "h": 8
+      },
+      "full": false
+     },
+     {
+      "item": {
+       "key": "SHARDS",
+       "value": "12,345"
+      },
+      "cell": {
+       "x": 120,
+       "y": 20,
+       "w": 98,
+       "h": 8
+      },
+      "full": false
+     }
+    ],
+    [
+     {
+      "item": {
+       "key": "BONUSES",
+       "value": "",
+       "pts": "+123,456"
+      },
+      "cell": {
+       "x": 8,
+       "y": 28,
+       "w": 210,
+       "h": 8
+      },
+      "full": true
+     }
+    ]
+   ],
+   "dropped": 0
+  },
+  "fixed": {
+   "idLabel": {
+    "x": 8,
+    "y": 78,
+    "w": 50,
+    "h": 8
+   },
+   "idValue": {
+    "x": 60,
+    "y": 78,
+    "w": 64,
+    "h": 8
+   },
+   "evidence": {
+    "x": 155,
+    "y": 76,
+    "w": 63,
+    "h": 12
+   },
+   "seedLabel": {
+    "x": 8,
+    "y": 96,
+    "w": 80,
+    "h": 8
+   },
+   "seedValue": {
+    "x": 90,
+    "y": 96,
+    "w": 86,
+    "h": 8
+   },
+   "copy": {
+    "x": 182,
+    "y": 93,
+    "w": 36,
+    "h": 14
+   }
+  },
+  "state": [
+   {
+    "name": "headline",
+    "rect": {
+     "x": 179,
+     "y": 4,
+     "w": 123,
+     "h": 24
+    },
+    "group": "header"
+   },
+   {
+    "name": "cause",
+    "rect": {
+     "x": 103,
+     "y": 36,
+     "w": 274,
+     "h": 16
+    },
+    "group": "header"
+   },
+   {
+    "name": "context",
+    "rect": {
+     "x": 202,
+     "y": 54,
+     "w": 76,
+     "h": 8
+    },
+    "group": "header"
+   },
+   {
+    "name": "toast",
+    "rect": {
+     "x": 14,
+     "y": 4,
+     "w": 138,
+     "h": 28
+    },
+    "group": "header"
+   },
+   {
+    "name": "jukebox",
+    "rect": {
+     "x": 335,
+     "y": 4,
+     "w": 141,
+     "h": 31
+    },
+    "group": "header"
+   },
+   {
+    "name": "left-panel",
+    "rect": {
+     "x": 14,
+     "y": 66,
+     "w": 226,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "right-panel",
+    "rect": {
+     "x": 250,
+     "y": 66,
+     "w": 216,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "report-toggle",
+    "rect": {
+     "x": 158,
+     "y": 67,
+     "w": 74,
+     "h": 12
+    },
+    "group": "left"
+   },
+   {
+    "name": "score-label",
+    "rect": {
+     "x": 22,
+     "y": 85,
+     "w": 40,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "chase",
+    "rect": {
+     "x": 78,
+     "y": 85,
+     "w": 154,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "score",
+    "rect": {
+     "x": 22,
+     "y": 98,
+     "w": 111,
+     "h": 24
+    },
+    "group": "left"
+   },
+   {
+    "name": "best-1",
+    "rect": {
+     "x": 144,
+     "y": 98,
+     "w": 88,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "best-2",
+    "rect": {
+     "x": 144,
+     "y": 108,
+     "w": 88,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-key",
+    "rect": {
+     "x": 22,
+     "y": 127,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-value",
+    "rect": {
+     "x": 120,
+     "y": 127,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-pts",
+    "rect": {
+     "x": 190,
+     "y": 127,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-key",
+    "rect": {
+     "x": 22,
+     "y": 136,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-value",
+    "rect": {
+     "x": 120,
+     "y": 136,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-pts",
+    "rect": {
+     "x": 190,
+     "y": 136,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-key",
+    "rect": {
+     "x": 22,
+     "y": 145,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-value",
+    "rect": {
+     "x": 120,
+     "y": 145,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-pts",
+    "rect": {
+     "x": 190,
+     "y": 145,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-key",
+    "rect": {
+     "x": 22,
+     "y": 154,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-value",
+    "rect": {
+     "x": 120,
+     "y": 154,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-pts",
+    "rect": {
+     "x": 190,
+     "y": 154,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-key",
+    "rect": {
+     "x": 22,
+     "y": 163,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-value",
+    "rect": {
+     "x": 120,
+     "y": 163,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-pts",
+    "rect": {
+     "x": 190,
+     "y": 163,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "board-btn",
+    "rect": {
+     "x": 404,
+     "y": 67,
+     "w": 58,
+     "h": 12
+    },
+    "group": "right"
+   },
+   {
+    "name": "board",
+    "rect": {
+     "x": 258,
+     "y": 85,
+     "w": 200,
+     "h": 50
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-rule",
+    "rect": {
+     "x": 258,
+     "y": 138,
+     "w": 200,
+     "h": 1
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-0-title",
+    "rect": {
+     "x": 258,
+     "y": 142,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-0-cell",
+    "rect": {
+     "x": 400,
+     "y": 142,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-1-title",
+    "rect": {
+     "x": 258,
+     "y": 153,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-1-cell",
+    "rect": {
+     "x": 400,
+     "y": 153,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-2-title",
+    "rect": {
+     "x": 258,
+     "y": 164,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-2-cell",
+    "rect": {
+     "x": 400,
+     "y": 164,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "more-0",
+    "rect": {
+     "x": 14,
+     "y": 181,
+     "w": 69,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-1",
+    "rect": {
+     "x": 87,
+     "y": 181,
+     "w": 66,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-2",
+    "rect": {
+     "x": 157,
+     "y": 181,
+     "w": 57,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-3",
+    "rect": {
+     "x": 218,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-4",
+    "rect": {
+     "x": 306,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-5",
+    "rect": {
+     "x": 394,
+     "y": 181,
+     "w": 72,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "retry",
+    "rect": {
+     "x": 14,
+     "y": 198,
+     "w": 232,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "new-seed",
+    "rect": {
+     "x": 254,
+     "y": 198,
+     "w": 106,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "title-btn",
+    "rect": {
+     "x": 368,
+     "y": 198,
+     "w": 98,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "offer",
+    "rect": {
+     "x": 14,
+     "y": 229,
+     "w": 452,
+     "h": 12
+    },
+    "group": "actions"
+   },
+   {
+    "name": "xp-band",
+    "rect": {
+     "x": 14,
+     "y": 244,
+     "w": 452,
+     "h": 12
+    },
+    "group": "actions"
+   },
+   {
+    "name": "hint",
+    "rect": {
+     "x": 14,
+     "y": 259,
+     "w": 452,
+     "h": 8
+    },
+    "group": "actions"
+   }
+  ],
+  "stateDetails": [
+   {
+    "name": "headline",
+    "rect": {
+     "x": 179,
+     "y": 4,
+     "w": 123,
+     "h": 24
+    },
+    "group": "header"
+   },
+   {
+    "name": "jukebox",
+    "rect": {
+     "x": 335,
+     "y": 4,
+     "w": 141,
+     "h": 31
+    },
+    "group": "header"
+   },
+   {
+    "name": "left-panel",
+    "rect": {
+     "x": 14,
+     "y": 66,
+     "w": 226,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "right-panel",
+    "rect": {
+     "x": 250,
+     "y": 66,
+     "w": 216,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "report-toggle",
+    "rect": {
+     "x": 158,
+     "y": 67,
+     "w": 74,
+     "h": 12
+    },
+    "group": "left"
+   },
+   {
+    "name": "detail-0-0",
+    "rect": {
+     "x": 22,
+     "y": 86,
+     "w": 98,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "detail-0-1",
+    "rect": {
+     "x": 134,
+     "y": 86,
+     "w": 98,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "detail-1-0",
+    "rect": {
+     "x": 22,
+     "y": 94,
+     "w": 210,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "id-label",
+    "rect": {
+     "x": 22,
+     "y": 144,
+     "w": 50,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "id-value",
+    "rect": {
+     "x": 74,
+     "y": 144,
+     "w": 64,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "evidence",
+    "rect": {
+     "x": 169,
+     "y": 142,
+     "w": 63,
+     "h": 12
+    },
+    "group": "left"
+   },
+   {
+    "name": "seed-label",
+    "rect": {
+     "x": 22,
+     "y": 162,
+     "w": 80,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "seed-value",
+    "rect": {
+     "x": 104,
+     "y": 162,
+     "w": 86,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "copy",
+    "rect": {
+     "x": 196,
+     "y": 159,
+     "w": 36,
+     "h": 14
+    },
+    "group": "left"
+   },
+   {
+    "name": "board-btn",
+    "rect": {
+     "x": 404,
+     "y": 67,
+     "w": 58,
+     "h": 12
+    },
+    "group": "right"
+   },
+   {
+    "name": "board",
+    "rect": {
+     "x": 258,
+     "y": 85,
+     "w": 200,
+     "h": 50
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-rule",
+    "rect": {
+     "x": 258,
+     "y": 138,
+     "w": 200,
+     "h": 1
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-0-title",
+    "rect": {
+     "x": 258,
+     "y": 142,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-0-cell",
+    "rect": {
+     "x": 400,
+     "y": 142,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-1-title",
+    "rect": {
+     "x": 258,
+     "y": 153,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-1-cell",
+    "rect": {
+     "x": 400,
+     "y": 153,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-2-title",
+    "rect": {
+     "x": 258,
+     "y": 164,
+     "w": 138,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "mission-2-cell",
+    "rect": {
+     "x": 400,
+     "y": 164,
+     "w": 58,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "more-0",
+    "rect": {
+     "x": 14,
+     "y": 181,
+     "w": 69,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-1",
+    "rect": {
+     "x": 87,
+     "y": 181,
+     "w": 66,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-2",
+    "rect": {
+     "x": 157,
+     "y": 181,
+     "w": 57,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-3",
+    "rect": {
+     "x": 218,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-4",
+    "rect": {
+     "x": 306,
+     "y": 181,
+     "w": 84,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "more-5",
+    "rect": {
+     "x": 394,
+     "y": 181,
+     "w": 72,
+     "h": 14
+    },
+    "group": "actions"
+   },
+   {
+    "name": "retry",
+    "rect": {
+     "x": 14,
+     "y": 198,
+     "w": 232,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "new-seed",
+    "rect": {
+     "x": 254,
+     "y": 198,
+     "w": 106,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "title-btn",
+    "rect": {
+     "x": 368,
+     "y": 198,
+     "w": 98,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "offer",
+    "rect": {
+     "x": 14,
+     "y": 229,
+     "w": 452,
+     "h": 12
+    },
+    "group": "actions"
+   },
+   {
+    "name": "xp-band",
+    "rect": {
+     "x": 14,
+     "y": 244,
+     "w": 452,
+     "h": 12
+    },
+    "group": "actions"
+   },
+   {
+    "name": "hint",
+    "rect": {
+     "x": 14,
+     "y": 259,
+     "w": 452,
+     "h": 8
+    },
+    "group": "actions"
+   }
+  ],
+  "stateEntry": [
+   {
+    "name": "headline",
+    "rect": {
+     "x": 179,
+     "y": 4,
+     "w": 123,
+     "h": 24
+    },
+    "group": "header"
+   },
+   {
+    "name": "cause",
+    "rect": {
+     "x": 103,
+     "y": 36,
+     "w": 274,
+     "h": 16
+    },
+    "group": "header"
+   },
+   {
+    "name": "jukebox",
+    "rect": {
+     "x": 335,
+     "y": 4,
+     "w": 141,
+     "h": 31
+    },
+    "group": "header"
+   },
+   {
+    "name": "left-panel",
+    "rect": {
+     "x": 14,
+     "y": 66,
+     "w": 226,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "right-panel",
+    "rect": {
+     "x": 250,
+     "y": 66,
+     "w": 216,
+     "h": 112
+    },
+    "group": "panel"
+   },
+   {
+    "name": "report-toggle",
+    "rect": {
+     "x": 158,
+     "y": 67,
+     "w": 74,
+     "h": 12
+    },
+    "group": "left"
+   },
+   {
+    "name": "score-label",
+    "rect": {
+     "x": 22,
+     "y": 85,
+     "w": 40,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "chase",
+    "rect": {
+     "x": 78,
+     "y": 85,
+     "w": 154,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "score",
+    "rect": {
+     "x": 22,
+     "y": 98,
+     "w": 15,
+     "h": 24
+    },
+    "group": "left"
+   },
+   {
+    "name": "best-1",
+    "rect": {
+     "x": 144,
+     "y": 98,
+     "w": 88,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "best-2",
+    "rect": {
+     "x": 144,
+     "y": 108,
+     "w": 88,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-key",
+    "rect": {
+     "x": 22,
+     "y": 127,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-value",
+    "rect": {
+     "x": 120,
+     "y": 127,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-0-pts",
+    "rect": {
+     "x": 190,
+     "y": 127,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-key",
+    "rect": {
+     "x": 22,
+     "y": 136,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-value",
+    "rect": {
+     "x": 120,
+     "y": 136,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-1-pts",
+    "rect": {
+     "x": 190,
+     "y": 136,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-key",
+    "rect": {
+     "x": 22,
+     "y": 145,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-value",
+    "rect": {
+     "x": 120,
+     "y": 145,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-2-pts",
+    "rect": {
+     "x": 190,
+     "y": 145,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-key",
+    "rect": {
+     "x": 22,
+     "y": 154,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-value",
+    "rect": {
+     "x": 120,
+     "y": 154,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-3-pts",
+    "rect": {
+     "x": 190,
+     "y": 154,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-key",
+    "rect": {
+     "x": 22,
+     "y": 163,
+     "w": 94,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-value",
+    "rect": {
+     "x": 120,
+     "y": 163,
+     "w": 68,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "row-4-pts",
+    "rect": {
+     "x": 190,
+     "y": 163,
+     "w": 42,
+     "h": 8
+    },
+    "group": "left"
+   },
+   {
+    "name": "board-btn",
+    "rect": {
+     "x": 404,
+     "y": 67,
+     "w": 58,
+     "h": 12
+    },
+    "group": "right"
+   },
+   {
+    "name": "entry-label",
+    "rect": {
+     "x": 258,
+     "y": 85,
+     "w": 200,
+     "h": 8
+    },
+    "group": "right"
+   },
+   {
+    "name": "entry",
+    "rect": {
+     "x": 258,
+     "y": 94,
+     "w": 200,
+     "h": 76
+    },
+    "group": "right"
+   },
+   {
+    "name": "retry",
+    "rect": {
+     "x": 14,
+     "y": 198,
+     "w": 232,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "new-seed",
+    "rect": {
+     "x": 254,
+     "y": 198,
+     "w": 106,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "title-btn",
+    "rect": {
+     "x": 368,
+     "y": 198,
+     "w": 98,
+     "h": 28
+    },
+    "group": "actions"
+   },
+   {
+    "name": "xp-band",
+    "rect": {
+     "x": 14,
+     "y": 244,
+     "w": 452,
+     "h": 12
+    },
+    "group": "actions"
+   },
+   {
+    "name": "hint",
+    "rect": {
+     "x": 14,
+     "y": 259,
+     "w": 452,
+     "h": 8
+    },
+    "group": "actions"
+   }
+  ]
+ },
+ "settings": {
+  "desktop": {
+   "touch": false,
+   "panel": {
+    "w": 448,
+    "h": 225,
+    "y": 23
+   },
+   "rowH": 16,
+   "capacity": 8,
+   "tabBar": {
+    "x": 26,
+    "y": 18,
+    "w": 396,
+    "h": 14
+   },
+   "prev": {
+    "x": 8,
+    "y": 18,
+    "w": 16,
+    "h": 14
+   },
+   "next": {
+    "x": 424,
+    "y": 18,
+    "w": 16,
+    "h": 14
+   },
+   "tabs": [
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 51,
+     "h": 14
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 79,
+     "y": 18,
+     "w": 55,
+     "h": 14
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 136,
+     "y": 18,
+     "w": 55,
+     "h": 14
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 193,
+     "y": 18,
+     "w": 75,
+     "h": 14
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 270,
+     "y": 18,
+     "w": 99,
+     "h": 14
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 371,
+     "y": 18,
+     "w": 51,
+     "h": 14
+    }
+   ],
+   "list": {
+    "x": 8,
+    "y": 36,
+    "w": 432,
+    "h": 128
+   },
+   "rule": {
+    "x": 8,
+    "y": 167,
+    "w": 432
+   },
+   "desc": {
+    "x": 8,
+    "y": 170,
+    "w": 432,
+    "h": 29
+   },
+   "descLines": 3,
+   "version": {
+    "x": 8,
+    "y": 203,
+    "w": 150,
+    "h": 16
+   },
+   "back": {
+    "x": 372,
+    "y": 203,
+    "w": 68,
+    "h": 16
+   },
+   "bands": [
+    {
+     "x": 8,
+     "y": 18,
+     "w": 16,
+     "h": 14
+    },
+    {
+     "x": 424,
+     "y": 18,
+     "w": 16,
+     "h": 14
+    },
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 51,
+     "h": 14
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 79,
+     "y": 18,
+     "w": 55,
+     "h": 14
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 136,
+     "y": 18,
+     "w": 55,
+     "h": 14
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 193,
+     "y": 18,
+     "w": 75,
+     "h": 14
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 270,
+     "y": 18,
+     "w": 99,
+     "h": 14
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 371,
+     "y": 18,
+     "w": 51,
+     "h": 14
+    },
+    {
+     "x": 8,
+     "y": 36,
+     "w": 432,
+     "h": 128
+    },
+    {
+     "x": 8,
+     "y": 167,
+     "w": 432,
+     "h": 1
+    },
+    {
+     "x": 8,
+     "y": 170,
+     "w": 432,
+     "h": 29
+    },
+    {
+     "x": 8,
+     "y": 203,
+     "w": 150,
+     "h": 16
+    },
+    {
+     "x": 372,
+     "y": 203,
+     "w": 68,
+     "h": 16
+    }
+   ]
+  },
+  "desktopDev": {
+   "touch": false,
+   "panel": {
+    "w": 448,
+    "h": 225,
+    "y": 23
+   },
+   "rowH": 16,
+   "capacity": 8,
+   "tabBar": {
+    "x": 26,
+    "y": 18,
+    "w": 396,
+    "h": 14
+   },
+   "prev": {
+    "x": 8,
+    "y": 18,
+    "w": 16,
+    "h": 14
+   },
+   "next": {
+    "x": 424,
+    "y": 18,
+    "w": 16,
+    "h": 14
+   },
+   "tabs": [
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 39,
+     "h": 14
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 67,
+     "y": 18,
+     "w": 43,
+     "h": 14
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 112,
+     "y": 18,
+     "w": 43,
+     "h": 14
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 157,
+     "y": 18,
+     "w": 63,
+     "h": 14
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 222,
+     "y": 18,
+     "w": 87,
+     "h": 14
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 311,
+     "y": 18,
+     "w": 39,
+     "h": 14
+    },
+    {
+     "id": "dev",
+     "label": "DEVELOPER",
+     "x": 352,
+     "y": 18,
+     "w": 69,
+     "h": 14
+    }
+   ],
+   "list": {
+    "x": 8,
+    "y": 36,
+    "w": 432,
+    "h": 128
+   },
+   "rule": {
+    "x": 8,
+    "y": 167,
+    "w": 432
+   },
+   "desc": {
+    "x": 8,
+    "y": 170,
+    "w": 432,
+    "h": 29
+   },
+   "descLines": 3,
+   "version": {
+    "x": 8,
+    "y": 203,
+    "w": 150,
+    "h": 16
+   },
+   "back": {
+    "x": 372,
+    "y": 203,
+    "w": 68,
+    "h": 16
+   },
+   "bands": [
+    {
+     "x": 8,
+     "y": 18,
+     "w": 16,
+     "h": 14
+    },
+    {
+     "x": 424,
+     "y": 18,
+     "w": 16,
+     "h": 14
+    },
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 39,
+     "h": 14
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 67,
+     "y": 18,
+     "w": 43,
+     "h": 14
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 112,
+     "y": 18,
+     "w": 43,
+     "h": 14
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 157,
+     "y": 18,
+     "w": 63,
+     "h": 14
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 222,
+     "y": 18,
+     "w": 87,
+     "h": 14
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 311,
+     "y": 18,
+     "w": 39,
+     "h": 14
+    },
+    {
+     "id": "dev",
+     "label": "DEVELOPER",
+     "x": 352,
+     "y": 18,
+     "w": 69,
+     "h": 14
+    },
+    {
+     "x": 8,
+     "y": 36,
+     "w": 432,
+     "h": 128
+    },
+    {
+     "x": 8,
+     "y": 167,
+     "w": 432,
+     "h": 1
+    },
+    {
+     "x": 8,
+     "y": 170,
+     "w": 432,
+     "h": 29
+    },
+    {
+     "x": 8,
+     "y": 203,
+     "w": 150,
+     "h": 16
+    },
+    {
+     "x": 372,
+     "y": 203,
+     "w": 68,
+     "h": 16
+    }
+   ]
+  },
+  "touch": {
+   "touch": true,
+   "panel": {
+    "w": 448,
+    "h": 258,
+    "y": 6
+   },
+   "rowH": 26,
+   "capacity": 6,
+   "tabBar": {
+    "x": 26,
+    "y": 18,
+    "w": 396,
+    "h": 20
+   },
+   "prev": {
+    "x": 8,
+    "y": 18,
+    "w": 16,
+    "h": 20
+   },
+   "next": {
+    "x": 424,
+    "y": 18,
+    "w": 16,
+    "h": 20
+   },
+   "tabs": [
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 51,
+     "h": 20
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 79,
+     "y": 18,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 136,
+     "y": 18,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 193,
+     "y": 18,
+     "w": 75,
+     "h": 20
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 270,
+     "y": 18,
+     "w": 99,
+     "h": 20
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 371,
+     "y": 18,
+     "w": 51,
+     "h": 20
+    }
+   ],
+   "list": {
+    "x": 8,
+    "y": 42,
+    "w": 432,
+    "h": 156
+   },
+   "rule": {
+    "x": 8,
+    "y": 201,
+    "w": 432
+   },
+   "desc": {
+    "x": 8,
+    "y": 204,
+    "w": 432,
+    "h": 20
+   },
+   "descLines": 2,
+   "version": {
+    "x": 8,
+    "y": 228,
+    "w": 150,
+    "h": 24
+   },
+   "back": {
+    "x": 356,
+    "y": 228,
+    "w": 84,
+    "h": 24
+   },
+   "bands": [
+    {
+     "x": 8,
+     "y": 18,
+     "w": 16,
+     "h": 20
+    },
+    {
+     "x": 424,
+     "y": 18,
+     "w": 16,
+     "h": 20
+    },
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 51,
+     "h": 20
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 79,
+     "y": 18,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 136,
+     "y": 18,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 193,
+     "y": 18,
+     "w": 75,
+     "h": 20
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 270,
+     "y": 18,
+     "w": 99,
+     "h": 20
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 371,
+     "y": 18,
+     "w": 51,
+     "h": 20
+    },
+    {
+     "x": 8,
+     "y": 42,
+     "w": 432,
+     "h": 156
+    },
+    {
+     "x": 8,
+     "y": 201,
+     "w": 432,
+     "h": 1
+    },
+    {
+     "x": 8,
+     "y": 204,
+     "w": 432,
+     "h": 20
+    },
+    {
+     "x": 8,
+     "y": 228,
+     "w": 150,
+     "h": 24
+    },
+    {
+     "x": 356,
+     "y": 228,
+     "w": 84,
+     "h": 24
+    }
+   ]
+  },
+  "touchDev": {
+   "touch": true,
+   "panel": {
+    "w": 448,
+    "h": 258,
+    "y": 6
+   },
+   "rowH": 26,
+   "capacity": 6,
+   "tabBar": {
+    "x": 26,
+    "y": 18,
+    "w": 396,
+    "h": 20
+   },
+   "prev": {
+    "x": 8,
+    "y": 18,
+    "w": 16,
+    "h": 20
+   },
+   "next": {
+    "x": 424,
+    "y": 18,
+    "w": 16,
+    "h": 20
+   },
+   "tabs": [
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 39,
+     "h": 20
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 67,
+     "y": 18,
+     "w": 43,
+     "h": 20
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 112,
+     "y": 18,
+     "w": 43,
+     "h": 20
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 157,
+     "y": 18,
+     "w": 63,
+     "h": 20
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 222,
+     "y": 18,
+     "w": 87,
+     "h": 20
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 311,
+     "y": 18,
+     "w": 39,
+     "h": 20
+    },
+    {
+     "id": "dev",
+     "label": "DEVELOPER",
+     "x": 352,
+     "y": 18,
+     "w": 69,
+     "h": 20
+    }
+   ],
+   "list": {
+    "x": 8,
+    "y": 42,
+    "w": 432,
+    "h": 156
+   },
+   "rule": {
+    "x": 8,
+    "y": 201,
+    "w": 432
+   },
+   "desc": {
+    "x": 8,
+    "y": 204,
+    "w": 432,
+    "h": 20
+   },
+   "descLines": 2,
+   "version": {
+    "x": 8,
+    "y": 228,
+    "w": 150,
+    "h": 24
+   },
+   "back": {
+    "x": 356,
+    "y": 228,
+    "w": 84,
+    "h": 24
+   },
+   "bands": [
+    {
+     "x": 8,
+     "y": 18,
+     "w": 16,
+     "h": 20
+    },
+    {
+     "x": 424,
+     "y": 18,
+     "w": 16,
+     "h": 20
+    },
+    {
+     "id": "game",
+     "label": "GAME",
+     "x": 26,
+     "y": 18,
+     "w": 39,
+     "h": 20
+    },
+    {
+     "id": "video",
+     "label": "VIDEO",
+     "x": 67,
+     "y": 18,
+     "w": 43,
+     "h": 20
+    },
+    {
+     "id": "audio",
+     "label": "AUDIO",
+     "x": 112,
+     "y": 18,
+     "w": 43,
+     "h": 20
+    },
+    {
+     "id": "controls",
+     "label": "CONTROLS",
+     "x": 157,
+     "y": 18,
+     "w": 63,
+     "h": 20
+    },
+    {
+     "id": "access",
+     "label": "ACCESSIBILITY",
+     "x": 222,
+     "y": 18,
+     "w": 87,
+     "h": 20
+    },
+    {
+     "id": "data",
+     "label": "DATA",
+     "x": 311,
+     "y": 18,
+     "w": 39,
+     "h": 20
+    },
+    {
+     "id": "dev",
+     "label": "DEVELOPER",
+     "x": 352,
+     "y": 18,
+     "w": 69,
+     "h": 20
+    },
+    {
+     "x": 8,
+     "y": 42,
+     "w": 432,
+     "h": 156
+    },
+    {
+     "x": 8,
+     "y": 201,
+     "w": 432,
+     "h": 1
+    },
+    {
+     "x": 8,
+     "y": 204,
+     "w": 432,
+     "h": 20
+    },
+    {
+     "x": 8,
+     "y": 228,
+     "w": 150,
+     "h": 24
+    },
+    {
+     "x": 356,
+     "y": 228,
+     "w": 84,
+     "h": 24
+    }
+   ]
+  },
+  "dialogs": [
+   {
+    "frame": {
+     "x": 66,
+     "y": 36,
+     "w": 316,
+     "h": 112
+    },
+    "title": {
+     "x": 74,
+     "y": 44,
+     "w": 300,
+     "h": 9
+    },
+    "body": {
+     "x": 74,
+     "y": 58,
+     "w": 300,
+     "h": 58
+    },
+    "buttons": [
+     {
+      "x": 74,
+      "y": 122,
+      "w": 147,
+      "h": 18
+     },
+     {
+      "x": 227,
+      "y": 122,
+      "w": 147,
+      "h": 18
+     }
+    ],
+    "bodyLines": 6,
+    "bands": [
+     {
+      "x": 74,
+      "y": 44,
+      "w": 300,
+      "h": 9
+     },
+     {
+      "x": 74,
+      "y": 58,
+      "w": 300,
+      "h": 58
+     },
+     {
+      "x": 74,
+      "y": 122,
+      "w": 147,
+      "h": 18
+     },
+     {
+      "x": 227,
+      "y": 122,
+      "w": 147,
+      "h": 18
+     }
+    ]
+   },
+   {
+    "frame": {
+     "x": 66,
+     "y": 40,
+     "w": 316,
+     "h": 124
+    },
+    "title": {
+     "x": 74,
+     "y": 48,
+     "w": 300,
+     "h": 9
+    },
+    "body": {
+     "x": 74,
+     "y": 62,
+     "w": 300,
+     "h": 62
+    },
+    "buttons": [
+     {
+      "x": 74,
+      "y": 130,
+      "w": 147,
+      "h": 26
+     },
+     {
+      "x": 227,
+      "y": 130,
+      "w": 147,
+      "h": 26
+     }
+    ],
+    "bodyLines": 6,
+    "bands": [
+     {
+      "x": 74,
+      "y": 48,
+      "w": 300,
+      "h": 9
+     },
+     {
+      "x": 74,
+      "y": 62,
+      "w": 300,
+      "h": 62
+     },
+     {
+      "x": 74,
+      "y": 130,
+      "w": 147,
+      "h": 26
+     },
+     {
+      "x": 227,
+      "y": 130,
+      "w": 147,
+      "h": 26
+     }
+    ]
+   },
+   {
+    "frame": {
+     "x": 66,
+     "y": 36,
+     "w": 316,
+     "h": 112
+    },
+    "title": {
+     "x": 74,
+     "y": 44,
+     "w": 300,
+     "h": 9
+    },
+    "body": {
+     "x": 74,
+     "y": 58,
+     "w": 300,
+     "h": 58
+    },
+    "buttons": [
+     {
+      "x": 74,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     },
+     {
+      "x": 176,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     },
+     {
+      "x": 278,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     }
+    ],
+    "bodyLines": 6,
+    "bands": [
+     {
+      "x": 74,
+      "y": 44,
+      "w": 300,
+      "h": 9
+     },
+     {
+      "x": 74,
+      "y": 58,
+      "w": 300,
+      "h": 58
+     },
+     {
+      "x": 74,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     },
+     {
+      "x": 176,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     },
+     {
+      "x": 278,
+      "y": 122,
+      "w": 96,
+      "h": 18
+     }
+    ]
+   },
+   {
+    "frame": {
+     "x": 66,
+     "y": 40,
+     "w": 316,
+     "h": 124
+    },
+    "title": {
+     "x": 74,
+     "y": 48,
+     "w": 300,
+     "h": 9
+    },
+    "body": {
+     "x": 74,
+     "y": 62,
+     "w": 300,
+     "h": 62
+    },
+    "buttons": [
+     {
+      "x": 74,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     },
+     {
+      "x": 176,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     },
+     {
+      "x": 278,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     }
+    ],
+    "bodyLines": 6,
+    "bands": [
+     {
+      "x": 74,
+      "y": 48,
+      "w": 300,
+      "h": 9
+     },
+     {
+      "x": 74,
+      "y": 62,
+      "w": 300,
+      "h": 62
+     },
+     {
+      "x": 74,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     },
+     {
+      "x": 176,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     },
+     {
+      "x": 278,
+      "y": 130,
+      "w": 96,
+      "h": 26
+     }
+    ]
+   }
+  ],
+  "remap": [
+   {
+    "panel": {
+     "w": 448,
+     "h": 200,
+     "y": 35
+    },
+    "rowH": 20,
+    "rowsPerColumn": 6,
+    "list": {
+     "x": 8,
+     "y": 20,
+     "w": 432,
+     "h": 120
+    },
+    "status": {
+     "x": 8,
+     "y": 144,
+     "w": 432,
+     "h": 30
+    },
+    "reset": {
+     "x": 8,
+     "y": 178,
+     "w": 112,
+     "h": 16
+    },
+    "back": {
+     "x": 372,
+     "y": 178,
+     "w": 68,
+     "h": 16
+    },
+    "bands": [
+     {
+      "x": 8,
+      "y": 20,
+      "w": 432,
+      "h": 120
+     },
+     {
+      "x": 8,
+      "y": 144,
+      "w": 432,
+      "h": 30
+     },
+     {
+      "x": 8,
+      "y": 178,
+      "w": 112,
+      "h": 16
+     },
+     {
+      "x": 372,
+      "y": 178,
+      "w": 68,
+      "h": 16
+     }
+    ]
+   },
+   {
+    "panel": {
+     "w": 448,
+     "h": 236,
+     "y": 17
+    },
+    "rowH": 26,
+    "rowsPerColumn": 6,
+    "list": {
+     "x": 8,
+     "y": 20,
+     "w": 432,
+     "h": 156
+    },
+    "status": {
+     "x": 8,
+     "y": 180,
+     "w": 432,
+     "h": 22
+    },
+    "reset": {
+     "x": 8,
+     "y": 206,
+     "w": 120,
+     "h": 24
+    },
+    "back": {
+     "x": 356,
+     "y": 206,
+     "w": 84,
+     "h": 24
+    },
+    "bands": [
+     {
+      "x": 8,
+      "y": 20,
+      "w": 432,
+      "h": 156
+     },
+     {
+      "x": 8,
+      "y": 180,
+      "w": 432,
+      "h": 22
+     },
+     {
+      "x": 8,
+      "y": 206,
+      "w": 120,
+      "h": 24
+     },
+     {
+      "x": 356,
+      "y": 206,
+      "w": 84,
+      "h": 24
+     }
+    ]
+   }
+  ],
+  "about": [
+   {
+    "panel": {
+     "w": 448,
+     "h": 194,
+     "y": 38
+    },
+    "heading": {
+     "x": 12,
+     "y": 22,
+     "w": 424,
+     "h": 16
+    },
+    "tagline": {
+     "x": 12,
+     "y": 40,
+     "w": 424,
+     "h": 9
+    },
+    "credits": {
+     "x": 12,
+     "y": 56,
+     "w": 424,
+     "h": 38
+    },
+    "privacy": {
+     "x": 12,
+     "y": 100,
+     "w": 424,
+     "h": 38
+    },
+    "license": {
+     "x": 12,
+     "y": 144,
+     "w": 424,
+     "h": 20
+    },
+    "link": {
+     "x": 110,
+     "y": 172,
+     "w": 196,
+     "h": 16
+    },
+    "privacyBtn": {
+     "x": 8,
+     "y": 172,
+     "w": 96,
+     "h": 16
+    },
+    "back": {
+     "x": 372,
+     "y": 172,
+     "w": 68,
+     "h": 16
+    },
+    "bands": [
+     {
+      "x": 12,
+      "y": 22,
+      "w": 424,
+      "h": 16
+     },
+     {
+      "x": 12,
+      "y": 40,
+      "w": 424,
+      "h": 9
+     },
+     {
+      "x": 12,
+      "y": 56,
+      "w": 424,
+      "h": 38
+     },
+     {
+      "x": 12,
+      "y": 100,
+      "w": 424,
+      "h": 38
+     },
+     {
+      "x": 12,
+      "y": 144,
+      "w": 424,
+      "h": 20
+     },
+     {
+      "x": 110,
+      "y": 172,
+      "w": 196,
+      "h": 16
+     },
+     {
+      "x": 8,
+      "y": 172,
+      "w": 96,
+      "h": 16
+     },
+     {
+      "x": 372,
+      "y": 172,
+      "w": 68,
+      "h": 16
+     }
+    ]
+   },
+   {
+    "panel": {
+     "w": 448,
+     "h": 202,
+     "y": 34
+    },
+    "heading": {
+     "x": 12,
+     "y": 22,
+     "w": 424,
+     "h": 16
+    },
+    "tagline": {
+     "x": 12,
+     "y": 40,
+     "w": 424,
+     "h": 9
+    },
+    "credits": {
+     "x": 12,
+     "y": 56,
+     "w": 424,
+     "h": 38
+    },
+    "privacy": {
+     "x": 12,
+     "y": 100,
+     "w": 424,
+     "h": 38
+    },
+    "license": {
+     "x": 12,
+     "y": 144,
+     "w": 424,
+     "h": 20
+    },
+    "link": {
+     "x": 122,
+     "y": 172,
+     "w": 210,
+     "h": 24
+    },
+    "privacyBtn": {
+     "x": 8,
+     "y": 172,
+     "w": 108,
+     "h": 24
+    },
+    "back": {
+     "x": 356,
+     "y": 172,
+     "w": 84,
+     "h": 24
+    },
+    "bands": [
+     {
+      "x": 12,
+      "y": 22,
+      "w": 424,
+      "h": 16
+     },
+     {
+      "x": 12,
+      "y": 40,
+      "w": 424,
+      "h": 9
+     },
+     {
+      "x": 12,
+      "y": 56,
+      "w": 424,
+      "h": 38
+     },
+     {
+      "x": 12,
+      "y": 100,
+      "w": 424,
+      "h": 38
+     },
+     {
+      "x": 12,
+      "y": 144,
+      "w": 424,
+      "h": 20
+     },
+     {
+      "x": 122,
+      "y": 172,
+      "w": 210,
+      "h": 24
+     },
+     {
+      "x": 8,
+      "y": 172,
+      "w": 108,
+      "h": 24
+     },
+     {
+      "x": 356,
+      "y": 172,
+      "w": 84,
+      "h": 24
+     }
+    ]
+   }
+  ],
+  "privacy": [
+   {
+    "panel": {
+     "w": 448,
+     "h": 222,
+     "y": 24
+    },
+    "body": {
+     "x": 12,
+     "y": 22,
+     "w": 424,
+     "h": 172
+    },
+    "bodyLines": 17,
+    "back": {
+     "x": 372,
+     "y": 200,
+     "w": 68,
+     "h": 16
+    },
+    "bands": [
+     {
+      "x": 12,
+      "y": 22,
+      "w": 424,
+      "h": 172
+     },
+     {
+      "x": 372,
+      "y": 200,
+      "w": 68,
+      "h": 16
+     }
+    ]
+   },
+   {
+    "panel": {
+     "w": 448,
+     "h": 230,
+     "y": 20
+    },
+    "body": {
+     "x": 12,
+     "y": 22,
+     "w": 424,
+     "h": 172
+    },
+    "bodyLines": 17,
+    "back": {
+     "x": 356,
+     "y": 200,
+     "w": 84,
+     "h": 24
+    },
+    "bands": [
+     {
+      "x": 12,
+      "y": 22,
+      "w": 424,
+      "h": 172
+     },
+     {
+      "x": 356,
+      "y": 200,
+      "w": 84,
+      "h": 24
+     }
+    ]
+   }
+  ]
+ }
+}

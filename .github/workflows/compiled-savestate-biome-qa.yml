@@ -1,0 +1,145 @@
+name: Compiled PWA biome-masked Suspend and unsupported-mode QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/compiled-savestate-biome-qa.yml'
+      - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs'
+      - 'src/systems/savestate/manualSuspendController.js'
+      - 'src/systems/savestate/pausedCandidate.js'
+      - 'src/scenes/**'
+      - 'src/systems/ghost/**'
+      - 'src/systems/PermanentUpgrades.js'
+      - 'src/systems/Kodiaks.js'
+      - 'src/systems/ShardMagnet.js'
+      - 'package*.json'
+      - 'tools/pwa/**'
+      - 'vite.config.*'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compiled-savestate-biome-qa.yml'
+      - 'tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs'
+      - 'tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs'
+      - 'src/systems/savestate/manualSuspendController.js'
+      - 'src/systems/savestate/pausedCandidate.js'
+      - 'src/scenes/**'
+      - 'src/systems/ghost/**'
+      - 'src/systems/PermanentUpgrades.js'
+      - 'src/systems/Kodiaks.js'
+      - 'src/systems/ShardMagnet.js'
+      - 'package*.json'
+      - 'tools/pwa/**'
+      - 'vite.config.*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-biomes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact triggering SHA
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Ruleset, savestate identity and focused field schema
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/determinism/savestate-resume-biome-mask.test.js tests/determinism/savestate-manual-ui.test.js
+      - name: Compile actual minified offline Pages PWA
+        run: node tools/pwa/build-pages-site.mjs / dist-biome-qa
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Real biome 1 and 3 offline resumed from original tick and one-use consumption
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3
+      - name: Physical stock Suspend preserves active Matter contacts through offline one-use Resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Pause at an ACTIVE real sled/terrain contact; not an artificial
+          # collision and not an airborne save. Compare full live pair cache,
+          # pose and velocities at resume's exact source tick, then prove 120
+          # subsequent physical ticks with the original recorder alive.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --contact-matter
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --contact-matter
+      - name: Physical stock Suspend preserves real nonfatal hazard state through offline one-use Resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # A real native bb:hazardHit from generated Groomer Cat, not a forged
+          # pending effect or teleported player, is the required witness.
+          # Preserve the actual hit entity, 900ms slowdown, native world pose
+          # and original tape across physical buttons and offline cold restore.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=1 --hazard-effect
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --hazard-effect
+      - name: Physical offline Resume matches independent unsuspended full-run tape, record and causal evidence
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # These are two distinct browser-context runs. Natural stock crash
+          # must match after >=537 post-save Matter ticks, with original tape,
+          # complete substantive RunRecord and every stored causal checkpoint.
+          # Neither replay nor diagnostic restores are accepted as controls.
+          node tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs dist-biome-qa --mask=1
+          node tools/savestate-experiment/test-player-suspend-terminal-compiled-browser.mjs dist-biome-qa --mask=3
+      - name: Pinned 481 and 936 exact-tick original-vs-offline-resumed terminal parity in real Matter
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Complement prior normal-time baseline (#612) with the original
+          # specified exact capture ticks, a fixed historical gameplay rule
+          # and 16 complete 13-channel causal checkpoints at terminal.
+          for tick in 481 936; do
+            node tools/savestate-experiment/test-player-suspend-terminal-ticks-compiled-browser.mjs dist-biome-qa "$tick"
+          done
+      - name: Same-build waiting service worker preserves one-use READY and safely resumes offline
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Change ONLY the served worker script bytes (an inert QA comment),
+          # never the installed app/source identity. A true waiting worker must
+          # not take over either open client or consume its real IndexedDB READY.
+          # After both old tabs close, B activates, offline Resume must still
+          # work at the original tick and consume the slot exactly once.
+          node tools/savestate-experiment/test-same-build-pwa-worker-update-browser.mjs dist-biome-qa
+      - name: Real upgraded run (with and without a drafted Glitch Mod) Suspends and Resumes exactly; magnet and Kodiak runs cannot silently Suspend
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Owner rule (v2.30.0): an UPGRADED run and a Glitch Mod run ARE suspendable. START RUN opens the real draft (card key / Esc);
+          # the profile is then changed before the offline Resume, which must still restore the SAVED ranks and mod.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=nomod
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=mod
+          # All eight Glitch Mods (the seed fixes the draft's card 1: OVERCLOCKED, GLASS CANNON, MOON BOOTS, LODESTONE, HEAVY METAL,
+          # LINE LORD, SLOW WALL, DOUBLE HOP), each resumed with its run constants and mutable mod state exactly as saved.
+          for n in 0:1 1:1 2:3 3:3 4:1 6:3 7:1 11:3; do
+            node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --upgraded=mod "--seed=mod-seed-${n%%:*}" "--mask=${n##*:}"
+          done
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --deny=magnet
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --deny=kodiak
+      - name: Existing READY is byte-exact through nonstock denial and occupied-slot conflict
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Begin with a REAL player-created READY slot. Subsequent unsupported
+          # run restrictions must not erase its exact original saved bytes.
+          for mode in magnet kodiak; do
+            node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --preexisting-ready "--deny=$mode"
+          done
+          # A second otherwise-valid stock pause is a stronger collision:
+          # it must visibly refuse overwrite, preserve the paused source,
+          # and allow the ORIGINAL slot to resume once at its exact tick.
+          node tools/savestate-experiment/test-player-suspend-biome-compiled-browser.mjs dist-biome-qa --mask=3 --preexisting-ready --occupied-stock

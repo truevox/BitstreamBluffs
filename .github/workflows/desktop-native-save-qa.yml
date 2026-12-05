@@ -1,0 +1,45 @@
+name: Desktop native file save conflict and recovery gate
+
+on:
+  pull_request:
+    paths:
+      - 'desktop/nativeSaveStore.cjs'
+      - 'desktop/tests/nativeSaveStore.test.cjs'
+      - 'desktop/saveBridge.cjs'
+      - 'desktop/preload.cjs'
+      - 'desktop/tests/saveBridge.test.cjs'
+      - 'desktop/tests/helpers/crash-writer.cjs'
+      - '.github/workflows/desktop-native-save-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  file-save-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Versioned files, atomic writes, crash kill and multi-device conflicts
+        run: node --test desktop/tests/nativeSaveStore.test.cjs desktop/tests/saveBridge.test.cjs
+  # Informational only (job name is separate so the required Linux check keeps
+  # its name). Windows/macOS durability and path behavior are NOT yet proven.
+  file-save-portability:
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Path handling and bridge validation on Windows and macOS
+        run: node --test desktop/tests/nativeSaveStore.test.cjs desktop/tests/saveBridge.test.cjs

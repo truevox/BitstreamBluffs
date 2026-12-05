@@ -1,0 +1,68 @@
+name: Lab P0 #535 preregistered real Matter survival fitness A/B audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lab-phase0-survival-fitness-ab-qa.yml'
+      - 'tools/lab/spike/phase0-survival535-*'
+      - 'docs/lab/evidence/phase0-survival535-*'
+      - 'docs/lab/phase0-survival535-20261129.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lab-phase0-survival-fitness-ab-qa.yml'
+      - 'tools/lab/spike/phase0-survival535-*'
+      - 'docs/lab/evidence/phase0-survival535-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-verified-physics-and-receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact head, clean source, original preregistration
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          test "$(git show 6ab9d5091ae5efcd28b1a24da30e101ea2486079:tools/lab/spike/phase0-survival535-plan.json | sha256sum | cut -d' ' -f1)" = "$(sha256sum tools/lab/spike/phase0-survival535-plan.json | cut -d' ' -f1)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Honest complete 4440-episode audit, training winner and negative gates
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          node --test tools/lab/spike/phase0-survival535-core.test.mjs tools/lab/spike/phase0-survival535-audit.test.mjs
+          node tools/lab/spike/phase0-survival535-audit.mjs docs/lab/evidence/phase0-survival535-20261129.json.gz
+      - name: Install Chromium
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Re-run actual compiled real Matter training with no blind data exposed
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/lab/spike/phase0-survival535-browser-replay.mjs
+          node tools/lab/spike/phase0-survival535-run.mjs --smoke-train true --out /tmp/survival535-ci-smoke.json
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            const p=JSON.parse(readFileSync("/tmp/survival535-ci-smoke.json","utf8"));
+            assert.equal(p.kind,"SURVIVAL535_TRAIN_ONLY_NO_BLIND");
+            assert.equal(p.episodes,128);
+            assert.equal(p.neverReadBlind,true);
+            assert.deepEqual(p.errors,[]);
+            console.log("SURVIVAL535_REAL_CHROMIUM_TRAIN_SOURCE_PASS",p.source);
+          '

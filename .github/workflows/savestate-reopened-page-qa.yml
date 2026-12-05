@@ -1,0 +1,84 @@
+name: Savestate real page-reopen one-use IndexedDB QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/savestate-reopened-page-qa.yml'
+      - 'tools/savestate-experiment/test-candidate-file-browser.mjs'
+      - 'src/systems/savestate/**'
+      - 'src/scenes/PauseScene.js'
+      - 'src/scenes/TitleScene.js'
+      - 'tools/savestate-experiment/test-player-suspend-live-browser.mjs'
+      - 'tests/determinism/savestate-manual-ui.test.js'
+      - 'tests/determinism/savestate-candidate-suspend-bridge.test.js'
+      - 'package*.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/savestate-reopened-page-qa.yml'
+      - 'tools/savestate-experiment/test-candidate-file-browser.mjs'
+permissions:
+  contents: read
+jobs:
+  reopened:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact triggering source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Strict identity and signed layout declaration
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+      - name: Atomic local slot, candidate envelope and build identity
+        run: npm test -- --runInBand tests/determinism/savestate-candidate-suspend-bridge.test.js tests/determinism/savestate-paused-candidate.test.js tests/determinism/savestate-private-stage.test.js tests/determinism/savestate-local-suspend-slot.test.js tests/determinism/savestate-manual-ui.test.js tests/determinism/build-identity.test.js
+      - name: Install real Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Closed page, reopened fresh game, one-use claim and exact native suffix
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-candidate-file-browser.mjs --suspend-reopen
+      - name: Real PauseScene capture, actual page close and exact native resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-candidate-file-browser.mjs --suspend-reopen --paused-capture
+      - name: Actual Phaser Title-to-new-RunScene stage with late-failure rollback and one-use commit
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-candidate-file-browser.mjs --suspend-reopen --paused-capture --scene-roundtrip
+      - name: Actual private RunScene staging capability with no precommit events
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-candidate-file-browser.mjs --suspend-reopen --paused-capture --scene-roundtrip --owned-stage
+      - name: Real running browser loop holds private stage paused, hidden and no events, ordinary start unchanged
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-private-stage-live-browser.mjs
+      - name: Player UI physically clicks Pause > Suspend, reloads and clicks Title > Resume
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-player-suspend-live-browser.mjs --physical-click --early-click
+      - name: Late restore rejection retains slot and settings; hostile observer cannot discard consumed run
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-player-suspend-live-browser.mjs --physical-click --late-failure --hostile-observer
+      - name: Genuine renderer crash-held claim refuses live tab and recovers only after exclusive lock released
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-player-suspend-live-browser.mjs --interrupted-claim
+      - name: Corrupt save demands two separate physical player clicks to erase
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          node tools/savestate-experiment/test-player-suspend-live-browser.mjs --physical-click --corrupt-clear

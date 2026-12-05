@@ -1,0 +1,43 @@
+{
+  "id": "apex-plunge",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1500,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.3,
+      "y": 30
+    },
+    {
+      "x": 0.5,
+      "y": 52
+    },
+    {
+      "x": 0.56,
+      "y": 40
+    },
+    {
+      "x": 0.92,
+      "y": 640
+    },
+    {
+      "x": 1,
+      "y": 670
+    }
+  ],
+  "tags": [
+    "big-air",
+    "drop"
+  ],
+  "modIds": [
+    "compression"
+  ],
+  "biomes": [
+    "pyramid-peak"
+  ]
+}

@@ -1,0 +1,100 @@
+name: P1 126 current SIM9 human-noise reproducibility and closure
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/human-noise-sim9-closure-qa.yml'
+      - 'docs/qa/issue126-current-sim9-closure.md'
+      - 'tools/sim/human-noise.js'
+      - 'tools/sim/run.mjs'
+      - 'tools/sim/browser.js'
+      - 'tools/sim/noise-seed-sensitivity.js'
+      - 'tools/sim/compare-noise-seeds.mjs'
+      - 'tests/src/human-noise.test.js'
+      - 'tests/src/noise-seed-sensitivity.test.js'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/human-noise-sim9-closure-qa.yml'
+      - 'docs/qa/issue126-current-sim9-closure.md'
+      - 'tools/sim/human-noise.js'
+      - 'tools/sim/run.mjs'
+      - 'tools/sim/browser.js'
+      - 'tools/sim/noise-seed-sensitivity.js'
+      - 'tools/sim/compare-noise-seeds.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-verified-human-noise-sim9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check the exact triggering source revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Validate current ruleset identity and focused deterministic QA
+        run: |
+          node tools/ruleset/build-ruleset.mjs --check
+          node tools/ruleset/build-ruleset.mjs --check-identity
+          npm test -- --runInBand tests/src/human-noise.test.js tests/src/noise-seed-sensitivity.test.js
+          npm run build
+      - name: Install native Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Reproduce two matched real-physics panels and independently replay every input tape
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bsb126"
+          for reaction_seed in bb-noise-1 independent-review; do
+            node tools/sim/run.mjs --verify --seeds sim-01,sim-02,sim-03 --policy hop \
+              --noiseProfiles ideal,steady,distracted --maxM 500 --maxSec 25 \
+              --noiseSeed "$reaction_seed" \
+              --out "$RUNNER_TEMP/bsb126/${reaction_seed}.json"
+          done
+          node tools/sim/compare-noise-seeds.mjs --build "$(git rev-parse HEAD)" \
+            --panel "$RUNNER_TEMP/bsb126/bb-noise-1.json" \
+            --panel "$RUNNER_TEMP/bsb126/independent-review.json" \
+            > "$RUNNER_TEMP/bsb126/matched-distribution.json"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const base = process.env.RUNNER_TEMP + "/bsb126/";
+            const a = JSON.parse(readFileSync(base + "bb-noise-1.json", "utf8"));
+            const b = JSON.parse(readFileSync(base + "independent-review.json", "utf8"));
+            const report = JSON.parse(readFileSync(base + "matched-distribution.json", "utf8"));
+            for (const p of [a,b]) {
+              assert.equal(p.results.length,9);
+              assert.deepEqual([...new Set(p.results.map(x=>x.humanNoise.profile))].sort(), ["distracted","ideal","steady"]);
+              assert(p.results.every(x=>x.humanNoise && x.verification?.seededRepeat && x.verification?.inputPlayback));
+            }
+            assert.equal(report.matched.courseCount,3);
+            assert.equal(report.profiles.length,3);
+            assert(report.profiles.every(x=>x.counts.length===2 && x.counts.every(y=>y.pass+y.nonPass===3)));
+            console.log("PASS_126_CURRENT_SOURCE_REAL_PHYSICS_MATCHED_DISTRIBUTION", JSON.stringify(report.profiles));
+          '
+          node tools/sim/run.mjs --verify --seeds sim-01 --policy hop \
+            --noiseProfiles ideal,steady,distracted --maxM 500 --maxSec 25 \
+            --noiseSeed bb-noise-1 --fatigue \
+            --out "$RUNNER_TEMP/bsb126/opt-in-fatigue.json"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const p = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/bsb126/opt-in-fatigue.json", "utf8"));
+            assert.equal(p.kind, "local-tool-assisted-fatigue-bot-panel");
+            assert.equal(p.verify, true);
+            assert.equal(p.results.length, 3);
+            assert(p.results.every(x => x.verification.seededRepeat && x.verification.inputPlayback));
+            assert.equal(p.settings.fatigue.unaffectedProfile, "ideal");
+            console.log("PASS_126_OPT_IN_FATIGUE_REPRODUCIBLE_NOT_HUMAN_DATA");
+          '

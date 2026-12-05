@@ -1,0 +1,38 @@
+{
+  "id": "trench-glide",
+  "kind": "spline",
+  "weight": 2,
+  "minDistanceM": 0,
+  "lengthPx": 1800,
+  "controlPoints": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 0.3,
+      "y": 50
+    },
+    {
+      "x": 0.5,
+      "y": 70
+    },
+    {
+      "x": 0.7,
+      "y": 76
+    },
+    {
+      "x": 1,
+      "y": 110
+    }
+  ],
+  "tags": [
+    "cruise"
+  ],
+  "modIds": [
+    "slowMotion"
+  ],
+  "biomes": [
+    "underwater-mountain"
+  ]
+}

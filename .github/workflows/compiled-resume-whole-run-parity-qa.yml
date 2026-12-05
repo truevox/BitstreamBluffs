@@ -1,0 +1,73 @@
+name: Compiled PWA late/varied suspend-point resume parity QA (complements #612)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/compiled-resume-whole-run-parity-qa.yml'
+      - 'tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs'
+      - 'src/systems/savestate/**'
+      - 'src/scenes/RunScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/scenes/TitleScene.js'
+      - 'src/systems/SimClock.js'
+      - 'src/systems/ghost/**'
+      - 'package*.json'
+      - 'tools/pwa/**'
+      - 'vite.config.*'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compiled-resume-whole-run-parity-qa.yml'
+      - 'tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs'
+      - 'src/systems/savestate/**'
+      - 'src/scenes/RunScene.js'
+      - 'src/scenes/PauseScene.js'
+      - 'src/scenes/TitleScene.js'
+      - 'src/systems/SimClock.js'
+      - 'src/systems/ghost/**'
+      - 'package*.json'
+      - 'tools/pwa/**'
+      - 'vite.config.*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  whole-run-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact triggering SHA
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: Compile actual minified offline Pages PWA (no deploy)
+        run: node tools/pwa/build-pages-site.mjs / dist-parity-qa
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Resumed whole run equals uninterrupted original, with negative control
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Fixed seed + fixed per-tick input tape. Physical SUSPEND RUN at
+          # tick K, offline cold reopen, physical R RESUME SAVE, same tape to
+          # natural crash; final GhostTape/RunRecord/evidence must equal the
+          # uninterrupted run. A perturbed-input control arm must DIVERGE. Default
+          # scenarios: two seeds, masks 1 and 3, airborne and deep save ticks.
+          node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa
+      - name: Resumed UPGRADED + Glitch Mod whole run equals uninterrupted original (real draft overlay)
+        run: |
+          export CHROMIUM_EXECUTABLE="$(node --input-type=module -e 'import {chromium} from "playwright";console.log(chromium.executablePath())')"
+          # Same three-arm comparison on a run with purchased ranks AND a mod picked through the REAL
+          # pre-run draft overlay (card key 1). The profile is changed before the physical Resume, so the
+          # resumed run's ranks / mod must come from the SAVE; tape (header ranks + glitchMod, inputs, every
+          # trace pose and causal checkpoint fingerprint), RunRecord and evidence must equal the original.
+          node tools/savestate-experiment/test-resume-whole-run-parity-browser.mjs dist-parity-qa --modded

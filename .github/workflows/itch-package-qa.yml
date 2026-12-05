@@ -1,0 +1,47 @@
+name: itch.io HTML5 package QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/itch-package-qa.yml'
+      - 'src/**'
+      - 'tools/platform/**'
+      - 'tests/platform/**'
+      - 'vite.config.js'
+      - 'index.html'
+      - 'public/assets/**'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  itch-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact checked revision
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+      - name: Build the itch.io package (hidden QA hook, code-mode sharing, no tools)
+        run: npm run build:itch
+      - name: Install Chromium for browser acceptance
+        run: |
+          if ! npx playwright install --with-deps chromium; then
+            npx playwright install chromium
+          fi
+      - name: Cross-site iframe smoke (boot, run, storage, hidden hook, outbound-host allowlist, ZIP contents)
+        run: npm run test:itch
+      - name: Package auditor and share-mode unit tests
+        run: npm test -- tests/platform/itch-package.test.js tests/platform/share-mode.test.js
