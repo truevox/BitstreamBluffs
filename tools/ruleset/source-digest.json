@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "note": "Not part of rulesetId. A diff here means causal source changed: attest it did not change behavior, or bump SIM_REVISION.",
   "simRevision": 13,
-  "attestation": "no-behavior-change: live runs unchanged; replay setup now marks tape-recorded boosts as owned (1, not true) so a replay applies them like the live run did",
+  "attestation": "no-behavior-change: RunScene.updateCamera ground framing (airborne zoom cap + rider screen-y hold) writes only presentation camera fields (_groundFitZ, _airRiderY, renderGuard/fingerprint PRESENTATION); its terrain heightAt reads sit inside the generator's gated fill-ahead like the existing air-zoom read",
   "changedFiles": [
     "src/scenes/RunScene.js"
   ],
@@ -14,7 +14,7 @@
     "src/entities/Shard.js": "sha256:c0ab9d0682e3a65d004a160ae7d2a0294decd47cc06b9782d2c681a50a27c7e7",
     "src/entities/Sled.js": "sha256:c230a34b6ec5015fedd0fddbad712332d29fce5c574c46d30f7e057007de66ce",
     "src/entities/TerrainMesh.js": "sha256:16d9fec0827dadb143abd2b42b24c81c642a59e0e41b912af09d5963cc845f16",
-    "src/scenes/RunScene.js": "sha256:68155c81126e2262283ca53455f872a93e8ebb772af4c249f5000a911f8268e5",
+    "src/scenes/RunScene.js": "sha256:b2b30bde8e3cd17c8941e950e04de6431d93ec089e28b868fc375e36bfaea001",
     "src/systems/BiomeEffects.js": "sha256:92e923a3e4321560aacc7ddbb89316fbfdb95768bad3e8a7b4f676160172b556",
     "src/systems/Boosts.js": "sha256:28a4d7472c123d39475ed8782d77240c1f754c89193628e5d8f57d3b983e67c0",
     "src/systems/BsodAerodynamics.js": "sha256:5f24e720a35b949b68d8e14062d4abab397c2e094598542f9ecebfcbf3cf27c3",

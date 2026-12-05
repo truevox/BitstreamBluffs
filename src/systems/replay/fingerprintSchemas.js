@@ -425,7 +425,7 @@ export const NON_CAUSAL = Object.freeze({
     _teleMarks: PRESENTATION, streaks: PRESENTATION, flashRect: PRESENTATION, blindRect: PRESENTATION,
     bsodEdge: PRESENTATION, windPom: PRESENTATION, startGate: PRESENTATION, bestMarker: PRESENTATION,
     deathMarker: PRESENTATION, kodiakRider: PRESENTATION, blackHole: PRESENTATION, ghostRiders: PRESENTATION,
-    _camX: PRESENTATION, _camY: PRESENTATION, _zoom: PRESENTATION, _zoomKick: PRESENTATION, _airZoomK: PRESENTATION, _punchAgeMs: PRESENTATION, shakeAmp: PRESENTATION,
+    _camX: PRESENTATION, _camY: PRESENTATION, _zoom: PRESENTATION, _zoomKick: PRESENTATION, _airZoomK: PRESENTATION, _punchAgeMs: PRESENTATION, _groundFitZ: PRESENTATION, _airRiderY: PRESENTATION, shakeAmp: PRESENTATION,
     _cameraIntent: PRESENTATION + ' (#155 immutable, regenerated every render tick; no physics/replay inputs)',
     _suspendStageActive: PRESENTATION + ' (#424 ephemeral pre-commit staging latch: suppresses HUD/observers, not physics)',
     _landingShake: PRESENTATION, _frameDt: PRESENTATION, _hudMs: PRESENTATION + ' (HUD refresh throttle)',

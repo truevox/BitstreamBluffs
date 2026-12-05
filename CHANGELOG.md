@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.34.3 — Big air keeps the terrain in view (2026-12-05)
+
+### ✨ Changed (headline)
+- **The camera keeps the ground in frame while you're airborne.** The follow camera used to hold the rider a third of the way down the screen however high they flew, and its lag let a falling rider sink further, so on a big jump the track dropped out of the bottom of the frame and the screen was sky, background and HUD numbers. Now, in the air, the camera frames the rider and the ground they're about to land on (under them and a short lead ahead): first the rider rises toward the top of the play band (56 px), then the zoom pulls out until the landing ground sits at 206 px, down to 0.40 (0.45 was the floor before). The rider is held at that screen height while falling, the zoom only tightens in the air (no zoom-in rush on the way down), and after touchdown the camera eases back to the normal ground framing instead of lurching. In the 6-seed bot survey (`node tools/sim/shots.mjs air <dir>`) the ground under the rider went from off-screen on 9 % of airborne frames to 0 %, and the median share of the screen showing terrain in the air from 41 % to 56 % (worst decile 22 % → 47 %).
+- Presentation only: the Original Pulp camera (the default). 99% Less (and Reduce Motion) and 100% Pulp are unchanged. No SIM_REVISION bump; the source tripwire is attested as no behavior change.
+
+### 🔧 Tools
+- `tools/sim/shots.mjs air <outDir> ['{"trace":N,"traceAfter":N}']`: airborne-framing survey with a screenshot at each seed's highest air, optional per-frame camera trace. `CHROMIUM_EXECUTABLE=<path>` points the screenshot driver (as it already did the attract capture) at a preinstalled Chromium.
+
 ## v2.34.2 — Boosted runs replay again; Crash Coach tries parachute / air brake (2026-12-04)
 
 ### 🐛 Fixed (headline)

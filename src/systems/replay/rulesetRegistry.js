@@ -393,6 +393,8 @@ export const SOURCE_EXTRACTS = Object.freeze([
       LOOK_FAR_EXTRA_PX: exc('camera look-ahead: presentation'),
       LOOK_ULTRA_EXTRA_PX: exc('camera look-ahead: presentation'),
       RIDER_MIN_SCREEN_X: exc('camera framing: presentation'),
+      AIR_FRAME_LERP_Y: exc('camera ground framing (airborne rider screen-y ease): presentation'),
+      AIR_FRAME_RELEASE_Y: exc('camera ground framing (post-landing hand-back ease): presentation'),
     },
   },
   { id: 'shard', file: 'src/entities/Shard.js', consts: {} },

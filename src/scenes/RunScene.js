@@ -93,7 +93,7 @@ import { layoutMarkerLabels, joinedMarkerHeight } from '../systems/MarkerLayout.
 import { AirTelegraph } from '../entities/AirTelegraph.js';
 import { GroundTelegraph } from '../entities/GroundTelegraph.js';
 import { planTelegraphMarks as planTelegraph, TelegraphTracker } from '../systems/HazardTelegraph.js';
-import { speedZoom, ZOOM_FLOOR, airZoomTarget, easeAirZoom, airZoomMul, punchInMul, qualifiesForPunch, PUNCH_MS } from '../systems/CameraZoom.js';
+import { speedZoom, ZOOM_FLOOR, airZoomTarget, easeAirZoom, airZoomMul, punchInMul, qualifiesForPunch, PUNCH_MS, GROUND_FRAME, groundFitZoom, easeGroundFit, airRiderScreenY, groundLeadPx } from '../systems/CameraZoom.js';
 import { burstScale, sprayCount } from '../systems/JuiceCurves.js';
 import {droneCameraIntent,effectivePulpLevel,PULP_SAFE} from '../systems/PulpCameraIntent.js';
 import { installTerrainContactFix } from '../systems/TerrainContact.js';
@@ -138,6 +138,10 @@ const TUCK_HINT_MIN_RUN_MS = 12000;
 const LOOK_FAR_EXTRA_PX = 90;
 /** Readable chaos: a further look-ahead between 850 and 1300 px/s. The 5.5 /s follow lags speed / 5.5 px behind (218 px at 1200), which left the rider ~130 px in. */
 const LOOK_ULTRA_EXTRA_PX = 110;
+/** Ground framing: airborne, the rider's screen y eases toward its framed position at this rate (1/s). */
+const AIR_FRAME_LERP_Y = 6;
+/** ... and after touchdown eases back to the ground follow's framing at this gentler rate (1/s). */
+const AIR_FRAME_RELEASE_Y = 3.5;
 /** The rider is never allowed closer than this many screen px to the left edge. */
 const RIDER_MIN_SCREEN_X = 36;
 const smooth01 = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
@@ -448,6 +452,8 @@ export class RunScene extends Phaser.Scene {
     this._zoom = 1;
     this._zoomKick = 0;
     this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
+    this._groundFitZ = GROUND_FRAME.none; // ground framing: eased zoom cap that keeps the landing ground on screen in the air (presentation only)
+    this._airRiderY = NaN; // ground framing: rider screen y the camera holds while airborne; NaN on the ground (presentation only)
     this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
     // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. OVERCLOCKED (Glitch Mods) passes startTier / decayMul.
@@ -3574,6 +3580,8 @@ export class RunScene extends Phaser.Scene {
     this._camX = s.x - GAME_WIDTH * 0.38;
     this._camY = s.y - GAME_HEIGHT / 3;
     this._zoom = 1;
+    this._groundFitZ = GROUND_FRAME.none;
+    this._airRiderY = NaN;
     cam.setZoom(1);
     this.applyZoomCompensation(1);
     cam.scrollX = Math.round(this._camX);
@@ -3708,12 +3716,42 @@ export class RunScene extends Phaser.Scene {
       + LOOK_FAR_EXTRA_PX * smooth01((s.vx - 600) / 400) + LOOK_ULTRA_EXTRA_PX * smooth01((s.vx - 850) / 450)
       - 225 * smooth01((this.bsodState && this.bsodState.proximity01) || 0);
     const tx = s.x + look - GAME_WIDTH * 0.38;
-    const ty = s.y - GAME_HEIGHT / 3 - clamp(s.vy * 0.05, -26, 34);
+    // Ground framing (CameraZoom.js GROUND_FRAME): in the air, measure the drop from the rider to the ground under it and a
+    // little ahead (where it will land). The rider rises on screen so that ground stays in frame; the zoom cap below does
+    // the rest. Presentation only: heightFn reads already-generated terrain inside the generator's fill-ahead.
+    let airDropPx = 0;
+    if (!this.crashed && s.grounded === false && this.heightFn) {
+      const g0 = this.heightFn(s.x);
+      const g1 = this.heightFn(s.x + groundLeadPx(s.vx));
+      const gy = Math.max(Number.isFinite(g0) ? g0 : -Infinity, Number.isFinite(g1) ? g1 : -Infinity);
+      if (Number.isFinite(gy)) airDropPx = Math.max(0, gy - s.y);
+    }
+    const riderY = airRiderScreenY(GAME_HEIGHT / 3 + clamp(s.vy * 0.05, -26, 34), airDropPx, cam.zoom || 1);
+    const ty = s.y - riderY;
     const kx = 1 - pmath.exp((-TUNING.cameraLerpX * dt) / 1000);
     // follow faster the quicker the sled moves vertically (bounce pads / big drops must never push it off screen)
     const ky = 1 - pmath.exp((-(TUNING.cameraLerpY + clamp(Math.abs(s.vy) / 90, 0, 7)) * dt) / 1000);
     this._camX += (tx - this._camX) * kx;
-    this._camY += (ty - this._camY) * ky;
+    if (airDropPx > 0 || (Number.isFinite(this._airRiderY) && !this.crashed)) {
+      // In the air the world-space follow lag (fall speed / ky: ~55 px at 500 px/s) let the rider sink down the screen and
+      // pushed the landing ground off the bottom. Airborne, the camera keeps the rider's SCREEN y (_airRiderY) and eases it
+      // toward riderY, so the rider's own fall no longer drags it down; seeded from the current framing at takeoff.
+      // After touchdown it eases instead toward where the lagged ground follow settles at this vy (its steady state is
+      // ty's offset + vy / ky-rate) and hands back once there, so a landing on a steep slope does not lurch the rider down.
+      let target = riderY;
+      if (!(airDropPx > 0)) {
+        const kyRate = TUNING.cameraLerpY + clamp(Math.abs(s.vy) / 90, 0, 7);
+        target = clamp(s.y - ty + s.vy / kyRate, 34, GAME_HEIGHT - 34);
+      }
+      const ry = Number.isFinite(this._airRiderY) ? this._airRiderY : s.y - this._camY;
+      const rate = airDropPx > 0 ? AIR_FRAME_LERP_Y : AIR_FRAME_RELEASE_Y;
+      this._airRiderY = ry + (target - ry) * (1 - pmath.exp((-rate * dt) / 1000));
+      this._camY = s.y - this._airRiderY;
+      if (!(airDropPx > 0) && Math.abs(target - this._airRiderY) < 1.5) this._airRiderY = NaN; // handed back
+    } else {
+      this._airRiderY = NaN;
+      this._camY += (ty - this._camY) * ky;
+    }
     // hard guarantee: keep the rider inside the visible band
     const margin = 34;
     if (s.y - this._camY < margin) this._camY = s.y - margin;
@@ -3760,7 +3798,20 @@ export class RunScene extends Phaser.Scene {
     this._airZoomK = easeAirZoom(this._airZoomK || 0, airTarget, dt);
     if (this._punchAgeMs < PUNCH_MS) this._punchAgeMs += dt;
     const juiceZoom = airZoomMul(this._airZoomK, juiceAmp) * punchInMul(this._punchAgeMs, juiceAmp);
-    const z = Math.round(clamp((this._zoom - this._zoomKick) * crashZoom * juiceZoom, ZOOM_FLOOR, 1.2) * 200) / 200;
+    // Ground framing: cap the zoom so the drop to the landing ground fits between GROUND_FRAME.topY and groundY. Eased (out
+    // fast, back in gently after touchdown); it may go below ZOOM_FLOOR, to GROUND_FRAME.floor, only while it is the cap.
+    // Airborne the cap only tightens (no zoom-in rush on the way down: the ground rises to meet the rider). After touchdown
+    // it eases back to the normal zoom (not to 'no cap', whose large gap would snap the zoom) and then lets go.
+    const baseZ = (this._zoom - this._zoomKick) * crashZoom * juiceZoom;
+    if (!Number.isFinite(this._groundFitZ)) this._groundFitZ = GROUND_FRAME.none;
+    if (airDropPx > 0) {
+      this._groundFitZ = easeGroundFit(this._groundFitZ, Math.min(groundFitZoom(airDropPx), this._groundFitZ), dt);
+    } else if (this._groundFitZ < GROUND_FRAME.none) {
+      this._groundFitZ = easeGroundFit(this._groundFitZ, baseZ, dt);
+      if (this._groundFitZ >= baseZ - 0.005) this._groundFitZ = GROUND_FRAME.none;
+    }
+    const zLo = Math.max(GROUND_FRAME.floor, Math.min(ZOOM_FLOOR, this._groundFitZ));
+    const z = Math.round(clamp(Math.min(baseZ, this._groundFitZ), zLo, 1.2) * 200) / 200;
     if (z !== cam.zoom) {
       cam.setZoom(z);
       this.applyZoomCompensation(z);

@@ -120,3 +120,73 @@ export function punchInMul(ageMs, amp = 1) {
 export function qualifiesForPunch(quality, comboMult) {
   return quality === 'perfect' && Number(comboMult) >= PUNCH_MIN_MULT;
 }
+
+// ---------------------------------------------------------------------------------------------------- ground framing
+// Presentation-only (v2.34.3, Marvin 2026-12-05: "I spend most of my time in mid air with nothing but numbers on the
+// screen"). The follow camera kept the rider 1/3 down the screen whatever its height, and the air breath above only pulls
+// out 12 %, so on a big jump the terrain dropped below the frame. While airborne, the camera now frames the rider AND the
+// ground it is about to land on: first the rider rises toward GROUND_FRAME.topY (the ground stays at groundY), then, when
+// even that is not enough, the zoom caps at span / height, down to GROUND_FRAME.floor. Reads sim state; writes only the
+// camera. The bands are the drone cam's PULP_SAFE screen-y band (56..206), clear of the score column and the minimap.
+
+export const GROUND_FRAME = Object.freeze({
+  /** Highest screen y (game px) the rider is raised to while airborne. */
+  topY: 56,
+  /** Lowest screen y the landing ground is allowed to sit at. */
+  groundY: 206,
+  /** The landing ground is sampled under the rider and this far ahead (vx * leadSec, capped). */
+  leadSec: 0.3,
+  leadMaxPx: 220,
+  /** Lowest zoom the ground fit may reach (the general ZOOM_FLOOR is 0.45). */
+  floor: 0.4,
+  /** Fit-zoom envelope time constants: pull out quickly, settle back in gently after the landing. */
+  tauOutMs: 280,
+  tauInMs: 450,
+  /** No-cap value of the fit zoom (the camera's upper clamp). */
+  none: 1.2,
+});
+
+/**
+ * Zoom at which `heightPx` of air between rider and landing ground fits between topY and groundY.
+ * @param {number} heightPx world px (<= 0: no cap)
+ * @returns {number} GROUND_FRAME.floor .. GROUND_FRAME.none
+ */
+export function groundFitZoom(heightPx) {
+  const h = Number.isFinite(heightPx) ? heightPx : 0;
+  const span = GROUND_FRAME.groundY - GROUND_FRAME.topY;
+  if (h <= span / GROUND_FRAME.none) return GROUND_FRAME.none;
+  return Math.max(GROUND_FRAME.floor, Math.min(GROUND_FRAME.none, span / h));
+}
+
+/**
+ * Frame-rate independent ease of the fit zoom: zooming out follows tauOutMs, zooming back in tauInMs.
+ * @param {number} z current @param {number} target @param {number} dtMs
+ * @returns {number}
+ */
+export function easeGroundFit(z, target, dtMs) {
+  const cur = Number.isFinite(z) ? z : GROUND_FRAME.none;
+  const tau = target < cur ? GROUND_FRAME.tauOutMs : GROUND_FRAME.tauInMs;
+  const dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
+  return cur + (target - cur) * (1 - Math.exp(-dt / tau));
+}
+
+/**
+ * Rider screen y (game px) that keeps the landing ground at or above groundY at `zoom`, never above topY and never
+ * lower than the normal framing `defaultY`.
+ * @param {number} defaultY the follow camera's usual rider screen y
+ * @param {number} heightPx world px from rider to landing ground
+ * @param {number} zoom current camera zoom
+ * @returns {number}
+ */
+export function airRiderScreenY(defaultY, heightPx, zoom) {
+  const h = Number.isFinite(heightPx) && heightPx > 0 ? heightPx : 0;
+  const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  const want = GROUND_FRAME.groundY - h * z;
+  return Math.max(Math.min(GROUND_FRAME.topY, defaultY), Math.min(defaultY, want));
+}
+
+/** World px ahead of the rider at which the landing ground is sampled. @param {number} vx @returns {number} */
+export function groundLeadPx(vx) {
+  const v = Number.isFinite(vx) ? vx : 0;
+  return Math.max(0, Math.min(GROUND_FRAME.leadMaxPx, v * GROUND_FRAME.leadSec));
+}

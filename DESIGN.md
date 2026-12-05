@@ -385,7 +385,9 @@ Loading, empty, error, success and partial are all designed. Highlights:
 ## Pulp camera (P1 #155)
 
 Settings > **PULP** offers **99% LESS**, **ORIGINAL** (default), and **100% PULP**.
-The existing Original camera remains byte-for-byte on its old presentation path.
+The Original camera keeps its old presentation path, plus ground framing (v2.34.3): while airborne it raises the rider
+toward screen y 56 and caps the zoom (down to 0.40) so the landing ground stays at or above screen y 206, then eases
+back after touchdown (`GROUND_FRAME` in `src/systems/CameraZoom.js`).
 99% Less is a steady, readable rider-centred 1x view without shake, zoom
 kicks, sway, or roll. Reduce Motion (including an OS request under AUTO)
 forces 99% Less and shows **LOCKED: LESS**, while preserving the user's saved

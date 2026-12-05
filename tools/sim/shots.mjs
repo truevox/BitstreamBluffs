@@ -3,6 +3,7 @@
  * Screenshot driver for the real game (vite + headless Chromium, deviceScaleFactor 2, HUD scene running).
  *   node tools/sim/shots.mjs hints  <outDir>     tutorial hints: keyboard (natural run), push (stall), touch / gamepad labels
  *   node tools/sim/shots.mjs zoom   <outDir>     speed-zoom views and warning-time table (scenario in shots-zoom.js)
+ *   node tools/sim/shots.mjs air   <outDir>     airborne framing: how much terrain the camera shows in the air (shots-air.js)
  *   node tools/sim/shots.mjs hud   <outDir>     HUD layout stress: banners, fixed rows, hint chip, touch controls (scenarios in shots-hud.js)
  *   node tools/sim/shots.mjs bridge <outDir> '<json>'  #65 presentation: Debutmont, an arcade bridge at fractions of its length, Garbage Dump Glacier (shots-bridge.js)
  * Scenarios live page-side in shots-page.js; they await window.__shot(name, meta) which saves <outDir>/<name>.png.
@@ -28,13 +29,14 @@ const vite = spawn(path.join(root, 'node_modules/.bin/vite'), ['--port', String(
 let browser;
 try {
   for (let i = 0; i < 300; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/`)).ok) break; } catch (e) { /* wait */ } await new Promise((r) => setTimeout(r, 100)); }
-  browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
+  browser = await chromium.launch({ ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('[pageerror]', e.message));
   await page.addInitScript({ path: path.join(here, 'browser.js') });
   await page.addInitScript({ path: path.join(here, 'shots-page.js') });
   await page.addInitScript({ path: path.join(here, 'shots-zoom.js') });
+  await page.addInitScript({ path: path.join(here, 'shots-air.js') });
   await page.addInitScript({ path: path.join(here, 'shots-hud.js') });
   await page.addInitScript({ path: path.join(here, 'shots-progression.js') });
   await page.addInitScript({ path: path.join(here, 'shots-missions.js') });
@@ -67,6 +69,8 @@ try {
     result.trace = await run('stallTrace', opts);
   } else if (mode === 'zoom') {
     result.zoom = await page.evaluate((o) => window.__shotsZoom.run(o), opts);
+  } else if (mode === 'air') {
+    result.air = await page.evaluate((o) => window.__shotsAir.run(o), opts);
   } else if (mode === 'hud') {
     result.hud = await page.evaluate((o) => window.__shotsHud.run(o), opts);
   } else if (mode === 'probeTitle') {
