@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.35.0 — A minimap you can read mid-run; boosts move to the top-left (2026-12-05)
+
+### ✨ Changed (headline)
+- **The minimap shows what's coming.** It is bigger (152 x 68, bottom-left) and looks about 2.5 screens ahead (800-1400 px, it was 550). On the real terrain line it now marks crash hazards (red triangles), brace hazards (amber squares), air hazards at their height (diamonds), gaps (the line breaks, with red edges), launch lips (lime `^`) and Kodiak bears (red while they lunge). Hazards you've already hit, broken or warded are left off.
+- **You can see your jump.** In the air, the map draws the trail of the jump so far, a dotted arc to where you'll touch down and an `x` there. It turns red if you're about to land on a crash hazard or in a gap. `AIR 3.5M` (height above the ground) shows in the map's top-right corner.
+- **You can see how close the BSOD is.** The map's header reads `BSOD 412M` with a gauge that fills as the wall closes in: cyan, then amber inside its danger range, then red and blinking (`!! BSOD 40M`) when it's about to catch you. Once the wall is inside the map's view it's drawn as a red block. With Reduce Motion it doesn't blink.
+- **Power-up chips moved to the top-left,** under score, distance and speed (and under the shard count when it shows), so the bottom-left corner is just the map. Each chip is sized to its label, so a long Glitch Mod name no longer runs into the next chip, and chips wrap to a second row instead of running across the screen. The rider or a banner passing over them dims them; they never push a banner into the playfield.
+- Presentation only: nothing in the simulation, scoring or replays changes. The minimap and chips use palette keys (colour-blind palette included) and tell things apart by shape and words, not colour alone.
+
 ## v2.34.4 — Suspend/resume carries the new air camera (2026-12-05)
 
 ### 🐛 Fixed

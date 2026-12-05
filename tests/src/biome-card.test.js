@@ -18,7 +18,6 @@ describe('biome card layout', () => {
       flowBarBox(),
       { x: 300, y: RIGHT_COLUMN.line.y, w: 172, h: RIGHT_COLUMN.line.h },
       { x: 300, y: RIGHT_COLUMN.overclock.y, w: 172, h: RIGHT_COLUMN.overclock.h },
-      { x: 8, y: BOTTOM_LEFT_BANDS.boosts.y, w: 300, h: BOTTOM_LEFT_BANDS.boosts.h },
       { x: 8, y: BOTTOM_LEFT_BANDS.minimap.y, w: BOTTOM_LEFT_BANDS.minimap.w, h: BOTTOM_LEFT_BANDS.minimap.h },
     ];
     for (const r of rows) expect(rectsHit(widest, r)).toBe(false);

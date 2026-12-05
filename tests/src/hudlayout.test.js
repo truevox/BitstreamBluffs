@@ -1,4 +1,4 @@
-import { rectsHit, stackY, placeX, bandHits, placeBand, BOTTOM_LEFT_BANDS, bottomLeftStack, boostsRowWidth } from '../../src/ui/HudLayout.js';
+import { rectsHit, stackY, placeX, bandHits, placeBand, BOTTOM_LEFT_BANDS, bottomLeftStack, BOOSTS_ROW, boostChipWidth, boostsLayout, BIOME_CARD } from '../../src/ui/HudLayout.js';
 import { measureText } from '../../src/ui/PixelFont.js';
 import { fmtInt } from '../../src/ui/Format.js';
 
@@ -91,24 +91,49 @@ describe('HudLayout.placeBand — a full-width band must not paint through the H
   });
 });
 
-describe('HudLayout bottom-left column: boosts row above the minimap', () => {
-  test('named bands: boosts row y 183 (ends 209), minimap y 213 (ends 262)', () => {
-    expect(BOTTOM_LEFT_BANDS.boosts.y).toBe(183);
-    expect(BOTTOM_LEFT_BANDS.boosts.y + BOTTOM_LEFT_BANDS.boosts.h).toBe(209);
-    expect(BOTTOM_LEFT_BANDS.minimap).toEqual({ x: 8, y: 213, w: 104, h: 49 });
+describe('HudLayout bottom-left: the minimap alone', () => {
+  test('named band: minimap 152 x 68 at y 194 (ends 262), under the biome card band', () => {
+    expect(BOTTOM_LEFT_BANDS.minimap).toEqual({ x: 8, y: 194, w: 152, h: 68 });
+    expect(BOTTOM_LEFT_BANDS.boosts).toBeUndefined();
+    expect(BOTTOM_LEFT_BANDS.minimap.y).toBeGreaterThan(BIOME_CARD.y + BIOME_CARD.h);
+    expect(bottomLeftStack([])).toEqual({ minimap: BOTTOM_LEFT_BANDS.minimap, slot: 'bottom-left' });
   });
-  test.each([0, 1, 2, 3])('boosts row and minimap are disjoint with %i chips', (n) => {
-    const { boosts, minimap, slot } = bottomLeftStack(n, []);
-    expect(slot).toBe('bottom-left');
-    expect(boosts.w).toBe(boostsRowWidth(n));
-    expect(rectsHit(boosts, minimap)).toBe(false);
-    expect(boosts.y + boosts.h).toBeLessThan(minimap.y);
-    expect(minimap.y + minimap.h).toBeLessThanOrEqual(270);
+  test('a phone thumb pad half off the left edge: the map stays in its row, just right of the pad', () => {
+    const st = bottomLeftStack([{ x: -47, y: 178, w: 86, h: 86 }]);
+    expect(st.slot).toBe('right-of-touch');
+    expect(st.minimap.y).toBe(BOTTOM_LEFT_BANDS.minimap.y);
+    expect(st.minimap.x).toBeLessThanOrEqual(64);
   });
-  test.each([0, 1, 2, 3])('touch cluster: stack stays disjoint from the buttons with %i chips', (n) => {
-    const touch = [{ x: 4, y: 170, w: 111, h: 95 }];
-    const st = bottomLeftStack(n, touch);
-    for (const r of [st.boosts, st.minimap]) for (const k of touch) expect(rectsHit(r, k)).toBe(false);
-    expect(rectsHit(st.boosts, st.minimap)).toBe(false);
+  test('touch cluster: the minimap stays disjoint from the buttons', () => {
+    for (const touch of [[{ x: 4, y: 170, w: 111, h: 95 }], [{ x: 7, y: 200, w: 108, h: 70 }], [{ x: 7, y: 80, w: 108, h: 190 }]]) {
+      const st = bottomLeftStack(touch);
+      for (const k of touch) expect(rectsHit(st.minimap, k)).toBe(false);
+    }
+  });
+});
+
+describe('HudLayout top-left boosts chips', () => {
+  test('a chip is its 20 px icon frame plus a gap and its label', () => {
+    expect(boostChipWidth(0)).toBe(BOOSTS_ROW.chip);
+    expect(boostChipWidth(23)).toBe(BOOSTS_ROW.chip + BOOSTS_ROW.labelGap + 23);
+  });
+  test('chips flow left to right from the stats column, never overlap, and wrap at maxW', () => {
+    const widths = [51, 34, 69, 51];
+    const { chips, box } = boostsLayout(widths);
+    expect(chips[0]).toEqual({ x: 8, y: BOOSTS_ROW.y, w: 51, h: BOOSTS_ROW.h });
+    for (let i = 0; i < chips.length; i++) {
+      expect(chips[i].x + chips[i].w).toBeLessThanOrEqual(BOOSTS_ROW.x + BOOSTS_ROW.maxW);
+      for (let j = i + 1; j < chips.length; j++) expect(rectsHit(chips[i], chips[j])).toBe(false);
+    }
+    expect(chips[2].y).toBeGreaterThan(chips[0].y); // the third chip wraps
+    for (const c of chips) expect(rectsHit(c, box)).toBe(true);
+  });
+  test('the row starts lower when asked (under the shard row) and is empty with no chips', () => {
+    expect(boostsLayout([40], 64).chips[0].y).toBe(64);
+    expect(boostsLayout([])).toEqual({ chips: [], box: null });
+  });
+  test('the boosts chips never share space with the minimap', () => {
+    const { box } = boostsLayout([168, 168, 168]);
+    expect(rectsHit(box, BOTTOM_LEFT_BANDS.minimap)).toBe(false);
   });
 });

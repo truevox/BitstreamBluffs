@@ -74,21 +74,20 @@ test('billboard dims while it has to cross the rider and fades out at the end of
  expect(billboardAlpha(billboardRect(300,40),null,BILLBOARD_LIFETIME_MS+10)).toBe(0);
 });
 
-test('minimap is always bottom-left under the boosts row; only touch buttons lift it, never top-right',()=>{
+test('minimap is always bottom-left; only touch buttons lift it, never top-right',()=>{
  const bl=BOTTOM_LEFT_BANDS.minimap;
- expect(bottomLeftStack(0,[]).minimap).toEqual(bl);
- expect(bottomLeftStack(0,[]).slot).toBe('bottom-left');
- // iPad-size left touch cluster (x 7-115, y 200-270): lift the stack above it.
- const ipad=bottomLeftStack(2,[{x:7,y:200,w:108,h:70}]);
+ expect(bottomLeftStack([]).minimap).toEqual(bl);
+ expect(bottomLeftStack([]).slot).toBe('bottom-left');
+ // iPad-size left touch cluster (x 7-115, y 200-270): lift the map above it.
+ const ipad=bottomLeftStack([{x:7,y:200,w:108,h:70}]);
  expect(ipad.slot).toBe('left-raised');
  expect(ipad.minimap.x).toBe(8);
  expect(ipad.minimap.y+ipad.minimap.h).toBeLessThanOrEqual(196);
- expect(ipad.boosts.y+ipad.boosts.h).toBeLessThanOrEqual(ipad.minimap.y);
  // A cluster too tall to clear above goes to its right, same rows.
- const tall=bottomLeftStack(1,[{x:7,y:80,w:108,h:190}]);
+ const tall=bottomLeftStack([{x:7,y:80,w:108,h:190}]);
  expect(tall.slot).toBe('right-of-touch');
  expect(tall.minimap.x).toBeGreaterThanOrEqual(115);
- for(const st of [ipad,tall,bottomLeftStack(3,[{x:4,y:170,w:111,h:95}])]){
+ for(const st of [ipad,tall,bottomLeftStack([{x:4,y:170,w:111,h:95}])]){
   expect(st.minimap.x).toBeLessThan(240);   // never the right-hand top corner
   expect(st.minimap.y).toBeGreaterThanOrEqual(80);
  }
@@ -100,7 +99,7 @@ test('the rider passing behind the minimap fades it (occluded alpha) instead of 
  expect(minimapAlpha(rect,minimapRiderRect(300,100))).toBe(1);
  expect(minimapAlpha(rect,null)).toBe(1);
  // The slot depends only on touch buttons, so no rider position can change it.
- expect(bottomLeftStack(0,[]).minimap).toEqual(rect);
+ expect(bottomLeftStack([]).minimap).toEqual(rect);
 });
 
 test('banners and the song billboard dim the minimap, they do not move it',()=>{
@@ -112,9 +111,9 @@ test('banners and the song billboard dim the minimap, they do not move it',()=>{
 });
 
 test('minimap looks further ahead than the zoomed-out screen already shows',()=>{
- expect(minimapAheadPx(182,1)).toBe(550);
- expect(minimapAheadPx(100,0.5)).toBe(1216);
- expect(minimapAheadPx(100,0.45)).toBe(1351);
+ expect(minimapAheadPx(182,1)).toBe(800);
+ expect(minimapAheadPx(100,1)).toBe(950);
+ expect(minimapAheadPx(100,0.75)).toBe(1267);
  expect(minimapAheadPx(36,0.2)).toBe(1400);
 });
 

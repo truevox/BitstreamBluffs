@@ -9,12 +9,13 @@
  * Speed has no contract event: it is derived from DISTANCE_CHANGED over time. RunScene MAY additionally emit the
  * optional event HUD_SPEED_EVENT with {speedPxS} (about 10 Hz) for an exact reading (see ARCHITECTURE.md UI addenda).
  *
- * Layout (480x270): score top-left, combo top-right, zone chip + warnings top-centre, trick popups below them, power-up
- * timers bottom-left with the run minimap fixed directly below them (never top-right; the rider or a banner fades it), seed / daily rule bottom-right. The middle band where the rider lives stays clear.
+ * Layout (480x270): score top-left with the boosts (power-up) chips under the stats column, combo top-right, zone chip + warnings
+ * top-centre, trick popups below them, the run minimap bottom-left on its own (never top-right; the rider or a banner fades it),
+ * seed / daily rule bottom-right. The middle band where the rider lives stays clear.
  * Centre banners (warnings, BOOST, PERFECT LANDING, sector strip, bank line, crash banner, popups) never share a slot:
  * `_layout()` stacks the visible ones top to bottom (ui/HudLayout.js `stackY`) from their classic y, pushing them under the fixed
  * HUD rows, the zone chip and the touch buttons they would touch. The sector / mission strip is a full-width band and takes its
- * slot in that same stack (a `full` item), so it cannot overlap the banners above or below it. The bottom row (power-ups, tutorial chip) does the same with `placeX`.
+ * slot in that same stack (a `full` item), so it cannot overlap the banners above or below it. The bottom row (tutorial chip) does the same with `placeX`.
  */
 import Phaser from 'phaser';
 import { SCENES, REG, GAME_WIDTH, GAME_HEIGHT, PIXELS_PER_METER, SCORING } from '../constants.js';
@@ -27,7 +28,7 @@ import { measureText } from '../ui/PixelFont.js';
 import { glitchAllowed } from '../systems/EffectsLevel.js';
 import { fmtInt, fmtMult, fmtSec, idToLabel } from '../ui/Format.js';
 import { uiSfx } from '../ui/Sound.js';
-import { stackY, placeX, STRIP_BAND, BOTTOM_LEFT_BANDS, bottomLeftStack, RIGHT_COLUMN, TRICK_SLOT, potBox } from '../ui/HudLayout.js';
+import { stackY, placeX, STRIP_BAND, bottomLeftStack, RIGHT_COLUMN, TRICK_SLOT, potBox, BOOSTS_ROW, boostChipWidth, boostsLayout, rectsHit } from '../ui/HudLayout.js';
 import { isReducedMotion } from '../ui/Motion.js';
 import { BiomeCard } from '../ui/BiomeCard.js';
 import {
@@ -157,8 +158,8 @@ const STRIP_TIMING = {
   normal: { inMs: 220, holdMs: 500, outMs: 220 },
   runEnd: { inMs: 200, holdMs: 400, outMs: 200 },
 };
-const POWER_Y = BOTTOM_LEFT_BANDS.boosts.y; // boosts row sits ABOVE the minimap (ui/HudLayout.js BOTTOM_LEFT_BANDS)
-const POWER_PITCH = BOTTOM_LEFT_BANDS.boosts.pitch;
+/** Alpha of the boosts chips while the rider passes behind them (they never move for the rider). */
+const BOOSTS_OCCLUDED_ALPHA = 0.35;
 const HINT_ROWS = [GAME_HEIGHT - 23, GAME_HEIGHT - 44];
 
 export class UIScene extends Phaser.Scene {
@@ -212,8 +213,10 @@ export class UIScene extends Phaser.Scene {
     this.stampAt = -1e9;
     this.stampLay = null;
     this.zoneY = 3;
-    this.powerX = 8;
-    this.powerY = POWER_Y;
+    this.boostsTop = BOOSTS_ROW.y;
+    this.boostsBox = null;
+    this.boostsKey = '';
+    this.boostsAlpha = 1;
     this.hintX = 0;
     this.hintY = HINT_ROWS[0];
     this.touchRects = [];
@@ -475,27 +478,24 @@ export class UIScene extends Phaser.Scene {
   _paintPowerups() {
     const g = this.powerG;
     const pal = this.theme.pal;
+    const { chip, barGap, barH } = BOOSTS_ROW;
     g.clear();
-    let i = 0;
     for (const [id, p] of this.powerups) {
+      if (!p.rect) continue;
       const key = this._powerColor(id);
       const c = pal[key];
-      const x = this.powerX + i * POWER_PITCH;
-      const y = this.powerY;
+      const { x, y } = p.rect;
       const blink = p.total > 0 && p.remaining < 1000 && Math.floor(this.nowMs / 120) % 2 === 0;
       g.fillStyle(pal.bg, 0.75);
-      g.fillRect(x, y, 20, 20);
-      strokeRectPx(g, x, y, 20, 20, c, blink ? 0.3 : 1);
-      this._drawIcon(g, id, x + 10, y + 10, c);
+      g.fillRect(x, y, chip, chip);
+      strokeRectPx(g, x, y, chip, chip, c, blink ? 0.3 : 1);
+      this._drawIcon(g, id, x + chip / 2, y + chip / 2, c);
       if (p.total > 0) {
         g.fillStyle(pal.bgAlt, 1);
-        g.fillRect(x, y + 22, 20, 3);
+        g.fillRect(x, y + chip + barGap, chip, barH);
         g.fillStyle(c, blink ? 0.4 : 1);
-        g.fillRect(x, y + 22, Math.round(20 * Math.max(0, Math.min(1, p.remaining / p.total))), 3);
+        g.fillRect(x, y + chip + barGap, Math.round(chip * Math.max(0, Math.min(1, p.remaining / p.total))), barH);
       }
-      p.slot = i;
-      p.sx = x;
-      i++;
     }
   }
 
@@ -1328,12 +1328,14 @@ export class UIScene extends Phaser.Scene {
     const old = this.powerups.get(id);
     if (old) old.text.destroy();
     const info = this._powerInfo(id);
-    const t = this._t(0, GAME_HEIGHT - 26, '', { color: 'text', outline: 'dark' });
+    const t = this._t(0, BOOSTS_ROW.y + 6, '', { color: 'text', outline: 'dark' });
+    t.setAlpha(this.boostsAlpha);
     // Glitch Mod chip: a permanent label (the mod name) instead of the `xN` charge count, coloured by the mod's palette key.
     const label = id === 'glitchMod' && typeof p.label === 'string' ? p.label : null;
     if (label) { t.setText(label); this.glitchModKey = p.colorKey || 'magenta'; }
     this.powerups.set(id, { total, remaining: total, charges: p.charges || 0, text: t, label });
-    this._paintPowerups();
+    if (!label) t.setText(total > 0 ? `${fmtSec(total)}S` : `x${p.charges || 1}`);
+    this.boostsKey = '';
     this._layoutPowerups();
     this._popup(label || info.name, this._powerColor(id));
   }
@@ -1359,16 +1361,50 @@ export class UIScene extends Phaser.Scene {
     const e = this.powerups.get(id);
     if (e) e.text.destroy();
     this.powerups.delete(id);
-    this._paintPowerups();
+    this.boostsKey = '';
     this._layoutPowerups();
   }
 
+  /** Label width (unscaled font px) a chip reserves: timers reserve `00.0S` so the row does not shuffle as they count down. */
+  _powerLabelPx(p) {
+    if (p.label) return measureText(p.label);
+    if (p.total > 0) return Math.max(measureText('00.0S'), measureText(p.text.main.text));
+    return measureText(p.text.main.text || 'x1');
+  }
+
+  /** Top-left boosts chips (ui/HudLayout.js BOOSTS_ROW): under the score / distance / speed rows, and under the shard row when it shows. */
   _layoutPowerups() {
-    let i = 0;
-    for (const [, p] of this.powerups) {
-      p.text.setPosition(this.powerX + i * POWER_PITCH + 24, this.powerY + 4);
-      i++;
+    const row = [this.shardText, this.chainText].find((t) => t && this._shown(t));
+    const top = row ? Math.max(BOOSTS_ROW.y, Math.ceil(this._trect(row).y + 8 + 3)) : BOOSTS_ROW.y;
+    if (!this.powerups) return;
+    const list = [...this.powerups.values()];
+    const { chips, box } = boostsLayout(list.map((p) => boostChipWidth(this._powerLabelPx(p))), top);
+    const key = chips.map((r) => `${r.x},${r.y},${r.w}`).join('|');
+    list.forEach((p, i) => {
+      p.rect = chips[i];
+      p.text.setPosition(chips[i].x + BOOSTS_ROW.chip + BOOSTS_ROW.labelGap, chips[i].y + 6);
+    });
+    this.boostsTop = top;
+    this.boostsBox = box;
+    if (key !== this.boostsKey) {
+      this.boostsKey = key;
+      if (this.powerG) this._paintPowerups();
     }
+  }
+
+  /**
+   * The rider, a centre banner or the full-width strip passing over the boosts chips dims them (like the minimap); they
+   * never move, and they never push a banner down into the playfield.
+   */
+  _dimPowerups() {
+    const box = this.boostsBox;
+    const rider = this.minimap && this.minimap.rider;
+    const a = box && ((rider && rectsHit(box, rider, 2)) || (this._minimapOccluders || []).some((o) => rectsHit(box, o)))
+      ? BOOSTS_OCCLUDED_ALPHA : 1;
+    if (a === this.boostsAlpha || !this.powerG) return;
+    this.boostsAlpha = a;
+    this.powerG.setAlpha(a);
+    for (const p of this.powerups.values()) p.text.setAlpha(a);
   }
 
   /**
@@ -1651,6 +1687,9 @@ export class UIScene extends Phaser.Scene {
     if (this.nowMs - this.touchAt > 500) this._refreshTouchRects();
     const cx = GAME_WIDTH / 2;
     const touch = this.touchRects;
+    // top-left boosts chips under the stats column (they follow the shard row when it appears). Like the minimap they never
+    // push a banner into the playfield: a centre banner or the strip crossing them only dims them (_dimPowerups).
+    this._layoutPowerups();
     const keep = this._fixedRects().concat(touch);
 
     // zone chip: top centre, below the touch pause / reset buttons when those are up
@@ -1709,19 +1748,10 @@ export class UIScene extends Phaser.Scene {
       }
     });
 
-    // bottom-left column: boosts row over the minimap (always bottom-left, never top-right). Only the touch buttons,
-    // a DOM overlay the map cannot fade under, move it: the column lifts above them or slides right of them.
-    const n = this.powerups.size;
-    const stack = bottomLeftStack(n, touch);
-    const py = stack.boosts.y;
-    if (stack.boosts.x !== this.powerX || py !== this.powerY) {
-      this.powerX = stack.boosts.x;
-      this.powerY = py;
-      this._paintPowerups();
-      this._layoutPowerups();
-    }
+    // bottom-left: the minimap on its own (never top-right). Only the touch buttons, a DOM overlay the map cannot fade
+    // under, move it: it lifts above them or slides right of them.
+    const stack = bottomLeftStack(touch);
     const bottom = touch.slice();
-    if (n) bottom.push({ x: stack.boosts.x, y: py, w: stack.boosts.w, h: stack.boosts.h });
     if (this.seedText && this.seedText.visible) bottom.push(this._trect(this.seedText), this._trect(this.ruleText));
     // Everything that is not the touch cluster only DIMS the map (rider, banners, song billboard, fixed HUD rows, seed lines).
     this._minimapSlot = { ...stack.minimap, corner: stack.slot };
@@ -1825,6 +1855,7 @@ export class UIScene extends Phaser.Scene {
       occluders = buf;
     }
     this.minimap?.update(delta, { slot: this._minimapSlot, occluders });
+    this._dimPowerups();
     // zone chip pulse
     if (this.zoneText.visible) this.zoneG.setAlpha(0.75 + 0.25 * Math.sin(this.nowMs * 0.008));
     // tutorial chip fallback timeout, shard chain expiry

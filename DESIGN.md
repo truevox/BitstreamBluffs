@@ -181,6 +181,16 @@ Rules for this group:
 - Respects the existing settings: `reduceMotion` (via `isReducedMotion`) and the palette (colour-blind palette keys; the verdicts are words, never colour alone). There is no HUD scale, minimal-HUD or high-contrast setting in the code today, so none is read.
 - Glyph check: only `▶` and `✓` are used beyond ASCII (both pass `hasGlyph`). `½`, `▸`, `×` and `·` do not exist in the pixel font.
 
+### 5.2 Run minimap and boosts chips (v2.35.0)
+
+Source: `src/ui/RunMinimap.js` (pure helpers plus the painter), rectangles in `src/ui/HudLayout.js` (`BOTTOM_LEFT_BANDS`, `BOOSTS_ROW`).
+Presentation only: both read run state and never write to the sim.
+
+| Component | What it shows | Spec |
+|---|---|---|
+| **Run minimap** | The real terrain from 160 px behind to 800-1400 px ahead (`minimapAheadPx`, about 2.5 screens). On it: gaps (line cut, danger ticks), launch lips (lime `^`), crash hazards (danger triangle 9 x 7), brace hazards (amber 4 px square), air hazards (diamond at their height), Kodiak bears (amber dot, danger while lunging), the BSOD wall once it is inside the chart (danger block from the left), and the rider (white dot). Airborne: a faint trail of the jump so far, a dotted ballistic arc to the forecast touchdown and an `x` there, lime, or danger when the touchdown is on a crash hazard or in a gap. Hit, shattered and ward-muted hazards are left off. | Bottom-left, `BOTTOM_LEFT_BANDS.minimap` 152 x 68 at (8, 194), alone in that corner. Header row y+3, scale 1: `BSOD 412M` left (cyan; amber inside the wall's 3,400 px danger range; danger with `!! ` under 1,200 px, blinking), `AIR 3.5M` right (lime) while airborne. BSOD gauge y+12, 2 px: fills from the left as the wall closes (empty at 6,000 px, full at contact), a 1 px rider tick at its right end. Chart y+17 to y+h-4. The frame takes the gauge colour once the wall is near. Redrawn at 25 Hz. The vertical range grows at once to fit the rider and the arc and eases back (`minimapRange`). Reduce motion: no blinking. Touch buttons slide it just right of them when it stays near the left edge (a phone thumb pad), else lift it above them (`bottomLeftStack`); the rider, banners and the song billboard only dim it (alpha 0.28). |
+| **Boosts chips** | One chip per active power-up / Glitch Mod: a 20 px framed icon, a 3 px drain bar under it for timed boosts, and a scale-1 label right of it (`12.5S`, `x2`, or the mod name). | Top-left, `BOOSTS_ROW` from (8, 53), under the score / distance / speed rows, or 3 px under the shard row when it shows. Chip width is measured from its label (`boostChipWidth`; timers reserve `00.0S` so the row does not shuffle); chips flow left to right 8 px apart and wrap at 168 px (`boostsLayout`). The touch overlay never uses the top corners. They never move a banner: the rider, a centre banner or the strip crossing them dims them to alpha 0.35. |
+
 ## 6. Layout
 
 - **Every rectangle comes from a layout module** (`MissionsLayout`, `ProfileLayout`, `ShopLayout`,
@@ -417,7 +427,7 @@ UPGRADE MODE is on and the run is not the official Daily, Daily Draft, BSOD Gym,
   Input is ignored for the first 140 ms so the retry keypress cannot pick a card.
 - **Retry loop.** The cards are a pure function of the seed (`draftCards(seed)`, never a sim RNG stream), so a retry offers the same three and the
   card picked last time for that seed is pre-highlighted: Game Over Space -> Space -> ride.
-- **In the run / on Game Over.** The active mod is a HUD chip in the power-up row (icon + its name, no timer; `UIScene._showGlitchMod`) and a
+- **In the run / on Game Over.** The active mod is a HUD chip in the top-left boosts chips (icon + its name, no timer; `UIScene._showGlitchMod`) and a
   `GLITCH MOD` row in the Game Over run report. A modded run is OPEN-board only (`Ranking`), hashed by ledger v3 (`record.glitchMod`).
 - Colours are palette keys only (never `danger`); text is ASCII upper case from the pixel font.
 

@@ -2,7 +2,8 @@
  * OWNER: UI engineer.
  * Phaser-free HUD layout helpers (rectangles are {x, y, w, h} in game pixels, 480x270).
  * UIScene uses them to stack the centre banners (landing, boost, strip band, bank line, crash banner, popups) in separate slots that also dodge the fixed
- * HUD rows and the on-screen touch buttons, and to find a free spot for the bottom row (power-ups, tutorial chip).
+ * HUD rows and the on-screen touch buttons, to find a free spot for the bottom row (tutorial chip), and to place the minimap
+ * (bottom-left) and the boosts chips (top-left).
  */
 
 /**
@@ -116,57 +117,87 @@ export function placeX(w, y, h, prefLeft, keepOuts, { min = 0, max = 480, gap = 
 }
 
 /**
- * Bottom-left HUD column: the boosts (power-up timer) row sits ABOVE the run minimap, and the minimap
- * is always in this corner (never top-right). The rider fading the map is handled by alpha in RunMinimap, not by moving it.
- * Heights: boosts row 183..209 (20 px chip + 3 px timer bar), 4 px gap, minimap 213..262.
+ * Bottom-left corner: the run minimap, alone. The boosts (power-up) row used to sit right above it; it moved to the top-left
+ * stats column (`BOOSTS_ROW`) so the corner reads as one instrument. The rider fading the map is handled by alpha in
+ * RunMinimap, not by moving it. Box 152 x 68 (y 194..262): it clears the biome card band (ends y 168).
  */
 export const BOTTOM_LEFT_BANDS = Object.freeze({
-  boosts: Object.freeze({ x: 8, y: 183, h: 26, pitch: 62, lastW: 56 }),
-  minimap: Object.freeze({ x: 8, y: 213, w: 104, h: 49 }),
+  minimap: Object.freeze({ x: 8, y: 194, w: 152, h: 68 }),
 });
-/** Lowest the stack may be lifted to clear touch buttons (matches the old minimap top bound). */
+/** Lowest the minimap may be lifted to clear touch buttons. */
 export const BOTTOM_LEFT_MIN_TOP = 80;
-
-/** Width of a boosts row holding `n` chips (0 when empty). */
-export function boostsRowWidth(n) {
-  return n > 0 ? (n - 1) * BOTTOM_LEFT_BANDS.boosts.pitch + BOTTOM_LEFT_BANDS.boosts.lastW : 0;
-}
+/** A free bottom-row slot right of the touch buttons is preferred to lifting the map when it starts this close to the left edge. */
+export const BOTTOM_LEFT_SLIDE_MAX_X = 64;
 
 /**
- * Place the boosts row and the minimap as one column. Default: bottom-left, boosts over minimap. When the touch buttons
- * (a DOM overlay, so the map cannot fade under them) would sit on the column, lift the whole column above them
- * ('left-raised'); if there is no room above, slide it right of them ('right-of-touch'). Never the top-right.
- * @param {number} n number of boost chips
+ * Place the minimap. Default: bottom-left. When the touch buttons (a DOM overlay, so the map cannot fade under them) would
+ * sit on it, slide it just right of them when that keeps it near the left edge ('right-of-touch'), else lift it above them
+ * ('left-raised'); if there is no room above either, slide it right of them.
+ * Never the top-right.
  * @param {{x:number,y:number,w:number,h:number}[]} [touch] touch button boxes (game px)
- * @returns {{boosts:{x:number,y:number,w:number,h:number}, minimap:{x:number,y:number,w:number,h:number}, slot:string}}
+ * @returns {{minimap:{x:number,y:number,w:number,h:number}, slot:string}}
  */
-export function bottomLeftStack(n, touch = []) {
-  const { boosts, minimap } = BOTTOM_LEFT_BANDS;
-  const stackH = minimap.y + minimap.h - boosts.y;
-  const stackW = Math.max(minimap.w, boostsRowWidth(n));
-  const gapY = minimap.y - boosts.y;
-  let x = boosts.x;
-  let top = boosts.y;
+export function bottomLeftStack(touch = []) {
+  const { minimap } = BOTTOM_LEFT_BANDS;
+  let x = minimap.x;
+  let top = minimap.y;
   let slot = 'bottom-left';
-  const column = () => ({ x, y: top, w: stackW, h: stackH });
-  if (touch.some((k) => rectsHit(column(), k, 2))) {
+  const box = () => ({ x, y: top, w: minimap.w, h: minimap.h });
+  if (touch.some((k) => rectsHit(box(), k, 2))) {
+    // A narrow cluster (a phone thumb pad half off the left edge): keep the map in its row, just right of it, rather than
+    // lifting it into the rider's band.
+    const near = placeX(minimap.w, top, minimap.h, minimap.x, touch, { min: 8, max: 472 });
+    if (near !== null && near <= BOTTOM_LEFT_SLIDE_MAX_X) return { minimap: { ...box(), x: Math.ceil(near) }, slot: 'right-of-touch' };
     for (let guard = 0; guard < 16; guard++) {
-      const hit = touch.find((k) => rectsHit(column(), k, 2));
+      const hit = touch.find((k) => rectsHit(box(), k, 2));
       if (!hit) break;
-      top = Math.min(top, Math.floor(hit.y - 4 - stackH));
+      top = Math.min(top, Math.floor(hit.y - 4 - minimap.h));
     }
     slot = 'left-raised';
-    if (top < BOTTOM_LEFT_MIN_TOP || touch.some((k) => rectsHit(column(), k, 2))) {
-      top = boosts.y;
-      const free = placeX(stackW, top, stackH, boosts.x, touch, { min: 8, max: 472 });
+    if (top < BOTTOM_LEFT_MIN_TOP || touch.some((k) => rectsHit(box(), k, 2))) {
+      top = minimap.y;
+      const free = placeX(minimap.w, top, minimap.h, minimap.x, touch, { min: 8, max: 472 });
       if (free !== null) { x = free; slot = 'right-of-touch'; } else { top = BOTTOM_LEFT_MIN_TOP; slot = 'left-raised'; }
     }
   }
-  return {
-    boosts: { x, y: top, w: boostsRowWidth(n), h: boosts.h },
-    minimap: { x, y: top + gapY, w: minimap.w, h: minimap.h },
-    slot,
-  };
+  return { minimap: box(), slot };
+}
+
+/**
+ * Boosts (power-up) chips: top-left, under the score / distance / speed (and shard) rows, the corner the touch overlay never
+ * uses ("HUD owns both top corners", TouchOverlay). Each chip is a 20 px framed icon with a 3 px drain bar under it (timed
+ * boosts) and a scale-1 label to its right (`12.5S`, `x2`, or a Glitch Mod name). Chips flow left to right and wrap at `maxW`
+ * so a long mod name never paints over its neighbour. The rider passing behind them dims them (alpha), never moves them.
+ */
+export const BOOSTS_ROW = Object.freeze({ x: 8, y: 53, chip: 20, barGap: 2, barH: 3, h: 25, labelGap: 4, gap: 8, rowGap: 3, maxW: 168 });
+
+/** Width of one chip whose label is `labelPx` wide (unscaled font px; 0 for no label). */
+export function boostChipWidth(labelPx) {
+  const { chip, labelGap } = BOOSTS_ROW;
+  return labelPx > 0 ? chip + labelGap + Math.ceil(labelPx) : chip;
+}
+
+/**
+ * Lay out boost chips of the given widths from `top` (the first free row under the stats column).
+ * @param {number[]} widths chip widths (boostChipWidth)
+ * @param {number} [top] top y of the first row
+ * @returns {{chips:{x:number,y:number,w:number,h:number}[], box:{x:number,y:number,w:number,h:number}|null}}
+ */
+export function boostsLayout(widths, top = BOOSTS_ROW.y) {
+  const { x: left, h, gap, rowGap, maxW } = BOOSTS_ROW;
+  const chips = [];
+  let x = left;
+  let y = top;
+  let right = left;
+  for (const w0 of widths) {
+    const w = Math.min(maxW, Math.max(0, w0));
+    if (x > left && x + w > left + maxW) { x = left; y += h + rowGap; }
+    chips.push({ x, y, w, h });
+    right = Math.max(right, x + w);
+    x += w + gap;
+  }
+  const box = chips.length ? { x: left, y: top, w: right - left, h: y + h - top } : null;
+  return { chips, box };
 }
 
 /**
@@ -205,7 +236,7 @@ export function flowBarBox() {
 
 /**
  * Biome arrival card ("NOW ENTERING / CRYSTAL CAVERN", ui/BiomeCard.js): a transparent, centred band under the right column's last
- * row (OVERCLOCK ends at y 111) and above the bottom-left boosts row (y 183), so it never covers a HUD row. Centre-aligned, at most
+ * row (OVERCLOCK ends at y 111) and above the bottom-left minimap (y 194), so it never covers a HUD row. Centre-aligned, at most
  * `maxW` wide; the box is the kicker row (scale 1), a 3 px gap and the name (scale 3 or 4).
  */
 export const BIOME_CARD = Object.freeze({ y: 122, h: 46, maxW: 440, kickerH: 8, gap: 4 });
