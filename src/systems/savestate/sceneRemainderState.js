@@ -163,7 +163,7 @@ function relations(g,c){
 }
 function float(v,decode,p){let n=v;if(decode){try{n=f64Decode(v);}catch{need(false,p);}}
  need(typeof n==='number'&&Number.isFinite(n),p);return decode?n:f64Encode(n);}
-const cameraKeys=['scrollX','scrollY','zoom','rotation','_view','_camX','_camY','_zoom','_zoomKick','shakeAmp','_landingShake'];
+const cameraKeys=['scrollX','scrollY','zoom','rotation','_view','_camX','_camY','_zoom','_zoomKick','shakeAmp','_landingShake','_groundFitZ','_airRiderY'];
 function camera(v,decode){
  const d=exact(v,cameraKeys,'camera');
  const out=Object.fromEntries(cameraKeys.map(k=>[k,k==='_view'?Object.fromEntries(Object.entries(exact(d[k],['left','right','top','bottom'],'view')).map(([a,b])=>[a,float(b,decode,'view/'+a)])):float(d[k],decode,'camera/'+k)]));

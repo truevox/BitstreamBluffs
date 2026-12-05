@@ -465,7 +465,9 @@
     "_zoom": 0.8725724923750632,
     "_zoomKick": 0,
     "shakeAmp": 0,
-    "_landingShake": 0
+    "_landingShake": 0,
+    "_groundFitZ": 1.2,
+    "_airRiderY": 0
   },
   "telegraph": {
     "v": 1,

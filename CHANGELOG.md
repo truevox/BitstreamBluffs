@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.34.4 — Suspend/resume carries the new air camera (2026-12-05)
+
+### 🐛 Fixed
+- **A run suspended or restored mid-air now reframes exactly as it would have.** v2.34.3's two new camera fields (the airborne zoom cap and the held rider screen height) were not saved with the rest of the camera, so the strict restore checks (RunScene runtime restore, Heavy diagnostics) saw the camera differ one tick after a restore. They are now part of the saved camera state (`PRESENTATION_READ_BY_SIM`, scene-remainder camera keys); "inactive" is stored as 0 instead of NaN so it serializes. A suspend slot from an earlier build is refused by build identity as before.
+
 ## v2.34.3 — Big air keeps the terrain in view (2026-12-05)
 
 ### ✨ Changed (headline)

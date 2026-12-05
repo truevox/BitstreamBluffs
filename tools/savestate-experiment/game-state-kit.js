@@ -30,7 +30,8 @@
     'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost', 'overclock'];
   // PRESENTATION_READ_BY_SIM: presentation state the tick reads today (issue #155: updateGroundTelegraph reads
   // this._view.right, built from the camera in renderFrame). Required for exact equivalence until #155 lands.
-  const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake'];
+  const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake',
+    '_groundFitZ', '_airRiderY']; // v2.34.3 ground framing: camera follow state, carried with the camera so a restore reframes identically
   // SERIALIZED_BY_HOOK: TelegraphTracker is plain data keyed by stable hazard ids (Hazard.hid) since #119 Phase 2, with its
   // own snapshot()/restore() (RunScene.snapshotTelegraph/restoreTelegraph). It drives audio cues and h.teleAtMs.
   // Ablation 'telegraph' skips it (the pre-Phase-2 behavior: a fresh tracker re-warns and re-stamps teleAtMs).

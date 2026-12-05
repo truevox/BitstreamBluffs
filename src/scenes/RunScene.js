@@ -453,7 +453,7 @@ export class RunScene extends Phaser.Scene {
     this._zoomKick = 0;
     this._airZoomK = 0; // juice: 0..1 airtime pull-out envelope (presentation only, never read by the sim)
     this._groundFitZ = GROUND_FRAME.none; // ground framing: eased zoom cap that keeps the landing ground on screen in the air (presentation only)
-    this._airRiderY = NaN; // ground framing: rider screen y the camera holds while airborne; NaN on the ground (presentation only)
+    this._airRiderY = 0; // ground framing: rider screen y the camera holds while airborne; 0 = inactive (presentation; saved with the camera)
     this._punchAgeMs = PUNCH_MS; // juice: ms since a qualifying perfect landing; >= PUNCH_MS = idle
     this._airTricks = 0;
     // Momentum Overclock (Overclock.js): tier / decay timer / previous family mask. OVERCLOCKED (Glitch Mods) passes startTier / decayMul.
@@ -3581,7 +3581,7 @@ export class RunScene extends Phaser.Scene {
     this._camY = s.y - GAME_HEIGHT / 3;
     this._zoom = 1;
     this._groundFitZ = GROUND_FRAME.none;
-    this._airRiderY = NaN;
+    this._airRiderY = 0;
     cam.setZoom(1);
     this.applyZoomCompensation(1);
     cam.scrollX = Math.round(this._camX);
@@ -3732,7 +3732,7 @@ export class RunScene extends Phaser.Scene {
     // follow faster the quicker the sled moves vertically (bounce pads / big drops must never push it off screen)
     const ky = 1 - pmath.exp((-(TUNING.cameraLerpY + clamp(Math.abs(s.vy) / 90, 0, 7)) * dt) / 1000);
     this._camX += (tx - this._camX) * kx;
-    if (airDropPx > 0 || (Number.isFinite(this._airRiderY) && !this.crashed)) {
+    if (airDropPx > 0 || (this._airRiderY > 0 && !this.crashed)) {
       // In the air the world-space follow lag (fall speed / ky: ~55 px at 500 px/s) let the rider sink down the screen and
       // pushed the landing ground off the bottom. Airborne, the camera keeps the rider's SCREEN y (_airRiderY) and eases it
       // toward riderY, so the rider's own fall no longer drags it down; seeded from the current framing at takeoff.
@@ -3743,13 +3743,13 @@ export class RunScene extends Phaser.Scene {
         const kyRate = TUNING.cameraLerpY + clamp(Math.abs(s.vy) / 90, 0, 7);
         target = clamp(s.y - ty + s.vy / kyRate, 34, GAME_HEIGHT - 34);
       }
-      const ry = Number.isFinite(this._airRiderY) ? this._airRiderY : s.y - this._camY;
+      const ry = this._airRiderY > 0 ? this._airRiderY : Math.max(1, s.y - this._camY);
       const rate = airDropPx > 0 ? AIR_FRAME_LERP_Y : AIR_FRAME_RELEASE_Y;
       this._airRiderY = ry + (target - ry) * (1 - pmath.exp((-rate * dt) / 1000));
       this._camY = s.y - this._airRiderY;
-      if (!(airDropPx > 0) && Math.abs(target - this._airRiderY) < 1.5) this._airRiderY = NaN; // handed back
+      if (!(airDropPx > 0) && Math.abs(target - this._airRiderY) < 1.5) this._airRiderY = 0; // handed back
     } else {
-      this._airRiderY = NaN;
+      this._airRiderY = 0;
       this._camY += (ty - this._camY) * ky;
     }
     // hard guarantee: keep the rider inside the visible band

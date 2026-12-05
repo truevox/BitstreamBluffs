@@ -260,7 +260,8 @@ function installRunSceneStateKit(global) {
     'respawnGraceMs', 'hashedBackupUsed', '_lastLanding', '_flow', 'kodiakShoveCdMs', 'lastBoost', 'overclock'];
   // PRESENTATION_READ_BY_SIM: presentation state the tick reads today (issue #155: updateGroundTelegraph reads
   // this._view.right, built from the camera in renderFrame). Required for exact equivalence until #155 lands.
-  const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake'];
+  const PRESENTATION_READ_BY_SIM = ['_view', '_camX', '_camY', '_zoom', '_zoomKick', 'shakeAmp', '_landingShake',
+    '_groundFitZ', '_airRiderY']; // v2.34.3 ground framing: camera follow state, carried with the camera so a restore reframes identically
   // SERIALIZED_BY_HOOK: TelegraphTracker is plain data keyed by stable hazard ids (Hazard.hid) since #119 Phase 2, with its
   // own snapshot()/restore() (RunScene.snapshotTelegraph/restoreTelegraph). It drives audio cues and h.teleAtMs.
   // Ablation 'telegraph' skips it (the pre-Phase-2 behavior: a fresh tracker re-warns and re-stamps teleAtMs).
@@ -285,7 +286,7 @@ function installRunSceneStateKit(global) {
     'streaks', 'flashRect', 'blindRect', 'bsodEdge', 'windPom', 'startGate', 'bestMarker', 'deathMarker', 'ghostRiders',
     'kodiakRider', 'blackHole', '_worldDanceMotionQuery', '_frameDt', 'heightFn', 'shake',
     '_cameraIntent', // #155 regenerated immutable render-only intent; never serialize as causal state
-    '_airZoomK', '_punchAgeMs', '_groundFitZ', '_airRiderY', // v2.34.3 ground framing zoom cap / airborne rider screen y; juice: airtime pull-out envelope / perfect-landing punch age; cam.zoom only (renderGuard + fingerprint PRESENTATION), re-eased after a resume
+    '_airZoomK', '_punchAgeMs', // v2.29.1 juice: airtime pull-out envelope / perfect-landing punch age; cam.zoom only (renderGuard + fingerprint PRESENTATION), re-eased after a resume
     '_suspendStageActive', // #424 ephemeral staging presentation/observer mute; never stored as a normal run field
     // SIM9: bridge look/veil and cached span are visual; marker height reads joined mesh,
     // not speculative terrain. Matches the shipped RunScene fingerprint exclusions.
